@@ -7,10 +7,24 @@
     "icon": "./assets/images/icon.png",
     "scheme": "mifgash",
     "userInterfaceStyle": "light",
+    "locales": {
+      "he": "./locales/he.json"
+    },
     "ios": {
-      "icon": "./assets/images/icon.png"
+      "icon": "./assets/images/icon.png",
+      "bundleIdentifier": "com.mifgash.app",
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true
+      }
     },
     "android": {
+      "package": "com.mifgash.app",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#1E1A6B",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -32,6 +46,21 @@
           "image": "./assets/images/splash-icon.png",
           "backgroundColor": "#1E1A6B",
           "imageWidth": 200
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportsRTL": true,
+          "forcesRTL": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "מפגש צריכה גישה לתמונות כדי שתוכלו לבחור תמונת פרופיל.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ]
     ],

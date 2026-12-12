@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "מפגש"
+  },
+  "android": {
+    "app_name": "מפגש"
+  }
+}
