@@ -200,6 +200,7 @@ function Sheet({ open, onClose, onClosed, title, children, footer }: Props & { o
             style={styles.scroll}
             contentContainerStyle={styles.content}
             bounces={false}
+            keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
             {children}
           </ScrollView>

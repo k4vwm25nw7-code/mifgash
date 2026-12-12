@@ -8,13 +8,14 @@ import { Chip } from '@/components/Chip';
 import { Enter } from '@/components/Enter';
 import { Field } from '@/components/Field';
 import { LinkCard } from '@/components/LinkCard';
+import { LocalityCoverage, type Coverage } from '@/components/LocalityCoverage';
 import { PressableScale } from '@/components/PressableScale';
 import { ScreenShell } from '@/components/ScreenShell';
 import { Banner, GroupLabel, Section } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { ErrorState, LoadingState } from '@/components/States';
 import { colors, radius, space, type, ui } from '@/components/theme';
-import { getTutor, getTutorPrivate, removeAvatar, saveTutor } from '@/lib/api';
+import { fetchLocalities, getTutor, getTutorPrivate, removeAvatar, saveTutor } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { AvatarError, chooseAndUploadAvatar } from '@/lib/avatar';
 import {
@@ -25,23 +26,23 @@ import {
   normalizeEmail,
   normalizeIsraeliPhone,
   normalizePaymentUrl,
-  REGIONS,
+  pruneCoverageEdits,
   replaceGroup,
   SUBJECTS,
   subjectLevelError,
+  teachingModeError,
   valuesIn,
   type TutorContact,
   type TutorStatus,
 } from '@/lib/domain';
 
-type Form = {
+// regions is legacy: loaded and saved back unchanged, no longer edited.
+type Form = Coverage & {
   display_name: string;
   bio: string;
   subjects: string[];
   levels: string[];
   regions: string[];
-  online: boolean;
-  in_person: boolean;
   payment_url: string;
   phone: string;
   email: string;
@@ -58,6 +59,11 @@ const EMPTY: Form = {
   regions: [],
   online: false,
   in_person: false,
+  at_home: false,
+  base_locality_id: null,
+  radius_km: null,
+  extra_locality_ids: [],
+  excluded_locality_ids: [],
   payment_url: '',
   phone: '',
   email: '',
@@ -77,9 +83,7 @@ function validate(f: Form): string | null {
   if (!f.display_name.trim()) return 'יש להזין שם';
   const vocabulary = subjectLevelError(f.subjects, f.levels);
   if (vocabulary) return vocabulary;
-  if (f.regions.length === 0) return 'יש לבחור לפחות אזור אחד';
-  if (!f.online && !f.in_person) return 'יש לבחור אונליין ו/או פרונטלי';
-  return null;
+  return teachingModeError(f);
 }
 
 type Parsed = { payment_url: string } & TutorContact;
@@ -264,6 +268,11 @@ function TutorForm({ userId }: { userId: string }) {
                 regions: tutor.regions,
                 online: tutor.online,
                 in_person: tutor.in_person,
+                at_home: tutor.at_home,
+                base_locality_id: tutor.base_locality_id,
+                radius_km: tutor.radius_km,
+                extra_locality_ids: tutor.extra_locality_ids,
+                excluded_locality_ids: tutor.excluded_locality_ids,
                 payment_url: priv?.payment_url ?? '',
                 phone: tutor.phone ? formatIsraeliPhone(tutor.phone) : '',
                 email: tutor.email ?? '',
@@ -288,10 +297,11 @@ function TutorForm({ userId }: { userId: string }) {
     );
   }
 
-  const update = <K extends keyof Form>(key: K) => (value: Form[K]) => {
+  const patch = (changes: Partial<Form>) => {
     setSaved(false);
-    setForm((f) => (f ? { ...f, [key]: value } : f));
+    setForm((f) => (f ? { ...f, ...changes } : f));
   };
+  const update = <K extends keyof Form>(key: K) => (value: Form[K]) => patch({ [key]: value } as Partial<Form>);
 
   async function submit() {
     if (!form) return;
@@ -303,6 +313,19 @@ function TutorForm({ userId }: { userId: string }) {
     const { payment_url, ...contact } = parsed.values;
     setBusy(true);
     try {
+      // Coverage only applies to in-person lessons; turning them off clears it.
+      const coverage = form.in_person
+        ? await (async () => {
+            const all = await fetchLocalities();
+            const base = all.find((l) => l.id === form.base_locality_id);
+            return {
+              base_locality_id: form.base_locality_id,
+              radius_km: form.radius_km,
+              at_home: form.at_home,
+              ...pruneCoverageEdits(form, base, form.radius_km, all),
+            };
+          })()
+        : { base_locality_id: null, radius_km: null, at_home: false, extra_locality_ids: [], excluded_locality_ids: [] };
       await saveTutor(
         userId,
         {
@@ -313,6 +336,7 @@ function TutorForm({ userId }: { userId: string }) {
           regions: form.regions,
           online: form.online,
           in_person: form.in_person,
+          ...coverage,
           ...contact,
         },
         { payment_url },
@@ -321,6 +345,7 @@ function TutorForm({ userId }: { userId: string }) {
         f
           ? {
               ...f,
+              ...coverage,
               payment_url,
               phone: contact.phone ? formatIsraeliPhone(contact.phone) : '',
               email: contact.email ?? '',
@@ -397,15 +422,12 @@ function TutorForm({ userId }: { userId: string }) {
         </Section>
       </Enter>
       <Enter index={2}>
-        <Section title="איפה ואיך">
-          <MultiSelect label="אזורים" options={REGIONS} value={form.regions} onChange={update('regions')} />
-          <View style={styles.group}>
-            <GroupLabel>אופן הלימוד</GroupLabel>
-            <View style={ui.row}>
-              <Chip label="אונליין" selected={form.online} onPress={() => update('online')(!form.online)} />
-              <Chip label="פרונטלי" selected={form.in_person} onPress={() => update('in_person')(!form.in_person)} />
-            </View>
-          </View>
+        <Section title="איפה מלמדים" hint="תלמידים מוצאים אותך לפי היישוב שלהם.">
+          <LocalityCoverage
+            value={form}
+            onChange={patch}
+            error={form.in_person && form.base_locality_id == null && error ? 'יש לבחור יישוב בסיס' : null}
+          />
         </Section>
       </Enter>
       <Enter index={3}>
