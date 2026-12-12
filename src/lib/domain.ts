@@ -118,6 +118,97 @@ export function subjectLevelError(subjects: readonly string[], levels: readonly 
   return null;
 }
 
+// Israeli localities (CBS). Pure helpers for distance, coverage preview and search.
+export type Locality = {
+  id: number;
+  name_he: string;
+  district: string;
+  population: number;
+  lat: number;
+  lng: number;
+};
+
+const EARTH_RADIUS_KM = 6371.0088;
+
+export function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return EARTH_RADIUS_KM * 2 * Math.asin(Math.sqrt(a));
+}
+
+// Folding for Hebrew autocomplete: geresh, gershayim, hyphens and קריית/קרית.
+export function normalizeHebrewSearch(text: string): string {
+  return text
+    .trim()
+    .replace(/קריי?ת/g, 'קרית')
+    .replace(/[\u05F3\u05F4\u0022\u0027״׳]/g, '')
+    .replace(/[-\u2013\u2014]/g, ' ')
+    .replace(/\s+/g, ' ');
+}
+
+function localityPrefixMatch(normalizedName: string, normalizedQuery: string): boolean {
+  if (!normalizedQuery) return true;
+  if (normalizedName.startsWith(normalizedQuery)) return true;
+  return normalizedName.split(' ').some((word) => word.startsWith(normalizedQuery));
+}
+
+export function searchLocalities(query: string, all: readonly Locality[], limit = 20): Locality[] {
+  const q = normalizeHebrewSearch(query);
+  if (!q) return [...all].sort((a, b) => b.population - a.population).slice(0, limit);
+  const ranked: { locality: Locality; tier: number }[] = [];
+  for (const locality of all) {
+    const name = normalizeHebrewSearch(locality.name_he);
+    if (localityPrefixMatch(name, q)) ranked.push({ locality, tier: 0 });
+    else if (name.includes(q)) ranked.push({ locality, tier: 1 });
+  }
+  ranked.sort((a, b) => a.tier - b.tier || b.locality.population - a.locality.population);
+  return ranked.slice(0, limit).map((r) => r.locality);
+}
+
+// Same set as the tutors_coverage_compute trigger: radius + extras − excluded.
+export function coveredLocalities(
+  base: Locality | null | undefined,
+  radiusKm: number | null | undefined,
+  all: readonly Locality[],
+  extras: readonly number[],
+  excluded: readonly number[],
+): Locality[] {
+  const excludedSet = new Set(excluded);
+  const ids = new Set<number>();
+  if (base && radiusKm != null) {
+    for (const l of all) {
+      if (distanceKm(base.lat, base.lng, l.lat, l.lng) <= radiusKm) ids.add(l.id);
+    }
+  }
+  for (const id of extras) ids.add(id);
+  for (const id of excludedSet) ids.delete(id);
+  const byId = new Map(all.map((l) => [l.id, l]));
+  return [...ids]
+    .map((id) => byId.get(id))
+    .filter((l): l is Locality => l !== undefined)
+    .sort((a, b) => {
+      if (!base) return b.population - a.population;
+      return (
+        distanceKm(base.lat, base.lng, a.lat, a.lng) - distanceKm(base.lat, base.lng, b.lat, b.lng)
+      );
+    });
+}
+
+export function coverageSummary(
+  base: Locality | null | undefined,
+  radiusKm: number | null | undefined,
+  extraCount: number,
+): string | null {
+  if (!base || radiusKm == null) return null;
+  let text = `מגיע עד ${radiusKm} ק״מ מ${base.name_he}`;
+  if (extraCount > 0) text += ` ועוד ${extraCount} יישובים`;
+  return text;
+}
+
 // Payment links must be https on one of these domains or their subdomains.
 export const PAYMENT_HOSTS = ['payboxapp.com', 'bit.co.il', 'bitpay.co.il'] as const;
 
