@@ -327,9 +327,12 @@ function StudentBookings({ userId }: { userId: string }) {
     const pickerOpen = changeable && moving?.booking.id === b.id;
     const lessonType = pickerOpen ? moving.calendar.lessonTypes.find((t) => t.id === b.lesson_type_id) : undefined;
     return (
-      <BookingCard booking={b} expanded={expandedId === b.id} onToggle={() => toggle(b.id)}>
+      <BookingCard
+        booking={b}
+        expanded={expandedId === b.id}
+        onToggle={() => toggle(b.id)}
+        persistent={b.status === 'confirmed' ? <AddToCalendar booking={b} viewer="student" /> : null}>
         {b.status === 'confirmed' ? <Contact booking={b} payment={payments[b.tutor_id]} /> : null}
-        {b.status === 'confirmed' ? <AddToCalendar booking={b} viewer="student" /> : null}
         <View style={ui.row}>
           {b.lesson_type_id ? (
             <Button

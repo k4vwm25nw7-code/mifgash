@@ -1,6 +1,5 @@
-import { Link } from 'expo-router';
-import { useState, useSyncExternalStore } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { createElement, useState, useSyncExternalStore } from 'react';
+import { Platform, StyleSheet, Text, View, type TextStyle } from 'react-native';
 
 import type { Booking } from '@/lib/api';
 import { buildIcs, googleCalendarUrl, icsDataUrl, lessonEvent } from '@/lib/calendar';
@@ -16,6 +15,30 @@ type Viewer = 'student' | 'tutor';
 
 const base = () => process.env.EXPO_BASE_URL ?? '';
 const subscribeNoop = () => () => {};
+
+function CalendarLink({
+  href,
+  download,
+  external,
+  style,
+  children,
+}: {
+  href: string;
+  download?: string;
+  external?: boolean;
+  style: TextStyle;
+  children: string;
+}) {
+  if (Platform.OS !== 'web') return null;
+  const flat = StyleSheet.flatten(style);
+  const attrs: Record<string, string> = { href, role: 'link' };
+  if (download) attrs.download = download;
+  if (external) {
+    attrs.target = '_blank';
+    attrs.rel = 'noopener noreferrer';
+  }
+  return createElement('a', { ...attrs, style: flat }, children);
+}
 
 export function useClientOrigin(): string | null {
   return useSyncExternalStore(subscribeNoop, () => window.location.origin, () => null);
@@ -125,16 +148,12 @@ export function AddToCalendar({ booking, viewer }: { booking: Booking; viewer: V
     <View style={styles.calendar}>
       <Text style={ui.muted}>הוסף ליומן</Text>
       <View style={ui.row}>
-        <Link href={icsDataUrl(ics)} download="mifgash-lesson.ics" style={styles.calendarLink}>
+        <CalendarLink href={icsDataUrl(ics)} download="mifgash-lesson.ics" style={styles.calendarLink}>
           הורדת קובץ יומן (.ics)
-        </Link>
-        <Link
-          href={googleCalendarUrl(event)}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={styles.calendarLink}>
+        </CalendarLink>
+        <CalendarLink href={googleCalendarUrl(event)} external style={styles.calendarLink}>
           Google Calendar
-        </Link>
+        </CalendarLink>
       </View>
     </View>
   );

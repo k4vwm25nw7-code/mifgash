@@ -1,5 +1,7 @@
 // Lesson extras: reminders, payment status, add-to-calendar, tutor share/stats,
 // history and the short profile link. Uses its own throwaway tutor and student.
+import { readFile } from 'node:fs/promises';
+
 import { expect, test } from '@playwright/test';
 
 import { addDays, jerusalemDay, shortTutorId } from '../../src/lib/domain.ts';
@@ -159,6 +161,10 @@ test('tutor marks paid and the student sees it', async () => {
   const tutorPage = await tutorContext.newPage();
   await tutorPage.goto('dashboard');
   await tutorPage.getByRole('radio', { name: 'יום' }).click();
+  const lessonDay = jerusalemDay(new Date(lessons.startsAt));
+  if (lessonDay !== jerusalemDay(new Date())) {
+    await tutorPage.getByRole('button', { name: 'הבא' }).click();
+  }
   await tutorPage.getByRole('group', { name: 'סטטוס תשלום' }).getByRole('checkbox', { name: 'שולם ב-Bit' }).click();
   await expect(tutorPage.getByText('שולם ב-Bit', { exact: true }).first()).toBeVisible();
 
@@ -170,17 +176,30 @@ test('tutor marks paid and the student sees it', async () => {
 test('add-to-calendar links include lesson details', async () => {
   const page = await studentContext.newPage();
   await page.goto('my-bookings');
-  await page.getByRole('button', { name: /מאושר/ }).first().click();
-  const ics = page.getByRole('link', { name: 'הורדת קובץ יומן (.ics)' });
-  const google = page.getByRole('link', { name: 'Google Calendar' });
+  const ics = page.getByRole('link', { name: 'הורדת קובץ יומן (.ics)' }).first();
+  const google = page.getByRole('link', { name: 'Google Calendar' }).first();
   await expect(ics).toBeVisible();
   await expect(google).toBeVisible();
+  await expect(page.getByText('הוסף ליומן').first()).toBeVisible();
+
   const icsHref = await ics.getAttribute('href');
   const googleHref = await google.getAttribute('href');
-  expect(icsHref).toContain('data:text/calendar');
+  expect(icsHref).toMatch(/^data:text\/calendar/);
+  expect(icsHref).not.toMatch(/^\/mifgash/);
   expect(decodeURIComponent(icsHref)).toContain(lessons.tutorName);
-  expect(googleHref).toContain('calendar.google.com/calendar/render');
+  expect(googleHref).toMatch(/^https:\/\/calendar\.google\.com\//);
+  expect(googleHref).not.toMatch(/^\/mifgash/);
   expect(decodeURIComponent(googleHref)).toContain(lessons.tutorName);
+
+  const downloadPromise = page.waitForEvent('download');
+  await ics.click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('mifgash-lesson.ics');
+  const file = await download.path();
+  const body = await readFile(file, 'utf8');
+  expect(body).toContain('BEGIN:VCALENDAR');
+  expect(body).toContain(lessons.tutorName);
+  expect(body).toMatch(/\r\n/);
 });
 
 test('tutor history lists a past lesson', async () => {

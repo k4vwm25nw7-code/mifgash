@@ -847,8 +847,23 @@ describe('payment status', () => {
     assert.equal((await setPaid(studentR.client, confirmedId, 'bit')).error?.code, 'P0002', 'student');
     assert.equal((await setPaid(tutor3.client, confirmedId, 'bit')).error?.code, 'P0002', 'other tutor');
     assert.equal((await setPaid(adm.client, confirmedId, 'bit')).error?.code, 'P0002', 'admin');
-    assert.ok((await setPaid(anon, confirmedId, 'bit')).error, 'anon');
+    const anonPaid = await setPaid(anon, confirmedId, 'bit');
+    assert.equal(anonPaid.error?.code, '42501', 'anon');
+    assert.match(anonPaid.error?.message ?? '', /permission denied/i);
     assert.equal(await paidVia(confirmedId), null);
+  });
+
+  it('a tutor demoted to student cannot mark a lesson paid', async () => {
+    const demotedBooking = await fixtureBooking({
+      tutorId: tutorS.id,
+      studentId: studentB.id,
+      startsAt: at(addDays(today, 10), '11:00'),
+      status: 'confirmed',
+    });
+    const { error } = await setPaid(tutorS.client, demotedBooking, 'bit');
+    assert.equal(error?.code, '42501');
+    assert.match(error?.message ?? '', /only a tutor can mark payments/);
+    assert.equal(await paidVia(demotedBooking), null);
   });
 
   it('a pending booking or an unknown method is rejected; there is no direct update', async () => {
