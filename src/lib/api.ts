@@ -1,5 +1,6 @@
 
 import {
+  avatarCleanupOnFailedSave,
   tutorQueryFilters,
   type AvailabilityRule,
   type BookingStatus,
@@ -127,11 +128,19 @@ const AVATARS = 'avatars';
 const avatarPath = (userId: string) => `${userId}/avatar.jpg`;
 
 // Uploads the JPEG and points the tutor's photo_url at it; returns the URL.
+// If that update fails, a first upload is removed again so no orphan is left.
 export async function uploadAvatar(userId: string, jpeg: Blob): Promise<string> {
-  const bucket = getSupabase().storage.from(AVATARS);
+  const db = getSupabase();
+  const bucket = db.storage.from(AVATARS);
+  const previous = check(
+    await db.from('tutors').select('photo_url').eq('id', userId).single<{ photo_url: string | null }>(),
+  ).photo_url;
   check(await bucket.upload(avatarPath(userId), jpeg, { contentType: 'image/jpeg', upsert: true, cacheControl: '3600' }));
   const url = `${bucket.getPublicUrl(avatarPath(userId)).data.publicUrl}?v=${Date.now().toString(36)}`;
-  check(await getSupabase().from('tutors').update({ photo_url: url }).eq('id', userId));
+  // single() turns an update that matched no row into an error as well.
+  const saved = await db.from('tutors').update({ photo_url: url }).eq('id', userId).select('id').single();
+  if (saved.error && avatarCleanupOnFailedSave(previous)) await bucket.remove([avatarPath(userId)]);
+  check(saved);
   return url;
 }
 
