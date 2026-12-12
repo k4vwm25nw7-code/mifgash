@@ -504,3 +504,80 @@ export function averageRating(ratings: readonly number[]): number | null {
 export function tutorShareUrl(origin: string, baseUrl: string, tutorId: string): string {
   return `${origin}${baseUrl}/tutor?id=${encodeURIComponent(tutorId)}`;
 }
+
+// Lessons after booking -------------------------------------------------------
+
+export type PaidVia = 'bit' | 'paybox';
+export const PAID_VIA_LABEL: Record<PaidVia, string> = { bit: 'שולם ב-Bit', paybox: 'שולם ב-PayBox' };
+export const REMINDER_HOURS = 24;
+
+type Lesson = { status: BookingStatus; starts_at: string; ends_at: string };
+
+// The earliest confirmed lesson that is in progress or starts within
+// REMINDER_HOURS of now; bookings are in any order.
+export function upcomingReminder<T extends Lesson>(bookings: readonly T[], now: Date): T | null {
+  const t = now.getTime();
+  let next: T | null = null;
+  for (const b of bookings) {
+    if (b.status !== 'confirmed' || Date.parse(b.ends_at) <= t) continue;
+    if (Date.parse(b.starts_at) - t > REMINDER_HOURS * 3_600_000) continue;
+    if (!next || Date.parse(b.starts_at) < Date.parse(next.starts_at)) next = b;
+  }
+  return next;
+}
+
+// A tutor's past lessons, newest first: every lesson that has ended, plus
+// declined or cancelled ones.
+export function lessonHistory<T extends Lesson>(bookings: readonly T[], now: Date): T[] {
+  return bookings
+    .filter((b) => !ACTIVE_STATUSES.includes(b.status) || Date.parse(b.ends_at) <= now.getTime())
+    .sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at));
+}
+
+// Confirmed lessons starting in the current Israel month, and how many
+// distinct students they are with.
+export function tutorMonthStats(
+  bookings: readonly { status: BookingStatus; starts_at: string; student_id: string }[],
+  now: Date,
+): { lessons: number; students: number } {
+  const month = jerusalemDay(now).slice(0, 7);
+  const lessons = bookings.filter((b) => b.status === 'confirmed' && jerusalemDay(new Date(b.starts_at)).slice(0, 7) === month);
+  return { lessons: lessons.length, students: new Set(lessons.map((b) => b.student_id)).size };
+}
+
+// Short profile links: the 16 bytes of the tutor's UUID as 22 base64url
+// characters, served by the static /t route.
+const B64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export function shortTutorId(uuid: string): string {
+  const hex = uuid.toLowerCase().replace(/-/g, '');
+  // 128 bits plus 4 zero bits = 132 bits = 33 hex digits = 22 six-bit groups;
+  // every 3 hex digits (12 bits) give 2 characters.
+  const padded = `${hex}0`;
+  let out = '';
+  for (let i = 0; i < padded.length; i += 3) {
+    const n = parseInt(padded.slice(i, i + 3), 16);
+    out += B64URL[n >> 6] + B64URL[n & 63];
+  }
+  return out;
+}
+
+// The tutor UUID of a short id (or of a plain UUID); null when malformed.
+export function expandTutorId(input: string): string | null {
+  const value = input.trim();
+  if (UUID_RE.test(value.toLowerCase())) return value.toLowerCase();
+  if (!/^[A-Za-z0-9_-]{22}$/.test(value)) return null;
+  let hex = '';
+  for (let i = 0; i < 22; i += 2) {
+    const n = (B64URL.indexOf(value[i]) << 6) | B64URL.indexOf(value[i + 1]);
+    hex += n.toString(16).padStart(3, '0');
+  }
+  // The last two of the 132 bits are padding and must be zero.
+  if (hex[32] !== '0') return null;
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+export function shortTutorUrl(origin: string, baseUrl: string, tutorId: string): string {
+  return `${origin}${baseUrl}/t?id=${shortTutorId(tutorId)}`;
+}

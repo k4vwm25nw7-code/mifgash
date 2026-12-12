@@ -38,6 +38,12 @@ import {
   tutorQueryFilters,
   tutorShareUrl,
   validateBooking,
+  expandTutorId,
+  lessonHistory,
+  shortTutorId,
+  shortTutorUrl,
+  tutorMonthStats,
+  upcomingReminder,
   validateSettings,
   weekdayOf,
   whatsappLink,
@@ -533,5 +539,88 @@ describe('coverCrop', () => {
     assert.deepEqual(coverCrop(1600, 900), { sx: 350, sy: 0, size: 900 });
     assert.deepEqual(coverCrop(900, 1601), { sx: 0, sy: 350, size: 900 });
     assert.deepEqual(coverCrop(512, 512), { sx: 0, sy: 0, size: 512 });
+  });
+});
+
+describe('upcomingReminder', () => {
+  const now = new Date('2026-12-12T10:00:00Z');
+  const lesson = (id: string, startH: number, status: 'pending' | 'confirmed' | 'cancelled' = 'confirmed') => ({
+    id,
+    status,
+    starts_at: new Date(now.getTime() + startH * 3_600_000).toISOString(),
+    ends_at: new Date(now.getTime() + (startH + 1) * 3_600_000).toISOString(),
+  });
+  it('returns the earliest confirmed lesson within 24h, in any order', () => {
+    assert.equal(upcomingReminder([lesson('b', 20), lesson('a', 3), lesson('c', 2, 'pending')], now)?.id, 'a');
+  });
+  it('includes a lesson in progress and exactly 24h ahead; skips ended, later and inactive ones', () => {
+    assert.equal(upcomingReminder([lesson('p', -0.5)], now)?.id, 'p');
+    assert.equal(upcomingReminder([lesson('e', 24)], now)?.id, 'e');
+    assert.equal(upcomingReminder([lesson('x', -1), lesson('y', 24.25), lesson('z', 1, 'cancelled')], now), null);
+  });
+});
+
+describe('lessonHistory', () => {
+  it('lists ended and declined/cancelled lessons newest first, not upcoming active ones', () => {
+    const now = new Date('2026-12-12T10:00:00Z');
+    const b = (id: string, start: string, status: 'pending' | 'confirmed' | 'cancelled' | 'declined') => ({
+      id,
+      status,
+      starts_at: start,
+      ends_at: new Date(Date.parse(start) + 3_600_000).toISOString(),
+    });
+    const list = [
+      b('old', '2026-12-01T10:00:00Z', 'confirmed'),
+      b('future', '2026-12-20T10:00:00Z', 'confirmed'),
+      b('cancelledFuture', '2026-12-21T10:00:00Z', 'cancelled'),
+      b('running', '2026-12-12T09:30:00Z', 'confirmed'),
+      b('ended', '2026-12-12T08:00:00Z', 'pending'),
+    ];
+    assert.deepEqual(lessonHistory(list, now).map((x) => x.id), ['cancelledFuture', 'ended', 'old']);
+  });
+});
+
+describe('tutorMonthStats', () => {
+  it('counts confirmed lessons in the current Israel month and their distinct students', () => {
+    // 2026-12-31 23:30 in Israel is still December; 22:30Z on Nov 30 is already December there.
+    const now = new Date('2026-12-31T21:30:00Z');
+    const rows = [
+      { status: 'confirmed' as const, starts_at: '2026-11-30T22:30:00Z', student_id: 's1' },
+      { status: 'confirmed' as const, starts_at: '2026-12-15T10:00:00Z', student_id: 's1' },
+      { status: 'confirmed' as const, starts_at: '2026-12-31T21:00:00Z', student_id: 's2' },
+      { status: 'cancelled' as const, starts_at: '2026-12-16T10:00:00Z', student_id: 's3' },
+      { status: 'pending' as const, starts_at: '2026-12-17T10:00:00Z', student_id: 's4' },
+      { status: 'confirmed' as const, starts_at: '2026-11-30T21:30:00Z', student_id: 's5' },
+      { status: 'confirmed' as const, starts_at: '2026-12-31T22:00:00Z', student_id: 's6' },
+    ];
+    assert.deepEqual(tutorMonthStats(rows, now), { lessons: 3, students: 2 });
+    assert.deepEqual(tutorMonthStats([], now), { lessons: 0, students: 0 });
+  });
+});
+
+describe('short tutor links', () => {
+  const ids = [
+    '00000000-0000-0000-0000-000000000000',
+    'ffffffff-ffff-ffff-ffff-ffffffffffff',
+    '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
+  ];
+  it('encodes a UUID as 22 base64url characters and decodes it back', () => {
+    for (const id of ids) {
+      const short = shortTutorId(id);
+      assert.match(short, /^[A-Za-z0-9_-]{22}$/);
+      assert.equal(expandTutorId(short), id);
+    }
+    assert.equal(shortTutorId('00000000-0000-0000-0000-000000000000'), 'A'.repeat(22));
+    assert.equal(shortTutorId('3F2504E0-4F89-41D3-9A0C-0305E82C3301'), shortTutorId(ids[2]));
+  });
+  it('accepts a plain UUID; rejects other lengths, characters and non-zero padding', () => {
+    assert.equal(expandTutorId(` ${ids[2].toUpperCase()} `), ids[2]);
+    assert.equal(expandTutorId('A'.repeat(21)), null);
+    assert.equal(expandTutorId(`${'A'.repeat(21)}=`), null);
+    assert.equal(expandTutorId(`${'A'.repeat(21)}B`), null);
+    assert.equal(expandTutorId(''), null);
+  });
+  it('builds the short URL under the base path', () => {
+    assert.equal(shortTutorUrl('https://x.github.io', '/mifgash', ids[0]), `https://x.github.io/mifgash/t?id=${'A'.repeat(22)}`);
   });
 });
