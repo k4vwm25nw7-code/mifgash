@@ -1,38 +1,37 @@
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
+import { navItems, type NavLink } from '@/lib/nav';
 
 import { BottomSheet } from './BottomSheet';
 import { PressableScale } from './PressableScale';
+import { Skeleton, useShimmer } from './Skeleton';
 import { colors, fonts, radius, space, type } from './theme';
 
-type NavItem = { href: Href; label: string };
-
-// The app's destinations for the current viewer; sign-out is separate.
-function useNavItems(): NavItem[] {
-  const { session, role } = useAuth();
-  if (!session) return [{ href: '/', label: 'מורים' }, { href: '/login', label: 'התחברות' }];
-  return [
-    { href: '/', label: 'מורים' },
-    { href: '/my-bookings', label: 'השיעורים שלי' },
-    ...(role === 'tutor'
-      ? [
-          { href: '/dashboard', label: 'לוח מורה' },
-          { href: '/availability', label: 'זמינות' },
-        ]
-      : []),
-    ...(role === 'admin' ? [{ href: '/admin', label: 'ניהול' }] : []),
-    { href: '/become-tutor', label: role === 'tutor' ? 'הפרופיל שלי' : 'הצטרפות כמורה' },
-  ] satisfies NavItem[];
+// Stand in for the role-dependent rows until the role is known; one clock
+// keeps their highlights together.
+function SkeletonRows({ count }: { count: number }) {
+  const shimmer = useShimmer();
+  return (
+    <View role="progressbar" aria-label="טוענים את התפריט" style={styles.list}>
+      {Array.from({ length: count }, (_, i) => (
+        <View key={i} style={styles.row}>
+          <Skeleton shimmer={shimmer} style={styles.skeletonLabel} />
+        </View>
+      ))}
+    </View>
+  );
 }
 
 // Round menu button in every screen's hero; opens the app's destinations in a sheet.
 export function NavMenu() {
   const [open, setOpen] = useState(false);
-  const items = useNavItems();
-  const { session, signOut } = useAuth();
+  const { session, role, roleLoading, signOut } = useAuth();
+  const items = navItems({ signedIn: !!session, role, roleLoading });
+  const links = items.filter((item): item is NavLink => !('skeleton' in item));
+  const skeletons = items.length - links.length;
   const go = (action: () => void) => {
     setOpen(false);
     action();
@@ -49,9 +48,9 @@ export function NavMenu() {
       </PressableScale>
       <BottomSheet open={open} onClose={() => setOpen(false)} title="תפריט">
         <View style={styles.list}>
-          {items.map((item) => (
+          {links.map((item) => (
             <Pressable
-              key={item.label}
+              key={item.key}
               accessibilityRole="link"
               onPress={() => go(() => router.push(item.href))}
               style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
@@ -59,6 +58,7 @@ export function NavMenu() {
               <Text style={styles.chevron}>‹</Text>
             </Pressable>
           ))}
+          {skeletons > 0 ? <SkeletonRows count={skeletons} /> : null}
           {session ? (
             <Pressable
               accessibilityRole="button"
@@ -100,4 +100,5 @@ const styles = StyleSheet.create({
   label: { ...type.body, fontWeight: fonts.medium, color: colors.text },
   signOut: { color: colors.danger },
   chevron: { ...type.heading, color: colors.muted },
+  skeletonLabel: { width: 120, height: 18, borderRadius: radius.sm },
 });
