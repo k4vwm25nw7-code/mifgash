@@ -48,9 +48,9 @@ import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { EmptyState } from '@/components/States';
 import { modeLabel } from '@/components/TutorCard';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
-import { getCalendar, getTutor, listReviews, type Calendar, type Review } from '@/lib/api';
+import { getCalendar, getLocality, getTutor, listReviews, type Calendar, type Review } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { tutorShareUrl, type Tutor } from '@/lib/domain';
+import { coverageSummary, tutorShareUrl, type Locality, type Tutor } from '@/lib/domain';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 import { copyText } from '@/lib/share';
 
@@ -135,16 +135,41 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   );
 }
 
+// The tutor's base locality: undefined while loading, null when unset or unavailable.
+function useBaseLocality(id: number | null): Locality | null | undefined {
+  const [loaded, setLoaded] = useState<{ id: number; locality: Locality | null } | null>(null);
+  useEffect(() => {
+    if (id == null) return;
+    let active = true;
+    getLocality(id)
+      .then((locality) => active && setLoaded({ id, locality }))
+      .catch(() => active && setLoaded({ id, locality: null }));
+    return () => {
+      active = false;
+    };
+  }, [id]);
+  if (id == null) return null;
+  return loaded?.id === id ? loaded.locality : undefined;
+}
+
 function ProfileDetails({ tutor }: { tutor: Tutor }) {
+  const base = useBaseLocality(tutor.base_locality_id);
   const mode = modeLabel(tutor);
   const levels = tutor.levels.join(', ');
-  const regions = tutor.regions.join(', ');
+  // "מגיע עד 15 ק״מ מרמת גן"; the legacy regions when there is no base locality.
+  const area =
+    base === undefined
+      ? ''
+      : (coverageSummary(base, tutor.radius_km, tutor.extra_locality_ids.length) ?? tutor.regions.join(', '));
   const rows = [
     { label: 'רמות', value: levels },
-    { label: 'אזורים', value: regions },
+    { label: base ? 'הגעה' : 'אזורים', value: area },
     { label: 'אופן לימוד', value: mode },
   ].filter((r) => r.value);
-  if (rows.length === 0) return null;
+  const badges = [tutor.at_home ? 'אצלי בבית' : null, tutor.online ? 'אונליין' : null].filter(
+    (b): b is string => b !== null,
+  );
+  if (rows.length === 0 && badges.length === 0) return null;
   return (
     <View style={styles.detailsCard}>
       <Text style={styles.sectionHeading}>פרטים</Text>
@@ -154,6 +179,13 @@ function ProfileDetails({ tutor }: { tutor: Tutor }) {
           <DetailRow label={row.label} value={row.value} />
         </View>
       ))}
+      {badges.length > 0 ? (
+        <View style={styles.detailBadges}>
+          {badges.map((label) => (
+            <Badge key={label} label={label} tone="brand" clip={false} />
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -649,6 +681,7 @@ const styles = StyleSheet.create({
   bioText: { ...type.body, color: colors.text },
   detailsCard: { ...ui.card, gap: 0, paddingVertical: space.md },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginHorizontal: space.lg },
+  detailBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.xs },
   detailRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
