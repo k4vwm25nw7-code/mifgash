@@ -181,6 +181,7 @@ test('add-to-calendar links include lesson details', async () => {
   await expect(ics).toBeVisible();
   await expect(google).toBeVisible();
   await expect(page.getByText('הוסף ליומן').first()).toBeVisible();
+  expect((await ics.boundingBox()).height).toBeLessThan(60);
 
   const icsHref = await ics.getAttribute('href');
   const googleHref = await google.getAttribute('href');
