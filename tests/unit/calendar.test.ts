@@ -108,6 +108,14 @@ describe('lessonEvent', () => {
   it('locations: online only, in person only, unknown tutor; no lesson type', () => {
     assert.equal(lessonEvent({ ...input, tutor: { ...tutor, in_person: false } }).location, 'אונליין');
     assert.equal(lessonEvent({ ...input, tutor: { ...tutor, online: false } }).location, 'פרונטלי (מרכז)');
+    assert.equal(
+      lessonEvent({ ...input, tutor: { ...tutor, online: false, base_locality: { name_he: 'רמת גן' } } }).location,
+      'פרונטלי (רמת גן והסביבה)',
+    );
+    assert.equal(
+      lessonEvent({ ...input, tutor: { ...tutor, online: false, base_locality: null } }).location,
+      'פרונטלי (מרכז)',
+    );
     const bare = lessonEvent({ ...input, tutor: null, lessonType: null, note: ' ' });
     assert.equal(bare.location, '');
     assert.equal(bare.title, 'שיעור עם המורה · שיעור');

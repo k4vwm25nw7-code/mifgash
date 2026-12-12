@@ -118,6 +118,185 @@ export function subjectLevelError(subjects: readonly string[], levels: readonly 
   return null;
 }
 
+// Israeli localities (CBS). Pure helpers for distance, coverage preview and search.
+export type Locality = {
+  id: number;
+  name_he: string;
+  district: string;
+  population: number;
+  lat: number;
+  lng: number;
+};
+
+const EARTH_RADIUS_KM = 6371.0088;
+
+export function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return EARTH_RADIUS_KM * 2 * Math.asin(Math.sqrt(a));
+}
+
+// Folding for Hebrew autocomplete: geresh, gershayim, hyphens and קריית/קרית.
+export function normalizeHebrewSearch(text: string): string {
+  return text
+    .trim()
+    .replace(/קריי?ת/g, 'קרית')
+    .replace(/[\u05F3\u05F4\u0022\u0027״׳]/g, '')
+    .replace(/[-\u2013\u2014]/g, ' ')
+    .replace(/\s+/g, ' ');
+}
+
+function localityPrefixMatch(normalizedName: string, normalizedQuery: string): boolean {
+  if (!normalizedQuery) return true;
+  if (normalizedName.startsWith(normalizedQuery)) return true;
+  return normalizedName.split(' ').some((word) => word.startsWith(normalizedQuery));
+}
+
+export function searchLocalities(query: string, all: readonly Locality[], limit = 20): Locality[] {
+  const q = normalizeHebrewSearch(query);
+  if (!q) return [...all].sort((a, b) => b.population - a.population).slice(0, limit);
+  const ranked: { locality: Locality; tier: number }[] = [];
+  for (const locality of all) {
+    const name = normalizeHebrewSearch(locality.name_he);
+    if (localityPrefixMatch(name, q)) ranked.push({ locality, tier: 0 });
+    else if (name.includes(q)) ranked.push({ locality, tier: 1 });
+  }
+  ranked.sort((a, b) => a.tier - b.tier || b.locality.population - a.locality.population);
+  return ranked.slice(0, limit).map((r) => r.locality);
+}
+
+// Same set as the tutors_coverage_compute trigger: radius + extras − excluded.
+export function coveredLocalities(
+  base: Locality | null | undefined,
+  radiusKm: number | null | undefined,
+  all: readonly Locality[],
+  extras: readonly number[],
+  excluded: readonly number[],
+): Locality[] {
+  const excludedSet = new Set(excluded);
+  const ids = new Set<number>();
+  if (base && radiusKm != null) {
+    for (const l of all) {
+      if (distanceKm(base.lat, base.lng, l.lat, l.lng) <= radiusKm) ids.add(l.id);
+    }
+  }
+  for (const id of extras) ids.add(id);
+  for (const id of excludedSet) ids.delete(id);
+  const byId = new Map(all.map((l) => [l.id, l]));
+  return [...ids]
+    .map((id) => byId.get(id))
+    .filter((l): l is Locality => l !== undefined)
+    .sort((a, b) => {
+      if (!base) return b.population - a.population;
+      return (
+        distanceKm(base.lat, base.lng, a.lat, a.lng) - distanceKm(base.lat, base.lng, b.lat, b.lng)
+      );
+    });
+}
+
+export function coverageSummary(
+  base: Locality | null | undefined,
+  radiusKm: number | null | undefined,
+  extraCount: number,
+): string | null {
+  if (!base || radiusKm == null) return null;
+  let text = `מגיע עד ${radiusKm} ק״מ מ${base.name_he}`;
+  if (extraCount === 1) text += ' ועוד יישוב אחד';
+  else if (extraCount > 1) text += ` ועוד ${extraCount} יישובים`;
+  return text;
+}
+
+// Travel radius: the tutors.radius_km check allows 5-50; the editor moves in 5 km steps.
+export const RADIUS_MIN_KM = 5;
+export const RADIUS_MAX_KM = 50;
+export const RADIUS_STEP_KM = 5;
+export const DEFAULT_RADIUS_KM = 15;
+
+export function snapRadius(km: number): number {
+  const stepped = RADIUS_MIN_KM + Math.round((km - RADIUS_MIN_KM) / RADIUS_STEP_KM) * RADIUS_STEP_KM;
+  return Math.min(RADIUS_MAX_KM, Math.max(RADIUS_MIN_KM, stepped));
+}
+
+export function isWithinRadius(base: Locality, radiusKm: number, locality: Locality): boolean {
+  return distanceKm(base.lat, base.lng, locality.lat, locality.lng) <= radiusKm;
+}
+
+// Manual changes on top of the radius. An id is never in both lists.
+export type CoverageEdits = { extra_locality_ids: number[]; excluded_locality_ids: number[] };
+
+// Removes a locality from the coverage: drops it from the extras and excludes it
+// (pruneCoverageEdits later drops exclusions outside the radius).
+export function excludeLocality(edits: CoverageEdits, id: number): CoverageEdits {
+  return {
+    extra_locality_ids: edits.extra_locality_ids.filter((x) => x !== id),
+    excluded_locality_ids: edits.excluded_locality_ids.includes(id)
+      ? edits.excluded_locality_ids
+      : [...edits.excluded_locality_ids, id],
+  };
+}
+
+// Adds a locality back: lifts an exclusion, and lists it as an extra when it is outside the radius.
+export function includeLocality(edits: CoverageEdits, id: number, insideRadius: boolean): CoverageEdits {
+  const excluded = edits.excluded_locality_ids.filter((x) => x !== id);
+  const extras =
+    insideRadius || edits.extra_locality_ids.includes(id) ? edits.extra_locality_ids : [...edits.extra_locality_ids, id];
+  return { extra_locality_ids: extras, excluded_locality_ids: excluded };
+}
+
+// Before saving: exclusions only matter inside the radius and extras only outside it,
+// so the saved lists (and the "ועוד N יישובים" count) stay meaningful.
+export function pruneCoverageEdits(
+  edits: CoverageEdits,
+  base: Locality | null | undefined,
+  radiusKm: number | null | undefined,
+  all: readonly Locality[],
+): CoverageEdits {
+  if (!base || radiusKm == null) return { extra_locality_ids: [...edits.extra_locality_ids], excluded_locality_ids: [] };
+  const byId = new Map(all.map((l) => [l.id, l]));
+  const inside = (id: number) => {
+    const l = byId.get(id);
+    return l !== undefined && isWithinRadius(base, radiusKm, l);
+  };
+  return {
+    extra_locality_ids: edits.extra_locality_ids.filter((id) => byId.has(id) && !inside(id)),
+    excluded_locality_ids: edits.excluded_locality_ids.filter(inside),
+  };
+}
+
+// "מגיע ל-12 יישובים"
+export function coverageHeadline(count: number): string {
+  if (count === 0) return 'עדיין אין יישובים בטווח';
+  if (count === 1) return 'מגיע ליישוב אחד';
+  return `מגיע ל-${count} יישובים`;
+}
+
+// "גבעתיים, בני ברק, חולון…": the first names, with an ellipsis when more follow.
+export function localityNamesPreview(names: readonly string[], max = 4): string {
+  const shown = names.slice(0, max).join(', ');
+  return names.length > max ? `${shown}…` : shown;
+}
+
+// CBS district names: "המרכז" -> "מחוז המרכז"; "אזור יהודה ושומרון" stays as is.
+export function districtLabel(district: string): string {
+  return district.startsWith('אזור') ? district : `מחוז ${district}`;
+}
+
+// "4 ק״מ", or "פחות מק״מ" for the base locality and its immediate neighbours.
+export function formatKm(km: number): string {
+  return km < 1 ? 'פחות מק״מ' : `${Math.round(km)} ק״מ`;
+}
+
+// In-person tutors need a base locality (replaces the old "at least one region" rule).
+export function teachingModeError(m: { online: boolean; in_person: boolean; base_locality_id: number | null }): string | null {
+  if (!m.online && !m.in_person) return 'יש לבחור שיעורים פרונטליים ו/או אונליין';
+  if (m.in_person && m.base_locality_id == null) return 'לשיעורים פרונטליים יש לבחור יישוב בסיס';
+  return null;
+}
+
 // Payment links must be https on one of these domains or their subdomains.
 export const PAYMENT_HOSTS = ['payboxapp.com', 'bit.co.il', 'bitpay.co.il'] as const;
 
@@ -143,6 +322,15 @@ export type Tutor = {
   price_ils: number | null;
   status: TutorStatus;
   is_demo: boolean;
+  // Travel coverage; base and radius are both set or both null. The server
+  // derives coverage_locality_ids (read-only for clients) from these.
+  base_locality_id: number | null;
+  radius_km: number | null;
+  extra_locality_ids: number[];
+  excluded_locality_ids: number[];
+  coverage_locality_ids: number[];
+  // Students can come to the tutor's home.
+  at_home: boolean;
 } & TutorContact &
   TutorSettings;
 
@@ -155,7 +343,8 @@ export type TutorContact = {
 
 export type TutorFilters = {
   domain?: Domain;
-  region?: string;
+  // The student's locality (CBS code): tutors who travel there, plus online tutors.
+  locality?: number;
   // Several picks match a tutor who has at least one of them; absent or empty is no filter.
   levels?: string[];
   subjects?: string[];
@@ -163,9 +352,12 @@ export type TutorFilters = {
   maxPrice?: number;
 };
 
-// A PostgREST filter: `column=operator.value` in the query string.
+// A PostgREST filter: `column=operator.value` in the query string, or the
+// conditions inside `or=(...)` (PostgREST logic-tree syntax).
 // `ov` is array overlap, so a tutor who teaches both domains matches either.
-export type QueryFilter = { column: string; operator: 'cs' | 'eq' | 'lte' | 'ov'; value: string };
+export type QueryFilter =
+  | { column: string; operator: 'cs' | 'eq' | 'lte' | 'ov'; value: string }
+  | { or: string };
 
 // Postgres array literal with every element quoted, so spaces, commas, braces
 // and quotes (e.g. 'תנ"ך') survive as one element.
@@ -173,16 +365,52 @@ export function pgArrayLiteral(values: readonly string[]): string {
   return `{${values.map((v) => `"${v.replace(/[\\"]/g, '\\$&')}"`).join(',')}}`;
 }
 
-// Server-side browse filters for the tutors table.
+// Server-side browse filters for the tutors table. With a locality, in-person
+// tutors must cover it; "online" ignores it, and no mode also admits online tutors.
 export function tutorQueryFilters(f: TutorFilters): QueryFilter[] {
   const out: QueryFilter[] = [];
   if (f.domain) out.push({ column: 'subjects', operator: 'ov', value: pgArrayLiteral(subjectsOf(f.domain)) });
-  if (f.region) out.push({ column: 'regions', operator: 'cs', value: pgArrayLiteral([f.region]) });
   if (f.levels?.length) out.push({ column: 'levels', operator: 'ov', value: pgArrayLiteral(f.levels) });
   if (f.subjects?.length) out.push({ column: 'subjects', operator: 'ov', value: pgArrayLiteral(f.subjects) });
   if (f.mode) out.push({ column: f.mode, operator: 'eq', value: 'true' });
+  if (f.locality !== undefined && f.mode !== 'online') {
+    const covers = `coverage_locality_ids.cs.{${f.locality}}`;
+    if (f.mode === 'in_person') out.push({ column: 'coverage_locality_ids', operator: 'cs', value: `{${f.locality}}` });
+    else out.push({ or: `online.is.true,and(in_person.is.true,${covers})` });
+  }
   if (f.maxPrice !== undefined) out.push({ column: 'price_ils', operator: 'lte', value: String(f.maxPrice) });
   return out;
+}
+
+// Why a tutor appears for the student's locality: they travel there (with the
+// approximate distance from their base, when both coordinates are known), or
+// they teach online. null when neither (only without a locality filter).
+export type LocalityMatch = { kind: 'covers'; km: number | null } | { kind: 'online' };
+
+export function localityMatch(
+  t: Pick<Tutor, 'online' | 'in_person' | 'base_locality_id' | 'coverage_locality_ids'>,
+  student: Locality,
+  byId: ReadonlyMap<number, Locality>,
+): LocalityMatch | null {
+  if (t.in_person && t.coverage_locality_ids.includes(student.id)) {
+    const base = t.base_locality_id != null ? byId.get(t.base_locality_id) : undefined;
+    return { kind: 'covers', km: base ? distanceKm(base.lat, base.lng, student.lat, student.lng) : null };
+  }
+  return t.online ? { kind: 'online' } : null;
+}
+
+// "~8 ק״מ ממך", rounded up to the next whole km.
+export function distanceLabel(km: number): string {
+  return km < 1 ? 'פחות מ-1 ק״מ ממך' : `~${Math.ceil(km)} ק״מ ממך`;
+}
+
+// Device storage key for the student's locality (studentLocality.ts).
+export const STUDENT_LOCALITY_KEY = 'mifgash.studentLocality';
+
+// The remembered locality as stored on the device: a positive integer, else nothing.
+export function parseStoredLocality(raw: string | null | undefined): number | null {
+  if (!raw || !/^[1-9][0-9]{0,8}$/.test(raw)) return null;
+  return Number(raw);
 }
 
 // Adds the value when absent, removes it when present; no picks left is no filter.

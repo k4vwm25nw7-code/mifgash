@@ -96,10 +96,14 @@ Re-running applies nothing. Never edit an applied migration; add a new numbered 
 
 `tutors.subjects` and `tutors.levels` are limited to the vocabulary in `src/lib/domain.ts` (academic subjects and levels, plus music instruments and levels) by `tutors_subjects_check` and `tutors_levels_check`.
 
+`localities` holds the official Israeli locality list (CBS code, Hebrew name, district, population, lat/lng), generated into `0014_localities_data.sql` by `scripts/build-localities.mjs`. In-person tutors pick a base locality and a 5-50 km travel radius in the profile editor, plus manual extras and exclusions; the `tutors_coverage_compute` trigger stores the result in `tutors.coverage_locality_ids`. The legacy `tutors.regions` column is kept but no longer edited.
+
+Locality data: הלשכה המרכזית לסטטיסטיקה (Israel Central Bureau of Statistics), via data.gov.il. The app credits it as "נתוני יישובים: הלשכה המרכזית לסטטיסטיקה, data.gov.il" in the locality picker.
+
 ## Seed demo data
 
 ```bash
-npm run seed    # 13 approved tutors named "... (דמו)" (9 academic, 4 music) with is_demo=true, lesson types and weekly hours; idempotent, sends no email
+npm run seed    # 13 approved tutors named "... (דמו)" (9 academic, 4 music) with is_demo=true, lesson types, weekly hours and a base locality + radius (none for the 2 online-only); idempotent, sends no email
 ```
 
 Scripts that need the service role key read it at runtime from `~/.config/supabase-yedalio/service-role-key`. Set `SUPABASE_SERVICE_ROLE_KEY_FILE` to use another path.

@@ -124,6 +124,8 @@ export type LessonEventInput = {
     online: boolean;
     in_person: boolean;
     regions: string[];
+    // Absent in rows loaded before coverage existed (e.g. local fixtures).
+    base_locality?: { name_he: string } | null;
   } | null;
   // The tutor's public page (student) or the dashboard (tutor).
   link: string;
@@ -131,8 +133,11 @@ export type LessonEventInput = {
 
 function lessonLocation(tutor: LessonEventInput['tutor']): string {
   if (!tutor) return '';
-  const regions = tutor.regions.filter((r) => r !== 'אונליין').join(', ');
-  const inPerson = regions ? `פרונטלי (${regions})` : 'פרונטלי';
+  // The base locality when the tutor set one, otherwise the legacy regions.
+  const place = tutor.base_locality
+    ? `${tutor.base_locality.name_he} והסביבה`
+    : tutor.regions.filter((r) => r !== 'אונליין').join(', ');
+  const inPerson = place ? `פרונטלי (${place})` : 'פרונטלי';
   if (tutor.online && tutor.in_person) return `אונליין או ${inPerson}, בתיאום עם המורה`;
   if (tutor.in_person) return inPerson;
   return tutor.online ? 'אונליין' : '';

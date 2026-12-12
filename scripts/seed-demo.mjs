@@ -16,20 +16,23 @@ import { adminClient, ensureUser } from './lib/supabase-admin.mjs';
 // hours: Sun-Thu ranges as [start, end] in "HH:MM"; friday: optional Friday range.
 // lessons: which of the 45/60/90-minute types to offer; price is the 60-minute price.
 // avatar: optional n of scripts/assets/demo-avatar-n.jpg (also turns on WhatsApp).
+// coverage: base locality (CBS code, e.g. 5000 = תל אביב - יפו) and travel radius
+// matching the legacy region; null for online-only tutors. The tutors trigger
+// derives coverage_locality_ids.
 const DEMO = [
-  { name: 'נועה כהן', subjects: ['מתמטיקה', 'פיזיקה'], levels: ['בגרויות'], regions: ['צפון'], online: false, in_person: true, price: 140, calendar: { lessons: [60, 90], hours: [['15:00', '18:00'], ['18:30', '21:00']], friday: ['09:00', '13:00'], buffer: 15 } },
-  { name: 'יואב לוי', subjects: ['אנגלית'], levels: ['יסודי', 'חטיבת ביניים'], regions: ['חיפה'], online: true, in_person: true, price: 110, calendar: { lessons: [45, 60], hours: [['14:00', '17:30'], ['18:00', '20:00']], friday: null, buffer: 10 } },
-  { name: 'מאיה אברהם', subjects: ['לשון', 'ספרות'], levels: ['חטיבת ביניים', 'בגרויות'], regions: ['מרכז'], online: false, in_person: true, price: 120, calendar: { lessons: [45, 60, 90], hours: [['16:00', '19:00'], ['19:30', '21:30']], friday: ['08:30', '12:30'], buffer: 0 } },
-  { name: 'איתי מזרחי', subjects: ['מדעי המחשב', 'מתמטיקה'], levels: ['בגרויות', 'השכלה גבוהה'], regions: ['תל אביב'], online: true, in_person: true, price: 180, calendar: { lessons: [60, 90], hours: [['17:00', '19:00'], ['19:30', '22:30']], friday: null, buffer: 15 } },
-  { name: 'שירה פרץ', subjects: ['היסטוריה', 'אזרחות', 'תנ"ך'], levels: ['בגרויות'], regions: ['ירושלים'], online: false, in_person: true, price: 100, calendar: { lessons: [60, 90], hours: [['15:30', '18:30'], ['19:00', '21:00']], friday: ['09:00', '12:00'], buffer: 10 } },
-  { name: 'עומר ביטון', subjects: ['כימיה', 'ביולוגיה'], levels: ['חטיבת ביניים', 'בגרויות'], regions: ['דרום'], online: true, in_person: true, price: 130, calendar: { lessons: [45, 60, 90], hours: [['14:30', '17:00'], ['17:30', '20:30']], friday: null, buffer: 0 } },
-  { name: 'תמר פרידמן', subjects: ['מתמטיקה'], levels: ['יסודי'], regions: ['יהודה ושומרון'], online: false, in_person: true, price: 90, calendar: { lessons: [45, 60], hours: [['14:00', '16:00'], ['16:30', '19:00']], friday: ['08:00', '11:00'], buffer: 15 } },
-  { name: 'דניאל שפירא', avatar: 2, subjects: ['פסיכומטרי כמותי', 'פסיכומטרי מילולי', 'פסיכומטרי אנגלית'], levels: ['פסיכומטרי'], regions: ['אונליין'], online: true, in_person: false, price: 200, calendar: { lessons: [60, 90], hours: [['16:00', '18:30'], ['19:00', '22:00']], friday: ['10:00', '14:00'], buffer: 15 } },
-  { name: 'רוני חדד', avatar: 1, subjects: ['ערבית', 'אנגלית'], levels: ['יסודי', 'חטיבת ביניים', 'בגרויות'], regions: ['אונליין', 'מרכז'], online: true, in_person: true, price: 115, calendar: { lessons: [45, 60, 90], hours: [['15:00', '17:00'], ['17:30', '21:00']], friday: null, buffer: 10 } },
-  { name: 'גל עדן', subjects: ['גיטרה', 'יוקולילי'], levels: ['מתחילים', 'ממשיכים'], regions: ['תל אביב'], online: false, in_person: true, price: 150, calendar: { lessons: [45, 60], hours: [['15:00', '18:00'], ['18:30', '21:00']], friday: ['09:00', '12:00'], buffer: 10 } },
-  { name: 'מיכל ארד', subjects: ['פסנתר', 'תאוריה מוזיקלית'], levels: ['מתקדמים'], regions: ['אונליין'], online: true, in_person: false, price: 180, calendar: { lessons: [60, 90], hours: [['16:00', '19:00'], ['19:30', '22:00']], friday: null, buffer: 15 } },
-  { name: 'יובל דהן', avatar: 2, subjects: ['תופים', 'גיטרה בס'], levels: ['מתחילים'], regions: ['מרכז'], online: true, in_person: true, price: 130, calendar: { lessons: [45, 60, 90], hours: [['14:00', '17:00'], ['17:30', '20:30']], friday: ['10:00', '13:00'], buffer: 0 } },
-  { name: 'הדר אלון', avatar: 1, subjects: ['שירה', 'כינור'], levels: ['ממשיכים', 'מתקדמים'], regions: ['חיפה'], online: false, in_person: true, price: 140, calendar: { lessons: [45, 60], hours: [['15:30', '18:30'], ['19:00', '21:30']], friday: null, buffer: 10 } },
+  { name: 'נועה כהן', subjects: ['מתמטיקה', 'פיזיקה'], levels: ['בגרויות'], regions: ['צפון'], online: false, in_person: true, price: 140, coverage: { base: 1139, radius: 25, at_home: false }, calendar: { lessons: [60, 90], hours: [['15:00', '18:00'], ['18:30', '21:00']], friday: ['09:00', '13:00'], buffer: 15 } },
+  { name: 'יואב לוי', subjects: ['אנגלית'], levels: ['יסודי', 'חטיבת ביניים'], regions: ['חיפה'], online: true, in_person: true, price: 110, coverage: { base: 4000, radius: 15, at_home: false }, calendar: { lessons: [45, 60], hours: [['14:00', '17:30'], ['18:00', '20:00']], friday: null, buffer: 10 } },
+  { name: 'מאיה אברהם', subjects: ['לשון', 'ספרות'], levels: ['חטיבת ביניים', 'בגרויות'], regions: ['מרכז'], online: false, in_person: true, price: 120, coverage: { base: 7900, radius: 15, at_home: true }, calendar: { lessons: [45, 60, 90], hours: [['16:00', '19:00'], ['19:30', '21:30']], friday: ['08:30', '12:30'], buffer: 0 } },
+  { name: 'איתי מזרחי', subjects: ['מדעי המחשב', 'מתמטיקה'], levels: ['בגרויות', 'השכלה גבוהה'], regions: ['תל אביב'], online: true, in_person: true, price: 180, coverage: { base: 5000, radius: 10, at_home: false }, calendar: { lessons: [60, 90], hours: [['17:00', '19:00'], ['19:30', '22:30']], friday: null, buffer: 15 } },
+  { name: 'שירה פרץ', subjects: ['היסטוריה', 'אזרחות', 'תנ"ך'], levels: ['בגרויות'], regions: ['ירושלים'], online: false, in_person: true, price: 100, coverage: { base: 3000, radius: 15, at_home: false }, calendar: { lessons: [60, 90], hours: [['15:30', '18:30'], ['19:00', '21:00']], friday: ['09:00', '12:00'], buffer: 10 } },
+  { name: 'עומר ביטון', subjects: ['כימיה', 'ביולוגיה'], levels: ['חטיבת ביניים', 'בגרויות'], regions: ['דרום'], online: true, in_person: true, price: 130, coverage: { base: 9000, radius: 30, at_home: false }, calendar: { lessons: [45, 60, 90], hours: [['14:30', '17:00'], ['17:30', '20:30']], friday: null, buffer: 0 } },
+  { name: 'תמר פרידמן', subjects: ['מתמטיקה'], levels: ['יסודי'], regions: ['יהודה ושומרון'], online: false, in_person: true, price: 90, coverage: { base: 3570, radius: 25, at_home: true }, calendar: { lessons: [45, 60], hours: [['14:00', '16:00'], ['16:30', '19:00']], friday: ['08:00', '11:00'], buffer: 15 } },
+  { name: 'דניאל שפירא', avatar: 2, subjects: ['פסיכומטרי כמותי', 'פסיכומטרי מילולי', 'פסיכומטרי אנגלית'], levels: ['פסיכומטרי'], regions: ['אונליין'], online: true, in_person: false, price: 200, coverage: null, calendar: { lessons: [60, 90], hours: [['16:00', '18:30'], ['19:00', '22:00']], friday: ['10:00', '14:00'], buffer: 15 } },
+  { name: 'רוני חדד', avatar: 1, subjects: ['ערבית', 'אנגלית'], levels: ['יסודי', 'חטיבת ביניים', 'בגרויות'], regions: ['אונליין', 'מרכז'], online: true, in_person: true, price: 115, coverage: { base: 8300, radius: 10, at_home: false }, calendar: { lessons: [45, 60, 90], hours: [['15:00', '17:00'], ['17:30', '21:00']], friday: null, buffer: 10 } },
+  { name: 'גל עדן', subjects: ['גיטרה', 'יוקולילי'], levels: ['מתחילים', 'ממשיכים'], regions: ['תל אביב'], online: false, in_person: true, price: 150, coverage: { base: 8600, radius: 10, at_home: true }, calendar: { lessons: [45, 60], hours: [['15:00', '18:00'], ['18:30', '21:00']], friday: ['09:00', '12:00'], buffer: 10 } },
+  { name: 'מיכל ארד', subjects: ['פסנתר', 'תאוריה מוזיקלית'], levels: ['מתקדמים'], regions: ['אונליין'], online: true, in_person: false, price: 180, coverage: null, calendar: { lessons: [60, 90], hours: [['16:00', '19:00'], ['19:30', '22:00']], friday: null, buffer: 15 } },
+  { name: 'יובל דהן', avatar: 2, subjects: ['תופים', 'גיטרה בס'], levels: ['מתחילים'], regions: ['מרכז'], online: true, in_person: true, price: 130, coverage: { base: 1200, radius: 20, at_home: true }, calendar: { lessons: [45, 60, 90], hours: [['14:00', '17:00'], ['17:30', '20:30']], friday: ['10:00', '13:00'], buffer: 0 } },
+  { name: 'הדר אלון', avatar: 1, subjects: ['שירה', 'כינור'], levels: ['ממשיכים', 'מתקדמים'], regions: ['חיפה'], online: false, in_person: true, price: 140, coverage: { base: 4000, radius: 20, at_home: true }, calendar: { lessons: [45, 60], hours: [['15:30', '18:30'], ['19:00', '21:30']], friday: null, buffer: 10 } },
 ];
 
 const LESSON_NAMES = { 45: 'שיעור קצר', 60: 'שיעור פרטי', 90: 'שיעור כפול' };
@@ -123,6 +126,11 @@ for (const [i, t] of DEMO.entries()) {
     regions: t.regions,
     online: t.online,
     in_person: t.in_person,
+    base_locality_id: t.coverage?.base ?? null,
+    radius_km: t.coverage?.radius ?? null,
+    extra_locality_ids: [],
+    excluded_locality_ids: [],
+    at_home: t.coverage?.at_home ?? false,
     status: 'approved',
     is_demo: true,
     buffer_min: t.calendar.buffer,
@@ -144,11 +152,14 @@ for (const [i, t] of DEMO.entries()) {
 
 const { data: demos, error } = await admin
   .from('tutors')
-  .select('id, lesson_types(count), availability_rules(count)')
+  .select('id, base_locality_id, coverage_locality_ids, lesson_types(count), availability_rules(count)')
   .eq('is_demo', true)
   .eq('status', 'approved');
 if (error) throw error;
 const total = (key) => demos.reduce((sum, d) => sum + d[key][0].count, 0);
+const withBase = demos.filter((d) => d.base_locality_id !== null);
+const covered = withBase.reduce((sum, d) => sum + d.coverage_locality_ids.length, 0);
 console.log(
-  `Demo tutors (approved, is_demo): ${demos.length}; lesson types: ${total('lesson_types')}; weekly ranges: ${total('availability_rules')}`,
+  `Demo tutors (approved, is_demo): ${demos.length}; lesson types: ${total('lesson_types')}; weekly ranges: ${total('availability_rules')}; ` +
+    `with a base locality: ${withBase.length}; covered localities (sum): ${covered}`,
 );

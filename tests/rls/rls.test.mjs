@@ -11,6 +11,7 @@ import { after, before, describe, it } from 'node:test';
 import {
   addDays,
   computeSlots,
+  distanceKm,
   jerusalemDay,
   MUSIC_SUBJECTS,
   pgArrayLiteral,
@@ -229,7 +230,7 @@ describe('schema', () => {
   it('4a: RLS is enabled on every public table, including the calendar tables and reviews', async () => {
     const rows = await managementQuery("select tablename, rowsecurity from pg_tables where schemaname = 'public'");
     const names = rows.map((r) => r.tablename);
-    for (const t of ['profiles', 'tutors', 'tutor_private', 'bookings', 'lesson_types', 'availability_rules', 'time_off', 'reviews', 'push_tokens', 'lesson_reminders_sent']) {
+    for (const t of ['profiles', 'tutors', 'tutor_private', 'bookings', 'lesson_types', 'availability_rules', 'time_off', 'reviews', 'push_tokens', 'lesson_reminders_sent', 'localities']) {
       assert.ok(names.includes(t), `${t} missing`);
     }
     for (const r of rows) assert.equal(r.rowsecurity, true, `${r.tablename} has RLS off`);
@@ -1333,5 +1334,109 @@ describe('push tokens', () => {
     assert.ifError((await register(u, t)).error);
     assert.ifError((await admin.auth.admin.deleteUser(u.id)).error);
     assert.equal(await owner(t), null);
+  });
+});
+
+describe('localities and tutor coverage', () => {
+  const RAMAT_GAN = 8600;
+  const GIVATAYIM = 6300;
+  const HAIFA = 4000;
+  const UNKNOWN = 9_999_999;
+
+  it('anon reads localities but cannot insert, update or delete', async () => {
+    const { data, error } = await anon.from('localities').select('id, name_he').limit(5);
+    assert.ifError(error);
+    assert.ok(data.length >= 1);
+    assert.ok(
+      (
+        await anon.from('localities').insert({
+          id: 1,
+          name_he: 'בדיקה',
+          district: '',
+          population: 0,
+          lat: 32,
+          lng: 34,
+        })
+      ).error,
+    );
+    assert.ok((await anon.from('localities').update({ name_he: 'x' }).eq('id', RAMAT_GAN)).error);
+    assert.ok((await anon.from('localities').delete().eq('id', RAMAT_GAN)).error);
+  });
+
+  it('tutor cannot write coverage_locality_ids directly', async () => {
+    const tutor = await makeUser('tutor');
+    const { error } = await tutor.client
+      .from('tutors')
+      .update({ coverage_locality_ids: [RAMAT_GAN] })
+      .eq('id', tutor.id);
+    assert.ok(error);
+  });
+
+  it('base and radius compute coverage with nearby localities, not far ones', async () => {
+    const tutor = await makeUser('tutor');
+    const { data, error } = await tutor.client
+      .from('tutors')
+      .update({ base_locality_id: RAMAT_GAN, radius_km: 15 })
+      .eq('id', tutor.id)
+      .select('coverage_locality_ids')
+      .single();
+    assert.ifError(error);
+    const cov = data.coverage_locality_ids;
+    assert.ok(cov.includes(RAMAT_GAN));
+    assert.ok(cov.includes(GIVATAYIM));
+    assert.ok(!cov.includes(HAIFA));
+  });
+
+  it('invalid locality id and out-of-range radius are rejected', async () => {
+    const tutor = await makeUser('tutor');
+    const badExtra = await tutor.client
+      .from('tutors')
+      .update({ base_locality_id: RAMAT_GAN, radius_km: 15, extra_locality_ids: [UNKNOWN] })
+      .eq('id', tutor.id);
+    assert.ok(badExtra.error);
+
+    const badRadius = await tutor.client
+      .from('tutors')
+      .update({ base_locality_id: RAMAT_GAN, radius_km: 3 })
+      .eq('id', tutor.id);
+    assert.equal(badRadius.error?.code, '23514');
+  });
+
+  it('another user cannot update a tutor coverage fields', async () => {
+    const tutor = await makeUser('tutor');
+    assert.ifError(
+      (
+        await tutor.client
+          .from('tutors')
+          .update({ base_locality_id: RAMAT_GAN, radius_km: 15 })
+          .eq('id', tutor.id)
+      ).error,
+    );
+    const other = await studentA.client
+      .from('tutors')
+      .update({ base_locality_id: GIVATAYIM, radius_km: 20 })
+      .eq('id', tutor.id)
+      .select('id');
+    assert.deepEqual(other.data ?? [], []);
+    const { data } = await admin
+      .from('tutors')
+      .select('base_locality_id, radius_km')
+      .eq('id', tutor.id)
+      .single();
+    assert.deepEqual(data, { base_locality_id: RAMAT_GAN, radius_km: 15 });
+  });
+
+  it('distance_km matches domain.distanceKm for three pairs', async () => {
+    const pairs = [
+      [32.082, 34.81, 32.07, 34.81],
+      [32.08, 34.78, 32.79, 34.99],
+      [31.768, 35.213, 32.082, 34.81],
+    ];
+    for (const [lat1, lng1, lat2, lng2] of pairs) {
+      const { data, error } = await anon.rpc('distance_km', { lat1, lng1, lat2, lng2 });
+      assert.ifError(error);
+      const tsD = distanceKm(lat1, lng1, lat2, lng2);
+      assert.ok(Math.abs(Number(data) - tsD) < 1e-6, `sql ${data} ts ${tsD}`);
+    }
   });
 });
