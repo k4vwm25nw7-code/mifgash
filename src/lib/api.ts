@@ -6,6 +6,7 @@ import {
   type BookingStatus,
   type BusyRange,
   type LessonType,
+  type PaidVia,
   type TimeOff,
   type Tutor,
   type TutorContact,
@@ -38,7 +39,11 @@ export type Booking = {
   // The tutor's cancel window when the booking was made; readable even when
   // the tutor is unlisted and `tutors` is null.
   cancel_window_hours: number;
-  tutors: ({ display_name: string; photo_url: string | null } & TutorContact) | null;
+  // Set by the tutor once a confirmed lesson is paid; null means unpaid.
+  paid_via: PaidVia | null;
+  tutors:
+    | ({ display_name: string; photo_url: string | null; online: boolean; in_person: boolean; regions: string[] } & TutorContact)
+    | null;
   lesson_types: { name: string } | null;
 };
 
@@ -50,8 +55,8 @@ const TUTOR_COLUMNS =
   'id, display_name, photo_url, bio, subjects, levels, regions, online, in_person, price_ils, status, is_demo, ' +
   'phone, email, whatsapp, buffer_min, horizon_days, min_notice_hours, cancel_window_hours, auto_confirm';
 const BOOKING_COLUMNS =
-  'id, student_id, tutor_id, lesson_type_id, starts_at, ends_at, note, status, created_at, cancel_window_hours, ' +
-  'tutors(display_name, photo_url, phone, email, whatsapp), lesson_types(name)';
+  'id, student_id, tutor_id, lesson_type_id, starts_at, ends_at, note, status, created_at, cancel_window_hours, paid_via, ' +
+  'tutors(display_name, photo_url, phone, email, whatsapp, online, in_person, regions), lesson_types(name)';
 
 function check<T>({ data, error }: { data: T | null; error: { message: string } | null }): T {
   if (error) throw new Error(error.message);
@@ -208,6 +213,11 @@ export async function getBooking(id: string): Promise<Booking | null> {
 
 export async function setBookingStatus(id: string, status: BookingStatus): Promise<void> {
   check(await getSupabase().rpc('set_booking_status', { p_booking: id, p_status: status }));
+}
+
+// Only the booking's tutor, on a confirmed booking; null marks it unpaid.
+export async function setBookingPaid(id: string, paidVia: PaidVia | null): Promise<void> {
+  check(await getSupabase().rpc('set_booking_paid', { p_booking: id, p_paid_via: paidVia }));
 }
 
 // Calendar -------------------------------------------------------------------

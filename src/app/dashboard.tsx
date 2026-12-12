@@ -16,15 +16,36 @@ import { SlotPicker } from '@/components/SlotPicker';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { WeekCalendar } from '@/components/WeekCalendar';
 import { colors, radius, space, type, ui } from '@/components/theme';
-import { getCalendar, getTutor, listBookings, setBookingStatus, type Booking, type Calendar } from '@/lib/api';
+import {
+  AddToCalendar,
+  LessonReminder,
+  MonthStats,
+  PaymentToggle,
+  ShareProfile,
+  useClientOrigin,
+} from '@/components/LessonExtras';
+import {
+  getCalendar,
+  getTutor,
+  listBookings,
+  setBookingPaid,
+  setBookingStatus,
+  type Booking,
+  type Calendar,
+} from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
   ACTIVE_STATUSES,
   addDays,
   canTransition,
   jerusalemDay,
+  lessonHistory,
+  shortTutorUrl,
+  tutorMonthStats,
+  upcomingReminder,
   weekdayOf,
   type BookingStatus,
+  type PaidVia,
   type Tutor,
 } from '@/lib/domain';
 import { formatDayLabel } from '@/lib/format';
@@ -99,7 +120,7 @@ export default function Dashboard() {
 
 function TutorDashboard({ userId }: { userId: string }) {
   const [data, setData] = useState<Data | null>(null);
-  const [view, setView] = useState<'day' | 'week'>('week');
+  const [view, setView] = useState<'day' | 'week' | 'history'>('week');
   // null means today; set by navigation.
   const [chosenDay, setChosenDay] = useState<string | null>(null);
   // Fetch failures apart from failed actions.
@@ -110,6 +131,7 @@ function TutorDashboard({ userId }: { userId: string }) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [movingId, setMovingId] = useState<string | null>(null);
   const clock = useNow();
+  const origin = useClientOrigin();
 
   const load = useCallback(() => {
     const request = ++latest.current;
@@ -167,6 +189,10 @@ function TutorDashboard({ userId }: { userId: string }) {
   const { tutor, bookings, calendar } = data;
   const today = jerusalemDay(clock);
   const selectedDay = chosenDay ?? today;
+  const shareUrl = data.tutor && origin ? shortTutorUrl(origin, process.env.EXPO_BASE_URL ?? '', data.tutor.id) : '';
+  const monthStats = tutorMonthStats(bookings, clock);
+  const reminder = upcomingReminder(bookings, clock);
+  const history = lessonHistory(bookings, clock);
 
   const weekStart = addDays(selectedDay, -weekdayOf(selectedDay));
   const now = clock.getTime();
@@ -196,6 +222,41 @@ function TutorDashboard({ userId }: { userId: string }) {
     } finally {
       setBusyId(null);
     }
+  }
+
+  async function setPaid(id: string, paidVia: PaidVia | null) {
+    setBusyId(id);
+    setError(null);
+    try {
+      await setBookingPaid(id, paidVia);
+    } catch {
+      setError('עדכון התשלום נכשל. נסו שוב.');
+      setBusyId(null);
+      return;
+    }
+    const request = ++latest.current;
+    try {
+      const loaded = await fetchData(userId);
+      if (request === latest.current) {
+        setData(loaded);
+        setLoadError(null);
+      }
+    } catch {
+      if (request === latest.current) setLoadError('התשלום נשמר, אבל רענון היומן נכשל.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function lessonExtras(b: Booking) {
+    if (b.status !== 'confirmed') return null;
+    const upcoming = Date.parse(b.ends_at) > now;
+    return (
+      <>
+        <PaymentToggle value={b.paid_via} onChange={(v) => setPaid(b.id, v)} busy={busyId === b.id} />
+        {upcoming ? <AddToCalendar booking={b} viewer="tutor" /> : null}
+      </>
+    );
   }
 
   // The pending list offers only confirm/decline, so a booking's slot picker
@@ -255,6 +316,19 @@ function TutorDashboard({ userId }: { userId: string }) {
         hint="שעות פעילות, ימי חופש וסוגי שיעורים"
         onPress={() => router.push('/availability')}
       />
+      {shareUrl ? <ShareProfile url={shareUrl} approved={tutor.status === 'approved'} /> : null}
+      <MonthStats students={monthStats.students} lessons={monthStats.lessons} />
+      {reminder ? (
+        <LessonReminder
+          booking={reminder}
+          viewer="tutor"
+          now={clock}
+          onPress={() => {
+            setChosenDay(jerusalemDay(new Date(reminder.starts_at)));
+            setView('day');
+          }}
+        />
+      ) : null}
       {loadError ? <ErrorState message={loadError} onRetry={retry} /> : null}
       {error ? <Banner tone="danger" message={error} /> : null}
 
@@ -278,18 +352,33 @@ function TutorDashboard({ userId }: { userId: string }) {
           options={[
             { value: 'week', label: 'שבוע' },
             { value: 'day', label: 'יום' },
+            { value: 'history', label: 'היסטוריה' },
           ]}
           value={view}
           onChange={setView}
         />
-        <View style={styles.pager}>
-          <PagerButton label="הקודם" onPress={() => setChosenDay(addDays(selectedDay, -step))} />
-          <PagerButton label="היום" onPress={() => setChosenDay(today)} />
-          <PagerButton label="הבא" onPress={() => setChosenDay(addDays(selectedDay, step))} />
-        </View>
+        {view === 'history' ? null : (
+          <View style={styles.pager}>
+            <PagerButton label="הקודם" onPress={() => setChosenDay(addDays(selectedDay, -step))} />
+            <PagerButton label="היום" onPress={() => setChosenDay(today)} />
+            <PagerButton label="הבא" onPress={() => setChosenDay(addDays(selectedDay, step))} />
+          </View>
+        )}
       </View>
 
-      {view === 'week' ? (
+      {view === 'history' ? (
+        <View style={styles.list}>
+          <ListTitle>היסטוריה</ListTitle>
+          {history.length === 0 ? <EmptyState title="אין עדיין שיעורים קודמים." /> : null}
+          {history.map((b, i) => (
+            <Enter key={b.id} index={i}>
+              <BookingCard booking={b} showTutor={false}>
+                {lessonExtras(b)}
+              </BookingCard>
+            </Enter>
+          ))}
+        </View>
+      ) : view === 'week' ? (
         <WeekCalendar
           weekStart={weekStart}
           today={today}
@@ -307,6 +396,7 @@ function TutorDashboard({ userId }: { userId: string }) {
             <Enter key={b.id} index={i}>
               <BookingCard booking={b} showTutor={false}>
                 {actions(b)}
+                {lessonExtras(b)}
               </BookingCard>
             </Enter>
           ))}

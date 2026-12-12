@@ -816,6 +816,70 @@ describe('reveal', () => {
   });
 });
 
+describe('payment status', () => {
+  const setPaid = (client, id, via) => client.rpc('set_booking_paid', { p_booking: id, p_paid_via: via });
+  const paidVia = async (id) => {
+    const { data, error } = await admin.from('bookings').select('paid_via').eq('id', id).single();
+    assert.ifError(error);
+    return data.paid_via;
+  };
+  let confirmedId, pendingPayId;
+
+  before(async () => {
+    const day = addDays(today, 9);
+    confirmedId = await fixtureBooking({ tutorId: tutor1.id, studentId: studentR.id, startsAt: at(day, '21:00'), status: 'confirmed' });
+    pendingPayId = await fixtureBooking({ tutorId: tutor1.id, studentId: studentR.id, startsAt: at(day, '09:00'), status: 'pending' });
+  });
+
+  it('the booking’s tutor marks a confirmed lesson paid via Bit or PayBox and clears it; the student reads it', async () => {
+    assert.ifError((await setPaid(tutor1.client, confirmedId, 'bit')).error);
+    assert.equal(await paidVia(confirmedId), 'bit');
+    const seen = await studentR.client.from('bookings').select('paid_via').eq('id', confirmedId).single();
+    assert.ifError(seen.error);
+    assert.equal(seen.data.paid_via, 'bit');
+    assert.ifError((await setPaid(tutor1.client, confirmedId, 'paybox')).error);
+    assert.equal(await paidVia(confirmedId), 'paybox');
+    assert.ifError((await setPaid(tutor1.client, confirmedId, null)).error);
+    assert.equal(await paidVia(confirmedId), null);
+  });
+
+  it('the student, another tutor, an admin and anon cannot change it', async () => {
+    assert.equal((await setPaid(studentR.client, confirmedId, 'bit')).error?.code, 'P0002', 'student');
+    assert.equal((await setPaid(tutor3.client, confirmedId, 'bit')).error?.code, 'P0002', 'other tutor');
+    assert.equal((await setPaid(adm.client, confirmedId, 'bit')).error?.code, 'P0002', 'admin');
+    const anonPaid = await setPaid(anon, confirmedId, 'bit');
+    assert.equal(anonPaid.error?.code, '42501', 'anon');
+    assert.match(anonPaid.error?.message ?? '', /permission denied/i);
+    assert.equal(await paidVia(confirmedId), null);
+  });
+
+  it('a tutor demoted to student cannot mark a lesson paid', async () => {
+    const demotedBooking = await fixtureBooking({
+      tutorId: tutorS.id,
+      studentId: studentB.id,
+      startsAt: at(addDays(today, 10), '11:00'),
+      status: 'confirmed',
+    });
+    const { error } = await setPaid(tutorS.client, demotedBooking, 'bit');
+    assert.equal(error?.code, '42501');
+    assert.match(error?.message ?? '', /only a tutor can mark payments/);
+    assert.equal(await paidVia(demotedBooking), null);
+  });
+
+  it('a pending booking or an unknown method is rejected; there is no direct update', async () => {
+    assert.equal((await setPaid(tutor1.client, pendingPayId, 'bit')).error?.code, '22023', 'pending');
+    assert.equal((await setPaid(tutor1.client, confirmedId, 'cash')).error?.code, '22023', 'method');
+    const direct = await tutor1.client.from('bookings').update({ paid_via: 'bit' }).eq('id', confirmedId);
+    assert.equal(direct.error?.code, '42501', 'direct update');
+    assert.equal(await paidVia(confirmedId), null);
+    assert.equal(await paidVia(pendingPayId), null);
+  });
+
+  it('another student cannot read the payment status', async () => {
+    assertHidden(await studentB.client.from('bookings').select('paid_via').eq('id', confirmedId));
+  });
+});
+
 describe('reviews', () => {
   const review = (rating, body = 'מצוין') =>
     studentR.client.from('reviews').insert({ tutor_id: tutorA.id, student_id: studentR.id, rating, body });

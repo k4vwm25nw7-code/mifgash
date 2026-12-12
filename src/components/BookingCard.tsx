@@ -6,6 +6,7 @@ import type { Booking } from '@/lib/api';
 import { jerusalemDay, weekdayOf, WEEKDAYS, type BookingStatus } from '@/lib/domain';
 import { formatMonthShort, formatTimeRange } from '@/lib/format';
 
+import { PaidLabel } from './LessonExtras';
 import { Avatar } from './Avatar';
 import { Skeleton, useShimmer } from './Skeleton';
 import { colors, fonts, radius, shadow, space, type } from './theme';
@@ -73,12 +74,14 @@ type Props = {
   // With onToggle the card collapses: children show only while expanded.
   expanded?: boolean;
   onToggle?: () => void;
+  // Shown whenever the card is rendered (collapsed or expanded), outside Details.
+  persistent?: ReactNode;
   children?: ReactNode;
 };
 
 // One lesson: a big date, the time, lesson type, status and (for students)
 // the tutor. Actions go in children.
-export function BookingCard({ booking, showTutor = true, hint, expanded = false, onToggle, children }: Props) {
+export function BookingCard({ booking, showTutor = true, hint, expanded = false, onToggle, persistent, children }: Props) {
   const inactive = booking.status === 'cancelled' || booking.status === 'declined';
   const tutor = showTutor ? booking.tutors : null;
   const summary = (
@@ -94,7 +97,10 @@ export function BookingCard({ booking, showTutor = true, hint, expanded = false,
               {booking.lesson_types.name}
             </Text>
           ) : null}
-          <StatusChip status={booking.status} />
+          <View style={styles.meta}>
+            <StatusChip status={booking.status} />
+            <PaidLabel paidVia={booking.paid_via} />
+          </View>
         </View>
         {onToggle ? <Chevron open={expanded} /> : null}
       </View>
@@ -134,6 +140,7 @@ export function BookingCard({ booking, showTutor = true, hint, expanded = false,
       ) : (
         <View style={styles.summary}>{summary}</View>
       )}
+      {persistent ? <View style={styles.persistent}>{persistent}</View> : null}
       {children && (expanded || !onToggle) ? <Details>{children}</Details> : null}
     </View>
   );
@@ -181,6 +188,7 @@ const styles = StyleSheet.create({
   dateMonth: { ...type.caption, color: colors.primary },
   dimText: { color: colors.muted },
   main: { flex: 1, gap: space.xs, alignItems: 'flex-start' },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, marginTop: 2 },
   time: { ...type.heading, fontSize: 20, lineHeight: 26, color: colors.text, fontVariant: ['tabular-nums'] },
   timeInactive: { color: colors.muted, textDecorationLine: 'line-through' },
   lessonType: { ...type.small, color: colors.muted, alignSelf: 'stretch' },
@@ -216,6 +224,13 @@ const styles = StyleSheet.create({
   tutor: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 1 },
   tutorName: { ...type.label, color: colors.text, flexShrink: 1 },
   hint: { ...type.caption, fontSize: 13, fontWeight: fonts.medium, color: colors.primary },
+  persistent: {
+    paddingHorizontal: space.lg,
+    paddingBottom: space.md,
+    gap: space.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
   details: {
     paddingHorizontal: space.lg,
     paddingBottom: space.lg,
