@@ -74,6 +74,16 @@ export async function sendMagicLink(email: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+export async function registerPushToken(token: string, platform: 'ios' | 'android'): Promise<void> {
+  const { error } = await getSupabase().rpc('register_push_token', { p_token: token, p_platform: platform });
+  if (error) throw new Error(error.message);
+}
+
+export async function deletePushToken(token: string): Promise<void> {
+  const { error } = await getSupabase().from('push_tokens').delete().eq('token', token);
+  if (error) throw new Error(error.message);
+}
+
 export async function getMyRole(userId: string): Promise<Role> {
   const row = check(
     await getSupabase().from('profiles').select('role').eq('id', userId).single<{ role: Role }>(),

@@ -68,7 +68,20 @@ EAS profiles (`eas.json`, run with `npx eas-cli@latest build --profile <name>`):
 - [ ] **Gilad:** Google Play developer account ($25 one-time).
 - [ ] Coordinator: add `mifgash://**` to the Supabase auth redirect allow-list (Management API).
 - [ ] First development build on a device: check RTL mirroring (`textAlign: 'left'`, absolute offsets), Heebo weights, the keyboard on Android (edge to edge), magic-link sign-in, photo upload, `.ics` sharing.
+- [ ] **Gilad:** push credentials: the Expo project id above (the app skips push without it), an APNs key from the Apple Developer account (`eas credentials`, iOS), and FCM V1 credentials from a Firebase project for Android (`eas credentials`, Android). See [Push notifications](#push-notifications).
 - [ ] **Gilad:** first TestFlight and Play internal-testing submission (`eas build --profile production`, then `eas submit`).
+
+### Push notifications
+
+After sign-in the native app asks for notification permission and stores this device's Expo push token through the `register_push_token` RPC (table `push_tokens`); sign-out deletes it. Web does nothing. Without an EAS project id, permission or a token (simulators) registration silently does nothing.
+
+The lesson reminder sender `supabase/functions/send-lesson-reminders` is in the repo but **disabled**: not deployed, not scheduled, and it returns 403 without the `x-cron-secret` header matching `CRON_SECRET` and 204 unless `PUSH_SENDER_ENABLED=true`. Once enabled it pushes the student and the tutor of each confirmed booking starting in 23-25 hours ("tomorrow") or in 0-2 hours, once per kind (`lesson_reminders_sent`), through the free Expo push service, and deletes tokens Expo reports as `DeviceNotRegistered`. The pure rules in `reminders.ts` are covered by `npm test`.
+
+To turn it on later (Supabase free tier):
+
+1. `supabase functions deploy send-lesson-reminders --no-verify-jwt --project-ref splafkvueovbfavyllfd`
+2. `supabase secrets set CRON_SECRET=<random> PUSH_SENDER_ENABLED=true` (`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided by the platform).
+3. Schedule it hourly with `pg_cron` + `pg_net` (a `cron.schedule` job that `net.http_post`s the function URL with the `x-cron-secret` header), keeping the secret in Vault rather than in a migration.
 
 ## Database
 

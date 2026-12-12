@@ -1,0 +1,101 @@
+// Supabase Edge Function (Deno): sends lesson reminder pushes through the free
+// Expo push service. Dormant: NOT deployed or scheduled. It does nothing unless
+// PUSH_SENDER_ENABLED is 'true' and the x-cron-secret header equals CRON_SECRET.
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+import {
+  buildMessages,
+  chunk,
+  MAX_LOOKAHEAD_HOURS,
+  selectDue,
+  type PushMessage,
+  type ReminderBooking,
+} from './reminders.ts';
+
+const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
+
+type ExpoTicket = { status: 'ok' | 'error'; details?: { error?: string } };
+
+async function sendChunk(messages: PushMessage[]): Promise<ExpoTicket[]> {
+  const res = await fetch(EXPO_PUSH_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify(messages),
+  });
+  if (!res.ok) throw new Error(`expo push ${res.status}`);
+  const json = await res.json();
+  return json.data ?? [];
+}
+
+Deno.serve(async (req) => {
+  const secret = Deno.env.get('CRON_SECRET');
+  if (!secret || req.headers.get('x-cron-secret') !== secret) return new Response(null, { status: 403 });
+  if (Deno.env.get('PUSH_SENDER_ENABLED') !== 'true') return new Response(null, { status: 204 });
+
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+    auth: { persistSession: false },
+  });
+  const now = new Date();
+  const until = new Date(now.getTime() + MAX_LOOKAHEAD_HOURS * 3600 * 1000);
+
+  const { data: rows, error } = await db
+    .from('bookings')
+    .select('id, student_id, tutor_id, starts_at, profiles!bookings_student_id_fkey(full_name), tutors(display_name)')
+    .eq('status', 'confirmed')
+    .gt('starts_at', now.toISOString())
+    .lt('starts_at', until.toISOString());
+  if (error) return new Response(error.message, { status: 500 });
+
+  const bookings: ReminderBooking[] = (rows ?? []).map((r) => ({
+    id: r.id,
+    student_id: r.student_id,
+    tutor_id: r.tutor_id,
+    starts_at: r.starts_at,
+    // deno-lint-ignore no-explicit-any
+    student_name: (r.profiles as any)?.full_name ?? '',
+    // deno-lint-ignore no-explicit-any
+    tutor_name: (r.tutors as any)?.display_name ?? '',
+  }));
+  if (bookings.length === 0) return Response.json({ sent: 0 });
+
+  const { data: sent, error: sentError } = await db
+    .from('lesson_reminders_sent')
+    .select('booking_id, kind')
+    .in('booking_id', bookings.map((b) => b.id));
+  if (sentError) return new Response(sentError.message, { status: 500 });
+
+  const due = selectDue(bookings, sent ?? [], now);
+  if (due.length === 0) return Response.json({ sent: 0 });
+
+  const userIds = [...new Set(due.flatMap(({ booking }) => [booking.student_id, booking.tutor_id]))];
+  const { data: tokens, error: tokenError } = await db
+    .from('push_tokens')
+    .select('token, user_id')
+    .in('user_id', userIds);
+  if (tokenError) return new Response(tokenError.message, { status: 500 });
+  const tokensByUser = new Map<string, string[]>();
+  for (const t of tokens ?? []) tokensByUser.set(t.user_id, [...(tokensByUser.get(t.user_id) ?? []), t.token]);
+
+  // Claim before sending: only the rows this run inserted are sent, so
+  // overlapping runs never send the same reminder twice. A failed send is
+  // skipped rather than repeated.
+  const { data: claimed, error: recordError } = await db
+    .from('lesson_reminders_sent')
+    .upsert(due.map(({ booking, kind }) => ({ booking_id: booking.id, kind })), { ignoreDuplicates: true })
+    .select('booking_id, kind');
+  if (recordError) return new Response(recordError.message, { status: 500 });
+  const claimedKeys = new Set((claimed ?? []).map((c) => c.booking_id + ':' + c.kind));
+  const toSend = due.filter(({ booking, kind }) => claimedKeys.has(booking.id + ':' + kind));
+
+  const messages = buildMessages(toSend, tokensByUser);
+  const stale: string[] = [];
+  for (const part of chunk(messages)) {
+    const tickets = await sendChunk(part);
+    tickets.forEach((ticket, i) => {
+      if (ticket.status === 'error' && ticket.details?.error === 'DeviceNotRegistered') stale.push(part[i].to);
+    });
+  }
+  if (stale.length > 0) await db.from('push_tokens').delete().in('token', stale);
+
+  return Response.json({ sent: messages.length, removed: stale.length });
+});

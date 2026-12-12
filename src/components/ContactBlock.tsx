@@ -1,5 +1,5 @@
 import * as Linking from 'expo-linking';
-import { Link } from 'expo-router';
+import { type ExternalPathString, Link } from 'expo-router';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { formatIsraeliPhone, whatsappLink, type TutorContact } from '@/lib/domain';
@@ -27,7 +27,7 @@ export function ContactBlock({ contact }: { contact: TutorContact }) {
       ) : null}
       {whatsapp ? (
         Platform.OS === 'web' ? (
-          <Link href={whatsappLink(whatsapp)} target="_blank" rel="noopener noreferrer" style={styles.button}>
+          <Link href={whatsappLink(whatsapp) as ExternalPathString} target="_blank" rel="noopener noreferrer" style={styles.button}>
             שלחו הודעה בוואטסאפ
           </Link>
         ) : (

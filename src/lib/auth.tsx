@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { getMyRole, type Role } from './api';
+import { registerForPush, unregisterPush } from './push';
 import { getSupabase } from './supabase';
 
 type AuthState = {
@@ -65,11 +66,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (userId) loadRole(userId, version);
   }, [userId, version, loadRole]);
 
+  useEffect(() => {
+    if (userId) registerForPush();
+  }, [userId]);
+
   const refreshRole = useCallback(async () => {
     if (userId) await loadRole(userId, version);
   }, [userId, version, loadRole]);
 
   const signOut = useCallback(async () => {
+    // Needs the session, so it runs before it is cleared.
+    await unregisterPush();
     updateSession(null);
     // Local scope clears this device's session even when offline.
     await getSupabase().auth.signOut({ scope: 'local' });
