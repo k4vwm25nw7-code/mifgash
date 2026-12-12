@@ -318,6 +318,7 @@ function ToggleRow({ icon, title, hint, value, onChange }: {
       accessibilityLabel={title}
       accessibilityHint={hint}
       accessibilityState={{ checked: value }}
+      aria-checked={value}
       onPress={() => onChange(!value)}
       style={styles.toggle}>
       <View style={[styles.toggleIcon, value && styles.toggleIconOn]}>

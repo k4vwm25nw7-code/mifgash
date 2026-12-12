@@ -9,6 +9,11 @@ const RAMAT_GAN = 8600;
 const cards = (page) => page.locator('a[href*="tutor?id="]');
 const card = (page, name) => cards(page).filter({ hasText: name });
 
+// Set E2E_SHOTS=<dir> to also save 390px screenshots of the key states.
+async function shot(page, name) {
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: process.env.E2E_SHOTS + '/' + name + '.png' });
+}
+
 function assertOk({ error }, what) {
   if (error) throw new Error(`${what}: ${error.message}`);
 }
@@ -19,6 +24,7 @@ async function pickRamatGan(page, opener, title) {
   const picker = page.getByRole('dialog', { name: title });
   await expect(picker).toBeVisible();
   await picker.getByLabel('חיפוש יישוב').fill('רמת ג');
+  await shot(page, 'locality-picker-' + (title === 'היישוב שלי' ? 'student' : 'tutor'));
   await picker.getByRole('button', { name: 'רמת גן', exact: true }).click();
   await expect(picker).toBeHidden();
 }
@@ -40,6 +46,7 @@ test('k. a student picks their locality: in-range tutors, online tutors labelled
   const gal = card(page, 'גל עדן (דמו)');
   await expect(gal).toHaveCount(1);
   await expect(gal.getByText('פחות מ-1 ק״מ ממך', { exact: true })).toBeVisible();
+  await shot(page, 'locality-results');
   // ירושלים, 15 km, in person only: out of range.
   await expect(card(page, 'שירה פרץ (דמו)')).toHaveCount(0);
   // Online only, and hybrid from חיפה: both shown as online.
@@ -97,6 +104,8 @@ test('l. a tutor sets a base locality and radius and sees how many localities th
     try {
       const page = await context.newPage();
       await page.goto('become-tutor');
+      // The form fills from the saved row after load; toggling earlier would be overwritten.
+      await expect(page.getByLabel('שם לתצוגה')).toHaveValue(/מורה יישובים/);
       const inPerson = page.getByRole('switch', { name: 'שיעורים פרונטליים' });
       await inPerson.click();
       await expect(inPerson).toBeChecked();
@@ -113,6 +122,8 @@ test('l. a tutor sets a base locality and radius and sees how many localities th
       await expect.poll(reach).toBeGreaterThan(at15);
       const at20 = await reach();
 
+      await page.getByText(/^מגיע ל-\d+ יישובים$/).scrollIntoViewIfNeeded();
+      await shot(page, 'locality-tutor-editor');
       await page.getByRole('button', { name: 'שמירה' }).click();
       await expect(page.getByText('נשמר.', { exact: true })).toBeVisible();
       const { data, error } = await admin
