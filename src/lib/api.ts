@@ -9,6 +9,7 @@ import {
   type BookingStatus,
   type BusyRange,
   type LessonType,
+  type Locality,
   type PaidVia,
   type TimeOff,
   type Tutor,
@@ -45,7 +46,8 @@ export type Booking = {
   // Set by the tutor once a confirmed lesson is paid; null means unpaid.
   paid_via: PaidVia | null;
   tutors:
-    | ({ display_name: string; photo_url: string | null; online: boolean; in_person: boolean; regions: string[] } & TutorContact)
+    | ({ display_name: string; photo_url: string | null; online: boolean; in_person: boolean; regions: string[];
+        base_locality: { name_he: string } | null } & TutorContact)
     | null;
   lesson_types: { name: string } | null;
 };
@@ -56,10 +58,12 @@ export type BookingResult = { booking_id: string; booking_status: BookingStatus 
 
 const TUTOR_COLUMNS =
   'id, display_name, photo_url, bio, subjects, levels, regions, online, in_person, price_ils, status, is_demo, ' +
-  'phone, email, whatsapp, buffer_min, horizon_days, min_notice_hours, cancel_window_hours, auto_confirm';
+  'phone, email, whatsapp, buffer_min, horizon_days, min_notice_hours, cancel_window_hours, auto_confirm, ' +
+  'base_locality_id, radius_km, extra_locality_ids, excluded_locality_ids, at_home';
 const BOOKING_COLUMNS =
   'id, student_id, tutor_id, lesson_type_id, starts_at, ends_at, note, status, created_at, cancel_window_hours, paid_via, ' +
-  'tutors(display_name, photo_url, phone, email, whatsapp, online, in_person, regions), lesson_types(name)';
+  'tutors(display_name, photo_url, phone, email, whatsapp, online, in_person, regions, base_locality:localities(name_he)), ' +
+  'lesson_types(name)';
 
 function check<T>({ data, error }: { data: T | null; error: { message: string } | null }): T {
   if (error) throw new Error(error.message);
@@ -168,6 +172,45 @@ export async function removeAvatar(userId: string): Promise<void> {
 }
 
 const PAGE_SIZE = 1000;
+
+const LOCALITY_COLUMNS = 'id, name_he, district, population, lat, lng';
+let localitiesRequest: Promise<Locality[]> | null = null;
+let localitiesLoaded: Locality[] | null = null;
+
+// The full CBS list (about 1,300 rows), loaded once per session and kept in
+// memory for autocomplete and the coverage preview. Pages because PostgREST
+// caps rows per request; a failed load is retried on the next call.
+export function fetchLocalities(): Promise<Locality[]> {
+  localitiesRequest ??= (async () => {
+    const all: Locality[] = [];
+    for (;;) {
+      const page = check(
+        await getSupabase()
+          .from('localities')
+          .select(LOCALITY_COLUMNS)
+          .order('id', { ascending: true })
+          .range(all.length, all.length + PAGE_SIZE - 1)
+          .returns<Locality[]>(),
+      );
+      if (page.length === 0) break;
+      all.push(...page);
+    }
+    localitiesLoaded = all;
+    return all;
+  })().catch((e: unknown) => {
+    localitiesRequest = null;
+    throw e;
+  });
+  return localitiesRequest;
+}
+
+// One locality, from the cached list when it is already loaded.
+export async function getLocality(id: number): Promise<Locality | null> {
+  if (localitiesLoaded) return localitiesLoaded.find((l) => l.id === id) ?? null;
+  return check(
+    await getSupabase().from('localities').select(LOCALITY_COLUMNS).eq('id', id).maybeSingle<Locality>(),
+  );
+}
 
 // Filters on the server and pages until an empty page (see listBookings);
 // id breaks created_at ties so the order is stable across pages. `ids`
