@@ -178,15 +178,19 @@ test('d. several subjects or several levels show the union of their tutors', asy
   await expect(throwaways).toHaveCount(2);
   await expect(throwaways.filter({ hasText: name('כימיה') })).toHaveCount(0);
 
-  // The quick row shows both picks checked; each toggles on its own.
+  // The quick row shows both picks checked; each toggles on its own. A deselected
+  // pick that is not one of the quick subjects leaves the row, so toggle מתמטיקה, which stays.
+  const quickMath = page.getByRole('checkbox', { name: 'מתמטיקה', exact: true });
   const quickPhysics = page.getByRole('checkbox', { name: 'פיזיקה', exact: true });
-  await expect(page.getByRole('checkbox', { name: 'מתמטיקה', exact: true })).toBeChecked();
-  await quickPhysics.click();
-  await expect(quickPhysics).not.toBeChecked();
-  await expect(pill).toHaveAccessibleName(/^חיפוש: מתמטיקה, /);
-  await quickPhysics.click();
+  await expect(quickMath).toBeChecked();
   await expect(quickPhysics).toBeChecked();
-  await expect(pill).toHaveAccessibleName(bothPicked);
+  await quickMath.click();
+  await expect(quickMath).not.toBeChecked();
+  await expect(quickPhysics).toBeChecked();
+  await expect(pill).toHaveAccessibleName(/^חיפוש: פיזיקה, /);
+  await quickMath.click();
+  await expect(quickMath).toBeChecked();
+  await expect(pill).toHaveAccessibleName(/^חיפוש: פיזיקה \u2066?\+1\u2069?, /);
 
   // The sheet's clear-all drops both picks.
   await pill.click();
