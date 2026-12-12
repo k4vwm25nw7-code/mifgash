@@ -7,12 +7,15 @@ import {
   coverageSummary,
   coveredLocalities,
   distanceKm,
+  distanceLabel,
   districtLabel,
   excludeLocality,
   formatKm,
   includeLocality,
+  localityMatch,
   localityNamesPreview,
   normalizeHebrewSearch,
+  parseStoredLocality,
   pruneCoverageEdits,
   RADIUS_MAX_KM,
   RADIUS_MIN_KM,
@@ -222,5 +225,68 @@ describe('teachingModeError', () => {
     assert.ok(teachingModeError({ online: true, in_person: true, base_locality_id: null }));
     assert.equal(teachingModeError({ online: true, in_person: false, base_locality_id: null }), null);
     assert.equal(teachingModeError({ online: false, in_person: true, base_locality_id: ramatGan.id }), null);
+  });
+});
+
+describe('localityMatch', () => {
+  const byId = new Map(sample.map((l) => [l.id, l]));
+  const tutor = (t: Partial<Parameters<typeof localityMatch>[0]>) => ({
+    online: false,
+    in_person: true,
+    base_locality_id: telAviv.id,
+    coverage_locality_ids: [telAviv.id, ramatGan.id],
+    ...t,
+  });
+
+  it('a tutor who travels to the locality gets the distance from their base', () => {
+    const m = localityMatch(tutor({}), ramatGan, byId);
+    assert.equal(m?.kind, 'covers');
+    assert.ok(m?.kind === 'covers' && m.km !== null && Math.abs(m.km - distanceKm(telAviv.lat, telAviv.lng, ramatGan.lat, ramatGan.lng)) < 1e-9);
+  });
+
+  it('covering wins over online for hybrid tutors', () => {
+    assert.equal(localityMatch(tutor({ online: true }), ramatGan, byId)?.kind, 'covers');
+  });
+
+  it('a hybrid tutor who does not reach the locality is an online match', () => {
+    assert.deepEqual(localityMatch(tutor({ online: true }), haifa, byId), { kind: 'online' });
+  });
+
+  it('coverage without in-person lessons does not count', () => {
+    assert.deepEqual(localityMatch(tutor({ online: true, in_person: false }), ramatGan, byId), { kind: 'online' });
+    assert.equal(localityMatch(tutor({ in_person: false }), ramatGan, byId), null);
+  });
+
+  it('the distance is unknown without a base locality or its coordinates', () => {
+    assert.deepEqual(localityMatch(tutor({ base_locality_id: null }), ramatGan, byId), { kind: 'covers', km: null });
+    assert.deepEqual(localityMatch(tutor({ base_locality_id: 999999 }), ramatGan, byId), { kind: 'covers', km: null });
+  });
+
+  it('a legacy in-person tutor without coverage does not match', () => {
+    assert.equal(localityMatch(tutor({ base_locality_id: null, coverage_locality_ids: [] }), ramatGan, byId), null);
+  });
+});
+
+describe('distanceLabel', () => {
+  it('rounds up to the next whole km', () => {
+    assert.equal(distanceLabel(7.2), '~8 ק״מ ממך');
+    assert.equal(distanceLabel(8), '~8 ק״מ ממך');
+    assert.equal(distanceLabel(1), '~1 ק״מ ממך');
+  });
+  it('says less than a km below one', () => {
+    assert.equal(distanceLabel(0), 'פחות מ-1 ק״מ ממך');
+    assert.equal(distanceLabel(0.99), 'פחות מ-1 ק״מ ממך');
+  });
+});
+
+describe('parseStoredLocality', () => {
+  it('reads a stored CBS code', () => {
+    assert.equal(parseStoredLocality('8600'), 8600);
+    assert.equal(parseStoredLocality('70'), 70);
+  });
+  it('ignores missing or malformed values', () => {
+    for (const raw of [null, undefined, '', '0', '-5', '12.5', '8600x', ' 8600', '1e3', '01', '1234567890']) {
+      assert.equal(parseStoredLocality(raw), null, String(raw));
+    }
   });
 });

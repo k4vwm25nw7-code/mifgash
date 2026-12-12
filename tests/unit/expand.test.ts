@@ -43,6 +43,7 @@ const tutor = {
   radius_km: null,
   extra_locality_ids: [] as number[],
   excluded_locality_ids: [] as number[],
+  coverage_locality_ids: [],
   at_home: false,
 };
 

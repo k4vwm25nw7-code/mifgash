@@ -137,9 +137,8 @@ describe('tutorQueryFilters', () => {
   it('returns no filters when nothing is selected', () => {
     assert.deepEqual(tutorQueryFilters({}), []);
   });
-  it('uses containment for the region and overlap for a single level and subject', () => {
-    assert.deepEqual(tutorQueryFilters({ region: 'תל אביב', levels: ['בגרויות'], subjects: ['תנ"ך'] }), [
-      { column: 'regions', operator: 'cs', value: '{"תל אביב"}' },
+  it('uses overlap for a single level and subject', () => {
+    assert.deepEqual(tutorQueryFilters({ levels: ['בגרויות'], subjects: ['תנ"ך'] }), [
       { column: 'levels', operator: 'ov', value: '{"בגרויות"}' },
       { column: 'subjects', operator: 'ov', value: '{"תנ\\"ך"}' },
     ]);
@@ -174,10 +173,33 @@ describe('tutorQueryFilters', () => {
   });
   it('combines all filters', () => {
     assert.equal(
-      tutorQueryFilters({ region: 'צפון', levels: ['יסודי'], subjects: ['מתמטיקה'], mode: 'online', maxPrice: 1 })
+      tutorQueryFilters({ locality: 8600, levels: ['יסודי'], subjects: ['מתמטיקה'], mode: 'in_person', maxPrice: 1 })
         .length,
       5,
     );
+  });
+  it('a locality admits tutors who travel there in person, or teach online', () => {
+    assert.deepEqual(tutorQueryFilters({ locality: 8600 }), [
+      { or: 'online.is.true,and(in_person.is.true,coverage_locality_ids.cs.{8600})' },
+    ]);
+  });
+  it('a locality with in-person mode requires coverage', () => {
+    assert.deepEqual(tutorQueryFilters({ locality: 8600, mode: 'in_person' }), [
+      { column: 'in_person', operator: 'eq', value: 'true' },
+      { column: 'coverage_locality_ids', operator: 'cs', value: '{8600}' },
+    ]);
+  });
+  it('online mode ignores the locality', () => {
+    assert.deepEqual(tutorQueryFilters({ locality: 8600, mode: 'online' }), [
+      { column: 'online', operator: 'eq', value: 'true' },
+    ]);
+  });
+  it('a locality keeps OR within and AND across subjects and levels', () => {
+    assert.deepEqual(tutorQueryFilters({ locality: 3000, subjects: ['מתמטיקה', 'גיטרה'], levels: ['יסודי', 'מתחילים'] }), [
+      { column: 'levels', operator: 'ov', value: '{"יסודי","מתחילים"}' },
+      { column: 'subjects', operator: 'ov', value: '{"מתמטיקה","גיטרה"}' },
+      { or: 'online.is.true,and(in_person.is.true,coverage_locality_ids.cs.{3000})' },
+    ]);
   });
   it('overlaps the domain subject list and combines with the other filters', () => {
     assert.deepEqual(tutorQueryFilters({ domain: 'music' }), [
@@ -188,25 +210,22 @@ describe('tutorQueryFilters', () => {
     ]);
     const combined = tutorQueryFilters({
       domain: 'academic',
-      region: 'צפון',
+      locality: 8600,
       levels: ['יסודי'],
       subjects: ['מתמטיקה', 'פיזיקה'],
       mode: 'online',
       maxPrice: 1,
     });
     assert.deepEqual(
-      combined.map((f) => [f.column, f.operator]),
+      combined,
       [
-        ['subjects', 'ov'],
-        ['regions', 'cs'],
-        ['levels', 'ov'],
-        ['subjects', 'ov'],
-        ['online', 'eq'],
-        ['price_ils', 'lte'],
+        { column: 'subjects', operator: 'ov', value: pgArrayLiteral(SUBJECTS) },
+        { column: 'levels', operator: 'ov', value: '{"יסודי"}' },
+        { column: 'subjects', operator: 'ov', value: pgArrayLiteral(['מתמטיקה', 'פיזיקה']) },
+        { column: 'online', operator: 'eq', value: 'true' },
+        { column: 'price_ils', operator: 'lte', value: '1' },
       ],
     );
-    assert.equal(combined[0].value, pgArrayLiteral(SUBJECTS));
-    assert.equal(combined[3].value, pgArrayLiteral(['מתמטיקה', 'פיזיקה']));
   });
 });
 

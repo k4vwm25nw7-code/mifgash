@@ -22,8 +22,12 @@ import { getSupabase } from './supabase';
 
 export type Role = 'student' | 'tutor' | 'admin';
 
-// photo_url is written only by uploadAvatar and removeAvatar.
-export type TutorInput = Omit<Tutor, 'id' | 'status' | 'is_demo' | 'price_ils' | 'photo_url' | keyof TutorSettings>;
+// photo_url is written only by uploadAvatar and removeAvatar; the server
+// derives coverage_locality_ids.
+export type TutorInput = Omit<
+  Tutor,
+  'id' | 'status' | 'is_demo' | 'price_ils' | 'photo_url' | 'coverage_locality_ids' | keyof TutorSettings
+>;
 
 export type TutorPrivate = {
   tutor_id: string;
@@ -59,7 +63,7 @@ export type BookingResult = { booking_id: string; booking_status: BookingStatus 
 const TUTOR_COLUMNS =
   'id, display_name, photo_url, bio, subjects, levels, regions, online, in_person, price_ils, status, is_demo, ' +
   'phone, email, whatsapp, buffer_min, horizon_days, min_notice_hours, cancel_window_hours, auto_confirm, ' +
-  'base_locality_id, radius_km, extra_locality_ids, excluded_locality_ids, at_home';
+  'base_locality_id, radius_km, extra_locality_ids, excluded_locality_ids, coverage_locality_ids, at_home';
 const BOOKING_COLUMNS =
   'id, student_id, tutor_id, lesson_type_id, starts_at, ends_at, note, status, created_at, cancel_window_hours, paid_via, ' +
   'tutors(display_name, photo_url, phone, email, whatsapp, online, in_person, regions, base_locality:localities(name_he)), ' +
@@ -226,7 +230,7 @@ export async function listApprovedTutors(
   for (;;) {
     signal.throwIfAborted();
     let query = getSupabase().from('tutors').select(TUTOR_COLUMNS).eq('status', 'approved');
-    for (const f of clauses) query = query.filter(f.column, f.operator, f.value);
+    for (const f of clauses) query = 'or' in f ? query.or(f.or) : query.filter(f.column, f.operator, f.value);
     if (ids) query = query.in('id', ids);
     const page = check(
       await query

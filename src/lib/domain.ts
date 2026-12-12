@@ -323,11 +323,12 @@ export type Tutor = {
   status: TutorStatus;
   is_demo: boolean;
   // Travel coverage; base and radius are both set or both null. The server
-  // derives coverage_locality_ids from these (not selected by the client yet).
+  // derives coverage_locality_ids (read-only for clients) from these.
   base_locality_id: number | null;
   radius_km: number | null;
   extra_locality_ids: number[];
   excluded_locality_ids: number[];
+  coverage_locality_ids: number[];
   // Students can come to the tutor's home.
   at_home: boolean;
 } & TutorContact &
@@ -342,7 +343,8 @@ export type TutorContact = {
 
 export type TutorFilters = {
   domain?: Domain;
-  region?: string;
+  // The student's locality (CBS code): tutors who travel there, plus online tutors.
+  locality?: number;
   // Several picks match a tutor who has at least one of them; absent or empty is no filter.
   levels?: string[];
   subjects?: string[];
@@ -350,9 +352,12 @@ export type TutorFilters = {
   maxPrice?: number;
 };
 
-// A PostgREST filter: `column=operator.value` in the query string.
+// A PostgREST filter: `column=operator.value` in the query string, or the
+// conditions inside `or=(...)` (PostgREST logic-tree syntax).
 // `ov` is array overlap, so a tutor who teaches both domains matches either.
-export type QueryFilter = { column: string; operator: 'cs' | 'eq' | 'lte' | 'ov'; value: string };
+export type QueryFilter =
+  | { column: string; operator: 'cs' | 'eq' | 'lte' | 'ov'; value: string }
+  | { or: string };
 
 // Postgres array literal with every element quoted, so spaces, commas, braces
 // and quotes (e.g. 'תנ"ך') survive as one element.
@@ -360,16 +365,52 @@ export function pgArrayLiteral(values: readonly string[]): string {
   return `{${values.map((v) => `"${v.replace(/[\\"]/g, '\\$&')}"`).join(',')}}`;
 }
 
-// Server-side browse filters for the tutors table.
+// Server-side browse filters for the tutors table. With a locality, in-person
+// tutors must cover it; "online" ignores it, and no mode also admits online tutors.
 export function tutorQueryFilters(f: TutorFilters): QueryFilter[] {
   const out: QueryFilter[] = [];
   if (f.domain) out.push({ column: 'subjects', operator: 'ov', value: pgArrayLiteral(subjectsOf(f.domain)) });
-  if (f.region) out.push({ column: 'regions', operator: 'cs', value: pgArrayLiteral([f.region]) });
   if (f.levels?.length) out.push({ column: 'levels', operator: 'ov', value: pgArrayLiteral(f.levels) });
   if (f.subjects?.length) out.push({ column: 'subjects', operator: 'ov', value: pgArrayLiteral(f.subjects) });
   if (f.mode) out.push({ column: f.mode, operator: 'eq', value: 'true' });
+  if (f.locality !== undefined && f.mode !== 'online') {
+    const covers = `coverage_locality_ids.cs.{${f.locality}}`;
+    if (f.mode === 'in_person') out.push({ column: 'coverage_locality_ids', operator: 'cs', value: `{${f.locality}}` });
+    else out.push({ or: `online.is.true,and(in_person.is.true,${covers})` });
+  }
   if (f.maxPrice !== undefined) out.push({ column: 'price_ils', operator: 'lte', value: String(f.maxPrice) });
   return out;
+}
+
+// Why a tutor appears for the student's locality: they travel there (with the
+// approximate distance from their base, when both coordinates are known), or
+// they teach online. null when neither (only without a locality filter).
+export type LocalityMatch = { kind: 'covers'; km: number | null } | { kind: 'online' };
+
+export function localityMatch(
+  t: Pick<Tutor, 'online' | 'in_person' | 'base_locality_id' | 'coverage_locality_ids'>,
+  student: Locality,
+  byId: ReadonlyMap<number, Locality>,
+): LocalityMatch | null {
+  if (t.in_person && t.coverage_locality_ids.includes(student.id)) {
+    const base = t.base_locality_id != null ? byId.get(t.base_locality_id) : undefined;
+    return { kind: 'covers', km: base ? distanceKm(base.lat, base.lng, student.lat, student.lng) : null };
+  }
+  return t.online ? { kind: 'online' } : null;
+}
+
+// "~8 ק״מ ממך", rounded up to the next whole km.
+export function distanceLabel(km: number): string {
+  return km < 1 ? 'פחות מ-1 ק״מ ממך' : `~${Math.ceil(km)} ק״מ ממך`;
+}
+
+// Device storage key for the student's locality (studentLocality.ts).
+export const STUDENT_LOCALITY_KEY = 'mifgash.studentLocality';
+
+// The remembered locality as stored on the device: a positive integer, else nothing.
+export function parseStoredLocality(raw: string | null | undefined): number | null {
+  if (!raw || !/^[1-9][0-9]{0,8}$/.test(raw)) return null;
+  return Number(raw);
 }
 
 // Adds the value when absent, removes it when present; no picks left is no filter.

@@ -326,6 +326,7 @@ const TUTOR_FIELDS = {
   radius_km: 10,
   extra_locality_ids: [],
   excluded_locality_ids: [],
+  coverage_locality_ids: [],
   at_home: false,
 };
 const SETTINGS = { buffer_min: 15, horizon_days: 30, min_notice_hours: 12, cancel_window_hours: 24, auto_confirm: false };
@@ -702,7 +703,7 @@ try {
     .select(
       'id, display_name, photo_url, bio, subjects, levels, regions, online, in_person, price_ils, status, is_demo, ' +
         'phone, email, whatsapp, buffer_min, horizon_days, min_notice_hours, cancel_window_hours, auto_confirm, ' +
-        'base_locality_id, radius_km, extra_locality_ids, excluded_locality_ids, at_home',
+        'base_locality_id, radius_km, extra_locality_ids, excluded_locality_ids, coverage_locality_ids, at_home',
     )
     .eq('is_demo', true)
     .eq('status', 'approved')
