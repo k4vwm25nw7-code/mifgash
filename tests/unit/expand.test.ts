@@ -39,6 +39,11 @@ const tutor = {
   horizon_days: 30,
   buffer_min: 0,
   is_demo: false,
+  base_locality_id: null,
+  radius_km: null,
+  extra_locality_ids: [] as number[],
+  excluded_locality_ids: [] as number[],
+  at_home: false,
 };
 
 describe('isRealRect', () => {

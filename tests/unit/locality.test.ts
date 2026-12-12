@@ -3,11 +3,23 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  coverageHeadline,
   coverageSummary,
   coveredLocalities,
   distanceKm,
+  districtLabel,
+  excludeLocality,
+  formatKm,
+  includeLocality,
+  localityNamesPreview,
   normalizeHebrewSearch,
+  pruneCoverageEdits,
+  RADIUS_MAX_KM,
+  RADIUS_MIN_KM,
   searchLocalities,
+  snapRadius,
+  teachingModeError,
+  type CoverageEdits,
   type Locality,
 } from '../../src/lib/domain.ts';
 
@@ -119,6 +131,96 @@ describe('coverageSummary', () => {
   it('formats Hebrew radius line and extras count', () => {
     assert.equal(coverageSummary(ramatGan, 15, 0), 'מגיע עד 15 ק״מ מרמת גן');
     assert.equal(coverageSummary(ramatGan, 15, 3), 'מגיע עד 15 ק״מ מרמת גן ועוד 3 יישובים');
+    assert.equal(coverageSummary(ramatGan, 15, 1), 'מגיע עד 15 ק״מ מרמת גן ועוד יישוב אחד');
     assert.equal(coverageSummary(null, 15, 0), null);
+  });
+});
+describe('snapRadius', () => {
+  it('snaps to 5 km steps inside 5-50', () => {
+    assert.equal(snapRadius(12), 10);
+    assert.equal(snapRadius(13), 15);
+    assert.equal(snapRadius(0), RADIUS_MIN_KM);
+    assert.equal(snapRadius(-20), RADIUS_MIN_KM);
+    assert.equal(snapRadius(51), RADIUS_MAX_KM);
+    assert.equal(snapRadius(500), RADIUS_MAX_KM);
+  });
+});
+
+describe('coverage edits', () => {
+  const none: CoverageEdits = { extra_locality_ids: [], excluded_locality_ids: [] };
+
+  it('excluding drops an extra and records the exclusion once', () => {
+    const withExtra = includeLocality(none, haifa.id, false);
+    assert.deepEqual(withExtra, { extra_locality_ids: [haifa.id], excluded_locality_ids: [] });
+    const removed = excludeLocality(withExtra, haifa.id);
+    assert.deepEqual(removed.extra_locality_ids, []);
+    assert.deepEqual(excludeLocality(removed, haifa.id).excluded_locality_ids, [haifa.id]);
+  });
+
+  it('including lifts an exclusion and adds an extra only outside the radius', () => {
+    const excluded = excludeLocality(none, givatayim.id);
+    assert.deepEqual(includeLocality(excluded, givatayim.id, true), none);
+    assert.deepEqual(includeLocality(includeLocality(none, haifa.id, false), haifa.id, false).extra_locality_ids, [
+      haifa.id,
+    ]);
+  });
+
+  it('round-trips with coveredLocalities', () => {
+    let edits = excludeLocality(none, givatayim.id);
+    edits = includeLocality(edits, haifa.id, false);
+    const ids = coveredLocalities(ramatGan, 15, sample, edits.extra_locality_ids, edits.excluded_locality_ids).map(
+      (l) => l.id,
+    );
+    assert.ok(ids.includes(haifa.id));
+    assert.ok(!ids.includes(givatayim.id));
+  });
+
+  it('prune keeps exclusions inside the radius and extras outside it', () => {
+    const edits: CoverageEdits = {
+      extra_locality_ids: [haifa.id, givatayim.id, 999999],
+      excluded_locality_ids: [telAviv.id, haifa.id],
+    };
+    assert.deepEqual(pruneCoverageEdits(edits, ramatGan, 15, sample), {
+      extra_locality_ids: [haifa.id],
+      excluded_locality_ids: [telAviv.id],
+    });
+    assert.deepEqual(pruneCoverageEdits(edits, null, null, sample), {
+      extra_locality_ids: [haifa.id, givatayim.id, 999999],
+      excluded_locality_ids: [],
+    });
+  });
+});
+
+describe('coverage copy', () => {
+  it('headline handles zero, one and many', () => {
+    assert.equal(coverageHeadline(0), 'עדיין אין יישובים בטווח');
+    assert.equal(coverageHeadline(1), 'מגיע ליישוב אחד');
+    assert.equal(coverageHeadline(37), 'מגיע ל-37 יישובים');
+  });
+
+  it('names preview adds an ellipsis only when names are cut', () => {
+    assert.equal(localityNamesPreview(['גבעתיים', 'בני ברק'], 4), 'גבעתיים, בני ברק');
+    assert.equal(localityNamesPreview(['א', 'ב', 'ג'], 2), 'א, ב…');
+    assert.equal(localityNamesPreview([]), '');
+  });
+
+  it('labels CBS districts', () => {
+    assert.equal(districtLabel('המרכז'), 'מחוז המרכז');
+    assert.equal(districtLabel('תל אביב'), 'מחוז תל אביב');
+    assert.equal(districtLabel('אזור יהודה ושומרון'), 'אזור יהודה ושומרון');
+  });
+
+  it('formats distances in whole km', () => {
+    assert.equal(formatKm(0), 'פחות מק״מ');
+    assert.equal(formatKm(3.6), '4 ק״מ');
+  });
+});
+
+describe('teachingModeError', () => {
+  it('needs a mode, and a base locality for in-person lessons', () => {
+    assert.ok(teachingModeError({ online: false, in_person: false, base_locality_id: null }));
+    assert.ok(teachingModeError({ online: true, in_person: true, base_locality_id: null }));
+    assert.equal(teachingModeError({ online: true, in_person: false, base_locality_id: null }), null);
+    assert.equal(teachingModeError({ online: false, in_person: true, base_locality_id: ramatGan.id }), null);
   });
 });

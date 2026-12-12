@@ -205,8 +205,96 @@ export function coverageSummary(
 ): string | null {
   if (!base || radiusKm == null) return null;
   let text = `מגיע עד ${radiusKm} ק״מ מ${base.name_he}`;
-  if (extraCount > 0) text += ` ועוד ${extraCount} יישובים`;
+  if (extraCount === 1) text += ' ועוד יישוב אחד';
+  else if (extraCount > 1) text += ` ועוד ${extraCount} יישובים`;
   return text;
+}
+
+// Travel radius: the tutors.radius_km check allows 5-50; the editor moves in 5 km steps.
+export const RADIUS_MIN_KM = 5;
+export const RADIUS_MAX_KM = 50;
+export const RADIUS_STEP_KM = 5;
+export const DEFAULT_RADIUS_KM = 15;
+
+export function snapRadius(km: number): number {
+  const stepped = RADIUS_MIN_KM + Math.round((km - RADIUS_MIN_KM) / RADIUS_STEP_KM) * RADIUS_STEP_KM;
+  return Math.min(RADIUS_MAX_KM, Math.max(RADIUS_MIN_KM, stepped));
+}
+
+export function isWithinRadius(base: Locality, radiusKm: number, locality: Locality): boolean {
+  return distanceKm(base.lat, base.lng, locality.lat, locality.lng) <= radiusKm;
+}
+
+// Manual changes on top of the radius. An id is never in both lists.
+export type CoverageEdits = { extra_locality_ids: number[]; excluded_locality_ids: number[] };
+
+// Removes a locality from the coverage: drops it from the extras and excludes it
+// (pruneCoverageEdits later drops exclusions outside the radius).
+export function excludeLocality(edits: CoverageEdits, id: number): CoverageEdits {
+  return {
+    extra_locality_ids: edits.extra_locality_ids.filter((x) => x !== id),
+    excluded_locality_ids: edits.excluded_locality_ids.includes(id)
+      ? edits.excluded_locality_ids
+      : [...edits.excluded_locality_ids, id],
+  };
+}
+
+// Adds a locality back: lifts an exclusion, and lists it as an extra when it is outside the radius.
+export function includeLocality(edits: CoverageEdits, id: number, insideRadius: boolean): CoverageEdits {
+  const excluded = edits.excluded_locality_ids.filter((x) => x !== id);
+  const extras =
+    insideRadius || edits.extra_locality_ids.includes(id) ? edits.extra_locality_ids : [...edits.extra_locality_ids, id];
+  return { extra_locality_ids: extras, excluded_locality_ids: excluded };
+}
+
+// Before saving: exclusions only matter inside the radius and extras only outside it,
+// so the saved lists (and the "ועוד N יישובים" count) stay meaningful.
+export function pruneCoverageEdits(
+  edits: CoverageEdits,
+  base: Locality | null | undefined,
+  radiusKm: number | null | undefined,
+  all: readonly Locality[],
+): CoverageEdits {
+  if (!base || radiusKm == null) return { extra_locality_ids: [...edits.extra_locality_ids], excluded_locality_ids: [] };
+  const byId = new Map(all.map((l) => [l.id, l]));
+  const inside = (id: number) => {
+    const l = byId.get(id);
+    return l !== undefined && isWithinRadius(base, radiusKm, l);
+  };
+  return {
+    extra_locality_ids: edits.extra_locality_ids.filter((id) => byId.has(id) && !inside(id)),
+    excluded_locality_ids: edits.excluded_locality_ids.filter(inside),
+  };
+}
+
+// "מגיע ל-12 יישובים"
+export function coverageHeadline(count: number): string {
+  if (count === 0) return 'עדיין אין יישובים בטווח';
+  if (count === 1) return 'מגיע ליישוב אחד';
+  return `מגיע ל-${count} יישובים`;
+}
+
+// "גבעתיים, בני ברק, חולון…": the first names, with an ellipsis when more follow.
+export function localityNamesPreview(names: readonly string[], max = 4): string {
+  const shown = names.slice(0, max).join(', ');
+  return names.length > max ? `${shown}…` : shown;
+}
+
+// CBS district names: "המרכז" -> "מחוז המרכז"; "אזור יהודה ושומרון" stays as is.
+export function districtLabel(district: string): string {
+  return district.startsWith('אזור') ? district : `מחוז ${district}`;
+}
+
+// "4 ק״מ", or "פחות מק״מ" for the base locality and its immediate neighbours.
+export function formatKm(km: number): string {
+  return km < 1 ? 'פחות מק״מ' : `${Math.round(km)} ק״מ`;
+}
+
+// In-person tutors need a base locality (replaces the old "at least one region" rule).
+export function teachingModeError(m: { online: boolean; in_person: boolean; base_locality_id: number | null }): string | null {
+  if (!m.online && !m.in_person) return 'יש לבחור שיעורים פרונטליים ו/או אונליין';
+  if (m.in_person && m.base_locality_id == null) return 'לשיעורים פרונטליים יש לבחור יישוב בסיס';
+  return null;
 }
 
 // Payment links must be https on one of these domains or their subdomains.
@@ -234,6 +322,14 @@ export type Tutor = {
   price_ils: number | null;
   status: TutorStatus;
   is_demo: boolean;
+  // Travel coverage; base and radius are both set or both null. The server
+  // derives coverage_locality_ids from these (not selected by the client yet).
+  base_locality_id: number | null;
+  radius_km: number | null;
+  extra_locality_ids: number[];
+  excluded_locality_ids: number[];
+  // Students can come to the tutor's home.
+  at_home: boolean;
 } & TutorContact &
   TutorSettings;
 
