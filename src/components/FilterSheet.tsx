@@ -13,13 +13,13 @@ import {
   MUSIC_SUBJECTS,
   pickSummary,
   POPULAR_SUBJECTS,
-  REGIONS,
   SUBJECTS,
   subjectsOf,
   toggleFilter,
   weekdayOf,
   WEEKDAYS,
   type Domain,
+  type Locality,
   type TutorFilters,
 } from '@/lib/domain';
 import { formatDayLabel, formatShortDay } from '@/lib/format';
@@ -27,7 +27,8 @@ import { formatDayLabel, formatShortDay } from '@/lib/format';
 import { BottomSheet } from './BottomSheet';
 import { Button } from './Button';
 import { Chip } from './Chip';
-import { haptic, PressableScale } from './PressableScale';
+import { LocalityFilter } from './LocalityFilter';
+import { PressableScale } from './PressableScale';
 import { Segmented } from './Segmented';
 import { colors, fonts, radius, space, type } from './theme';
 import { useEnter } from './useEnter';
@@ -53,7 +54,8 @@ const PRICE_OPTIONS = [
   ...PRICE_CAPS.map((p) => ({ value: String(p), label: `עד ₪${p}` })),
 ];
 
-export const ALL_REGIONS = 'כל הארץ';
+// The pill's place when no locality is chosen.
+export const ANYWHERE = 'כל הארץ';
 export const ANY_TIME = 'מתי שנוח';
 
 // "היום", "מחר", then "יום שלישי 14/1".
@@ -78,12 +80,16 @@ export function withDomain(q: BrowseQuery, domain: Domain | undefined): BrowseQu
   };
 }
 
-// One per filtered dimension, however many subjects or levels are picked.
+// One per filtered dimension, however many subjects or levels are picked. The
+// locality is a remembered setting with its own row, so it is not counted.
 export function activeFilterCount(q: BrowseQuery): number {
-  return [q.domain, q.subjects, q.levels, q.region, q.mode, q.day, q.maxPrice].filter((v) => v !== undefined).length;
+  return [q.domain, q.subjects, q.levels, q.mode, q.day, q.maxPrice].filter((v) => v !== undefined).length;
 }
 
-type SectionId = 'domain' | 'subject' | 'level' | 'region' | 'mode' | 'day' | 'price';
+// Clearing the filters keeps the remembered locality.
+export const clearedQuery = (q: BrowseQuery): BrowseQuery => (q.locality === undefined ? {} : { locality: q.locality });
+
+type SectionId = 'domain' | 'subject' | 'level' | 'mode' | 'day' | 'price';
 
 function Chevron({ open }: { open: boolean }) {
   return <View style={[styles.chevron, { transform: [{ rotate: open ? '-135deg' : '45deg' }] }]} />;
@@ -255,36 +261,6 @@ function DomainGrouped({
   );
 }
 
-function RegionList({ value, onChange }: { value: string | undefined; onChange: (v: string | undefined) => void }) {
-  const options = [undefined, ...REGIONS];
-  return (
-    <View accessibilityRole="radiogroup" accessibilityLabel="אזור" style={styles.regionGrid}>
-      {options.map((r) => {
-        const selected = value === r;
-        return (
-          <Pressable
-            key={r ?? ALL_REGIONS}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: selected }}
-            onPress={() => {
-              if (selected) return;
-              haptic();
-              onChange(r);
-            }}
-            style={({ pressed }) => [styles.region, selected && styles.regionSelected, pressed && styles.regionPressed]}>
-            <View style={[styles.radio, selected && styles.radioSelected]}>
-              {selected ? <View style={styles.radioDot} /> : null}
-            </View>
-            <Text style={[styles.regionLabel, selected && styles.regionLabelSelected]} numberOfLines={1}>
-              {r ?? ALL_REGIONS}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 function DayStrip({
   today,
   value,
@@ -333,6 +309,10 @@ type Props = {
   // Live result count for the current query; null while it is being counted.
   count: number | null;
   failed: boolean;
+  // The chosen locality's row once the locality list has loaded.
+  locality: Locality | null;
+  onPickLocality: (locality: Locality) => void;
+  onClearLocality: () => void;
 };
 
 function resultsLabel(count: number | null, failed: boolean): string {
@@ -342,7 +322,18 @@ function resultsLabel(count: number | null, failed: boolean): string {
 }
 
 // Stepped filters: one section open at a time, the others show their value.
-export function FilterSheet({ open, onClose, query, onChange, today, count, failed }: Props) {
+export function FilterSheet({
+  open,
+  onClose,
+  query,
+  onChange,
+  today,
+  count,
+  failed,
+  locality,
+  onPickLocality,
+  onClearLocality,
+}: Props) {
   // Each opening starts at the first useful step: the domain until one is chosen.
   const firstSection = (): SectionId => (query.domain ? 'subject' : 'domain');
   const [section, setSection] = useState<SectionId | null>(firstSection);
@@ -369,13 +360,21 @@ export function FilterSheet({ open, onClose, query, onChange, today, count, fail
       title="סינון"
       footer={
         <View style={styles.footer}>
-          <Button title="ניקוי" variant="ghost" onPress={() => onChange({})} disabled={applied === 0} />
+          <Button title="ניקוי" variant="ghost" onPress={() => onChange(clearedQuery)} disabled={applied === 0} />
           <PressableScale accessibilityRole="button" onPress={onClose} style={styles.show}>
             {counting ? <ActivityIndicator size="small" color={colors.onPrimary} /> : null}
             <Text style={styles.showLabel}>{resultsLabel(count, failed)}</Text>
           </PressableScale>
         </View>
       }>
+      <View style={styles.locality}>
+        <LocalityFilter
+          selectedId={query.locality}
+          locality={locality}
+          onPick={onPickLocality}
+          onClear={onClearLocality}
+        />
+      </View>
       <View style={styles.sections}>
         <Section
           title="תחום"
@@ -415,14 +414,6 @@ export function FilterSheet({ open, onClose, query, onChange, today, count, fail
             picks={query.levels}
             onToggle={pick('levels')}
           />
-        </Section>
-        <Section
-          title="אזור"
-          value={query.region ?? ALL_REGIONS}
-          active={!!query.region}
-          open={section === 'region'}
-          onToggle={toggle('region')}>
-          <RegionList value={query.region} onChange={set('region')} />
         </Section>
         <Section
           title="אופן הלימוד"
@@ -466,6 +457,7 @@ export function FilterSheet({ open, onClose, query, onChange, today, count, fail
 }
 
 const styles = StyleSheet.create({
+  locality: { paddingBottom: space.sm },
   sections: { gap: 0 },
   section: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   sectionOpen: { paddingBottom: space.lg },
@@ -532,34 +524,6 @@ const styles = StyleSheet.create({
   },
   domainAllLabel: { ...type.small, fontWeight: fonts.medium, color: colors.text },
   groupLabel: { ...type.caption, fontWeight: fonts.medium, color: colors.muted },
-  regionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  region: {
-    width: '48%',
-    flexGrow: 1,
-    minHeight: 44,
-    paddingHorizontal: space.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  regionSelected: { borderColor: colors.primary, backgroundColor: colors.primaryTint },
-  regionPressed: { opacity: 0.7 },
-  radio: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 2,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioSelected: { borderColor: colors.primary },
-  radioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary },
-  regionLabel: { ...type.small, color: colors.text, flexShrink: 1 },
-  regionLabelSelected: { fontWeight: fonts.medium, color: colors.primary },
   strip: { gap: space.sm },
   day: {
     width: 56,

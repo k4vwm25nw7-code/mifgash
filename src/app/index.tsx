@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Extrapolation,
@@ -16,8 +16,9 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Chip } from '@/components/Chip';
 import {
   activeFilterCount,
-  ALL_REGIONS,
   ANY_TIME,
+  ANYWHERE,
+  clearedQuery,
   dayLabel,
   FilterSheet,
   modeFilterLabel,
@@ -26,6 +27,7 @@ import {
   type BrowseQuery,
 } from '@/components/FilterSheet';
 import { Glass } from '@/components/Glass';
+import { LocalityFilter } from '@/components/LocalityFilter';
 import { COLLAPSE_DISTANCE, COLLAPSED_TITLE_SCALE, PARALLAX } from '@/components/motion';
 import { NavMenu } from '@/components/NavMenu';
 import { PressableScale } from '@/components/PressableScale';
@@ -33,9 +35,20 @@ import { Segmented } from '@/components/Segmented';
 import { EmptyState, ErrorState } from '@/components/States';
 import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
-import { availableOn, listApprovedTutors } from '@/lib/api';
+import { availableOn, fetchLocalities, listApprovedTutors } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { DOMAINS, MUSIC_SUBJECTS, pickSummary, SUBJECTS, subjectsOf, toggleFilter, type Tutor } from '@/lib/domain';
+import {
+  DOMAINS,
+  localityMatch,
+  MUSIC_SUBJECTS,
+  pickSummary,
+  SUBJECTS,
+  subjectsOf,
+  toggleFilter,
+  type Locality,
+  type Tutor,
+} from '@/lib/domain';
+import { loadStudentLocality, saveStudentLocality } from '@/lib/studentLocality';
 import { useToday } from '@/lib/useToday';
 
 const logo = require('@/assets/images/logo.png');
@@ -96,9 +109,19 @@ function FilterButton({ count, onPress, onBrand }: { count: number; onPress: () 
 }
 
 // Airbnb-style summary of the whole query; opens the filter sheet.
-function SummaryPill({ query, today, onPress }: { query: BrowseQuery; today: string | null; onPress: () => void }) {
+function SummaryPill({
+  query,
+  place,
+  today,
+  onPress,
+}: {
+  query: BrowseQuery;
+  place: string | null;
+  today: string | null;
+  onPress: () => void;
+}) {
   const what = query.subjects ? pickSummary(query.subjects) : (query.domain ? DOMAINS[query.domain] : 'כל המקצועות');
-  const where = query.region ?? ALL_REGIONS;
+  const where = query.locality === undefined ? ANYWHERE : (place ?? 'היישוב שלי');
   const when = query.day ? dayLabel(query.day, today) : ANY_TIME;
   return (
     <PressableScale
@@ -162,6 +185,48 @@ export default function Browse() {
   const [result, setResult] = useState<{ query: BrowseQuery; tutors?: Tutor[] } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
+  // The remembered locality is read before the first search, so it does not
+  // run once without it.
+  const [ready, setReady] = useState(false);
+  const [localities, setLocalities] = useState<Locality[] | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      let id = await loadStudentLocality();
+      if (id !== null) {
+        // A remembered id that is no longer in the list is forgotten.
+        const all = await fetchLocalities().catch(() => null);
+        if (all && !all.some((l) => l.id === id)) {
+          void saveStudentLocality(null);
+          id = null;
+        }
+        if (all && active) setLocalities(all);
+      }
+      if (!active) return;
+      if (id !== null) setQuery((q) => (q.locality === undefined ? { ...q, locality: id } : q));
+      setReady(true);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Names and coordinates for the chosen locality and the cards' distances.
+  const wantLocalities = query.locality !== undefined && localities === null;
+  useEffect(() => {
+    if (!wantLocalities) return;
+    let active = true;
+    fetchLocalities().then(
+      (all) => active && setLocalities(all),
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [wantLocalities]);
+  const byId = useMemo(() => new Map((localities ?? []).map((l) => [l.id, l])), [localities]);
+  const studentLocality = query.locality !== undefined ? (byId.get(query.locality) ?? null) : null;
 
   const current = result?.query === query ? result : null;
   const tutors = current?.tutors ?? null;
@@ -171,6 +236,7 @@ export default function Browse() {
   // superseded request's result is discarded. The sheet's live count reads
   // the same result.
   useEffect(() => {
+    if (!ready) return;
     const controller = new AbortController();
     const { signal } = controller;
     const timer = setTimeout(() => {
@@ -186,14 +252,20 @@ export default function Browse() {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [query, attempt]);
+  }, [query, attempt, ready]);
 
   const set = <K extends keyof BrowseQuery>(key: K, v: BrowseQuery[K]) =>
     setQuery((q) => (Object.is(q[key], v) ? q : { ...q, [key]: v }));
   const toggle = (key: 'subjects' | 'levels', v: string) =>
     setQuery((q) => ({ ...q, [key]: toggleFilter(q[key], v) }));
+  const setLocality = (id: number | undefined) => {
+    set('locality', id);
+    void saveStudentLocality(id ?? null);
+  };
+  const pickLocality = (l: Locality) => setLocality(l.id);
+  const clearLocality = () => setLocality(undefined);
   const activeCount = activeFilterCount(query);
-  const clearAll = () => setQuery({});
+  const clearAll = () => setQuery(clearedQuery);
   const retry = () => {
     setResult(null);
     setAttempt((n) => n + 1);
@@ -202,7 +274,6 @@ export default function Browse() {
 
   // Filters set in the sheet that the quick row does not show.
   const applied = [
-    query.region ? { key: 'region', label: query.region, clear: () => set('region', undefined) } : null,
     ...(query.levels ?? []).map((l) => ({ key: `level-${l}`, label: l, clear: () => toggle('levels', l) })),
     query.mode ? { key: 'mode', label: modeFilterLabel(query.mode), clear: () => set('mode', undefined) } : null,
     query.maxPrice !== undefined
@@ -272,7 +343,7 @@ export default function Browse() {
               </Text>
             </Animated.View>
             <Animated.View style={[styles.pillRow, pillStyle]} pointerEvents={collapsed ? 'none' : 'auto'}>
-              <SummaryPill query={query} today={today} onPress={openSheet} />
+              <SummaryPill query={query} place={studentLocality?.name_he ?? null} today={today} onPress={openSheet} />
               <FilterButton count={activeCount} onPress={openSheet} />
             </Animated.View>
           </View>
@@ -280,6 +351,14 @@ export default function Browse() {
 
         <View style={styles.body}>
           <View style={styles.column}>
+            <View style={styles.localityRow}>
+              <LocalityFilter
+                selectedId={query.locality}
+                locality={studentLocality}
+                onPick={pickLocality}
+                onClear={clearLocality}
+              />
+            </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickRow}>
               <Segmented
                 label="תחום"
@@ -325,7 +404,22 @@ export default function Browse() {
               {!tutors && !error
                 ? Array.from({ length: SKELETON_CARDS }, (_, i) => <TutorCardSkeleton key={i} />)
                 : null}
-              {tutors?.length === 0 ? (
+              {tutors?.length === 0 && query.locality !== undefined ? (
+                <EmptyState
+                  title={
+                    studentLocality
+                      ? `לא נמצאו מורים שמגיעים ל${studentLocality.name_he} או מלמדים אונליין.`
+                      : 'לא נמצאו מורים ביישוב שלך.'
+                  }
+                  hint={
+                    activeCount > 0
+                      ? 'אפשר לחפש בכל הארץ, או להרחיב את הסינון.'
+                      : 'אפשר לנקות את היישוב ולחפש בכל הארץ.'
+                  }
+                  action={{ title: 'ניקוי היישוב', onPress: clearLocality }}
+                />
+              ) : null}
+              {tutors?.length === 0 && query.locality === undefined ? (
                 <EmptyState
                   title="לא נמצאו מורים מתאימים."
                   hint={activeCount > 0 ? 'אפשר להרחיב את הסינון ולנסות שוב.' : undefined}
@@ -334,7 +428,12 @@ export default function Browse() {
               ) : null}
               {tutors?.length ? <Text style={ui.muted}>נמצאו {tutors.length} מורים</Text> : null}
               {tutors?.map((t, i) => (
-                <TutorCard key={t.id} tutor={t} index={i} />
+                <TutorCard
+                  key={t.id}
+                  tutor={t}
+                  index={i}
+                  match={studentLocality ? localityMatch(t, studentLocality, byId) : null}
+                />
               ))}
             </View>
           </View>
@@ -368,6 +467,9 @@ export default function Browse() {
         today={today}
         count={tutors?.length ?? null}
         failed={!!error}
+        locality={studentLocality}
+        onPickLocality={pickLocality}
+        onClearLocality={clearLocality}
       />
     </View>
   );
@@ -466,6 +568,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: space.md },
+  localityRow: { paddingHorizontal: space.lg },
   quickRow: { gap: space.sm, paddingHorizontal: space.lg, alignItems: 'center' },
   divider: { width: 1, height: 24, backgroundColor: colors.border, marginHorizontal: space.xs },
   appliedRow: {

@@ -3,7 +3,7 @@ import { useRef, type ComponentRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import type { Tutor } from '@/lib/domain';
+import { distanceLabel, type LocalityMatch, type Tutor } from '@/lib/domain';
 
 import { Avatar } from './Avatar';
 import { Badge } from './Badge';
@@ -26,11 +26,20 @@ function regionsLabel(regions: string[]): string | null {
 
 const CARD_AVATAR = 60;
 
-export function TutorCard({ tutor, index = 0 }: { tutor: Tutor; index?: number }) {
+// Badges for the card. With a student locality: the teaching mode and the
+// approximate distance for tutors who travel there, "אונליין" for tutors
+// shown only because they teach online. Without one: mode and legacy regions.
+function cardBadges(tutor: Tutor, match: LocalityMatch | null | undefined): { mode: string; place: string | null } {
+  if (match?.kind === 'online') return { mode: 'אונליין', place: null };
+  if (match?.kind === 'covers') return { mode: modeLabel(tutor), place: match.km === null ? null : distanceLabel(match.km) };
+  return { mode: modeLabel(tutor), place: regionsLabel(tutor.regions) };
+}
+
+export function TutorCard({ tutor, index = 0, match }: { tutor: Tutor; index?: number; match?: LocalityMatch | null }) {
   const avatarRef = useRef<ComponentRef<typeof View>>(null);
   const nameRef = useRef<ComponentRef<typeof Text>>(null);
   const entering = useEnter(index);
-  const regions = regionsLabel(tutor.regions);
+  const { mode, place } = cardBadges(tutor, match);
 
   // Measured on press-in, before the link navigates, so the profile can grow
   // its avatar and name out of this card.
@@ -55,8 +64,8 @@ export function TutorCard({ tutor, index = 0 }: { tutor: Tutor; index?: number }
               {tutor.subjects.join(' · ')}
             </Text>
             <View style={styles.badges}>
-              <Badge label={modeLabel(tutor)} tone="brand" clip={false} />
-              {regions ? <Badge label={regions} clip={false} /> : null}
+              <Badge label={mode} tone="brand" clip={false} />
+              {place ? <Badge label={place} clip={false} /> : null}
             </View>
           </View>
           {tutor.price_ils !== null ? (
