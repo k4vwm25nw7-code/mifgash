@@ -229,7 +229,7 @@ describe('schema', () => {
   it('4a: RLS is enabled on every public table, including the calendar tables and reviews', async () => {
     const rows = await managementQuery("select tablename, rowsecurity from pg_tables where schemaname = 'public'");
     const names = rows.map((r) => r.tablename);
-    for (const t of ['profiles', 'tutors', 'tutor_private', 'bookings', 'lesson_types', 'availability_rules', 'time_off', 'reviews']) {
+    for (const t of ['profiles', 'tutors', 'tutor_private', 'bookings', 'lesson_types', 'availability_rules', 'time_off', 'reviews', 'push_tokens', 'lesson_reminders_sent']) {
       assert.ok(names.includes(t), `${t} missing`);
     }
     for (const r of rows) assert.equal(r.rowsecurity, true, `${r.tablename} has RLS off`);
@@ -1253,5 +1253,78 @@ describe('avatars storage', () => {
     assert.ifError(error);
     assert.equal(data.length, 1);
     assert.equal(await exists(own(tutor1)), false, 'admin delete');
+  });
+});
+
+describe('push tokens', () => {
+  const token = () => `ExponentPushToken[test-${crypto.randomUUID()}]`;
+  const register = (user, t, platform = 'ios') => user.client.rpc('register_push_token', { p_token: t, p_platform: platform });
+  const visible = async (user, t) => {
+    const { data, error } = await user.client.from('push_tokens').select('token').eq('token', t);
+    assert.ifError(error);
+    return data.length === 1;
+  };
+  const owner = async (t) => {
+    const { data, error } = await admin.from('push_tokens').select('user_id').eq('token', t).maybeSingle();
+    assert.ifError(error);
+    return data?.user_id ?? null;
+  };
+
+  it('a user registers and reads its own token; another user cannot read or delete it', async () => {
+    const [u1, u2] = await makeUsers([['student'], ['student']]);
+    const t = token();
+    assert.ifError((await register(u1, t)).error);
+    assert.equal(await visible(u1, t), true, 'owner sees it');
+    assert.equal(await visible(u2, t), false, 'other user sees it');
+    await u2.client.from('push_tokens').delete().eq('token', t);
+    assert.equal(await owner(t), u1.id, 'other user deleted it');
+  });
+
+  it('anon cannot call register_push_token; invalid tokens and platforms are rejected', async () => {
+    const [u] = await makeUsers([['student']]);
+    assert.ok((await anon.rpc('register_push_token', { p_token: token(), p_platform: 'ios' })).error, 'anon');
+    for (const bad of ['', 'abc', 'ExponentPushToken[]', 'ExponentPushToken[a b]', 'FooPushToken[abc]']) {
+      assert.ok((await register(u, bad)).error, `token ${bad}`);
+    }
+    assert.ok((await register(u, token(), 'web')).error, 'platform web');
+    assert.ifError((await register(u, `ExpoPushToken[test-${crypto.randomUUID()}]`, 'android')).error);
+  });
+
+  it('a second user registering the same token takes it over', async () => {
+    const [u1, u2] = await makeUsers([['student'], ['tutor']]);
+    const t = token();
+    assert.ifError((await register(u1, t)).error);
+    assert.ifError((await register(u2, t, 'android')).error);
+    assert.equal(await owner(t), u2.id);
+    assert.equal(await visible(u1, t), false, 'first user still sees it');
+    assert.equal(await visible(u2, t), true, 'second user sees it');
+  });
+
+  it('direct insert and update are denied; the owner can delete', async () => {
+    const [u] = await makeUsers([['student']]);
+    const t = token();
+    const ins = await u.client.from('push_tokens').insert({ token: token(), user_id: u.id, platform: 'ios' });
+    assert.equal(ins.error?.code, '42501', 'insert');
+    assert.ifError((await register(u, t)).error);
+    const upd = await u.client.from('push_tokens').update({ platform: 'android' }).eq('token', t);
+    assert.equal(upd.error?.code, '42501', 'update');
+    assert.ifError((await u.client.from('push_tokens').delete().eq('token', t)).error);
+    assert.equal(await owner(t), null, 'owner delete');
+  });
+
+  it('lesson_reminders_sent is unreadable by anon and authenticated users', async () => {
+    const [u] = await makeUsers([['admin']]);
+    for (const client of [anon, u.client, studentA.client]) {
+      const { error } = await client.from('lesson_reminders_sent').select('booking_id');
+      assert.equal(error?.code, '42501');
+    }
+  });
+
+  it('deleting the user deletes its tokens', async () => {
+    const [u] = await makeUsers([['student']]);
+    const t = token();
+    assert.ifError((await register(u, t)).error);
+    assert.ifError((await admin.auth.admin.deleteUser(u.id)).error);
+    assert.equal(await owner(t), null);
   });
 });
