@@ -42,6 +42,12 @@ describe('app.json', () => {
     assert.equal(picker.microphonePermission, false);
   });
 
+  it('configures expo-notifications with an existing Android icon and the brand colour', () => {
+    const notifications = plugin('expo-notifications');
+    assert.ok(readFileSync(new URL(String(notifications.icon), root)).length > 0);
+    assert.equal(notifications.color, expo.android.adaptiveIcon.backgroundColor);
+  });
+
   it('has a 1024x1024 RGB icon without alpha', () => {
     const png = readFileSync(new URL(expo.icon, root));
     assert.equal(png.toString('ascii', 12, 16), 'IHDR');
