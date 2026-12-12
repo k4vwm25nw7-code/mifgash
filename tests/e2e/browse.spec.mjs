@@ -60,22 +60,16 @@ test('b. filters: academic then music; the sheet count matches the list', async 
   }
 });
 
-test('c. higher-education level filter finds the throwaway tutor and shows it on the profile', async ({
-  page,
-}) => {
-  const state = readState();
-  const admin = adminClient();
-  const file = process.env.E2E_STATE_FILE;
-  const run = `${state.run}-HE`;
-  const tutor = await createUser(admin, state, file);
-  const displayName = `מורה השכלה גבוהה ${run}`;
+// A throwaway approved tutor (deleted by the global teardown).
+async function approvedTutor(admin, state, displayName, subjects, levels) {
+  const tutor = await createUser(admin, state, process.env.E2E_STATE_FILE);
   assertOk(
     await admin.from('tutors').insert({
       id: tutor.id,
       display_name: displayName,
-      bio: 'פרופיל אוטומטי לבדיקת שלב השכלה גבוהה.',
-      subjects: ['מתמטיקה'],
-      levels: ['השכלה גבוהה'],
+      bio: 'פרופיל אוטומטי לבדיקת הסינון.',
+      subjects,
+      levels,
       regions: ['מרכז'],
       online: true,
       in_person: false,
@@ -83,10 +77,49 @@ test('c. higher-education level filter finds the throwaway tutor and shows it on
     'tutor row',
   );
   assertOk(
-    await admin.from('tutor_private').insert({ tutor_id: tutor.id, payment_url: 'https://payboxapp.com/e2e-he' }),
+    await admin.from('tutor_private').insert({ tutor_id: tutor.id, payment_url: 'https://payboxapp.com/e2e-filter' }),
     'tutor private',
   );
   assertOk(await admin.from('tutors').update({ status: 'approved' }).eq('id', tutor.id), 'approve');
+  return tutor;
+}
+
+// Ids of approved tutors whose `column` contains at least one of `values`,
+// built as a union of one containment query per value (not the app's overlap).
+async function unionIds(column, values) {
+  const ids = new Set();
+  for (const v of values) {
+    const { data, error } = await anonClient().from('tutors').select('id').eq('status', 'approved').contains(column, [v]);
+    if (error) throw new Error(`union lookup: ${error.message}`);
+    for (const row of data) ids.add(row.id);
+  }
+  return ids;
+}
+
+const shownIds = async (page) =>
+  new Set(
+    (await cards(page).evaluateAll((links) => links.map((a) => a.getAttribute('href')))).map(
+      (href) => new URLSearchParams(href.split('?')[1]).get('id'),
+    ),
+  );
+
+// Other spec files run in parallel and may add or remove tutors meanwhile, so
+// the list must hold every tutor in the union both before the filter was
+// applied and after, and nothing outside either.
+async function expectUnion(page, before, column, values) {
+  const shown = await shownIds(page);
+  const after = await unionIds(column, values);
+  for (const id of shown) expect(before.has(id) || after.has(id), `${id} is outside the union`).toBe(true);
+  for (const id of before) if (after.has(id)) expect(shown.has(id), `${id} is missing`).toBe(true);
+}
+
+test('c. higher-education level filter finds the throwaway tutor and shows it on the profile', async ({
+  page,
+}) => {
+  const state = readState();
+  const admin = adminClient();
+  const displayName = `מורה השכלה גבוהה ${state.run}-HE`;
+  await approvedTutor(admin, state, displayName, ['מתמטיקה'], ['השכלה גבוהה']);
 
   await page.goto('');
   await expect(cards(page).first()).toBeVisible();
@@ -105,7 +138,75 @@ test('c. higher-education level filter finds the throwaway tutor and shows it on
   await expect(page.getByText('השכלה גבוהה', { exact: true })).toBeVisible();
 });
 
-test('d. a tutor profile links to phone, mail and WhatsApp', async ({ page }) => {
+test('d. several subjects or several levels show the union of their tutors', async ({ page }) => {
+  const state = readState();
+  const admin = adminClient();
+  const name = (tag) => `מורה סינון ${tag} ${state.run}-MS`;
+  await approvedTutor(admin, state, name('מתמטיקה'), ['מתמטיקה'], ['בגרויות']);
+  await approvedTutor(admin, state, name('פיזיקה'), ['פיזיקה'], ['השכלה גבוהה']);
+  await approvedTutor(admin, state, name('כימיה'), ['כימיה'], ['יסודי']);
+  const throwaways = cards(page).filter({ hasText: `${state.run}-MS` });
+
+  await page.goto('');
+  await expect(cards(page).first()).toBeVisible();
+  const sheet = page.getByRole('dialog', { name: 'סינון' });
+  const pickAndShow = async (header, values) => {
+    await page.getByRole('search').click();
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: header }).click();
+    for (const v of values) {
+      const chip = sheet.getByRole('checkbox', { name: v, exact: true });
+      await chip.click();
+      await expect(chip).toBeChecked();
+    }
+    // Picking one did not uncheck another.
+    for (const v of values) await expect(sheet.getByRole('checkbox', { name: v, exact: true })).toBeChecked();
+    const { button, count } = await shownCount(sheet);
+    await button.click();
+    await expect(sheet).toBeHidden();
+    await expect(cards(page)).toHaveCount(count);
+  };
+
+  // Two subjects: either one matches (OR).
+  const subjects = ['מתמטיקה', 'פיזיקה'];
+  const subjectsBefore = await unionIds('subjects', subjects);
+  await pickAndShow('מקצוע או כלי: הכל', subjects);
+  const pill = page.getByRole('search');
+  const bothPicked = /^חיפוש: מתמטיקה \u2066?\+1\u2069?, /;
+  await expect(pill).toHaveAccessibleName(bothPicked);
+  await expectUnion(page, subjectsBefore, 'subjects', subjects);
+  await expect(throwaways).toHaveCount(2);
+  await expect(throwaways.filter({ hasText: name('כימיה') })).toHaveCount(0);
+
+  // The quick row shows both picks checked; each toggles on its own.
+  const quickPhysics = page.getByRole('checkbox', { name: 'פיזיקה', exact: true });
+  await expect(page.getByRole('checkbox', { name: 'מתמטיקה', exact: true })).toBeChecked();
+  await quickPhysics.click();
+  await expect(quickPhysics).not.toBeChecked();
+  await expect(pill).toHaveAccessibleName(/^חיפוש: מתמטיקה, /);
+  await quickPhysics.click();
+  await expect(quickPhysics).toBeChecked();
+  await expect(pill).toHaveAccessibleName(bothPicked);
+
+  // The sheet's clear-all drops both picks.
+  await pill.click();
+  await sheet.getByRole('button', { name: 'ניקוי', exact: true }).click();
+  await expect(sheet.getByRole('button', { name: 'מקצוע או כלי: הכל' })).toBeVisible();
+  await (await shownCount(sheet)).button.click();
+  await expect(sheet).toBeHidden();
+  await expect(pill).toHaveAccessibleName(/^חיפוש: כל המקצועות, /);
+
+  // Two levels, one of them השכלה גבוהה; each shows as its own removable chip.
+  const levels = ['בגרויות', 'השכלה גבוהה'];
+  const levelsBefore = await unionIds('levels', levels);
+  await pickAndShow('שלב או רמה: הכל', levels);
+  for (const l of levels) await expect(page.getByRole('button', { name: `הסרת הסינון ${l}` })).toBeVisible();
+  await expectUnion(page, levelsBefore, 'levels', levels);
+  await expect(throwaways).toHaveCount(2);
+  await expect(throwaways.filter({ hasText: name('כימיה') })).toHaveCount(0);
+});
+
+test('e. a tutor profile links to phone, mail and WhatsApp', async ({ page }) => {
   const { data, error } = await anonClient()
     .from('tutors')
     .select('id, phone, email, whatsapp')

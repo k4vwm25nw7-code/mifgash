@@ -35,7 +35,7 @@ import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
 import { availableOn, listApprovedTutors } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { DOMAINS, MUSIC_SUBJECTS, SUBJECTS, subjectsOf, type Tutor } from '@/lib/domain';
+import { DOMAINS, MUSIC_SUBJECTS, pickSummary, SUBJECTS, subjectsOf, toggleFilter, type Tutor } from '@/lib/domain';
 import { useToday } from '@/lib/useToday';
 
 const logo = require('@/assets/images/logo.png');
@@ -53,14 +53,16 @@ const DOMAIN_SEGMENTS = [
   { value: 'music', label: DOMAINS.music },
 ] as const;
 
-// The first subjects of each list are the most asked for. A chosen subject
-// that is not among them takes the first place, so it stays visible.
+// The first subjects of each list are the most asked for. Chosen subjects
+// that are not among them take the first places, so they stay visible; every
+// chosen subject is kept and unchosen ones fill the rest of the row.
 function quickSubjects(q: BrowseQuery): readonly string[] {
   const base = q.domain
     ? subjectsOf(q.domain).slice(0, QUICK_SUBJECTS)
     : [...SUBJECTS.slice(0, QUICK_SUBJECTS - 1), MUSIC_SUBJECTS[0]];
-  if (!q.subject || base.includes(q.subject)) return base;
-  return [q.subject, ...base.slice(0, QUICK_SUBJECTS - 1)];
+  const picks = q.subjects ?? [];
+  const fill = base.filter((s) => !picks.includes(s)).slice(0, Math.max(QUICK_SUBJECTS - picks.length, 0));
+  return [...picks.filter((s) => !base.includes(s)), ...base.filter((s) => picks.includes(s) || fill.includes(s))];
 }
 
 // Three sliders: the filter glyph.
@@ -95,7 +97,7 @@ function FilterButton({ count, onPress, onBrand }: { count: number; onPress: () 
 
 // Airbnb-style summary of the whole query; opens the filter sheet.
 function SummaryPill({ query, today, onPress }: { query: BrowseQuery; today: string | null; onPress: () => void }) {
-  const what = query.subject ?? (query.domain ? DOMAINS[query.domain] : 'כל המקצועות');
+  const what = query.subjects ? pickSummary(query.subjects) : (query.domain ? DOMAINS[query.domain] : 'כל המקצועות');
   const where = query.region ?? ALL_REGIONS;
   const when = query.day ? dayLabel(query.day, today) : ANY_TIME;
   return (
@@ -188,6 +190,8 @@ export default function Browse() {
 
   const set = <K extends keyof BrowseQuery>(key: K, v: BrowseQuery[K]) =>
     setQuery((q) => (Object.is(q[key], v) ? q : { ...q, [key]: v }));
+  const toggle = (key: 'subjects' | 'levels', v: string) =>
+    setQuery((q) => ({ ...q, [key]: toggleFilter(q[key], v) }));
   const activeCount = activeFilterCount(query);
   const clearAll = () => setQuery({});
   const retry = () => {
@@ -199,7 +203,7 @@ export default function Browse() {
   // Filters set in the sheet that the quick row does not show.
   const applied = [
     query.region ? { key: 'region', label: query.region, clear: () => set('region', undefined) } : null,
-    query.level ? { key: 'level', label: query.level, clear: () => set('level', undefined) } : null,
+    ...(query.levels ?? []).map((l) => ({ key: `level-${l}`, label: l, clear: () => toggle('levels', l) })),
     query.mode ? { key: 'mode', label: modeFilterLabel(query.mode), clear: () => set('mode', undefined) } : null,
     query.maxPrice !== undefined
       ? { key: 'price', label: priceLabel(query.maxPrice), clear: () => set('maxPrice', undefined) }
@@ -299,8 +303,8 @@ export default function Browse() {
                 <Chip
                   key={s}
                   label={s}
-                  selected={query.subject === s}
-                  onPress={() => set('subject', query.subject === s ? undefined : s)}
+                  selected={!!query.subjects?.includes(s)}
+                  onPress={() => toggle('subjects', s)}
                 />
               ))}
             </ScrollView>

@@ -6,15 +6,17 @@ import Animated from 'react-native-reanimated';
 import {
   addDays,
   DOMAINS,
-  inList,
+  keepFilter,
   LEVELS,
   levelsOf,
   MUSIC_LEVELS,
   MUSIC_SUBJECTS,
+  pickSummary,
   POPULAR_SUBJECTS,
   REGIONS,
   SUBJECTS,
   subjectsOf,
+  toggleFilter,
   weekdayOf,
   WEEKDAYS,
   type Domain,
@@ -66,18 +68,19 @@ export const modeFilterLabel = (mode: BrowseQuery['mode']) => MODE_OPTIONS.find(
 export const priceLabel = (maxPrice: number | undefined) =>
   maxPrice === undefined ? 'ללא הגבלה' : `עד ₪${maxPrice}`;
 
-// A subject or level outside the new domain is cleared ("הכל" is no domain).
+// Subjects and levels outside the new domain are dropped, the rest stay ("הכל" is no domain).
 export function withDomain(q: BrowseQuery, domain: Domain | undefined): BrowseQuery {
   return {
     ...q,
     domain,
-    subject: !domain || inList(subjectsOf(domain), q.subject) ? q.subject : undefined,
-    level: !domain || inList(levelsOf(domain), q.level) ? q.level : undefined,
+    subjects: domain ? keepFilter(q.subjects, subjectsOf(domain)) : q.subjects,
+    levels: domain ? keepFilter(q.levels, levelsOf(domain)) : q.levels,
   };
 }
 
+// One per filtered dimension, however many subjects or levels are picked.
 export function activeFilterCount(q: BrowseQuery): number {
-  return [q.domain, q.subject, q.level, q.region, q.mode, q.day, q.maxPrice].filter((v) => v !== undefined).length;
+  return [q.domain, q.subjects, q.levels, q.region, q.mode, q.day, q.maxPrice].filter((v) => v !== undefined).length;
 }
 
 type SectionId = 'domain' | 'subject' | 'level' | 'region' | 'mode' | 'day' | 'price';
@@ -130,19 +133,20 @@ function Section({
   );
 }
 
+// Each chip toggles on its own; several can be picked.
 function ChipWrap({
   options,
-  value,
-  onChange,
+  picks,
+  onToggle,
 }: {
   options: readonly string[];
-  value: string | undefined;
-  onChange: (v: string | undefined) => void;
+  picks: readonly string[] | undefined;
+  onToggle: (v: string) => void;
 }) {
   return (
     <View style={styles.wrap}>
       {options.map((o) => (
-        <Chip key={o} label={o} selected={value === o} onPress={() => onChange(value === o ? undefined : o)} />
+        <Chip key={o} label={o} selected={!!picks?.includes(o)} onPress={() => onToggle(o)} />
       ))}
     </View>
   );
@@ -198,24 +202,24 @@ function DomainChoice({ value, onChange }: { value: Domain | undefined; onChange
 // that reveals both full vocabularies.
 function SubjectPicker({
   domain,
-  value,
-  onChange,
+  picks,
+  onToggle,
 }: {
   domain: Domain | undefined;
-  value: string | undefined;
-  onChange: (v: string | undefined) => void;
+  picks: readonly string[] | undefined;
+  onToggle: (v: string) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
-  if (domain) return <ChipWrap options={subjectsOf(domain)} value={value} onChange={onChange} />;
+  if (domain) return <ChipWrap options={subjectsOf(domain)} picks={picks} onToggle={onToggle} />;
   if (showAll) {
-    return <DomainGrouped domain={undefined} academic={SUBJECTS} music={MUSIC_SUBJECTS} value={value} onChange={onChange} />;
+    return <DomainGrouped domain={undefined} academic={SUBJECTS} music={MUSIC_SUBJECTS} picks={picks} onToggle={onToggle} />;
   }
   const popular: readonly string[] = POPULAR_SUBJECTS;
-  // A chosen subject outside the popular few stays visible.
-  const options = value && !popular.includes(value) ? [value, ...popular.slice(0, -1)] : popular;
+  // Chosen subjects outside the popular few stay visible, first.
+  const options = [...(picks ?? []).filter((s) => !popular.includes(s)), ...popular];
   return (
     <View style={styles.groups}>
-      <ChipWrap options={options} value={value} onChange={onChange} />
+      <ChipWrap options={options} picks={picks} onToggle={onToggle} />
       <Pressable
         accessibilityRole="button"
         onPress={() => setShowAll(true)}
@@ -231,22 +235,22 @@ function DomainGrouped({
   domain,
   academic,
   music,
-  value,
-  onChange,
+  picks,
+  onToggle,
 }: {
   domain: Domain | undefined;
   academic: readonly string[];
   music: readonly string[];
-  value: string | undefined;
-  onChange: (v: string | undefined) => void;
+  picks: readonly string[] | undefined;
+  onToggle: (v: string) => void;
 }) {
-  if (domain) return <ChipWrap options={domain === 'academic' ? academic : music} value={value} onChange={onChange} />;
+  if (domain) return <ChipWrap options={domain === 'academic' ? academic : music} picks={picks} onToggle={onToggle} />;
   return (
     <View style={styles.groups}>
       <Text style={styles.groupLabel}>{DOMAINS.academic}</Text>
-      <ChipWrap options={academic} value={value} onChange={onChange} />
+      <ChipWrap options={academic} picks={picks} onToggle={onToggle} />
       <Text style={styles.groupLabel}>{DOMAINS.music}</Text>
-      <ChipWrap options={music} value={value} onChange={onChange} />
+      <ChipWrap options={music} picks={picks} onToggle={onToggle} />
     </View>
   );
 }
@@ -352,6 +356,8 @@ export function FilterSheet({ open, onClose, query, onChange, today, count, fail
     <K extends keyof BrowseQuery>(key: K) =>
     (v: BrowseQuery[K]) =>
       onChange((prev) => (Object.is(prev[key], v) ? prev : { ...prev, [key]: v }));
+  const pick = (key: 'subjects' | 'levels') => (v: string) =>
+    onChange((prev) => ({ ...prev, [key]: toggleFilter(prev[key], v) }));
   const { domain } = query;
   const counting = count === null && !failed;
   const applied = activeFilterCount(query);
@@ -390,19 +396,25 @@ export function FilterSheet({ open, onClose, query, onChange, today, count, fail
         </Section>
         <Section
           title={domain === 'music' ? 'כלי נגינה' : domain === 'academic' ? 'מקצוע' : 'מקצוע או כלי'}
-          value={query.subject ?? 'הכל'}
-          active={!!query.subject}
+          value={query.subjects ? pickSummary(query.subjects) : 'הכל'}
+          active={!!query.subjects}
           open={section === 'subject'}
           onToggle={toggle('subject')}>
-          <SubjectPicker domain={domain} value={query.subject} onChange={set('subject')} />
+          <SubjectPicker domain={domain} picks={query.subjects} onToggle={pick('subjects')} />
         </Section>
         <Section
           title={domain === 'music' ? 'רמה' : domain === 'academic' ? 'שלב' : 'שלב או רמה'}
-          value={query.level ?? 'הכל'}
-          active={!!query.level}
+          value={query.levels ? pickSummary(query.levels) : 'הכל'}
+          active={!!query.levels}
           open={section === 'level'}
           onToggle={toggle('level')}>
-          <DomainGrouped domain={domain} academic={LEVELS} music={MUSIC_LEVELS} value={query.level} onChange={set('level')} />
+          <DomainGrouped
+            domain={domain}
+            academic={LEVELS}
+            music={MUSIC_LEVELS}
+            picks={query.levels}
+            onToggle={pick('levels')}
+          />
         </Section>
         <Section
           title="אזור"

@@ -18,12 +18,14 @@ import {
   isAllowedImageType,
   jerusalemDay,
   jerusalemParts,
+  keepFilter,
   LEVELS,
   levelsOf,
   MUSIC_LEVELS,
   MUSIC_SUBJECTS,
   parseDay,
   parseTimeOfDay,
+  pickSummary,
   POPULAR_SUBJECTS,
   REGIONS,
   SUBJECTS,
@@ -34,6 +36,7 @@ import {
   normalizePaymentUrl,
   pgArrayLiteral,
   slotCovered,
+  toggleFilter,
   tutorDomains,
   tutorQueryFilters,
   tutorShareUrl,
@@ -134,12 +137,31 @@ describe('tutorQueryFilters', () => {
   it('returns no filters when nothing is selected', () => {
     assert.deepEqual(tutorQueryFilters({}), []);
   });
-  it('uses array containment for region, level and subject', () => {
-    assert.deepEqual(tutorQueryFilters({ region: 'תל אביב', level: 'בגרויות', subject: 'תנ"ך' }), [
+  it('uses containment for the region and overlap for a single level and subject', () => {
+    assert.deepEqual(tutorQueryFilters({ region: 'תל אביב', levels: ['בגרויות'], subjects: ['תנ"ך'] }), [
       { column: 'regions', operator: 'cs', value: '{"תל אביב"}' },
-      { column: 'levels', operator: 'cs', value: '{"בגרויות"}' },
-      { column: 'subjects', operator: 'cs', value: '{"תנ\\"ך"}' },
+      { column: 'levels', operator: 'ov', value: '{"בגרויות"}' },
+      { column: 'subjects', operator: 'ov', value: '{"תנ\\"ך"}' },
     ]);
+  });
+  it('matches any of several subjects (OR) with one overlap', () => {
+    assert.deepEqual(tutorQueryFilters({ subjects: ['מתמטיקה', 'פיזיקה'] }), [
+      { column: 'subjects', operator: 'ov', value: '{"מתמטיקה","פיזיקה"}' },
+    ]);
+  });
+  it('matches any of several levels (OR) with one overlap', () => {
+    assert.deepEqual(tutorQueryFilters({ levels: ['בגרויות', 'השכלה גבוהה'] }), [
+      { column: 'levels', operator: 'ov', value: '{"בגרויות","השכלה גבוהה"}' },
+    ]);
+  });
+  it('ANDs the subjects overlap with the levels overlap', () => {
+    assert.deepEqual(tutorQueryFilters({ subjects: ['מתמטיקה', 'גיטרה'], levels: ['יסודי', 'מתחילים'] }), [
+      { column: 'levels', operator: 'ov', value: '{"יסודי","מתחילים"}' },
+      { column: 'subjects', operator: 'ov', value: '{"מתמטיקה","גיטרה"}' },
+    ]);
+  });
+  it('treats empty subject and level lists as no filter', () => {
+    assert.deepEqual(tutorQueryFilters({ subjects: [], levels: [] }), []);
   });
   it('filters by teaching mode', () => {
     assert.deepEqual(tutorQueryFilters({ mode: 'online' }), [{ column: 'online', operator: 'eq', value: 'true' }]);
@@ -152,7 +174,8 @@ describe('tutorQueryFilters', () => {
   });
   it('combines all filters', () => {
     assert.equal(
-      tutorQueryFilters({ region: 'צפון', level: 'יסודי', subject: 'מתמטיקה', mode: 'online', maxPrice: 1 }).length,
+      tutorQueryFilters({ region: 'צפון', levels: ['יסודי'], subjects: ['מתמטיקה'], mode: 'online', maxPrice: 1 })
+        .length,
       5,
     );
   });
@@ -166,8 +189,8 @@ describe('tutorQueryFilters', () => {
     const combined = tutorQueryFilters({
       domain: 'academic',
       region: 'צפון',
-      level: 'יסודי',
-      subject: 'מתמטיקה',
+      levels: ['יסודי'],
+      subjects: ['מתמטיקה', 'פיזיקה'],
       mode: 'online',
       maxPrice: 1,
     });
@@ -176,14 +199,34 @@ describe('tutorQueryFilters', () => {
       [
         ['subjects', 'ov'],
         ['regions', 'cs'],
-        ['levels', 'cs'],
-        ['subjects', 'cs'],
+        ['levels', 'ov'],
+        ['subjects', 'ov'],
         ['online', 'eq'],
         ['price_ils', 'lte'],
       ],
     );
     assert.equal(combined[0].value, pgArrayLiteral(SUBJECTS));
-    assert.equal(combined[3].value, pgArrayLiteral(['מתמטיקה']));
+    assert.equal(combined[3].value, pgArrayLiteral(['מתמטיקה', 'פיזיקה']));
+  });
+});
+
+describe('multi-select filter picks', () => {
+  it('toggleFilter adds and removes a pick; no picks left is no filter', () => {
+    assert.deepEqual(toggleFilter(undefined, 'מתמטיקה'), ['מתמטיקה']);
+    assert.deepEqual(toggleFilter(['מתמטיקה'], 'פיזיקה'), ['מתמטיקה', 'פיזיקה']);
+    assert.deepEqual(toggleFilter(['מתמטיקה', 'פיזיקה'], 'מתמטיקה'), ['פיזיקה']);
+    assert.equal(toggleFilter(['פיזיקה'], 'פיזיקה'), undefined);
+  });
+  it('keepFilter drops only the picks outside the group', () => {
+    assert.deepEqual(keepFilter(['מתמטיקה', 'גיטרה', 'פיזיקה'], SUBJECTS), ['מתמטיקה', 'פיזיקה']);
+    assert.deepEqual(keepFilter(['השכלה גבוהה', 'מתחילים'], MUSIC_LEVELS), ['מתחילים']);
+    assert.equal(keepFilter(['גיטרה'], SUBJECTS), undefined);
+    assert.equal(keepFilter(undefined, SUBJECTS), undefined);
+  });
+  it('pickSummary shows the first pick and the count of the rest', () => {
+    assert.equal(pickSummary(['מתמטיקה']), 'מתמטיקה');
+    assert.equal(pickSummary(['מתמטיקה', 'פיזיקה']), 'מתמטיקה \u2066+1\u2069');
+    assert.equal(pickSummary(['יסודי', 'בגרויות', 'השכלה גבוהה']), 'יסודי \u2066+2\u2069');
   });
 });
 
