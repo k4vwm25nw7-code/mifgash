@@ -1,0 +1,192 @@
+// Lesson extras: reminders, payment status, add-to-calendar, tutor share/stats,
+// history and the short profile link. Uses its own throwaway tutor and student.
+import { expect, test } from '@playwright/test';
+
+import { addDays, jerusalemDay, shortTutorId } from '../../src/lib/domain.ts';
+import { signInAs } from '../../scripts/lib/supabase-admin.mjs';
+
+import { adminClient, createUser, readState, signedInContext, writeState } from './lib.mjs';
+
+test.describe.configure({ mode: 'serial' });
+
+const ALL_WEEK = Array.from({ length: 7 }, (_, weekday) => ({ weekday, start_min: 6 * 60, end_min: 24 * 60 }));
+
+function assertOk({ error }, what) {
+  if (error) throw new Error(`${what}: ${error.message}`);
+}
+
+// A free slot between 1h and 24h ahead (for the in-app reminder banner).
+async function listFreeSlots(admin, tutorId, lessonTypeId) {
+  const now = new Date();
+  const today = jerusalemDay(now);
+  const slots = [];
+  for (let d = 0; d < 14; d++) {
+    const day = addDays(today, d);
+    const { data, error } = await admin.rpc('free_slots_at', {
+      p_tutor: tutorId,
+      p_lesson_type: lessonTypeId,
+      p_day: day,
+      p_now: now.toISOString(),
+    });
+    if (error) throw new Error(`free_slots_at: ${error.message}`);
+    for (const s of data ?? []) slots.push(new Date(s).toISOString());
+  }
+  return slots;
+}
+
+async function pickReminderSlot(admin, tutorId, lessonTypeId) {
+  const now = Date.now();
+  for (const iso of await listFreeSlots(admin, tutorId, lessonTypeId)) {
+    const lead = Date.parse(iso) - now;
+    if (lead >= 3_600_000 && lead <= 24 * 3_600_000) return iso;
+  }
+  throw new Error('no free slot within 24h');
+}
+
+let state;
+let admin;
+let lessons;
+let studentContext;
+let tutorContext;
+
+test.beforeAll(async ({ browser }) => {
+  state = readState();
+  admin = adminClient();
+  const file = process.env.E2E_STATE_FILE;
+  const run = `${state.run}-L`;
+
+  const student = await createUser(admin, state, file);
+  const tutor = await createUser(admin, state, file);
+  const tutorName = `מורה שיעורים ${run}`;
+  assertOk(
+    await admin.from('tutors').insert({
+      id: tutor.id,
+      display_name: tutorName,
+      bio: 'פרופיל אוטומטי של בדיקות שיעורים.',
+      subjects: ['מתמטיקה'],
+      levels: ['בגרויות'],
+      regions: ['מרכז'],
+      online: true,
+      in_person: false,
+      min_notice_hours: 1,
+      cancel_window_hours: 0,
+      horizon_days: 14,
+      auto_confirm: false,
+    }),
+    'tutor row',
+  );
+  assertOk(
+    await admin.from('tutor_private').insert({ tutor_id: tutor.id, payment_url: 'https://payboxapp.com/e2e-lessons' }),
+    'tutor private',
+  );
+  const lt = await admin
+    .from('lesson_types')
+    .insert({ tutor_id: tutor.id, name: 'שיעור בדיקת שיעורים', minutes: 60, price_ils: 100 })
+    .select('id')
+    .single();
+  assertOk(lt, 'lesson type');
+  assertOk(
+    await admin.from('availability_rules').insert(ALL_WEEK.map((r) => ({ tutor_id: tutor.id, ...r }))),
+    'availability',
+  );
+  assertOk(await admin.from('tutors').update({ status: 'approved' }).eq('id', tutor.id), 'approve');
+
+  const startsAt = await pickReminderSlot(admin, tutor.id, lt.data.id);
+  const { client: studentRpc } = await signInAs(admin, student.email);
+  const booked = await studentRpc
+    .rpc('book_slot', { p_lesson_type: lt.data.id, p_starts_at: startsAt, p_note: 'בדיקת שיעורים' })
+    .single();
+  assertOk(booked, 'book_slot');
+  const bookingId = booked.data.booking_id;
+
+  const { client: tutorRpc } = await signInAs(admin, tutor.email);
+  assertOk(await tutorRpc.rpc('set_booking_status', { p_booking: bookingId, p_status: 'confirmed' }), 'confirm');
+
+  const historyNote = 'שיעור עבר בדיקה';
+  const otherSlot = (await listFreeSlots(admin, tutor.id, lt.data.id)).find((iso) => iso !== startsAt);
+  if (!otherSlot) throw new Error('no second free slot for history');
+  const bookedHistory = await studentRpc
+    .rpc('book_slot', { p_lesson_type: lt.data.id, p_starts_at: otherSlot, p_note: historyNote })
+    .single();
+  assertOk(bookedHistory, 'history book_slot');
+  assertOk(
+    await tutorRpc.rpc('set_booking_status', { p_booking: bookedHistory.data.booking_id, p_status: 'confirmed' }),
+    'confirm history',
+  );
+  assertOk(
+    await studentRpc.rpc('set_booking_status', { p_booking: bookedHistory.data.booking_id, p_status: 'cancelled' }),
+    'cancel history',
+  );
+
+  const studentSession = (await signInAs(admin, student.email)).session;
+  const tutorSession = (await signInAs(admin, tutor.email)).session;
+  lessons = { student, tutor, tutorName, bookingId, startsAt, lessonTypeId: lt.data.id };
+  writeState(file, state);
+
+  studentContext = await signedInContext(browser, studentSession);
+  tutorContext = await signedInContext(browser, tutorSession);
+});
+
+test.afterAll(async () => {
+  await studentContext?.close();
+  await tutorContext?.close();
+});
+
+test('reminder banner shows for tutor and student', async () => {
+  const tutorPage = await tutorContext.newPage();
+  await tutorPage.goto('dashboard');
+  await expect(tutorPage.getByLabel('תזכורת לשיעור')).toBeVisible();
+
+  const studentPage = await studentContext.newPage();
+  await studentPage.goto('my-bookings');
+  await expect(studentPage.getByLabel('תזכורת לשיעור')).toBeVisible();
+});
+
+test('tutor share link and monthly stats on the dashboard', async () => {
+  const page = await tutorContext.newPage();
+  await page.goto('dashboard');
+  await expect(page.getByRole('group', { name: 'החודש' })).toContainText('1');
+  await expect(page.getByLabel('קישור לפרופיל')).toHaveText(/\/t\?id=/);
+});
+
+test('short profile link opens the tutor page', async ({ browser }) => {
+  const page = await browser.newPage();
+  await page.goto(`t?id=${shortTutorId(lessons.tutor.id)}`);
+  await expect(page.getByRole('heading', { name: lessons.tutorName })).toBeVisible({ timeout: 20_000 });
+});
+
+test('tutor marks paid and the student sees it', async () => {
+  const tutorPage = await tutorContext.newPage();
+  await tutorPage.goto('dashboard');
+  await tutorPage.getByRole('radio', { name: 'יום' }).click();
+  await tutorPage.getByRole('group', { name: 'סטטוס תשלום' }).getByRole('checkbox', { name: 'שולם ב-Bit' }).click();
+  await expect(tutorPage.getByText('שולם ב-Bit', { exact: true }).first()).toBeVisible();
+
+  const studentPage = await studentContext.newPage();
+  await studentPage.goto('my-bookings');
+  await expect(studentPage.getByText('שולם ב-Bit', { exact: true }).first()).toBeVisible();
+});
+
+test('add-to-calendar links include lesson details', async () => {
+  const page = await studentContext.newPage();
+  await page.goto('my-bookings');
+  await page.getByRole('button', { name: /מאושר/ }).first().click();
+  const ics = page.getByRole('link', { name: 'הורדת קובץ יומן (.ics)' });
+  const google = page.getByRole('link', { name: 'Google Calendar' });
+  await expect(ics).toBeVisible();
+  await expect(google).toBeVisible();
+  const icsHref = await ics.getAttribute('href');
+  const googleHref = await google.getAttribute('href');
+  expect(icsHref).toContain('data:text/calendar');
+  expect(decodeURIComponent(icsHref)).toContain(lessons.tutorName);
+  expect(googleHref).toContain('calendar.google.com/calendar/render');
+  expect(decodeURIComponent(googleHref)).toContain(lessons.tutorName);
+});
+
+test('tutor history lists a past lesson', async () => {
+  const page = await tutorContext.newPage();
+  await page.goto('dashboard');
+  await page.getByRole('radio', { name: 'היסטוריה' }).click();
+  await expect(page.getByText('שיעור עבר בדיקה')).toBeVisible();
+  await expect(page.getByText('בוטל', { exact: true })).toBeVisible();
+});
