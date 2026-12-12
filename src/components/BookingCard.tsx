@@ -6,6 +6,7 @@ import type { Booking } from '@/lib/api';
 import { jerusalemDay, weekdayOf, WEEKDAYS, type BookingStatus } from '@/lib/domain';
 import { formatMonthShort, formatTimeRange } from '@/lib/format';
 
+import { PaidLabel } from './LessonExtras';
 import { Avatar } from './Avatar';
 import { Skeleton, useShimmer } from './Skeleton';
 import { colors, fonts, radius, shadow, space, type } from './theme';
@@ -94,7 +95,10 @@ export function BookingCard({ booking, showTutor = true, hint, expanded = false,
               {booking.lesson_types.name}
             </Text>
           ) : null}
-          <StatusChip status={booking.status} />
+          <View style={styles.meta}>
+            <StatusChip status={booking.status} />
+            <PaidLabel paidVia={booking.paid_via} />
+          </View>
         </View>
         {onToggle ? <Chevron open={expanded} /> : null}
       </View>
@@ -181,6 +185,7 @@ const styles = StyleSheet.create({
   dateMonth: { ...type.caption, color: colors.primary },
   dimText: { color: colors.muted },
   main: { flex: 1, gap: space.xs, alignItems: 'flex-start' },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, marginTop: 2 },
   time: { ...type.heading, fontSize: 20, lineHeight: 26, color: colors.text, fontVariant: ['tabular-nums'] },
   timeInactive: { color: colors.muted, textDecorationLine: 'line-through' },
   lessonType: { ...type.small, color: colors.muted, alignSelf: 'stretch' },
