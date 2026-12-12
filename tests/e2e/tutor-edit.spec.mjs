@@ -1,0 +1,115 @@
+// The approved throwaway tutor uploads a real (generated) photo and saves
+// contact details; both show on the profile and the browse card.
+import { expect, test } from '@playwright/test';
+
+import { adminClient, failRequests, readState, restTable, signedInContext } from './lib.mjs';
+
+// Placeholder numbers and example.com only: never real personal data.
+const PHONE = '+972500000000';
+const EMAIL = 'e2e-tutor@example.com';
+
+// A small JPEG drawn on a canvas in the page.
+async function generatedJpeg(page) {
+  const base64 = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'rgb(37, 99, 235)';
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillStyle = 'rgb(250, 204, 21)';
+    ctx.fillRect(16, 16, 32, 32);
+    return canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
+  });
+  return Buffer.from(base64, 'base64');
+}
+
+test('g. tutor uploads a photo and saves contacts; both show publicly', async ({ browser }) => {
+  const { users } = readState();
+  const { tutor } = users;
+  const context = await signedInContext(browser, tutor.session);
+  try {
+    const page = await context.newPage();
+    await page.goto('become-tutor');
+    const upload = page.getByRole('button', { name: 'החלפת תמונה' });
+    await expect(upload).toBeVisible();
+
+    const chooser = page.waitForEvent('filechooser');
+    await upload.click();
+    await (await chooser).setFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: await generatedJpeg(page) });
+    const photo = `img[src*="/avatars/${tutor.id}/avatar.jpg?v="]`;
+    await expect(page.locator(photo)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'הסרה' })).toBeVisible();
+
+    await page.getByLabel('טלפון נייד').fill('050-0000000');
+    await page.getByLabel('מייל').fill(EMAIL);
+    await page.getByRole('button', { name: 'שמירה' }).click();
+    await expect(page.getByText('נשמר.', { exact: true })).toBeVisible();
+
+    const { data, error } = await adminClient()
+      .from('tutors')
+      .select('phone, email, whatsapp, photo_url')
+      .eq('id', tutor.id)
+      .single();
+    if (error) throw new Error(error.message);
+    expect(data).toMatchObject({ phone: PHONE, email: EMAIL, whatsapp: PHONE });
+    expect(data.photo_url).toContain(`/avatars/${tutor.id}/avatar.jpg?v=`);
+
+    await page.goto(`tutor?id=${tutor.id}`);
+    await expect(page.locator(photo).first()).toBeVisible();
+    await expect(page.locator(`a[href="tel:${PHONE}"]`)).toBeVisible();
+    await expect(page.locator(`a[href="mailto:${EMAIL}"]`)).toBeVisible();
+
+    await page.goto('');
+    const card = page.locator(`a[href*="tutor?id=${tutor.id}"]`);
+    await card.scrollIntoViewIfNeeded();
+    await expect(card.locator(photo)).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test('the menu shows placeholders, not student items, until the role is known', async ({ browser }) => {
+  const { tutor } = readState().users;
+  const context = await signedInContext(browser, tutor.session);
+  try {
+    const page = await context.newPage();
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route(restTable('profiles'), async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto('');
+    await page.getByRole('button', { name: 'תפריט' }).click();
+    const menu = page.getByRole('dialog', { name: 'תפריט' });
+    await expect(menu.getByRole('progressbar', { name: 'טוענים את התפריט' })).toBeVisible();
+    await expect(menu.getByText('השיעורים שלי')).toBeVisible();
+    await expect(menu.getByText('הצטרפות כמורה')).toHaveCount(0);
+    release();
+    await expect(menu.getByText('הפרופיל שלי')).toBeVisible();
+    await expect(menu.getByText('לוח מורה')).toBeVisible();
+    await expect(menu.getByRole('progressbar')).toHaveCount(0);
+    await expect(menu.getByText('הצטרפות כמורה')).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a failed dashboard load offers a retry and the profile form', async ({ browser }) => {
+  const { tutor } = readState().users;
+  const context = await signedInContext(browser, tutor.session);
+  try {
+    const page = await context.newPage();
+    await failRequests(page, 'tutors');
+    await page.goto('dashboard');
+    await expect(page.getByText('לא הצלחנו לטעון את היומן')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'לפרופיל המורה' })).toBeVisible();
+    await page.unrouteAll();
+    await page.getByRole('button', { name: 'נסו שוב' }).click();
+    await expect(page.getByText('זמינות ויומן')).toBeVisible();
+    await expect(page.getByText('לא הצלחנו לטעון את היומן')).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
