@@ -57,7 +57,7 @@ function CalendarLink({
 // offers the calendar apps.
 async function shareIcs(event: CalendarEvent, ics: string) {
   const file = new File(Paths.cache, icsFileName(event));
-  file.write(ics);
+  await file.write(ics);
   await Sharing.shareAsync(file.uri, { mimeType: 'text/calendar', UTI: 'com.apple.ical.ics' });
 }
 

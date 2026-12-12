@@ -14,7 +14,8 @@ export function useMagicLinkCallback(): string | null {
     if (!code) return;
     getSupabase()
       .auth.exchangeCodeForSession(code)
-      .then(({ error }) => setFailed(error ? code : null));
+      .then(({ error }) => setFailed(error ? code : null))
+      .catch(() => setFailed(code));
   }, [code]);
   if (callback && 'error' in callback) return 'הקישור לא תקין או שפג תוקפו. אפשר לבקש קישור חדש.';
   if (code && failed === code) return 'לא הצלחנו להתחבר. יש לפתוח את הקישור באותו מכשיר שבו ביקשתם אותו.';
