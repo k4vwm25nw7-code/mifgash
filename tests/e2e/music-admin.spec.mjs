@@ -1,0 +1,58 @@
+// A pending music tutor saves instruments and music levels, then a throwaway
+// admin approves it. In order: the admin approves what the tutor saved.
+import { expect, test } from '@playwright/test';
+
+import { adminClient, readState, signedInContext } from './lib.mjs';
+
+test.describe.configure({ mode: 'serial' });
+
+async function musicianRow(id) {
+  const { data, error } = await adminClient().from('tutors').select('subjects, levels, status').eq('id', id).single();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+test('h. a music tutor saves instruments and music levels', async ({ browser }) => {
+  const { musician } = readState().users;
+  const context = await signedInContext(browser, musician.session);
+  try {
+    const page = await context.newPage();
+    await page.goto('become-tutor');
+    const piano = page.getByRole('checkbox', { name: 'פסנתר' });
+    await expect(piano).toBeVisible();
+    await piano.click();
+    await page.getByRole('checkbox', { name: 'מתקדמים' }).click();
+    await page.getByRole('button', { name: 'שמירה' }).click();
+    await expect(page.getByText('נשמר.', { exact: true })).toBeVisible();
+
+    const row = await musicianRow(musician.id);
+    expect([...row.subjects].sort()).toEqual(['גיטרה', 'פסנתר'].sort());
+    expect([...row.levels].sort()).toEqual(['מתחילים', 'מתקדמים'].sort());
+    expect(row.status).toBe('pending');
+  } finally {
+    await context.close();
+  }
+});
+
+test('i. an admin approves the pending tutor', async ({ browser }) => {
+  const state = readState();
+  const { musician, admin } = state.users;
+  const context = await signedInContext(browser, admin.session);
+  try {
+    const page = await context.newPage();
+    await page.goto('admin');
+    const card = page.locator(`a[href*="tutor?id=${musician.id}"]`);
+    await expect(card).toBeVisible();
+    // The innermost block holding this tutor's card and its decision buttons.
+    const entry = page
+      .locator('div')
+      .filter({ has: card })
+      .filter({ has: page.getByRole('button', { name: 'אישור', exact: true }) })
+      .last();
+    await entry.getByRole('button', { name: 'אישור', exact: true }).click();
+    await expect(card).toHaveCount(0);
+    await expect.poll(async () => (await musicianRow(musician.id)).status).toBe('approved');
+  } finally {
+    await context.close();
+  }
+});

@@ -67,7 +67,20 @@ export const DOMAINS = {
 
 export type Domain = keyof typeof DOMAINS;
 
-const listed = (list: readonly string[], value: string) => list.some((item) => item === value);
+// True when the value is one of the list's items (typed lists accept any string).
+export function inList(list: readonly string[], value: string | undefined): boolean {
+  return value !== undefined && list.some((item) => item === value);
+}
+
+// A tutor stores one subjects list and one levels list spanning both domains.
+// These read or replace only one group's values and keep the others in place.
+export function valuesIn(all: readonly string[], group: readonly string[]): string[] {
+  return all.filter((v) => inList(group, v));
+}
+
+export function replaceGroup(all: readonly string[], group: readonly string[], next: readonly string[]): string[] {
+  return [...all.filter((v) => !inList(group, v)), ...next];
+}
 
 export function subjectsOf(domain: Domain): readonly string[] {
   return domain === 'academic' ? SUBJECTS : MUSIC_SUBJECTS;
@@ -80,14 +93,14 @@ export function levelsOf(domain: Domain): readonly string[] {
 // Academic first, then music, when the tutor teaches both.
 export function tutorDomains(subjects: readonly string[]): Domain[] {
   const domains: Domain[] = [];
-  if (subjects.some((s) => listed(SUBJECTS, s))) domains.push('academic');
-  if (subjects.some((s) => listed(MUSIC_SUBJECTS, s))) domains.push('music');
+  if (subjects.some((s) => inList(SUBJECTS, s))) domains.push('academic');
+  if (subjects.some((s) => inList(MUSIC_SUBJECTS, s))) domains.push('music');
   return domains;
 }
 
 function levelDomain(level: string): Domain | null {
-  if (listed(LEVELS, level)) return 'academic';
-  if (listed(MUSIC_LEVELS, level)) return 'music';
+  if (inList(LEVELS, level)) return 'academic';
+  if (inList(MUSIC_LEVELS, level)) return 'music';
   return null;
 }
 
@@ -95,11 +108,11 @@ function levelDomain(level: string): Domain | null {
 // and every selected level has a subject of its domain.
 export function subjectLevelError(subjects: readonly string[], levels: readonly string[]): string | null {
   if (subjects.length === 0) return 'יש לבחור לפחות מקצוע אחד';
-  if (subjects.some((s) => !listed(SUBJECTS, s) && !listed(MUSIC_SUBJECTS, s))) return 'יש מקצוע שאינו ברשימה';
+  if (subjects.some((s) => !inList(SUBJECTS, s) && !inList(MUSIC_SUBJECTS, s))) return 'יש מקצוע שאינו ברשימה';
   if (levels.some((l) => levelDomain(l) === null)) return 'יש שלב שאינו ברשימה';
   const domains = tutorDomains(subjects);
-  if (domains.includes('academic') && !levels.some((l) => listed(LEVELS, l))) return 'יש לבחור לפחות שלב אחד';
-  if (domains.includes('music') && !levels.some((l) => listed(MUSIC_LEVELS, l))) return 'יש לבחור לפחות רמת נגינה אחת';
+  if (domains.includes('academic') && !levels.some((l) => inList(LEVELS, l))) return 'יש לבחור לפחות שלב אחד';
+  if (domains.includes('music') && !levels.some((l) => inList(MUSIC_LEVELS, l))) return 'יש לבחור לפחות רמת נגינה אחת';
   if (levels.some((l) => levelDomain(l) === 'academic') && !domains.includes('academic')) return 'נבחר שלב בלי מקצוע';
   if (levels.some((l) => levelDomain(l) === 'music') && !domains.includes('music')) return 'נבחרה רמת נגינה בלי כלי נגינה';
   return null;
@@ -228,6 +241,12 @@ export function normalizeEmail(input: string): { email: string } | { error: stri
     return { error: 'כתובת המייל אינה תקינה' };
   }
   return { email };
+}
+
+// After an upload whose photo_url update failed: a first upload is an orphan
+// and is removed; with an earlier photo the fixed path is still referenced.
+export function avatarCleanupOnFailedSave(previousPhotoUrl: string | null): boolean {
+  return previousPhotoUrl === null;
 }
 
 export function isAllowedImageType(mime: string): boolean {

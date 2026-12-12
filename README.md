@@ -87,6 +87,23 @@ Screenshots (headless Chrome, 390x844 @2x; `v2-tutor-week` is grown to the full 
 node scripts/screenshots.mjs --url http://localhost:3000/mifgash/ [--out DIR]
 ```
 
+## E2E tests
+
+```bash
+npm run test:e2e         # builds the web export, serves it on http://localhost:8081/mifgash/, runs Playwright
+```
+
+Playwright (`playwright.config.ts`, specs in `tests/e2e/`) drives the system Chrome at `/usr/bin/google-chrome` (no browser download), headless at 390x844, against the static export and the **live** Supabase project. `tests/e2e/serve.mjs` serves `dist/` the way GitHub Pages does (`/mifgash/<route>` is `<route>.html`). It needs the service role key file (see Secrets); the key is read at runtime and never printed.
+
+Global setup creates four throwaway users (`test-e2e-<uuid>@example.com`, no email sent): a student, an approved tutor with a lesson type and weekly hours, a pending music tutor and an admin. Their sessions go straight into the browser's local storage. Global teardown deletes everything they own (bookings, reviews, calendar, tutor rows, avatar objects) and the users, also when tests fail; setup first removes users left over by a killed run (older than two hours). Demo tutors are only read. Auth calls back off and retry on 429.
+
+| Spec | Covers |
+| --- | --- |
+| `browse` | a. signed-out browse: new hero copy, tutors load. b. filters: levels grouped under לימודים / מוזיקה with "הכל"; לימודים then מוזיקה, the "הצגת N מורים" count equals the cards shown. c. a demo tutor's profile links to `tel:`, `mailto:` and `https://wa.me/` |
+| `booking` | d. the student books a slot from the booking sheet. e. the tutor approves it on the dashboard (the reload after approving is made to fail: the screen says the refresh failed, not the update, and retry recovers). f. the student sees it מאושר in השיעורים שלי, cancels it and sees בוטל. Also: a student on the dashboard gets the join CTA |
+| `tutor-edit` | g. the tutor uploads a generated JPEG and saves phone and email; the photo shows on the profile and the browse card, the links on the profile. The menu shows placeholder rows (no student items) while the role lookup is held. A failed dashboard load shows a retry and a link to the profile form |
+| `music-admin` | h. the pending music tutor adds an instrument and a music level. i. the admin approves that tutor on the admin page |
+
 ## Before launch
 
 These need Gilad's approval because they cost money:

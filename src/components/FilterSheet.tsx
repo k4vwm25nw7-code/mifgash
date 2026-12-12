@@ -6,6 +6,7 @@ import Animated from 'react-native-reanimated';
 import {
   addDays,
   DOMAINS,
+  inList,
   LEVELS,
   levelsOf,
   MUSIC_LEVELS,
@@ -67,12 +68,11 @@ export const priceLabel = (maxPrice: number | undefined) =>
 
 // A subject or level outside the new domain is cleared ("הכל" is no domain).
 export function withDomain(q: BrowseQuery, domain: Domain | undefined): BrowseQuery {
-  const inDomain = (list: readonly string[], v: string | undefined) => v !== undefined && list.some((x) => x === v);
   return {
     ...q,
     domain,
-    subject: !domain || inDomain(subjectsOf(domain), q.subject) ? q.subject : undefined,
-    level: !domain || inDomain(levelsOf(domain), q.level) ? q.level : undefined,
+    subject: !domain || inList(subjectsOf(domain), q.subject) ? q.subject : undefined,
+    level: !domain || inList(levelsOf(domain), q.level) ? q.level : undefined,
   };
 }
 

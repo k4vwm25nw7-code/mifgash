@@ -1,11 +1,12 @@
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Link } from 'expo-router';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { formatIsraeliPhone, whatsappLink, type TutorContact } from '@/lib/domain';
 
-import { Button } from './Button';
-import { space, ui } from './theme';
+import { colors, fonts, radius, space, type, ui } from './theme';
 
 // The tutor's public contact details; only the ones given, nothing when none.
+// Real links, so the browser offers call/mail/open-in-new-tab and long-press.
 export function ContactBlock({ contact }: { contact: TutorContact }) {
   const { phone, email, whatsapp } = contact;
   if (!phone && !email && !whatsapp) return null;
@@ -13,26 +14,37 @@ export function ContactBlock({ contact }: { contact: TutorContact }) {
     <View style={styles.block}>
       <Text style={ui.muted}>יצירת קשר</Text>
       {phone ? (
-        <Text style={ui.link} onPress={() => Linking.openURL(`tel:${phone}`)}>
+        <Link href={`tel:${phone}`} style={ui.link}>
           {/* An LTR isolate keeps the dash-separated number in order inside RTL text. */}
           {`טלפון: ⁦${formatIsraeliPhone(phone)}⁩`}
-        </Text>
+        </Link>
       ) : null}
       {email ? (
-        <Text style={ui.link} onPress={() => Linking.openURL(`mailto:${email}`)}>
+        <Link href={`mailto:${email}`} style={ui.link}>
           {`מייל: ⁦${email}⁩`}
-        </Text>
+        </Link>
       ) : null}
       {whatsapp ? (
-        <View style={styles.button}>
-          <Button title="שלחו הודעה בוואטסאפ" variant="secondary" onPress={() => Linking.openURL(whatsappLink(whatsapp))} />
-        </View>
+        <Link href={whatsappLink(whatsapp)} target="_blank" rel="noopener noreferrer" style={styles.button}>
+          שלחו הודעה בוואטסאפ
+        </Link>
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  block: { gap: space.xs },
-  button: { alignItems: 'flex-start', marginTop: space.xs },
+  block: { gap: space.xs, alignItems: 'flex-start' },
+  // Same look as a secondary Button.
+  button: {
+    ...type.body,
+    fontWeight: fonts.bold,
+    color: colors.primary,
+    backgroundColor: colors.primaryTint,
+    borderRadius: radius.md,
+    paddingHorizontal: space.xl - 4,
+    paddingVertical: 12,
+    marginTop: space.xs,
+    overflow: 'hidden',
+  },
 });

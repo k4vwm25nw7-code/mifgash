@@ -26,8 +26,10 @@ import {
   normalizeIsraeliPhone,
   normalizePaymentUrl,
   REGIONS,
+  replaceGroup,
   SUBJECTS,
   subjectLevelError,
+  valuesIn,
   type TutorContact,
   type TutorStatus,
 } from '@/lib/domain';
@@ -78,16 +80,6 @@ function validate(f: Form): string | null {
   if (f.regions.length === 0) return 'יש לבחור לפחות אזור אחד';
   if (!f.online && !f.in_person) return 'יש לבחור אונליין ו/או פרונטלי';
   return null;
-}
-
-// The tutor stores one subjects list and one levels list. Each group edits
-// only its own vocabulary and leaves the other domain's values in place.
-function valuesIn(all: readonly string[], group: readonly string[]): string[] {
-  return all.filter((v) => group.some((item) => item === v));
-}
-
-function replaceGroup(all: readonly string[], group: readonly string[], next: string[]): string[] {
-  return [...all.filter((v) => !group.some((item) => item === v)), ...next];
 }
 
 type Parsed = { payment_url: string } & TutorContact;

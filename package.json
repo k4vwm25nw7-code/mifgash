@@ -28,6 +28,7 @@
     "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@types/node": "^24.19.5",
     "@types/react": "~19.3.0",
     "eslint": "^9.0.0",
@@ -42,6 +43,7 @@
     "build:web": "expo export -p web && cp dist/index.html dist/404.html",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'tests/unit/*.test.ts'",
     "test:rls": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'tests/rls/*.test.mjs'",
+    "test:e2e": "npm run build:web && playwright test",
     "check-secrets": "bash scripts/check-secrets.sh",
     "db:apply": "bash scripts/db-apply.sh",
     "seed": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-demo.mjs",

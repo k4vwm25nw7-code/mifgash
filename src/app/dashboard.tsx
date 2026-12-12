@@ -36,16 +36,17 @@ const STATUS_COPY = {
   rejected: 'הפרופיל לא אושר.',
 } as const;
 
-type Data = { tutor: Tutor | null; bookings: Booking[]; calendar: Calendar };
+type Data = { tutor: null } | { tutor: Tutor; bookings: Booking[]; calendar: Calendar };
 
+// The profile first: without one there is no calendar to load.
 async function fetchData(tutorId: string): Promise<Data> {
-  const [tutor, bookings, calendar] = await Promise.all([
-    getTutor(tutorId),
-    listBookings({ tutorId }),
-    getCalendar(tutorId),
-  ]);
+  const tutor = await getTutor(tutorId);
+  if (!tutor) return { tutor: null };
+  const [bookings, calendar] = await Promise.all([listBookings({ tutorId }), getCalendar(tutorId)]);
   return { tutor, bookings, calendar };
 }
+
+const toProfile = () => router.push('/become-tutor');
 
 function Shell({ subtitle, children }: { subtitle?: string; children: ReactNode }) {
   return (
@@ -110,43 +111,62 @@ function TutorDashboard({ userId }: { userId: string }) {
   const [movingId, setMovingId] = useState<string | null>(null);
   const clock = useNow();
 
+  const load = useCallback(() => {
+    const request = ++latest.current;
+    setMovingId(null);
+    fetchData(userId).then(
+      (loaded) => {
+        if (request !== latest.current) return;
+        setData(loaded);
+        setLoadError(null);
+      },
+      () => request === latest.current && setLoadError('לא הצלחנו לטעון את היומן'),
+    );
+  }, [userId]);
+
   // Refetch on every focus, e.g. after rescheduling on /book; an open slot
   // picker closes because its booking may have moved.
   useFocusEffect(
     useCallback(() => {
-      const request = ++latest.current;
-      setMovingId(null);
-      fetchData(userId).then(
-        (loaded) => {
-          if (request !== latest.current) return;
-          setData(loaded);
-          setLoadError(null);
-        },
-        () => request === latest.current && setLoadError('לא הצלחנו לטעון את היומן'),
-      );
+      load();
       return () => {
         latest.current++;
       };
-    }, [userId]),
+    }, [load]),
   );
+  const retry = () => {
+    setLoadError(null);
+    load();
+  };
 
   if (!data || !clock) {
-    return <Shell>{loadError ? <ErrorState message={loadError} /> : <DashboardSkeleton />}</Shell>;
+    return (
+      <Shell>
+        {loadError ? (
+          <>
+            <ErrorState message={loadError} onRetry={retry} />
+            <Button title="לפרופיל המורה" variant="secondary" onPress={toProfile} />
+          </>
+        ) : (
+          <DashboardSkeleton />
+        )}
+      </Shell>
+    );
   }
-  const { tutor, bookings, calendar } = data;
-  const today = jerusalemDay(clock);
-  const selectedDay = chosenDay ?? today;
-  if (!tutor) {
+  if (!data.tutor) {
     return (
       <Shell>
         <EmptyState
           title="עדיין אין לך פרופיל מורה."
           hint="ממלאים פרופיל, ואחרי אישור מנהל תלמידים יכולים לקבוע אצלך שיעורים."
-          action={{ title: 'הצטרפות כמורה', onPress: () => router.push('/become-tutor'), primary: true }}
+          action={{ title: 'הצטרפות כמורה', onPress: toProfile, primary: true }}
         />
       </Shell>
     );
   }
+  const { tutor, bookings, calendar } = data;
+  const today = jerusalemDay(clock);
+  const selectedDay = chosenDay ?? today;
 
   const weekStart = addDays(selectedDay, -weekdayOf(selectedDay));
   const now = clock.getTime();
@@ -158,14 +178,21 @@ function TutorDashboard({ userId }: { userId: string }) {
     setError(null);
     try {
       await setBookingStatus(id, status);
-      const request = ++latest.current;
+    } catch {
+      setError('העדכון נכשל. נסו שוב.');
+      setBusyId(null);
+      return;
+    }
+    // The status is saved; a failed reload only means the list is stale.
+    const request = ++latest.current;
+    try {
       const loaded = await fetchData(userId);
       if (request === latest.current) {
         setData(loaded);
         setLoadError(null);
       }
     } catch {
-      setError('העדכון נכשל. נסו שוב.');
+      if (request === latest.current) setLoadError('העדכון נשמר, אבל רענון היומן נכשל.');
     } finally {
       setBusyId(null);
     }
@@ -228,7 +255,7 @@ function TutorDashboard({ userId }: { userId: string }) {
         hint="שעות פעילות, ימי חופש וסוגי שיעורים"
         onPress={() => router.push('/availability')}
       />
-      {loadError ? <ErrorState message={loadError} /> : null}
+      {loadError ? <ErrorState message={loadError} onRetry={retry} /> : null}
       {error ? <Banner tone="danger" message={error} /> : null}
 
       {pending.length > 0 ? (
