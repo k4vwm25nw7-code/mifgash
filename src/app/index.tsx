@@ -263,9 +263,8 @@ export default function Browse() {
           <View style={[styles.heroInner, { paddingTop: top + BAR_HEIGHT + space.lg }]}>
             <Animated.View style={[styles.heroText, titleStyle]}>
               <Text role="heading" style={styles.headline}>
-                מוצאים מורה פרטי
+                מוצאים מורה פרטי. בקליק.
               </Text>
-              <Text style={styles.subline}>רואים מועדים פנויים וקובעים שיעור בכמה הקשות.</Text>
             </Animated.View>
             <Animated.View style={[styles.pillRow, pillStyle]} pointerEvents={collapsed ? 'none' : 'auto'}>
               <SummaryPill query={query} today={today} onPress={openSheet} />
@@ -382,7 +381,6 @@ const styles = StyleSheet.create({
   },
   heroText: { gap: space.xs, paddingHorizontal: space.sm, transformOrigin: 'right top' },
   headline: { ...type.display, color: colors.onPrimary },
-  subline: { ...type.body, color: colors.onBrandMuted },
   pillRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   pill: {
     flex: 1,
