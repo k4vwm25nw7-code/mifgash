@@ -1,23 +1,48 @@
-# Push notification plumbing, PR B (plan)
+# Add study level "השכלה גבוהה" (plan)
 
-**Goal:** the native app can register an Expo push token for the signed-in user and store it in a new RLS-protected `push_tokens` table; a lesson-reminder sender Edge Function exists in the repo but is NOT deployed, scheduled or enabled.
-**Non-goals:** deploying or scheduling the function, any paid service, push on web, notification UI/settings screens, tutor-side reminders beyond the same message, touching FilterSheet, domain vocabulary or the api.ts search query, `eas` anything.
+**Goal:** Gilad: "תוסיף אופציה ללימודים בשלב השכלה גבוהה" - add the academic level "השכלה גבוהה" everywhere study levels exist.
+**Non-goals:** new subjects, UI redesign, changing existing levels or existing tutor data, RLS/grant changes.
+
+Levels are stored as Hebrew labels in `tutors.levels text[]`; `tutors_levels_check` (0009) limits them to the vocabulary.
 
 ## Acceptance criteria
-1. [ ] Migration `supabase/migrations/0015_push_tokens.sql` (additive; 0011-0014 belong to other branches): table `public.push_tokens(token text primary key check (token ~ '^Expo(nent)?PushToken\\[[A-Za-z0-9_-]+\\]$'), user_id uuid not null references auth.users on delete cascade, platform text not null check in ('ios','android'), created_at, updated_at)`, RLS on. authenticated gets select + delete on own rows only (policies `user_id = (select auth.uid())`); revoke all from anon/authenticated first; NO direct insert/update grant. RPC `register_push_token(p_token text, p_platform text)` security definer, `set search_path = ''`, schema-qualified, requires auth.uid() not null, upserts and re-assigns the token to the caller (shared device after sign-out/in), execute revoked from public/anon. Also table `public.lesson_reminders_sent(booking_id uuid references bookings on delete cascade, kind text, sent_at, primary key(booking_id, kind))`, RLS on, no policies, no grants to anon/authenticated (service_role only).
-2. [ ] RLS tests in tests/rls/rls.test.mjs (each cleans its throwaway users): own register + select; other user cannot select/delete it; anon cannot call the RPC; invalid token/platform rejected; second user registering the same token takes it over (first no longer sees it); direct insert/update denied; own delete works; lesson_reminders_sent unreadable by authenticated; user deletion cascades the token; the existing 'RLS on every table' test covers the new tables.
-3. [ ] Native client: `src/lib/push.native.ts` exports `registerForPush(): Promise<void>` (asks permission, creates the Android notification channel, reads `Constants.expoConfig.extra.eas.projectId` and silently returns if absent (no Expo account yet) or permission is denied or token fetch fails (simulator), then calls the RPC) and `unregisterPush()` (deletes this device's own row; best effort). `src/lib/push.ts` is the web no-op with the same exports. The pure token/platform helper (if any) is unit-tested. Registration runs once after sign-in on native (in the auth provider or _layout), unregister runs before sign-out. No behaviour change on web; E2E stays green.
-4. [ ] `expo-notifications` installed with `npx expo install` and added as config plugin in app.json (iOS has no extra permission string needed; Android icon/color from existing assets). tests/unit/appConfig.test.ts updated if needed. Notification handler shows alerts in foreground.
-5. [ ] Sender: `supabase/functions/send-lesson-reminders/index.ts` (Deno, Supabase Edge Function) plus import-free pure `reminders.ts` (due-selection: confirmed bookings starting in 23-25h ("tomorrow") or 0-2h window, not already in lesson_reminders_sent; Hebrew message text with Israel-time start; builds Expo push messages for student and tutor tokens; chunking to 100). index.ts requires header `x-cron-secret` equal to env CRON_SECRET and env PUSH_SENDER_ENABLED === 'true', otherwise returns 403/204 without touching data; uses service role from env; posts to https://exp.host/--/api/v2/push/send (free); records sent reminders; deletes tokens Expo reports DeviceNotRegistered. supabase/config.toml / cron / deploy: NOT added. A README section documents how to deploy and schedule it later (free tier) and that it is disabled.
-6. [ ] Unit tests for reminders.ts (windows, dedupe, Hebrew text, chunking, Israel time).
-7. [ ] tsc/eslint do not break on the Deno file (exclude supabase/functions from tsconfig and eslint if needed, keep reminders.ts tested by node --test). AGENTS.md: DB rules mention push_tokens/lesson_reminders_sent and the RPC-only write path. README: push section + release checklist item (needs Expo projectId, APNs key via Apple account, FCM credentials via Firebase for Android: Gilad's steps).
-8. [ ] All green: tsc, lint, npm test, expo-doctor, prebuild ios+android --no-install (then rm -rf ios android), export ios+android, check-secrets, build:web.
+1. [x] `LEVELS` in `src/lib/domain.ts` = `['יסודי', 'חטיבת ביניים', 'בגרויות', 'פסיכומטרי', 'השכלה גבוהה']` (new label last).
+2. [x] Migration `supabase/migrations/0011_higher_education_level.sql`: drop `tutors_levels_check`, re-add it with the same list plus `'השכלה גבוהה'` after `'פסיכומטרי'`. No policy/grant/RLS change. Existing rows stay valid (superset). 0009 is not edited.
+3. [x] Tutor profile edit (`become-tutor.tsx`) and filter sheet list the option from `LEVELS`, last among לימודים levels; profile page shows it when stored.
+4. [x] Seed: demo tutor "איתי מזרחי" (מדעי המחשב, מתמטיקה) also has `'השכלה גבוהה'`.
+5. [x] Unit tests updated: LEVELS length 5, exact list incl. the new label last; the vocabulary-vs-SQL test reads the latest constraint definition (0011) and matches `[...LEVELS, ...MUSIC_LEVELS]`.
+6. [x] RLS test: a tutor can save `levels: ['השכלה גבוהה']`; unknown level still rejected (23514).
+7. [x] E2E: a throwaway approved tutor with `'השכלה גבוהה'` is returned when filtering by that level in the sheet, and its profile shows the label. Test users cleaned up by the existing teardown.
+8. [x] Green: `npx tsc --noEmit`, `npx expo lint`, `npm test`, `npm run test:rls`, `npm run test:e2e`, `npm run build:web`, `npm run check-secrets`.
 
 ## Files
-supabase/migrations/0015_push_tokens.sql, tests/rls/rls.test.mjs, src/lib/push(.native).ts, hook-up in src/lib/auth.tsx (or _layout), app.json, package.json/lock, supabase/functions/send-lesson-reminders/{index,reminders}.ts, tests/unit/reminders.test.ts, tsconfig.json/eslint.config.js (excludes), AGENTS.md, README.md.
+- `src/lib/domain.ts`
+- `supabase/migrations/0011_higher_education_level.sql` (new)
+- `scripts/seed-demo.mjs`
+- `tests/unit/domain.test.ts`, `tests/rls/rls.test.mjs`, `tests/e2e/browse.spec.mjs` (or a new e2e spec + global-setup if cleaner)
+- `README.md` only if it lists the levels
 
 ## Verify
-npx tsc --noEmit && npx expo lint && npm test && npx expo-doctor; coordinator runs db:apply + test:rls + test:e2e.
+`npx tsc --noEmit && npx expo lint && npm test && npm run test:rls && npm run test:e2e && npm run check-secrets`
 
-## Risks
-Token takeover design (RPC reassigns by token) means a stolen token string could only redirect that user's own pushes to the new owner; accepted since tokens are device-secret. Sender is dormant until credentials exist.
+# Scope addition (Gilad, Dec 13 00:09): multi-select search filters
+
+**Goal:** "אופציה לבחירה מרובה - לדוגמה כמה מקצועות ... ככה שזה יציג כל דבר שעומד לפחות באחת מהבחירות".
+**Rules:** OR within subjects, OR within levels (incl. השכלה גבוהה). AND across dimensions (subjects vs levels vs region vs mode vs price vs day vs domain). Region stays single-select.
+**Non-goals:** URL persistence (filters are React state only today; nothing is persisted), multi-select regions, new dependencies.
+
+## Acceptance criteria
+9. [x] `TutorFilters.subject`/`level` become lists (`subjects?: string[]`, `levels?: string[]`, or keep names with array type - writer's choice, consistent). `tutorQueryFilters` emits `subjects=ov.{...}` for several subjects and `levels=ov.{...}` for several levels (overlap = OR); other filters unchanged. Empty list = no filter.
+10. [x] Filter sheet: subject chips and level chips toggle independently (several can be checked); selected chips show the selected style and expose checked state to assistive tech (`accessibilityState.checked`, and `aria-checked` on web).
+11. [x] Quick subject chips on the browse page toggle the same way.
+12. [x] Section header summaries and the search pill show multiple picks as "מתמטיקה +1" (first pick + count of the rest); applied level chips list each level or use the same summary.
+13. [x] Switching domain drops only the selected subjects/levels outside the new domain.
+14. [x] Clear-all exists: the sheet's "ניקוי" clears everything including multiple picks; the browse "ניקוי הכל" still works.
+15. [x] The sheet's live "הצגת N מורים" count uses the same multi-select query.
+16. [x] Unit tests for the OR filter logic (several subjects, several levels, subjects + levels combined = AND of two overlaps, single value still works, empty).
+17. [x] E2E: select two subjects (e.g. מתמטיקה + פיזיקה) and assert the results equal the union; select two levels incl. השכלה גבוהה; cleaned up.
+18. [x] All checks green as in criterion 8.
+
+## Files
+- `src/lib/domain.ts`, `src/lib/api.ts` (only if types require), `src/components/FilterSheet.tsx`, `src/app/index.tsx`, `src/components/Chip.tsx` (aria-checked if needed)
+- `tests/unit/*.test.ts`, `tests/e2e/browse.spec.mjs`

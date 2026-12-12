@@ -1121,6 +1121,13 @@ describe('public contact and photo', () => {
 describe('subject and level vocabulary', () => {
   const music = { subjects: ['גיטרה', 'יוקולילי'], levels: ['מתחילים', 'ממשיכים'] };
 
+  it('a tutor can save the higher-education academic level', async () => {
+    const tutor = await makeUser('tutor', { subjects: ['מתמטיקה'], levels: ['השכלה גבוהה'] });
+    const { data, error } = await tutor.client.from('tutors').select('levels').eq('id', tutor.id).single();
+    assert.ifError(error);
+    assert.deepEqual(data.levels, ['השכלה גבוהה']);
+  });
+
   it('a tutor can insert and update music subjects and levels', async () => {
     const tutor = await makeUser('tutor', music);
     const inserted = await admin.from('tutors').select('subjects, levels').eq('id', tutor.id).single();

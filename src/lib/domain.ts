@@ -12,7 +12,7 @@ export const REGIONS = [
   'אונליין',
 ] as const;
 
-export const LEVELS = ['יסודי', 'חטיבת ביניים', 'בגרויות', 'פסיכומטרי'] as const;
+export const LEVELS = ['יסודי', 'חטיבת ביניים', 'בגרויות', 'פסיכומטרי', 'השכלה גבוהה'] as const;
 
 export const SUBJECTS = [
   'מתמטיקה',
@@ -156,8 +156,9 @@ export type TutorContact = {
 export type TutorFilters = {
   domain?: Domain;
   region?: string;
-  level?: string;
-  subject?: string;
+  // Several picks match a tutor who has at least one of them; absent or empty is no filter.
+  levels?: string[];
+  subjects?: string[];
   mode?: 'online' | 'in_person';
   maxPrice?: number;
 };
@@ -177,11 +178,29 @@ export function tutorQueryFilters(f: TutorFilters): QueryFilter[] {
   const out: QueryFilter[] = [];
   if (f.domain) out.push({ column: 'subjects', operator: 'ov', value: pgArrayLiteral(subjectsOf(f.domain)) });
   if (f.region) out.push({ column: 'regions', operator: 'cs', value: pgArrayLiteral([f.region]) });
-  if (f.level) out.push({ column: 'levels', operator: 'cs', value: pgArrayLiteral([f.level]) });
-  if (f.subject) out.push({ column: 'subjects', operator: 'cs', value: pgArrayLiteral([f.subject]) });
+  if (f.levels?.length) out.push({ column: 'levels', operator: 'ov', value: pgArrayLiteral(f.levels) });
+  if (f.subjects?.length) out.push({ column: 'subjects', operator: 'ov', value: pgArrayLiteral(f.subjects) });
   if (f.mode) out.push({ column: f.mode, operator: 'eq', value: 'true' });
   if (f.maxPrice !== undefined) out.push({ column: 'price_ils', operator: 'lte', value: String(f.maxPrice) });
   return out;
+}
+
+// Adds the value when absent, removes it when present; no picks left is no filter.
+export function toggleFilter(picks: readonly string[] | undefined, value: string): string[] | undefined {
+  const next = picks?.includes(value) ? picks.filter((v) => v !== value) : [...(picks ?? []), value];
+  return next.length > 0 ? next : undefined;
+}
+
+// Keeps only the picks inside the group; no picks left is no filter.
+export function keepFilter(picks: readonly string[] | undefined, group: readonly string[]): string[] | undefined {
+  const next = valuesIn(picks ?? [], group);
+  return next.length > 0 ? next : undefined;
+}
+
+// "מתמטיקה +1": the first pick and how many more, the count in an LTR isolate
+// so bidi keeps the plus sign before the number.
+export function pickSummary(picks: readonly string[]): string {
+  return picks.length > 1 ? `${picks[0]} \u2066+${picks.length - 1}\u2069` : (picks[0] ?? '');
 }
 
 // Returns a Hebrew error message, or null when the note is valid (it is optional).
