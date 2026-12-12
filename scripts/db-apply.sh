@@ -22,11 +22,11 @@ fi
 # appears in argv or in output.
 run_sql() {
   local body response status
-  body="$(jq -n --arg q "$1" '{query: $q}')"
+  body="$(printf '%s' "$1" | jq -Rs '{query: .}')"
   response="$(curl -sS -X POST "$API" \
     -H @<(printf 'Authorization: Bearer %s\n' "$SUPABASE_ACCESS_TOKEN") \
     -H 'Content-Type: application/json' \
-    --data-binary "$body" \
+    --data-binary @<(printf "%s" "$body") \
     -w '\n%{http_code}')"
   status="${response##*$'\n'}"
   response="${response%$'\n'*}"
