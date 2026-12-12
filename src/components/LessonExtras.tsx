@@ -30,14 +30,16 @@ function CalendarLink({
   children: string;
 }) {
   if (Platform.OS !== 'web') return null;
-  const flat = StyleSheet.flatten(style);
+  // A raw <a> reads a numeric lineHeight as a multiplier, not pixels.
+  const flat = StyleSheet.flatten(style) ?? {};
+  const lineHeight = typeof flat.lineHeight === 'number' ? `${flat.lineHeight}px` : flat.lineHeight;
   const attrs: Record<string, string> = { href, role: 'link' };
   if (download) attrs.download = download;
   if (external) {
     attrs.target = '_blank';
     attrs.rel = 'noopener noreferrer';
   }
-  return createElement('a', { ...attrs, style: flat }, children);
+  return createElement('a', { ...attrs, style: { ...flat, lineHeight } }, children);
 }
 
 export function useClientOrigin(): string | null {
