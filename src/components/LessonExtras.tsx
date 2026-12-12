@@ -101,7 +101,7 @@ export function LessonReminder({
         <Text style={styles.reminderWhen}>
           {when} · {formatTimeRange(booking.starts_at, booking.ends_at)}
         </Text>
-        <Text style={styles.reminderLabel} numberOfLines={1}>
+        <Text style={styles.reminderLabel}>
           {`${who}${what}`.replace(/^ · | /, '') || 'שיעור מאושר'}
         </Text>
       </View>

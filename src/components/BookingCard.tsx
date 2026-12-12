@@ -226,7 +226,8 @@ const styles = StyleSheet.create({
   hint: { ...type.caption, fontSize: 13, fontWeight: fonts.medium, color: colors.primary },
   persistent: {
     paddingHorizontal: space.lg,
-    paddingBottom: space.md,
+    paddingTop: space.md,
+    paddingBottom: space.lg,
     gap: space.md,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
