@@ -3,6 +3,7 @@ import { Heebo_500Medium } from '@expo-google-fonts/heebo/500Medium';
 import { Heebo_700Bold } from '@expo-google-fonts/heebo/700Bold';
 import { FontDisplay, useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 
 import { colors } from '@/components/theme';
 import { AuthProvider } from '@/lib/auth';
@@ -22,6 +23,7 @@ export default function RootLayout() {
   ]);
   return (
     <AuthProvider>
+      <StatusBar style="light" />
       {/* Every screen draws its own hero with the NavMenu. */}
       <Stack
         screenOptions={{

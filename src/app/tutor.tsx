@@ -51,6 +51,8 @@ import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/
 import { getCalendar, getTutor, listReviews, type Calendar, type Review } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { tutorShareUrl, type Tutor } from '@/lib/domain';
+import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
+import { copyText } from '@/lib/share';
 
 const HERO_HEIGHT = 272;
 const HERO_AVATAR = 104;
@@ -236,15 +238,10 @@ function BookingHint() {
 }
 
 function CopyLink({ tutorId }: { tutorId: string }) {
+  const origin = usePublicOrigin() ?? '';
   const [copied, setCopied] = useState<boolean | null>(null);
   async function copy() {
-    const url = tutorShareUrl(window.location.origin, process.env.EXPO_BASE_URL ?? '', tutorId);
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
+    setCopied(await copyText(tutorShareUrl(origin, publicBase(), tutorId)));
   }
   return (
     <View style={styles.copy}>

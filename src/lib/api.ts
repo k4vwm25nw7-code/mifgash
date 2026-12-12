@@ -1,4 +1,7 @@
 
+import * as Linking from 'expo-linking';
+import { Platform } from 'react-native';
+
 import {
   avatarCleanupOnFailedSave,
   tutorQueryFilters,
@@ -65,10 +68,9 @@ function check<T>({ data, error }: { data: T | null; error: { message: string } 
 
 export async function sendMagicLink(email: string): Promise<void> {
   const base = process.env.EXPO_BASE_URL ?? '';
-  const { error } = await getSupabase().auth.signInWithOtp({
-    email,
-    options: { emailRedirectTo: `${window.location.origin}${base}/` },
-  });
+  // Native apps get the link back through the mifgash:// scheme.
+  const emailRedirectTo = Platform.OS === 'web' ? `${window.location.origin}${base}/` : Linking.createURL('/login');
+  const { error } = await getSupabase().auth.signInWithOtp({ email, options: { emailRedirectTo } });
   if (error) throw new Error(error.message);
 }
 
@@ -134,7 +136,7 @@ const avatarPath = (userId: string) => `${userId}/avatar.jpg`;
 
 // Uploads the JPEG and points the tutor's photo_url at it; returns the URL.
 // If that update fails, a first upload is removed again so no orphan is left.
-export async function uploadAvatar(userId: string, jpeg: Blob): Promise<string> {
+export async function uploadAvatar(userId: string, jpeg: Blob | ArrayBuffer): Promise<string> {
   const db = getSupabase();
   const bucket = db.storage.from(AVATARS);
   const previous = check(

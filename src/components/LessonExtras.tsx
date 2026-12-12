@@ -1,10 +1,15 @@
-import { createElement, useState, useSyncExternalStore } from 'react';
+import { File, Paths } from 'expo-file-system';
+import * as Linking from 'expo-linking';
+import * as Sharing from 'expo-sharing';
+import { createElement, useState } from 'react';
 import { Platform, StyleSheet, Text, View, type TextStyle } from 'react-native';
 
 import type { Booking } from '@/lib/api';
-import { buildIcs, googleCalendarUrl, icsDataUrl, lessonEvent } from '@/lib/calendar';
+import { buildIcs, googleCalendarUrl, icsDataUrl, icsFileName, lessonEvent, type CalendarEvent } from '@/lib/calendar';
 import { addDays, jerusalemDay, PAID_VIA_LABEL, tutorShareUrl, type PaidVia } from '@/lib/domain';
 import { formatDayLabel, formatTimeRange } from '@/lib/format';
+import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
+import { shareLink, type ShareResult } from '@/lib/share';
 
 import { Chip } from './Chip';
 import { PressableScale } from './PressableScale';
@@ -13,23 +18,29 @@ import { colors, fonts, radius, space, type, ui } from './theme';
 
 type Viewer = 'student' | 'tutor';
 
-const base = () => process.env.EXPO_BASE_URL ?? '';
-const subscribeNoop = () => () => {};
-
 function CalendarLink({
   href,
   download,
   external,
   style,
   children,
+  onPress,
 }: {
+  // Native only: what pressing the button does.
+  onPress: () => void;
   href: string;
   download?: string;
   external?: boolean;
   style: TextStyle;
   children: string;
 }) {
-  if (Platform.OS !== 'web') return null;
+  if (Platform.OS !== 'web') {
+    return (
+      <PressableScale accessibilityRole="button" onPress={onPress}>
+        <Text style={style}>{children}</Text>
+      </PressableScale>
+    );
+  }
   // A raw <a> reads a numeric lineHeight as a multiplier, not pixels.
   const flat = StyleSheet.flatten(style) ?? {};
   const lineHeight = typeof flat.lineHeight === 'number' ? `${flat.lineHeight}px` : flat.lineHeight;
@@ -42,8 +53,12 @@ function CalendarLink({
   return createElement('a', { ...attrs, style: { ...flat, lineHeight } }, children);
 }
 
-export function useClientOrigin(): string | null {
-  return useSyncExternalStore(subscribeNoop, () => window.location.origin, () => null);
+// Native: writes the event to a cache file and opens the share sheet, which
+// offers the calendar apps.
+async function shareIcs(event: CalendarEvent, ics: string) {
+  const file = new File(Paths.cache, icsFileName(event));
+  file.write(ics);
+  await Sharing.shareAsync(file.uri, { mimeType: 'text/calendar', UTI: 'com.apple.ical.ics' });
 }
 
 // "היום" / "מחר" / "יום שני 14/12" for an instant, relative to now (Israel time).
@@ -130,7 +145,7 @@ export function PaymentToggle({
 // .ics download and a Google Calendar link for a confirmed lesson. Rendered
 // only after the client has loaded the booking, so window is available.
 export function AddToCalendar({ booking, viewer }: { booking: Booking; viewer: Viewer }) {
-  const origin = useClientOrigin();
+  const origin = usePublicOrigin();
   if (!origin) return null;
   const event = lessonEvent({
     id: booking.id,
@@ -142,18 +157,26 @@ export function AddToCalendar({ booking, viewer }: { booking: Booking; viewer: V
     tutor: booking.tutors,
     link:
       viewer === 'student'
-        ? tutorShareUrl(origin, base(), booking.tutor_id)
-        : `${origin}${base()}/dashboard`,
+        ? tutorShareUrl(origin, publicBase(), booking.tutor_id)
+        : `${origin}${publicBase()}/dashboard`,
   });
   const ics = buildIcs(event, new Date());
   return (
     <View style={styles.calendar}>
       <Text style={ui.muted}>הוסף ליומן</Text>
       <View style={ui.row}>
-        <CalendarLink href={icsDataUrl(ics)} download="mifgash-lesson.ics" style={styles.calendarLink}>
+        <CalendarLink
+          href={icsDataUrl(ics)}
+          download="mifgash-lesson.ics"
+          onPress={() => shareIcs(event, ics)}
+          style={styles.calendarLink}>
           הורדת קובץ יומן (.ics)
         </CalendarLink>
-        <CalendarLink href={googleCalendarUrl(event)} external style={styles.calendarLink}>
+        <CalendarLink
+          href={googleCalendarUrl(event)}
+          external
+          onPress={() => Linking.openURL(googleCalendarUrl(event))}
+          style={styles.calendarLink}>
           Google Calendar
         </CalendarLink>
       </View>
@@ -163,25 +186,11 @@ export function AddToCalendar({ booking, viewer }: { booking: Booking; viewer: V
 
 // The tutor's short public link, shared natively when possible, else copied.
 export function ShareProfile({ url, approved }: { url: string; approved: boolean }) {
-  const [result, setResult] = useState<'shared' | 'copied' | 'failed' | null>(null);
+  const [result, setResult] = useState<ShareResult>(null);
   async function share() {
     setResult(null);
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ title: 'הפרופיל שלי במפגש', url });
-        setResult('shared');
-        return;
-      } catch (e) {
-        // The user closed the share sheet: nothing to report.
-        if (e instanceof Error && e.name === 'AbortError') return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      setResult('copied');
-    } catch {
-      setResult('failed');
-    }
+    // null: the user closed the share sheet, nothing to report.
+    setResult(await shareLink('הפרופיל שלי במפגש', url));
   }
   return (
     <Section

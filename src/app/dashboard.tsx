@@ -22,7 +22,6 @@ import {
   MonthStats,
   PaymentToggle,
   ShareProfile,
-  useClientOrigin,
 } from '@/components/LessonExtras';
 import {
   getCalendar,
@@ -49,6 +48,7 @@ import {
   type Tutor,
 } from '@/lib/domain';
 import { formatDayLabel } from '@/lib/format';
+import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 import { useNow } from '@/lib/useNow';
 
 const STATUS_COPY = {
@@ -131,7 +131,7 @@ function TutorDashboard({ userId }: { userId: string }) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [movingId, setMovingId] = useState<string | null>(null);
   const clock = useNow();
-  const origin = useClientOrigin();
+  const origin = usePublicOrigin();
 
   const load = useCallback(() => {
     const request = ++latest.current;
@@ -189,7 +189,7 @@ function TutorDashboard({ userId }: { userId: string }) {
   const { tutor, bookings, calendar } = data;
   const today = jerusalemDay(clock);
   const selectedDay = chosenDay ?? today;
-  const shareUrl = data.tutor && origin ? shortTutorUrl(origin, process.env.EXPO_BASE_URL ?? '', data.tutor.id) : '';
+  const shareUrl = data.tutor && origin ? shortTutorUrl(origin, publicBase(), data.tutor.id) : '';
   const monthStats = tutorMonthStats(bookings, clock);
   const reminder = upcomingReminder(bookings, clock);
   const history = lessonHistory(bookings, clock);

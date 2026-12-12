@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
@@ -10,6 +10,10 @@ import { EmptyState, LoadingState } from '@/components/States';
 import { ui } from '@/components/theme';
 import { sendMagicLink } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useMagicLinkCallback } from '@/lib/useMagicLinkCallback';
+
+// The magic link works only where it was requested (PKCE).
+const SAME_PLACE = Platform.OS === 'web' ? 'באותו דפדפן' : 'באותו מכשיר';
 
 export default function Login() {
   const { session, loading } = useAuth();
@@ -17,6 +21,7 @@ export default function Login() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const callbackError = useMagicLinkCallback();
 
   if (loading) {
     return (
@@ -57,11 +62,12 @@ export default function Login() {
 
   return (
     <ScreenShell title="התחברות" subtitle="קישור למייל, בלי סיסמה">
+      {callbackError ? <Banner tone="danger" message={callbackError} /> : null}
       {sent ? (
         <Section>
           <Banner tone="success" message="שלחנו לך קישור התחברות למייל" />
           <Text style={ui.muted}>
-            פתחו את המייל ולחצו על הקישור כדי להתחבר. יש לפתוח את הקישור באותו דפדפן שבו ביקשתם אותו.
+            {`פתחו את המייל ולחצו על הקישור כדי להתחבר. יש לפתוח את הקישור ${SAME_PLACE} שבו ביקשתם אותו.`}
           </Text>
         </Section>
       ) : (

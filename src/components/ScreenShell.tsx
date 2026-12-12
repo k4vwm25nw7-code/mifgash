@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass } from './Glass';
@@ -42,40 +42,42 @@ export function ScreenShell({ title, subtitle, summary, back = backToBrowse, foo
   const { top, bottom } = useSafeAreaInsets();
   return (
     <View style={styles.page}>
-      <ScrollView
-        style={styles.page}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={footer ? { paddingBottom: bottom + FOOTER_SPACE } : undefined}>
-        <View style={[styles.hero, { paddingTop: top }]}>
-          <View style={styles.heroColumn}>
-            <View style={styles.barRow}>
-              {back ? (
-                <PressableScale
-                  accessibilityRole="button"
-                  accessibilityLabel={back.label}
-                  onPress={back.onPress}
-                  style={styles.back}>
-                  <Text style={styles.backGlyph}>›</Text>
-                </PressableScale>
+      <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          style={styles.page}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={footer ? { paddingBottom: bottom + FOOTER_SPACE } : undefined}>
+          <View style={[styles.hero, { paddingTop: top }]}>
+            <View style={styles.heroColumn}>
+              <View style={styles.barRow}>
+                {back ? (
+                  <PressableScale
+                    accessibilityRole="button"
+                    accessibilityLabel={back.label}
+                    onPress={back.onPress}
+                    style={styles.back}>
+                    <Text style={styles.backGlyph}>›</Text>
+                  </PressableScale>
+                ) : (
+                  <View />
+                )}
+                <NavMenu />
+              </View>
+              {title === undefined ? (
+                <TitleSkeleton />
               ) : (
-                <View />
+                <Text role="heading" style={styles.headline}>
+                  {title}
+                </Text>
               )}
-              <NavMenu />
+              {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+              {summary}
             </View>
-            {title === undefined ? (
-              <TitleSkeleton />
-            ) : (
-              <Text role="heading" style={styles.headline}>
-                {title}
-              </Text>
-            )}
-            {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-            {summary}
           </View>
-        </View>
-        <View style={styles.body}>{children}</View>
-      </ScrollView>
+          <View style={styles.body}>{children}</View>
+        </ScrollView>
+      </KeyboardAvoidingView>
       {footer ? (
         <View style={[styles.footer, { paddingBottom: bottom + space.md }]}>
           <Glass tone="light" style={StyleSheet.absoluteFill} />
@@ -124,7 +126,12 @@ const styles = StyleSheet.create({
     color: colors.onPrimary,
     paddingHorizontal: space.xs,
   },
-  titleSkeleton: { width: 200, height: 34, marginVertical: 3, borderRadius: radius.md },
+  titleSkeleton: {
+    width: 200,
+    height: 34,
+    marginVertical: 3,
+    borderRadius: radius.md,
+  },
   subtitle: {
     ...type.body,
     color: colors.onBrandMuted,
@@ -150,5 +157,9 @@ const styles = StyleSheet.create({
     paddingTop: space.md,
     boxShadow: shadow.float,
   },
-  footerInner: { width: '100%', maxWidth: 640 - space.lg * 2, alignSelf: 'center' },
+  footerInner: {
+    width: '100%',
+    maxWidth: 640 - space.lg * 2,
+    alignSelf: 'center',
+  },
 });
