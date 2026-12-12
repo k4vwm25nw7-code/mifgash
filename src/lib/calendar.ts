@@ -76,6 +76,24 @@ export function icsDataUrl(ics: string): string {
   return `data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`;
 }
 
+// mifgash-lesson-2026-12-14-1600.ics, from the Israel-time start.
+export function icsFileName(event: CalendarEvent): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jerusalem',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(event.start)
+      .map((p) => [p.type, p.value]),
+  );
+  return `mifgash-lesson-${parts.year}-${parts.month}-${parts.day}-${parts.hour}${parts.minute}.ics`;
+}
+
 export function googleCalendarUrl(event: CalendarEvent): string {
   const params: [string, string][] = [
     ['action', 'TEMPLATE'],

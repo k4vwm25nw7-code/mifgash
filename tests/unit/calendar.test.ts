@@ -7,6 +7,7 @@ import {
   googleCalendarUrl,
   icsDataUrl,
   icsEscape,
+  icsFileName,
   icsFold,
   icsUtc,
   lessonEvent,
@@ -124,5 +125,25 @@ describe('googleCalendarUrl', () => {
     assert.equal(url.searchParams.get('dates'), '20261214T140000Z/20261214T150000Z');
     assert.equal(url.searchParams.get('details'), e.description);
     assert.equal(url.searchParams.get('location'), e.location);
+  });
+});
+
+describe('icsFileName', () => {
+  it('uses the Israel-time start, ASCII only, ending in .ics', () => {
+    const event = {
+      uid: 'x',
+      start: new Date('2026-12-14T14:00:00Z'),
+      end: new Date('2026-12-14T15:00:00Z'),
+      title: 'שיעור',
+      description: '',
+      location: '',
+    };
+    const name = icsFileName(event);
+    assert.equal(name, 'mifgash-lesson-2026-12-14-1600.ics');
+    assert.match(name, /^[\x20-\x7e]+\.ics$/);
+    assert.equal(
+      icsFileName({ ...event, start: new Date('2026-07-01T21:30:00Z') }),
+      'mifgash-lesson-2026-07-02-0030.ics',
+    );
   });
 });

@@ -4,8 +4,10 @@ This is an Expo/React Native mobile application. Prioritize mobile-first pattern
 
 Marketplace connecting Israeli students/parents with private tutors. Hebrew-first RTL, mobile-first web PWA served from GitHub Pages at `/mifgash/`. Since v2 each tutor has a calendar (weekly hours, days off, lesson types, booking rules) and students book open slots themselves.
 
-- **Stack:** Expo SDK 58 + expo-router, web target only (static export, `experiments.baseUrl: "/mifgash"`), `@supabase/supabase-js` against project `splafkvueovbfavyllfd`. Plain RN components + `StyleSheet`; no UI kit.
+- **Stack:** Expo SDK 58 + expo-router, web + iOS/Android (web: static export, `experiments.baseUrl: "/mifgash"`; native: CNG app `com.mifgash.app`, EAS profiles in `eas.json`), `@supabase/supabase-js` against project `splafkvueovbfavyllfd`. Plain RN components + `StyleSheet`; no UI kit.
 - **Layout:** routes in `src/app/` (query params like `tutor?id=`, no dynamic segments); UI pieces in `src/components/`, styled only with the tokens in `theme.ts` (colors, gradient, space, radius, fonts/type with Heebo 400/500/700, shadow; the only file with hex colours, import-free so the contrast test can load it) and using `States.tsx` (`LoadingState`, `EmptyState`, `ErrorState`) for loading, empty and load-error UI; `src/lib/domain.ts` is the only home for regions/levels/subjects (academic plus music; `tutors_subjects_check` and `tutors_levels_check` restrict both columns to that vocabulary), the payment host allow-list and pure rules, including Israel-time helpers and `computeSlots` (keep it import-free so `node --test` and `test:rls` can load it); `src/lib/format.ts` formats Hebrew dates and times; `src/lib/api.ts` holds every Supabase query; SQL in `supabase/migrations/NNNN_name.sql`.
+- **Native code:** native-only code lives in a `*.native.ts(x)` file next to the unchanged web file (web and `tsc` resolve `.ts`, Metro on iOS/Android picks `.native.ts`; both export the same API), or behind `Platform.OS`. Links shared from the app use `usePublicOrigin()`/`publicBase()` (`src/lib/publicUrl.ts`), which on native are the public GitHub Pages URL.
+- **Expo Go limits:** it ignores forced RTL and cannot receive `mifgash://` magic links, so sign-in and RTL need a development build (`eas build --profile development`, or `development-simulator`).
 - **Language:** code, comments and commits in English; all UI copy in Hebrew.
 - **Time:** every time is Asia/Jerusalem (`Intl`, no date library). Days are `YYYY-MM-DD` strings, times of day are minutes from local midnight. Weekly ranges are 06:00-24:00 on a 15-minute grid, so they never touch the 02:00 clock change. Wrap time ranges shown in Hebrew text in `formatTimeRange` (LTR isolate), or bidi swaps the two times.
 
@@ -28,6 +30,9 @@ npx expo lint               # lint
 npx tsc --noEmit            # typecheck
 npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
+npx expo start --ios        # iOS simulator (Mac) / --android for the emulator
+npx expo prebuild --clean --no-install --platform ios|android   # check native config; then rm -rf ios android
+npx expo export --platform ios|android --output-dir /tmp/x   # check the native bundle
 ```
 
 Project scripts (npm, no bun here):
@@ -87,6 +92,9 @@ All of these pass, and their output is reported:
 npx tsc --noEmit && npx expo lint && npm test
 npm run test:rls
 npx expo export -p web           # or npm run build:web
+npx expo-doctor
+npx expo prebuild --clean --no-install --platform ios && npx expo prebuild --clean --no-install --platform android && rm -rf ios android
+npx expo export --platform ios --output-dir /tmp/x-ios && npx expo export --platform android --output-dir /tmp/x-android
 npm run check-secrets && bash scripts/check-secrets.sh --self-test
 ```
 

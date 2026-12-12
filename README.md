@@ -42,6 +42,34 @@ mkdir -p /tmp/site && rm -rf /tmp/site/mifgash && cp -r dist /tmp/site/mifgash
 npx serve /tmp/site -l 3000     # http://localhost:3000/mifgash/
 ```
 
+## Native app (iOS/Android)
+
+The same code builds a store app (`com.mifgash.app`, name "מפגש", forced RTL). Native-only code lives in `*.native.ts` files.
+
+```bash
+npx expo start --ios        # iOS simulator (needs a Mac with Xcode)
+npx expo start --android    # Android emulator (Android Studio)
+npx expo start              # scan the QR code with Expo Go
+```
+
+Expo Go is fine for browsing, but it ignores forced RTL and cannot receive the `mifgash://login` magic link, so signing in needs a development build. Magic links on native use PKCE: open the link on the same device that requested it.
+
+EAS profiles (`eas.json`, run with `npx eas-cli@latest build --profile <name>`):
+
+- `development`: dev client (`expo-dev-client`), internal distribution, Android APK.
+- `development-simulator`: the same, built for the iOS simulator.
+- `preview`: a normal internal build (Android APK) for testers.
+- `production`: store build; version codes live on EAS (`appVersionSource: remote`) and increment automatically.
+
+### Release checklist
+
+- [ ] **Gilad:** create an Expo account and run `npx eas-cli@latest init` (adds the project id).
+- [ ] **Gilad:** Apple Developer Program ($99/year).
+- [ ] **Gilad:** Google Play developer account ($25 one-time).
+- [ ] Coordinator: add `mifgash://**` to the Supabase auth redirect allow-list (Management API).
+- [ ] First development build on a device: check RTL mirroring (`textAlign: 'left'`, absolute offsets), Heebo weights, the keyboard on Android (edge to edge), magic-link sign-in, photo upload, `.ics` sharing.
+- [ ] **Gilad:** first TestFlight and Play internal-testing submission (`eas build --profile production`, then `eas submit`).
+
 ## Database
 
 Migrations live in `supabase/migrations/`. Apply new ones to the live project through the Supabase Management API:

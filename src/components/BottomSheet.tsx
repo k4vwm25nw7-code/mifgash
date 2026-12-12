@@ -158,7 +158,13 @@ function Sheet({ open, onClose, onClosed, title, children, footer }: Props & { o
   }));
 
   return (
-    <Modal visible transparent animationType="none" onRequestClose={onClose}>
+    <Modal
+      visible
+      transparent
+      animationType="none"
+      onRequestClose={onClose}
+      statusBarTranslucent={Platform.OS !== 'web'}
+      navigationBarTranslucent={Platform.OS !== 'web'}>
       <GestureHandlerRootView style={styles.root}>
         <Animated.View style={[styles.backdrop, backdropStyle]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessible={false} />
