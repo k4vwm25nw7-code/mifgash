@@ -12,7 +12,7 @@ export const REGIONS = [
   'אונליין',
 ] as const;
 
-export const LEVELS = ['יסודי', 'חטיבת ביניים', 'בגרויות', 'פסיכומטרי'] as const;
+export const LEVELS = ['יסודי', 'חטיבת ביניים', 'בגרויות', 'פסיכומטרי', 'השכלה גבוהה'] as const;
 
 export const SUBJECTS = [
   'מתמטיקה',

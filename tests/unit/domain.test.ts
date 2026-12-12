@@ -52,9 +52,10 @@ import {
 } from '../../src/lib/domain.ts';
 
 describe('constants', () => {
-  it('has the 8 regions, 4 levels and 15 subjects from the spec', () => {
+  it('has the 8 regions, 5 academic levels and 15 subjects from the spec', () => {
     assert.equal(REGIONS.length, 8);
-    assert.equal(LEVELS.length, 4);
+    assert.equal(LEVELS.length, 5);
+    assert.deepEqual(LEVELS, ['יסודי', 'חטיבת ביניים', 'בגרויות', 'פסיכומטרי', 'השכלה גבוהה']);
     assert.equal(SUBJECTS.length, 15);
   });
   it('adds 10 instruments, 3 music levels and two domains', () => {
@@ -73,7 +74,7 @@ describe('constants', () => {
     assert.deepEqual(MUSIC_LEVELS, ['מתחילים', 'ממשיכים', 'מתקדמים']);
     assert.deepEqual(DOMAINS, { academic: 'לימודים', music: 'מוזיקה' });
     assert.equal(SUBJECTS.length, 15);
-    assert.equal(LEVELS.length, 4);
+    assert.equal(LEVELS.length, 5);
   });
 });
 
@@ -187,12 +188,16 @@ describe('tutorQueryFilters', () => {
 });
 
 describe('subject vocabulary migration', () => {
-  const sql = readFileSync(
+  const sql0009 = readFileSync(
     new URL('../../supabase/migrations/0009_subject_level_vocabulary.sql', import.meta.url),
     'utf8',
   );
+  const sql0011 = readFileSync(
+    new URL('../../supabase/migrations/0011_higher_education_level.sql', import.meta.url),
+    'utf8',
+  );
 
-  function literals(constraint: string): string[] {
+  function literals(sql: string, constraint: string): string[] {
     const at = sql.indexOf(`constraint ${constraint}`);
     assert.ok(at >= 0, constraint);
     const arrayAt = sql.indexOf('array[', at);
@@ -202,10 +207,11 @@ describe('subject vocabulary migration', () => {
   }
 
   it('checks the same subjects and levels as domain.ts, and leaves RLS alone', () => {
-    assert.deepEqual(literals('tutors_subjects_check'), [...SUBJECTS, ...MUSIC_SUBJECTS]);
-    assert.deepEqual(literals('tutors_levels_check'), [...LEVELS, ...MUSIC_LEVELS]);
-    assert.equal(/not valid/i.test(sql), false);
-    assert.equal(/create policy|grant |enable row level security/i.test(sql), false);
+    assert.deepEqual(literals(sql0009, 'tutors_subjects_check'), [...SUBJECTS, ...MUSIC_SUBJECTS]);
+    assert.deepEqual(literals(sql0011, 'tutors_levels_check'), [...LEVELS, ...MUSIC_LEVELS]);
+    assert.equal(/not valid/i.test(sql0009), false);
+    assert.equal(/create policy|grant |enable row level security/i.test(sql0009), false);
+    assert.equal(/create policy|grant |enable row level security/i.test(sql0011), false);
   });
 });
 

@@ -4,6 +4,12 @@ import { expect, test } from '@playwright/test';
 
 import { anonClient } from '../../scripts/lib/supabase-admin.mjs';
 
+import { adminClient, createUser, readState } from './lib.mjs';
+
+function assertOk({ error }, what) {
+  if (error) throw new Error(`${what}: ${error.message}`);
+}
+
 const cards = (page) => page.locator('a[href*="tutor?id="]');
 
 // "הצגת N מורים" / "הצגת מורה אחד" once counted.
@@ -54,7 +60,52 @@ test('b. filters: academic then music; the sheet count matches the list', async 
   }
 });
 
-test('c. a tutor profile links to phone, mail and WhatsApp', async ({ page }) => {
+test('c. higher-education level filter finds the throwaway tutor and shows it on the profile', async ({
+  page,
+}) => {
+  const state = readState();
+  const admin = adminClient();
+  const file = process.env.E2E_STATE_FILE;
+  const run = `${state.run}-HE`;
+  const tutor = await createUser(admin, state, file);
+  const displayName = `מורה השכלה גבוהה ${run}`;
+  assertOk(
+    await admin.from('tutors').insert({
+      id: tutor.id,
+      display_name: displayName,
+      bio: 'פרופיל אוטומטי לבדיקת שלב השכלה גבוהה.',
+      subjects: ['מתמטיקה'],
+      levels: ['השכלה גבוהה'],
+      regions: ['מרכז'],
+      online: true,
+      in_person: false,
+    }),
+    'tutor row',
+  );
+  assertOk(
+    await admin.from('tutor_private').insert({ tutor_id: tutor.id, payment_url: 'https://payboxapp.com/e2e-he' }),
+    'tutor private',
+  );
+  assertOk(await admin.from('tutors').update({ status: 'approved' }).eq('id', tutor.id), 'approve');
+
+  await page.goto('');
+  await expect(cards(page).first()).toBeVisible();
+  await page.getByRole('search').click();
+  const sheet = page.getByRole('dialog', { name: 'סינון' });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: 'שלב או רמה: הכל' }).click();
+  await sheet.getByRole('checkbox', { name: 'השכלה גבוהה' }).click();
+  const { button, count } = await shownCount(sheet);
+  expect(count).toBeGreaterThanOrEqual(1);
+  await button.click();
+  await expect(sheet).toBeHidden();
+  await expect(cards(page).filter({ hasText: displayName })).toHaveCount(1);
+
+  await cards(page).filter({ hasText: displayName }).click();
+  await expect(page.getByText('השכלה גבוהה', { exact: true })).toBeVisible();
+});
+
+test('d. a tutor profile links to phone, mail and WhatsApp', async ({ page }) => {
   const { data, error } = await anonClient()
     .from('tutors')
     .select('id, phone, email, whatsapp')
