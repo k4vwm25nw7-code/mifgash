@@ -40,7 +40,8 @@ import { useToday } from '@/lib/useToday';
 
 const logo = require('@/assets/images/logo.png');
 
-const HERO_HEIGHT = 276;
+// Bar, a two-line headline at 390px and the pill, with even gaps between them.
+const HERO_HEIGHT = 300;
 const BAR_HEIGHT = 60;
 const SKELETON_CARDS = 4;
 const QUICK_SUBJECTS = 3;
@@ -260,7 +261,7 @@ export default function Browse() {
         style={Platform.OS === 'web' ? (webScrollHide as object) : undefined}>
         <View style={[styles.hero, { height: HERO_HEIGHT + top }]}>
           <Animated.View style={[styles.stage, stageStyle]} />
-          <View style={[styles.heroInner, { paddingTop: top + BAR_HEIGHT + space.lg }]}>
+          <View style={[styles.heroInner, { paddingTop: top + BAR_HEIGHT + space.xl }]}>
             <Animated.View style={[styles.heroText, titleStyle]}>
               <Text role="heading" style={styles.headline}>
                 מוצאים מורה פרטי. בקליק.
@@ -374,12 +375,12 @@ const styles = StyleSheet.create({
   stage: { ...StyleSheet.absoluteFill, backgroundColor: colors.brandDeep, backgroundImage: heroGradient },
   heroInner: {
     paddingHorizontal: space.lg,
-    gap: space.lg,
+    gap: space.xl,
     width: '100%',
     maxWidth: 640,
     alignSelf: 'center',
   },
-  heroText: { gap: space.xs, paddingHorizontal: space.sm, transformOrigin: 'right top' },
+  heroText: { paddingHorizontal: space.sm, transformOrigin: 'right top' },
   headline: { ...type.display, color: colors.onPrimary },
   pillRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   pill: {
