@@ -75,6 +75,12 @@
       "typedRoutes": true,
       "reactCompiler": true,
       "baseUrl": "/mifgash"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "ce242c91-7a54-4481-bc0c-87e3011272bc"
+      }
+    },
+    "owner": "giladaloni"
   }
 }
