@@ -321,6 +321,12 @@ const TUTOR_FIELDS = {
   regions: ['תל אביב', 'אונליין'],
   online: true,
   in_person: true,
+  // תל אביב - יפו, 10 km.
+  base_locality_id: 5000,
+  radius_km: 10,
+  extra_locality_ids: [],
+  excluded_locality_ids: [],
+  at_home: false,
 };
 const SETTINGS = { buffer_min: 15, horizon_days: 30, min_notice_hours: 12, cancel_window_hours: 24, auto_confirm: false };
 const fixtureTutor = (id, name, status) => ({
@@ -538,6 +544,21 @@ async function releaseHeld(cdp) {
   }
 }
 
+// Read-only and public; pages because PostgREST caps rows per request.
+async function loadLocalities(anon) {
+  const all = [];
+  for (;;) {
+    const { data, error } = await anon
+      .from('localities')
+      .select('id, name_he, district, population, lat, lng')
+      .order('id')
+      .range(all.length, all.length + 999);
+    if (error) throw new Error('Could not load localities');
+    if (data.length === 0) return all;
+    all.push(...data);
+  }
+}
+
 async function serveFixtures(cdp, demos, fx, users) {
   const { tutor, waiting, learner } = users;
   const roles = new Map(Object.values(users).map((u) => [`eq.${u.id}`, u.role]));
@@ -602,6 +623,11 @@ async function serveFixtures(cdp, demos, fx, users) {
       // Single tutor (eq.) or the confirmed tutors of a student (in.(...)).
       if (table === 'tutor_private' && tutorFilter) {
         rows = tutorFilter.includes(tutor.id) ? [{ tutor_id: tutor.id, payment_url: 'https://payboxapp.com/screenshot' }] : [];
+      }
+      // The real (public) CBS list, loaded at startup; one row by id or all of it.
+      if (table === 'localities') {
+        if (id?.startsWith('eq.')) rows = fx.localities.filter((l) => id === `eq.${l.id}`);
+        else rows = offset === 0 ? fx.localities : [];
       }
       if (table === 'reviews' && tutorFilter) rows = tutorFilter === fx.demo.id ? fx.reviews : [];
       if (table === 'bookings') {
@@ -675,7 +701,8 @@ try {
     .from('tutors')
     .select(
       'id, display_name, photo_url, bio, subjects, levels, regions, online, in_person, price_ils, status, is_demo, ' +
-        'phone, email, whatsapp, buffer_min, horizon_days, min_notice_hours, cancel_window_hours, auto_confirm',
+        'phone, email, whatsapp, buffer_min, horizon_days, min_notice_hours, cancel_window_hours, auto_confirm, ' +
+        'base_locality_id, radius_km, extra_locality_ids, excluded_locality_ids, at_home',
     )
     .eq('is_demo', true)
     .eq('status', 'approved')
@@ -707,7 +734,7 @@ try {
   await cdp.send('Runtime.enable');
   await cdp.send('Emulation.setDeviceMetricsOverride', VIEWPORT);
 
-  const fx = buildFixtures(demos, demoCalendar, users);
+  const fx = { ...buildFixtures(demos, demoCalendar, users), localities: await loadLocalities(anon) };
   await serveFixtures(cdp, demos, fx, users);
   // The date as the filter sheet's day strip shows it.
   const [, searchMonth, searchDate] = fx.searchDay.split('-').map(Number);
@@ -779,7 +806,7 @@ try {
   await shoot(cdp, 'v3-tutor-edit', {
     path: 'become-tutor',
     session: tutor.session,
-    waitFor: ['פרופיל המורה שלי', 'החלפת תמונה', 'כלי נגינה', 'רמות נגינה', 'פרטי קשר (מוצגים לכולם)', 'זה גם מספר הוואטסאפ שלי'],
+    waitFor: ['פרופיל המורה שלי', 'החלפת תמונה', 'כלי נגינה', 'רמות נגינה', 'טווח הגעה', 'יישובים', 'פרטי קשר (מוצגים לכולם)', 'זה גם מספר הוואטסאפ שלי'],
     fullHeight: true,
   });
   await shoot(cdp, '5-admin-pending', {
