@@ -76,13 +76,18 @@ Deno.serve(async (req) => {
   const tokensByUser = new Map<string, string[]>();
   for (const t of tokens ?? []) tokensByUser.set(t.user_id, [...(tokensByUser.get(t.user_id) ?? []), t.token]);
 
-  // Record before sending: a failed send is skipped rather than repeated.
-  const { error: recordError } = await db
+  // Claim before sending: only the rows this run inserted are sent, so
+  // overlapping runs never send the same reminder twice. A failed send is
+  // skipped rather than repeated.
+  const { data: claimed, error: recordError } = await db
     .from('lesson_reminders_sent')
-    .upsert(due.map(({ booking, kind }) => ({ booking_id: booking.id, kind })), { ignoreDuplicates: true });
+    .upsert(due.map(({ booking, kind }) => ({ booking_id: booking.id, kind })), { ignoreDuplicates: true })
+    .select('booking_id, kind');
   if (recordError) return new Response(recordError.message, { status: 500 });
+  const claimedKeys = new Set((claimed ?? []).map((c) => c.booking_id + ':' + c.kind));
+  const toSend = due.filter(({ booking, kind }) => claimedKeys.has(booking.id + ':' + kind));
 
-  const messages = buildMessages(due, tokensByUser);
+  const messages = buildMessages(toSend, tokensByUser);
   const stale: string[] = [];
   for (const part of chunk(messages)) {
     const tickets = await sendChunk(part);
