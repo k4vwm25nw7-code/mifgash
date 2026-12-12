@@ -3,6 +3,7 @@ import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { BookingCard, BookingCardSkeleton } from '@/components/BookingCard';
+import { AddToCalendar, LessonReminder } from '@/components/LessonExtras';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Enter } from '@/components/Enter';
@@ -36,6 +37,7 @@ import {
   jerusalemDay,
   normalizePaymentUrl,
   REVIEW_MAX,
+  upcomingReminder,
   type Tutor,
 } from '@/lib/domain';
 import { formatDayLabel, formatTimeRange } from '@/lib/format';
@@ -304,8 +306,11 @@ function StudentBookings({ userId }: { userId: string }) {
 
   const { bookings, payments, reviewed } = data;
   const isUpcoming = (b: Booking) => ACTIVE_STATUSES.includes(b.status) && Date.parse(b.ends_at) > now.getTime();
-  const upcoming = bookings.filter(isUpcoming);
+  const upcoming = bookings
+    .filter(isUpcoming)
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
   const past = bookings.filter((b) => !isUpcoming(b)).reverse();
+  const reminder = upcomingReminder(bookings, now);
   // One review per tutor: the form shows on the latest eligible lesson only.
   const reviewFor = new Set<string>();
   const reviewOn = new Set<string>();
@@ -324,6 +329,7 @@ function StudentBookings({ userId }: { userId: string }) {
     return (
       <BookingCard booking={b} expanded={expandedId === b.id} onToggle={() => toggle(b.id)}>
         {b.status === 'confirmed' ? <Contact booking={b} payment={payments[b.tutor_id]} /> : null}
+        {b.status === 'confirmed' ? <AddToCalendar booking={b} viewer="student" /> : null}
         <View style={ui.row}>
           {b.lesson_type_id ? (
             <Button
@@ -391,6 +397,17 @@ function StudentBookings({ userId }: { userId: string }) {
           }}
         />
       }>
+      {reminder ? (
+        <LessonReminder
+          booking={reminder}
+          viewer="student"
+          now={now}
+          onPress={() => {
+            setTab('upcoming');
+            setExpandedId(reminder.id);
+          }}
+        />
+      ) : null}
       <Segmented
         label="השיעורים שלי"
         options={[
