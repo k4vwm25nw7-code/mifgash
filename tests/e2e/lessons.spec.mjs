@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 import { expect, test } from '@playwright/test';
 
-import { addDays, jerusalemDay, shortTutorId } from '../../src/lib/domain.ts';
+import { addDays, jerusalemDay, shortTutorId, weekdayOf } from '../../src/lib/domain.ts';
 import { signInAs } from '../../scripts/lib/supabase-admin.mjs';
 
 import { adminClient, createUser, readState, signedInContext, writeState } from './lib.mjs';
@@ -141,7 +141,12 @@ test('reminder banner shows for tutor and student', async () => {
 
   const studentPage = await studentContext.newPage();
   await studentPage.goto('my-bookings');
-  await expect(studentPage.getByLabel('תזכורת לשיעור')).toBeVisible();
+  const reminder = studentPage.getByLabel('תזכורת לשיעור');
+  await expect(reminder).toBeVisible();
+  // The "with <tutor> · <lesson type>" line wraps instead of being cut off.
+  const withLine = reminder.getByText(lessons.tutorName);
+  await expect(withLine).toContainText('שיעור בדיקת שיעורים');
+  expect(await withLine.evaluate((el) => getComputedStyle(el).textOverflow)).not.toBe('ellipsis');
 });
 
 test('tutor share link and monthly stats on the dashboard', async () => {
@@ -201,6 +206,50 @@ test('add-to-calendar links include lesson details', async () => {
   expect(body).toContain('BEGIN:VCALENDAR');
   expect(body).toContain(lessons.tutorName);
   expect(body).toMatch(/\r\n/);
+});
+
+test('tutor reaches add-to-calendar from the week view', async () => {
+  const page = await tutorContext.newPage();
+  await page.goto('dashboard');
+  const lessonDay = jerusalemDay(new Date(lessons.startsAt));
+  const today = jerusalemDay(new Date());
+  if (addDays(lessonDay, -weekdayOf(lessonDay)) !== addDays(today, -weekdayOf(today))) {
+    await page.getByRole('button', { name: 'הבא' }).click();
+  }
+  const time = new Intl.DateTimeFormat('he-IL', {
+    timeZone: 'Asia/Jerusalem',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(lessons.startsAt));
+  await page.getByRole('button', { name: `${time} שיעור בדיקת שיעורים` }).click();
+
+  // The week grid has no calendar links: seeing them means the day view opened.
+  const ics = page.getByRole('link', { name: 'הורדת קובץ יומן (.ics)' }).first();
+  const google = page.getByRole('link', { name: 'Google Calendar' }).first();
+  await expect(ics).toBeVisible();
+  await expect(google).toBeVisible();
+
+  const icsHref = await ics.getAttribute('href');
+  const googleHref = await google.getAttribute('href');
+  expect(icsHref).toMatch(/^data:text\/calendar/);
+  expect(googleHref).toMatch(/^https:\/\/calendar\.google\.com\//);
+  expect(decodeURIComponent(googleHref)).toContain('תלמיד/ה');
+  expect(decodeURIComponent(googleHref)).not.toContain(lessons.student.email);
+
+  const downloadPromise = page.waitForEvent('download');
+  await ics.click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('mifgash-lesson.ics');
+  // Unfold 75-octet continuation lines before matching text.
+  const body = (await readFile(await download.path(), 'utf8')).replace(/\r\n[ \t]/g, '');
+  expect(body).toContain('BEGIN:VCALENDAR');
+  expect(body).toContain('שיעור בדיקת שיעורים');
+  expect(body).toContain('תלמיד/ה');
+  // The tutor cannot read the student's profile: no student contact in the event.
+  expect(body).not.toContain(lessons.student.email);
+  expect(body).not.toContain(lessons.student.id);
+  expect(body).not.toMatch(/טלפון|מייל|וואטסאפ|mailto:/);
 });
 
 test('tutor history lists a past lesson', async () => {
