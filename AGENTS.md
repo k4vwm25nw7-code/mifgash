@@ -35,6 +35,7 @@ Project scripts (npm, no bun here):
 ```bash
 npm test                 # unit tests (node --test, tests/unit/*.test.ts)
 npm run test:rls         # RLS tests against the LIVE project (needs key file + SUPABASE_ACCESS_TOKEN)
+npm run test:e2e         # build, serve dist on :8081, Playwright (system Chrome, 390x844) against the LIVE project; self-cleaning test-e2e-* users
 npm run build:web        # expo export -p web, then dist/index.html -> dist/404.html
 npm run db:apply         # apply new supabase/migrations/*.sql via the Management API
 npm run seed             # idempotent: 13 approved demo tutors (9 academic, 4 music) with lesson types and weekly hours (no email sent)
