@@ -3,7 +3,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import type { Booking } from '@/lib/api';
-import { jerusalemDay, weekdayOf, WEEKDAYS, type BookingStatus } from '@/lib/domain';
+import {
+  bookingStudentLabel,
+  DELETED_TUTOR_LABEL,
+  jerusalemDay,
+  weekdayOf,
+  WEEKDAYS,
+  type BookingStatus,
+} from '@/lib/domain';
 import { formatMonthShort, formatTimeRange } from '@/lib/format';
 
 import { PaidLabel } from './LessonExtras';
@@ -98,9 +105,9 @@ export function BookingCard({ booking, showTutor = true, hint, expanded = false,
               {booking.lesson_types.name}
             </Text>
           ) : null}
-          {!showTutor && booking.student_name ? (
+          {!showTutor ? (
             <Text style={styles.student} numberOfLines={1}>
-              {`שיעור עם ${booking.student_name}`}
+              {`שיעור עם ${bookingStudentLabel(booking.student_name)}`}
               {booking.booked_by_name ? ` · דרך ${booking.booked_by_name}` : ''}
             </Text>
           ) : null}
@@ -116,15 +123,19 @@ export function BookingCard({ booking, showTutor = true, hint, expanded = false,
           {booking.note}
         </Text>
       ) : null}
-      {tutor || hint ? (
+      {tutor || (showTutor && !tutor) || hint ? (
         <View style={styles.footer}>
           {tutor ? (
             <View style={styles.tutor}>
-              <Avatar name={tutor.display_name} uri={tutor.photo_url} seed={booking.tutor_id} size={28} />
+              <Avatar name={tutor.display_name} uri={tutor.photo_url} seed={booking.tutor_id ?? booking.id} size={28} />
               <Text style={styles.tutorName} numberOfLines={1}>
                 {tutor.display_name}
               </Text>
             </View>
+          ) : showTutor ? (
+            <Text style={styles.tutorName} numberOfLines={1}>
+              {DELETED_TUTOR_LABEL}
+            </Text>
           ) : (
             <View />
           )}

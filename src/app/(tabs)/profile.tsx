@@ -98,6 +98,7 @@ export default function Profile() {
           </View>
         ) : null}
         <Row label="התנתקות" onPress={signOut} danger />
+        <Row label="מחיקת חשבון" onPress={() => router.push('/delete-account')} danger />
       </View>
       <LegalLinks />
     </ScreenShell>

@@ -72,7 +72,10 @@ async function fetchData(profileId: string | null): Promise<Data> {
     profileId ? listBookings({ studentProfileId: profileId }) : [],
     listReviewedTutorIds(),
   ]);
-  const confirmedTutors = [...new Set(bookings.filter((b) => b.status === 'confirmed').map((b) => b.tutor_id))];
+  const confirmedTutors: string[] = [];
+  for (const b of bookings) {
+    if (b.status === 'confirmed' && b.tutor_id) confirmedTutors.push(b.tutor_id);
+  }
   const privs = await listTutorPrivate(confirmedTutors);
   return {
     profileId,
@@ -278,6 +281,7 @@ function StudentBookings({ userId }: { userId: string }) {
       setMoving(null);
       return;
     }
+    if (!booking.tutor_id) return;
     setBusyId(booking.id);
     try {
       const [tutor, calendar] = await Promise.all([getTutor(booking.tutor_id), getCalendar(booking.tutor_id)]);
@@ -344,6 +348,7 @@ function StudentBookings({ userId }: { userId: string }) {
   const reviewFor = new Set<string>();
   const reviewOn = new Set<string>();
   for (const b of past) {
+    if (!b.tutor_id) continue;
     if (!reviewFor.has(b.tutor_id) && canReview(b, reviewed.has(b.tutor_id), now)) {
       reviewFor.add(b.tutor_id);
       reviewOn.add(b.id);
@@ -361,7 +366,7 @@ function StudentBookings({ userId }: { userId: string }) {
         expanded={expandedId === b.id}
         onToggle={() => toggle(b.id)}
         persistent={b.status === 'confirmed' ? <AddToCalendar booking={b} viewer="student" /> : null}>
-        {b.status === 'confirmed' ? <Contact booking={b} payment={payments[b.tutor_id]} /> : null}
+        {b.status === 'confirmed' && b.tutor_id ? <Contact booking={b} payment={payments[b.tutor_id]} /> : null}
         <View style={ui.row}>
           {b.lesson_type_id ? (
             <Button
@@ -402,15 +407,16 @@ function StudentBookings({ userId }: { userId: string }) {
   // Confirmed lessons keep payment and contact details after they end.
   const renderPast = (b: Booking) => {
     const details = b.status === 'confirmed' || reviewOn.has(b.id);
+    const tutorId = b.tutor_id;
     return (
       <BookingCard
         booking={b}
         hint={reviewOn.has(b.id) ? 'אפשר לדרג ★' : undefined}
         expanded={details && expandedId === b.id}
         onToggle={details ? () => toggle(b.id) : undefined}>
-        {b.status === 'confirmed' ? <Contact booking={b} payment={payments[b.tutor_id]} /> : null}
-        {reviewOn.has(b.id) ? (
-          <ReviewForm tutorId={b.tutor_id} userId={userId} onReviewed={() => markReviewed(b.tutor_id)} />
+        {b.status === 'confirmed' && b.tutor_id ? <Contact booking={b} payment={payments[b.tutor_id]} /> : null}
+        {reviewOn.has(b.id) && tutorId ? (
+          <ReviewForm tutorId={tutorId} userId={userId} onReviewed={() => markReviewed(tutorId)} />
         ) : null}
       </BookingCard>
     );

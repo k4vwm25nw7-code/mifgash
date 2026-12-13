@@ -165,7 +165,7 @@ export function AddToCalendar({ booking, viewer }: { booking: Booking; viewer: V
     viewer,
     tutor: booking.tutors,
     link:
-      viewer === 'student'
+      viewer === 'student' && booking.tutor_id
         ? tutorShareUrl(origin, publicBase(), booking.tutor_id)
         : `${origin}${publicBase()}/dashboard`,
   });

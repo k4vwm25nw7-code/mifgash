@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -29,6 +30,7 @@ import { NavMenu } from '@/components/NavMenu';
 import { PressableScale } from '@/components/PressableScale';
 import { EmptyState, ErrorState } from '@/components/States';
 import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
+import { Banner } from '@/components/Section';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
 import { availableOn, fetchLocalities, listApprovedTutors } from '@/lib/api';
 import { activeFilterCount, DOMAINS, hasActiveFilters, localityMatch, pickSummary, toggleFilter, type Locality, type Tutor } from '@/lib/domain';
@@ -126,6 +128,7 @@ function AppliedChip({ label, onRemove }: { label: string; onRemove: () => void 
 }
 
 export default function Browse() {
+  const { deleted } = useLocalSearchParams<{ deleted?: string }>();
   const [query, setQuery] = useState<BrowseQuery>({});
   // Dates depend on the current day, so they appear only after hydration.
   const today = useToday();
@@ -302,8 +305,15 @@ export default function Browse() {
     opacity: interpolate(scrollY.value, [COLLAPSE_DISTANCE * 0.55, COLLAPSE_DISTANCE], [0, 1], Extrapolation.CLAMP),
   }));
 
+  const showDeletedBanner = deleted === '1';
+
   return (
     <View style={styles.screen}>
+      {showDeletedBanner ? (
+        <View style={styles.deletedBanner}>
+          <Banner tone="success" message="החשבון נמחק. תודה שהשתמשת במפגש" />
+        </View>
+      ) : null}
       <Animated.ScrollView
         onScroll={onScroll}
         scrollEventThrottle={16}
@@ -418,6 +428,13 @@ export default function Browse() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
+  deletedBanner: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    paddingHorizontal: space.lg,
+    paddingTop: space.sm,
+  },
   hero: { overflow: 'hidden', backgroundColor: colors.brandDeep },
   stage: { ...StyleSheet.absoluteFill, backgroundColor: colors.brandDeep, backgroundImage: heroGradient },
   heroInner: {

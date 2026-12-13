@@ -34,11 +34,11 @@ export type TutorPrivate = {
 export type Booking = {
   id: string;
   // Who the lesson is for; the name snapshots are taken when it is booked.
-  student_profile_id: string;
+  student_profile_id: string | null;
   student_name: string;
   // The parent who booked it, when that is not the student; else ''.
   booked_by_name: string;
-  tutor_id: string;
+  tutor_id: string | null;
   lesson_type_id: string | null;
   starts_at: string;
   ends_at: string;
@@ -166,6 +166,21 @@ export async function uploadAvatar(userId: string, jpeg: Blob | ArrayBuffer): Pr
 export async function removeAvatar(userId: string): Promise<void> {
   check(await getSupabase().from('tutors').update({ photo_url: null }).eq('id', userId));
   check(await getSupabase().storage.from(AVATARS).remove([avatarPath(userId)]));
+}
+
+// Deletes the signed-in user on the server; tutors should drop the avatar
+// first (storage rows cannot be removed from SQL).
+export async function deleteMyAccount(userId: string, isTutor: boolean): Promise<void> {
+  if (isTutor) {
+    try {
+      await removeAvatar(userId);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (!/not found|object not found/i.test(message)) throw e;
+    }
+  }
+  const { error } = await getSupabase().rpc('delete_my_account');
+  if (error) throw new Error(error.message);
 }
 
 const PAGE_SIZE = 1000;
