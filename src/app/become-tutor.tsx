@@ -35,7 +35,7 @@ import {
   type TutorContact,
   type TutorStatus,
 } from '@/lib/domain';
-import { groupStartsOpen, nextSteps, selectedCountLabel } from '@/lib/tutorJoin';
+import { groupStartsOpen, nextSteps, photoPreviewUri, selectedCountLabel } from '@/lib/tutorJoin';
 
 // regions is legacy: loaded and saved back unchanged, no longer edited.
 type Form = Coverage & {
@@ -143,7 +143,7 @@ function PhotoPicker({ userId, name, photoUrl, onChange, draft, onDraftChange }:
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const uri = onDraftChange ? (draft?.uri ?? null) : photoUrl;
+  const uri = photoPreviewUri(photoUrl, draft?.uri);
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -428,14 +428,15 @@ function TutorForm({ userId }: { userId: string }) {
       setStatus((s) => s ?? 'pending');
       // The row exists now, so the photo can go up. uploadAvatar removes a
       // first upload again if pointing photo_url at it fails: no orphan file.
+      // A failed upload keeps the draft, so the next save retries it.
       let photoFailed = false;
-      if (isNew && draftPhoto) {
+      if (draftPhoto) {
         try {
           setPhotoUrl(await uploadAvatar(userId, draftPhoto.jpeg));
+          setDraftPhoto(null);
         } catch {
           photoFailed = true;
         }
-        setDraftPhoto(null);
       }
       if (isNew) setCreated(true);
       if (photoFailed) setError(PHOTO_NOT_UPLOADED);
@@ -477,7 +478,10 @@ function TutorForm({ userId }: { userId: string }) {
             userId={userId}
             name={form.display_name}
             photoUrl={photoUrl}
-            onChange={setPhotoUrl}
+            onChange={(url) => {
+              setPhotoUrl(url);
+              setDraftPhoto(null);
+            }}
             draft={draftPhoto}
             onDraftChange={status ? undefined : setDraftPhoto}
           />

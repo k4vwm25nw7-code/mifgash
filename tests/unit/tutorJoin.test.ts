@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { groupStartsOpen, nextSteps, selectedCountLabel } from '../../src/lib/tutorJoin.ts';
+import { groupStartsOpen, nextSteps, photoPreviewUri, selectedCountLabel } from '../../src/lib/tutorJoin.ts';
 
 describe('selectedCountLabel', () => {
   it('shows only the title when nothing is chosen', () => {
@@ -43,5 +43,20 @@ describe('nextSteps', () => {
       nextSteps(false).map((s) => s.done),
       [false, false, false],
     );
+  });
+});
+
+describe('photoPreviewUri', () => {
+  it('prefers the saved photo', () => {
+    assert.equal(photoPreviewUri('https://x/a.jpg?v=1', 'blob:draft'), 'https://x/a.jpg?v=1');
+  });
+
+  it('keeps showing the draft while it uploads after the first save', () => {
+    assert.equal(photoPreviewUri(null, 'blob:draft'), 'blob:draft');
+  });
+
+  it('shows nothing without either', () => {
+    assert.equal(photoPreviewUri(null, undefined), null);
+    assert.equal(photoPreviewUri(null, null), null);
   });
 });

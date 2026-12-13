@@ -23,3 +23,10 @@ export function nextSteps(hasPhoto: boolean): NextStep[] {
     { key: 'hours', label: 'שעות פעילות שבועיות', done: false },
   ];
 }
+
+// The photo shown in the join form: the saved one, else the photo chosen
+// before the first save. The draft stays visible while the new profile is
+// saved and the photo uploads, and after a failed upload until a retry.
+export function photoPreviewUri(photoUrl: string | null, draftUri: string | null | undefined): string | null {
+  return photoUrl ?? draftUri ?? null;
+}
