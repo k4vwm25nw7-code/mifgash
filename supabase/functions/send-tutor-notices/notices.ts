@@ -75,13 +75,13 @@ export function buildCancelEmail({
     cancelReason === 'student_account_deleted'
       ? `${when} בוטל, כי החשבון של צד התלמיד נמחק ממפגש.`
       : name
-        ? `${when} בוטל. בוטל על ידי ${name} במפגש.`
+        ? `${when} בוטל על ידי ${name} במפגש.`
         : `${when} בוטל על ידי צד התלמיד במפגש.`;
   const reasonHtml =
     cancelReason === 'student_account_deleted'
       ? `${whenHtml} בוטל, כי החשבון של צד התלמיד נמחק ממפגש.`
       : name
-        ? `${whenHtml} בוטל. בוטל על ידי ${escapeHtml(name)} במפגש.`
+        ? `${whenHtml} בוטל על ידי ${escapeHtml(name)} במפגש.`
         : `${whenHtml} בוטל על ידי צד התלמיד במפגש.`;
   const greeting = tutorName ? `שלום ${tutorName},` : 'שלום,';
   const greetingHtml = tutorName ? `שלום ${escapeHtml(tutorName)},` : 'שלום,';
