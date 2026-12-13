@@ -2902,3 +2902,77 @@ describe('family leave', () => {
     assert.deepEqual(outbox, []);
   });
 });
+
+describe('tutor alerts', () => {
+  it('schema: RLS, outbox hidden from clients, enqueue trigger present', async () => {
+    const [alerts] = await managementQuery(
+      "select rowsecurity from pg_tables where schemaname = 'public' and tablename = 'tutor_alerts'",
+    );
+    assert.equal(alerts.rowsecurity, true);
+    const [emails] = await managementQuery(
+      "select rowsecurity from pg_tables where schemaname = 'public' and tablename = 'tutor_alert_emails'",
+    );
+    assert.equal(emails.rowsecurity, true);
+    const grants = await managementQuery(`
+      select grantee, privilege_type from information_schema.role_table_grants
+      where table_schema = 'public' and table_name = 'tutor_alert_emails' and grantee in ('anon', 'authenticated')`);
+    assert.deepEqual(grants, []);
+    const [trig] = await managementQuery(`
+      select 1 from pg_trigger t join pg_class c on c.oid = t.tgrelid
+      where c.relname = 'tutors' and t.tgname = 'tutors_enqueue_alert_emails' and not t.tgisinternal`);
+    assert.ok(trig);
+    assert.ok((await studentA.client.rpc('tutor_alerts_enqueue_for_tutor', { p_tutor_id: leaveTutor.id })).error);
+  });
+
+  it('owner CRUD, other users and anon hidden, fifth alert ok sixth fails', async () => {
+    const S = await makeUser('student');
+    const Other = await makeUser('student');
+    const ins = await S.client.from('tutor_alerts').insert({ subjects: ['מתמטיקה'] }).select('id').single();
+    assert.ifError(ins.error);
+    const mine = await S.client.from('tutor_alerts').select('id');
+    assert.equal(mine.data?.length, 1);
+    assertHidden(await Other.client.from('tutor_alerts').select('id'));
+    assertHidden(await anon.from('tutor_alerts').select('id'));
+    for (let i = 0; i < 4; i++) {
+      assert.ifError((await S.client.from('tutor_alerts').insert({ levels: ['בגרויות'] })).error);
+    }
+    const sixth = await S.client.from('tutor_alerts').insert({ mode: 'online' });
+    assert.equal(sixth.error?.code, '22023');
+    assert.ifError((await S.client.from('tutor_alerts').delete().eq('id', ins.data.id)).error);
+  });
+
+  it('tutor_alert_matches and enqueue skip demo, self and dedupe', async () => {
+    const S = await makeUser('student');
+    const T = await makeUser('tutor');
+    const ins = await S.client.from('tutor_alerts').insert({ subjects: ['מתמטיקה'] }).select('id').single();
+    assert.ifError(ins.error);
+    const alertId = ins.data.id;
+    const [{ matches }] = await managementQuery(
+      `select public.tutor_alert_matches('${alertId}'::uuid, '${T.id}'::uuid) as matches`,
+    );
+    assert.equal(matches, true);
+    const [{ selfEnqueue }] = await managementQuery(
+      `select public.tutor_alerts_enqueue_for_tutor('${S.id}'::uuid) as "selfEnqueue"`,
+    );
+    assert.equal(selfEnqueue, 0);
+    const [{ demoEnqueue }] = await managementQuery(
+      `select public.tutor_alerts_enqueue_for_tutor((select id from public.tutors where is_demo limit 1)) as "demoEnqueue"`,
+    );
+    assert.equal(demoEnqueue, 0);
+    const [{ queued }] = await managementQuery(
+      `select public.tutor_alerts_enqueue_for_tutor('${T.id}'::uuid) as queued`,
+    );
+    assert.equal(queued, 1);
+    const [{ again }] = await managementQuery(
+      `select public.tutor_alerts_enqueue_for_tutor('${T.id}'::uuid) as again`,
+    );
+    assert.equal(again, 0);
+    const { data: outbox } = await admin
+      .from('tutor_alert_emails')
+      .select('alert_id')
+      .eq('tutor_id', T.id)
+      .eq('alert_id', alertId);
+    assert.equal(outbox?.length, 1);
+    assertHidden(await S.client.from('tutor_alert_emails').select('alert_id'));
+  });
+});

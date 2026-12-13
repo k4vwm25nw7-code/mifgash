@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -36,7 +36,15 @@ import { slop, TouchSlop } from '@/components/TouchSlop';
 import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
 import { Banner } from '@/components/Section';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
-import { availableOn, fetchLocalities, listApprovedTutors, listTutorStats } from '@/lib/api';
+import { availableOn, createTutorAlert, fetchLocalities, listApprovedTutors, listTutorStats } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import {
+  ALERT_ERROR_MESSAGE,
+  ALERT_LIMIT_MESSAGE,
+  ALERT_SAVED_MESSAGE,
+  browseQueryToAlertPayload,
+  hasStorableAlertPayload,
+} from '@/lib/tutorAlerts';
 import {
   activeFilterCount,
   countLabel,
@@ -208,6 +216,9 @@ export default function Browse() {
   // run once without it.
   const [ready, setReady] = useState(false);
   const [localities, setLocalities] = useState<Locality[] | null>(null);
+  const { session } = useAuth();
+  const [alertBusy, setAlertBusy] = useState(false);
+  const [alertBanner, setAlertBanner] = useState<{ tone: 'success' | 'danger'; message: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -296,6 +307,7 @@ export default function Browse() {
   const activeCount = activeFilterCount(query);
   const clearAll = () => setQuery(clearedQuery(query));
   const filtered = hasActiveFilters(query);
+  const storableAlert = hasStorableAlertPayload(query);
   const clearEverything = () => {
     if (query.locality !== undefined) void saveStudentLocality(null);
     setQuery({});
@@ -307,6 +319,23 @@ export default function Browse() {
   };
   const openSheet = () => setSheetOpen(true);
   const openSort = () => setSortOpen(true);
+  const saveAlert = async () => {
+    if (!session) {
+      router.push({ pathname: '/login', params: { next: '/' } });
+      return;
+    }
+    setAlertBanner(null);
+    setAlertBusy(true);
+    try {
+      await createTutorAlert(browseQueryToAlertPayload(query));
+      setAlertBanner({ tone: 'success', message: ALERT_SAVED_MESSAGE });
+    } catch (e) {
+      const msg = e instanceof Error && e.message === 'alert_limit' ? ALERT_LIMIT_MESSAGE : ALERT_ERROR_MESSAGE;
+      setAlertBanner({ tone: 'danger', message: msg });
+    } finally {
+      setAlertBusy(false);
+    }
+  };
   const statsMap = current?.stats;
   // Each tutor's locality match is computed once here and handed to its card,
   // so the memoized cards keep their props across unrelated re-renders.
@@ -472,6 +501,20 @@ export default function Browse() {
                 ))}
               </ScrollView>
             ) : null}
+            {storableAlert ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={saveAlert}
+                disabled={alertBusy}
+                style={[styles.alertLink, alertBusy && styles.alertLinkBusy]}>
+                {alertBusy ? (
+                  <Text style={styles.alertLinkLabel}>שומרים…</Text>
+                ) : (
+                  <Text style={styles.alertLinkLabel}>התראה על מורים חדשים</Text>
+                )}
+              </Pressable>
+            ) : null}
+            {alertBanner ? <Banner tone={alertBanner.tone} message={alertBanner.message} /> : null}
             <View style={styles.results}>
               {error ? <ErrorState message={error} onRetry={retry} /> : null}
               {!tutors && !error
@@ -568,6 +611,8 @@ export default function Browse() {
         onPickLocality={pickLocality}
         onClearLocality={clearLocality}
         onClearAll={clearEverything}
+        onSaveAlert={saveAlert}
+        alertBusy={alertBusy}
       />
     </View>
   );
@@ -705,6 +750,9 @@ const styles = StyleSheet.create({
   },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: space.md },
   // The padding (cancelled by the margin) keeps the chips' grown touch area inside the scroller.
+  alertLink: { alignSelf: 'flex-start', paddingVertical: space.xs },
+  alertLinkBusy: { opacity: 0.6 },
+  alertLinkLabel: { ...type.body, fontWeight: fonts.medium, color: colors.primary },
   chipScroll: { marginVertical: -6 },
   chipRow: {
     flexDirection: 'row',

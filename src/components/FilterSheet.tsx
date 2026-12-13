@@ -24,6 +24,7 @@ import {
   type TutorFilters,
 } from '@/lib/domain';
 import { formatDayLabel, formatShortDay } from '@/lib/format';
+import { hasStorableAlertPayload } from '@/lib/tutorAlerts';
 
 import { BottomSheet } from './LazySheet';
 import { Button } from './Button';
@@ -309,6 +310,8 @@ type Props = {
   onPickLocality: (locality: Locality) => void;
   onClearLocality: () => void;
   onClearAll: () => void;
+  onSaveAlert?: () => void;
+  alertBusy?: boolean;
 };
 
 function resultsLabel(count: number | null, failed: boolean): string {
@@ -330,6 +333,8 @@ export function FilterSheet({
   onPickLocality,
   onClearLocality,
   onClearAll,
+  onSaveAlert,
+  alertBusy,
 }: Props) {
   // Each opening starts at the first useful step: the domain until one is chosen.
   const firstSection = (): SectionId => (query.domain ? 'subject' : 'domain');
@@ -349,6 +354,7 @@ export function FilterSheet({
   const { domain } = query;
   const counting = count === null && !failed;
   const anyFilter = hasActiveFilters(query);
+  const storableAlert = hasStorableAlertPayload(query);
 
   return (
     <BottomSheet
@@ -356,12 +362,24 @@ export function FilterSheet({
       onClose={onClose}
       title="סינון"
       footer={
-        <View style={styles.footer}>
-          <Button title="ניקוי" variant="ghost" onPress={onClearAll} disabled={!anyFilter} />
-          <PressableScale accessibilityRole="button" onPress={onClose} style={styles.show}>
-            {counting ? <ActivityIndicator size="small" color={colors.onPrimary} /> : null}
-            <Text style={styles.showLabel}>{resultsLabel(count, failed)}</Text>
-          </PressableScale>
+        <View style={styles.footerCol}>
+          {storableAlert && onSaveAlert ? (
+            <PressableScale
+              accessibilityRole="button"
+              onPress={onSaveAlert}
+              disabled={alertBusy}
+              style={[styles.alertCta, alertBusy && styles.alertCtaBusy]}>
+              {alertBusy ? <ActivityIndicator size="small" color={colors.primary} /> : null}
+              <Text style={styles.alertCtaLabel}>התראה על מורים חדשים</Text>
+            </PressableScale>
+          ) : null}
+          <View style={styles.footer}>
+            <Button title="ניקוי" variant="ghost" onPress={onClearAll} disabled={!anyFilter} />
+            <PressableScale accessibilityRole="button" onPress={onClose} style={styles.show}>
+              {counting ? <ActivityIndicator size="small" color={colors.onPrimary} /> : null}
+              <Text style={styles.showLabel}>{resultsLabel(count, failed)}</Text>
+            </PressableScale>
+          </View>
         </View>
       }>
       <View style={styles.locality}>
@@ -535,7 +553,21 @@ const styles = StyleSheet.create({
   dayTop: { ...type.caption, fontSize: 13, color: colors.muted },
   dayBottom: { ...type.body, fontWeight: fonts.bold, color: colors.text },
   daySelectedText: { color: colors.onPrimary },
+  footerCol: { gap: space.sm },
   footer: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  alertCta: {
+    minHeight: 44,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    backgroundColor: colors.background,
+  },
+  alertCtaBusy: { opacity: 0.7 },
+  alertCtaLabel: { ...type.body, fontWeight: fonts.medium, color: colors.primary },
   show: {
     flex: 1,
     minHeight: 48,

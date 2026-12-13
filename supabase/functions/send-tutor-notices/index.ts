@@ -7,7 +7,15 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6';
 
-import { buildCancelEmail, type CancelReason, deliverable } from './notices.ts';
+import {
+  buildCancelEmail,
+  buildNewTutorAlertEmail,
+  type CancelReason,
+  deliverable,
+} from './notices.ts';
+
+const UNSUBSCRIBE_BASE =
+  'https://splafkvueovbfavyllfd.supabase.co/functions/v1/unsubscribe-tutor-alert';
 
 Deno.serve(async (req) => {
   const secret = Deno.env.get('CRON_SECRET');
@@ -32,49 +40,112 @@ Deno.serve(async (req) => {
     .eq('channel', channel)
     .select('booking_id');
   if (claimError) return new Response(claimError.message, { status: 500 });
-  if (!claimed || claimed.length === 0) return Response.json({ sent: 0 });
-
-  const { data: bookings, error: bookingError } = await db
-    .from('bookings')
-    .select('id, tutor_id, starts_at, cancel_reason, student_name, tutors(display_name), lesson_types(name)')
-    .in('id', claimed.map((c) => c.booking_id));
-  if (bookingError) return new Response(bookingError.message, { status: 500 });
-
-  const transport = nodemailer.createTransport({
-    host: 'smtp.gmail.com',
-    port: 465,
-    secure: true,
-    auth: { user, pass },
-  });
 
   let sent = 0;
-  for (const b of bookings ?? []) {
-    if (!b.tutor_id) continue;
-    const reason = b.cancel_reason as CancelReason | null;
-    if (reason !== 'student_account_deleted' && reason !== 'student_cancelled') continue;
-    const { data: tutorUser } = await db.auth.admin.getUserById(b.tutor_id);
+  let transport: ReturnType<typeof nodemailer.createTransport> | null = null;
+
+  if (claimed && claimed.length > 0) {
+    const { data: bookings, error: bookingError } = await db
+      .from('bookings')
+      .select('id, tutor_id, starts_at, cancel_reason, student_name, tutors(display_name), lesson_types(name)')
+      .in('id', claimed.map((c) => c.booking_id));
+    if (bookingError) return new Response(bookingError.message, { status: 500 });
+
+    transport = nodemailer.createTransport({
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
+      auth: { user, pass },
+    });
+
+    for (const b of bookings ?? []) {
+      if (!b.tutor_id) continue;
+      const reason = b.cancel_reason as CancelReason | null;
+      if (reason !== 'student_account_deleted' && reason !== 'student_cancelled') continue;
+      const { data: tutorUser } = await db.auth.admin.getUserById(b.tutor_id);
+      const to = tutorUser?.user?.email;
+      if (!deliverable(to)) continue;
+      const { subject, text } = buildCancelEmail({
+        // deno-lint-ignore no-explicit-any
+        tutorName: (b.tutors as any)?.display_name ?? '',
+        startsAt: b.starts_at,
+        // deno-lint-ignore no-explicit-any
+        lessonName: (b.lesson_types as any)?.name ?? '',
+        cancelReason: reason,
+        studentName: reason === 'student_cancelled' ? (b.student_name ?? '') : '',
+      });
+      try {
+        await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text });
+      } catch {
+        continue;
+      }
+      sent++;
+      await db
+        .from('tutor_cancel_emails')
+        .update({ sent_at: new Date().toISOString() })
+        .eq('booking_id', b.id)
+        .eq('channel', channel);
+    }
+  }
+  const { data: alertClaimed, error: alertClaimError } = await db
+    .from('tutor_alert_emails')
+    .update({ claimed_at: new Date().toISOString() })
+    .is('claimed_at', null)
+    .eq('channel', channel)
+    .select('alert_id, tutor_id');
+  if (alertClaimError) return new Response(alertClaimError.message, { status: 500 });
+
+  for (const row of alertClaimed ?? []) {
+    if (!transport) {
+      transport = nodemailer.createTransport({
+        host: 'smtp.gmail.com',
+        port: 465,
+        secure: true,
+        auth: { user, pass },
+      });
+    }
+    const { data: alert } = await db
+      .from('tutor_alerts')
+      .select('user_id, unsubscribe_token, active')
+      .eq('id', row.alert_id)
+      .maybeSingle();
+    if (!alert || !alert.active) continue;
+    const { data: tutorUser } = await db.auth.admin.getUserById(alert.user_id);
     const to = tutorUser?.user?.email;
     if (!deliverable(to)) continue;
-    const { subject, text } = buildCancelEmail({
-      // deno-lint-ignore no-explicit-any
-      tutorName: (b.tutors as any)?.display_name ?? '',
-      startsAt: b.starts_at,
-      // deno-lint-ignore no-explicit-any
-      lessonName: (b.lesson_types as any)?.name ?? '',
-      cancelReason: reason,
-      studentName: reason === 'student_cancelled' ? (b.student_name ?? '') : '',
+    const { data: tutor } = await db
+      .from('tutors')
+      .select('display_name, subjects, price_ils')
+      .eq('id', row.tutor_id)
+      .maybeSingle();
+    if (!tutor) continue;
+    const unsubscribeUrl = `${UNSUBSCRIBE_BASE}?token=${encodeURIComponent(alert.unsubscribe_token)}`;
+    const { subject, text, html } = buildNewTutorAlertEmail({
+      tutorName: tutor.display_name ?? '',
+      tutorId: row.tutor_id,
+      subjects: tutor.subjects ?? [],
+      priceIls: tutor.price_ils ?? 0,
+      unsubscribeUrl,
     });
     try {
-      await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text });
+      await transport.sendMail({
+        from: `מפגש <${user}>`,
+        to,
+        subject,
+        text,
+        html,
+      });
     } catch {
       continue;
     }
     sent++;
     await db
-      .from('tutor_cancel_emails')
+      .from('tutor_alert_emails')
       .update({ sent_at: new Date().toISOString() })
-      .eq('booking_id', b.id)
+      .eq('alert_id', row.alert_id)
+      .eq('tutor_id', row.tutor_id)
       .eq('channel', channel);
   }
+
   return Response.json({ sent });
 });

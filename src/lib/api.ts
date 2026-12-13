@@ -554,6 +554,53 @@ export async function removeFavorite(studentProfileId: string, tutorId: string):
   );
 }
 
+// Tutor alerts (new approved tutors matching saved filters, per login) -----
+
+export type TutorAlert = {
+  id: string;
+  domain: TutorFilters['domain'] | null;
+  subjects: string[] | null;
+  levels: string[] | null;
+  locality: number | null;
+  mode: TutorFilters['mode'] | null;
+  max_price: number | null;
+  active: boolean;
+  created_at: string;
+};
+
+const TUTOR_ALERT_COLUMNS = 'id, domain, subjects, levels, locality, mode, max_price, active, created_at';
+
+export type TutorAlertInsert = {
+  domain?: TutorFilters['domain'];
+  subjects?: string[];
+  levels?: string[];
+  locality?: number;
+  mode?: TutorFilters['mode'];
+  max_price?: number;
+};
+
+export async function listTutorAlerts(): Promise<TutorAlert[]> {
+  return check(
+    await getSupabase()
+      .from('tutor_alerts')
+      .select(TUTOR_ALERT_COLUMNS)
+      .order('created_at', { ascending: false })
+      .returns<TutorAlert[]>(),
+  );
+}
+
+export async function createTutorAlert(payload: TutorAlertInsert): Promise<void> {
+  const { error } = await getSupabase().from('tutor_alerts').insert(payload);
+  if (error) {
+    if (error.code === '22023') throw new Error('alert_limit');
+    throw new Error(error.message);
+  }
+}
+
+export async function deleteTutorAlert(id: string): Promise<void> {
+  check(await getSupabase().from('tutor_alerts').delete().eq('id', id));
+}
+
 export async function listPendingTutors(): Promise<Tutor[]> {
   return check(
     await getSupabase()

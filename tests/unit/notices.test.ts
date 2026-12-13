@@ -2,7 +2,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { buildCancelEmail, deliverable } from '../../supabase/functions/send-tutor-notices/notices.ts';
+import {
+  buildCancelEmail,
+  buildNewTutorAlertEmail,
+  deliverable,
+  escapeHtml,
+} from '../../supabase/functions/send-tutor-notices/notices.ts';
 
 // 2026-12-15 15:30 UTC is Tuesday 17:30 in Jerusalem (UTC+2 in winter).
 const WINTER = '2026-12-15T15:30:00.000Z';
@@ -75,6 +80,33 @@ describe('buildCancelEmail', () => {
     });
     assert.equal(Object.keys(named).sort().join(','), 'subject,text');
     assert.ok(named.text.includes('נועה'), named.text);
+  });
+});
+
+describe('buildNewTutorAlertEmail', () => {
+  it('builds Hebrew text, escaped HTML, profile and unsubscribe links', () => {
+    const { subject, text, html } = buildNewTutorAlertEmail({
+      tutorName: 'דנה <script>',
+      tutorId: 't1',
+      subjects: ['מתמטיקה', 'א&ב'],
+      priceIls: 150,
+      unsubscribeUrl: 'https://example.test/u?token=ab&c=1',
+    });
+    assert.match(subject, /מורה חדש/);
+    assert.ok(text.includes('דנה <script>'));
+    assert.ok(text.includes('החל מ-₪150 לשיעור'));
+    assert.ok(html.includes('החל מ-₪150 לשיעור'));
+    assert.ok(text.includes('k4vwm25nw7-code.github.io/mifgash/tutor?id=t1'));
+    assert.ok(html.includes('dir="rtl"'));
+    assert.ok(html.includes(escapeHtml('דנה <script>')));
+    assert.ok(html.includes('example.test/u?token=ab&amp;c=1'));
+    assert.ok(!html.includes('<script>'));
+  });
+});
+
+describe('escapeHtml', () => {
+  it('escapes markup characters', () => {
+    assert.equal(escapeHtml(`a&b<"c>`), 'a&amp;b&lt;&quot;c&gt;');
   });
 });
 
