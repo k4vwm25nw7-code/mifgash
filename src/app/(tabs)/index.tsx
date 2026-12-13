@@ -391,7 +391,7 @@ export default function Browse() {
           <View style={[styles.heroInner, { paddingTop: top + BAR_HEIGHT + space.xl }]}>
             <Animated.View style={[styles.heroText, titleStyle]}>
               <Text role="heading" style={styles.headline}>
-                מוצאים מורה פרטי. בקליק.
+                מורה פרטי במרחק לחיצה
               </Text>
             </Animated.View>
             <Animated.View style={[styles.pillRow, pillStyle]} pointerEvents={collapsed ? 'none' : 'auto'}>

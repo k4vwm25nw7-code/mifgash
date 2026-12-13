@@ -23,7 +23,7 @@ async function shownCount(sheet) {
 
 test('a. signed-out browse shows the hero and loads tutors', async ({ page }) => {
   await page.goto('');
-  await expect(page.getByRole('heading', { name: 'מוצאים מורה פרטי. בקליק.', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'מורה פרטי במרחק לחיצה', exact: true })).toBeVisible();
   await expect(page.getByText('רואים מועדים פנויים וקובעים שיעור בכמה הקשות.')).toHaveCount(0);
   await expect(cards(page).first()).toBeVisible();
   await expect(page.getByText(/^נמצאו \d+ מורים$/)).toBeVisible();
