@@ -26,8 +26,13 @@ export function adminClient() {
   return createClient(SUPABASE_URL, key, noSession);
 }
 
+// Node test clients send a localhost Origin so they still see test tutors, which the
+// live site (its own Origin) never does. Browsers ignore a script-set Origin.
 export function anonClient() {
-  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, noSession);
+  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    ...noSession,
+    global: { headers: { Origin: 'http://localhost:8081' } },
+  });
 }
 
 export async function findUserByEmail(admin, email) {
