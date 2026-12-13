@@ -23,7 +23,7 @@ function loadSheet(): Promise<ComponentType<Props>> {
 // Same props as BottomSheet. Nothing renders until the first open; the chunk is
 // fetched when the browser is idle, so the first tap rarely waits for it.
 export function BottomSheet(props: Props) {
-  const { open } = props;
+  const { open, onClose } = props;
   const [Sheet, setSheet] = useState<ComponentType<Props> | null>(() => loaded);
 
   useEffect(() => {
@@ -44,11 +44,14 @@ export function BottomSheet(props: Props) {
       .then((component) => {
         if (active) setSheet(() => component);
       })
-      .catch(() => {});
+      .catch(() => {
+        // Offline: close, so the next open tries the download again.
+        if (active) onClose();
+      });
     return () => {
       active = false;
     };
-  }, [open, Sheet]);
+  }, [open, Sheet, onClose]);
 
   return Sheet ? <Sheet {...props} /> : null;
 }
