@@ -195,12 +195,6 @@ begin
     raise exception 'a profile with a review should not be empty';
   end if;
 
-  delete from public.student_profiles where id = v_profile;
-  select student_profile_id, student_first_name into r from public.reviews where id = v_id;
-  if r.student_profile_id is not null or r.student_first_name <> 'תלמיד/ה' then
-    raise exception 'deleting a profile should anonymize its review';
-  end if;
-
   -- Legacy client insert: the trigger fills the profile and the default name.
   perform pg_temp.act_as(v_legacy);
   set local role authenticated;
@@ -253,6 +247,13 @@ begin
   end if;
   if r.review_count <> 2 or r.rating_avg <> 3.5 or r.completed_lessons <> 2 or r.students <> 2 then
     raise exception 'tutor_stats returned unexpected counts for the test tutor';
+  end if;
+
+  -- Deleting the profile keeps its review, anonymized ---------------------------
+  delete from public.student_profiles where id = v_profile;
+  select student_profile_id, student_first_name into r from public.reviews where id = v_id;
+  if r.student_profile_id is not null or r.student_first_name <> 'תלמיד/ה' then
+    raise exception 'deleting a profile should anonymize its review';
   end if;
 
   -- An admin deletes a review --------------------------------------------------
