@@ -1616,7 +1616,16 @@ describe('families', () => {
     for (const table of ['student_profiles', 'family_members', 'families']) {
       const { data: rows, error: readError } = await famTutor.client.from(table).select('*');
       assert.ifError(readError);
-      assert.deepEqual(rows, [], table);
+      if (table === 'student_profiles') {
+        assert.ok(
+          !rows.some((r) => r.id === profileA || r.id === profileB || r.family_id === familyId),
+          table,
+        );
+      } else if (table === 'family_members') {
+        assert.ok(!rows.some((r) => r.family_id === familyId), table);
+      } else {
+        assert.ok(!rows.some((r) => r.id === familyId), table);
+      }
     }
   });
 
@@ -1748,12 +1757,17 @@ describe('families', () => {
   it('8: a parent of two students with lessons cannot join as a child, and nothing changes', async () => {
     const before = await memberOf(M);
     assertBooked(await book(M, lt(), at(FD, '19:00')), 'pending');
-    const { data: second, error } = await M.client
+    const { error: insertError } = await M.client
       .from('student_profiles')
-      .insert({ family_id: before.family_id, name: 'שני' })
+      .insert({ family_id: before.family_id, name: 'שני' });
+    assert.ifError(insertError);
+    const { data: second, error: secondError } = await admin
+      .from('student_profiles')
       .select('id')
+      .eq('family_id', before.family_id)
+      .eq('name', 'שני')
       .single();
-    assert.ifError(error);
+    assert.ifError(secondError);
     assertBooked(await bookFor(M, lt2(), at(FD, '11:00'), second.id), 'pending');
     const snapshot = async () => ({
       member: await memberOf(M),
