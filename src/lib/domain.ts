@@ -29,7 +29,7 @@ export const SUBJECTS = [
   'ערבית',
   'פסיכומטרי כמותי',
   'פסיכומטרי מילולי',
-  'פסיכומטרי אנגלית',
+  'אמירנט',
 ] as const;
 
 // Music is a second domain. A tutor may list subjects from both.

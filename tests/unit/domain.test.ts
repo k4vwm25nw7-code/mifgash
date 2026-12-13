@@ -62,6 +62,23 @@ describe('constants', () => {
     assert.equal(LEVELS.length, 5);
     assert.deepEqual(LEVELS, ['יסודי', 'חטיבת ביניים', 'בגרויות', 'פסיכומטרי', 'השכלה גבוהה']);
     assert.equal(SUBJECTS.length, 15);
+    assert.deepEqual(SUBJECTS, [
+      'מתמטיקה',
+      'אנגלית',
+      'לשון',
+      'פיזיקה',
+      'כימיה',
+      'ביולוגיה',
+      'היסטוריה',
+      'תנ"ך',
+      'מדעי המחשב',
+      'אזרחות',
+      'ספרות',
+      'ערבית',
+      'פסיכומטרי כמותי',
+      'פסיכומטרי מילולי',
+      'אמירנט',
+    ]);
   });
   it('adds 10 instruments, 3 music levels and two domains', () => {
     assert.deepEqual(MUSIC_SUBJECTS, [
@@ -260,6 +277,10 @@ describe('subject vocabulary migration', () => {
     new URL('../../supabase/migrations/0011_higher_education_level.sql', import.meta.url),
     'utf8',
   );
+  const sql0019 = readFileSync(
+    new URL('../../supabase/migrations/0019_rename_psychometric_english_amirnet.sql', import.meta.url),
+    'utf8',
+  );
 
   function literals(sql: string, constraint: string): string[] {
     const at = sql.indexOf(`constraint ${constraint}`);
@@ -271,11 +292,12 @@ describe('subject vocabulary migration', () => {
   }
 
   it('checks the same subjects and levels as domain.ts, and leaves RLS alone', () => {
-    assert.deepEqual(literals(sql0009, 'tutors_subjects_check'), [...SUBJECTS, ...MUSIC_SUBJECTS]);
+    assert.deepEqual(literals(sql0019, 'tutors_subjects_check'), [...SUBJECTS, ...MUSIC_SUBJECTS]);
     assert.deepEqual(literals(sql0011, 'tutors_levels_check'), [...LEVELS, ...MUSIC_LEVELS]);
-    assert.equal(/not valid/i.test(sql0009), false);
+    assert.equal(/not valid/i.test(sql0019), false);
     assert.equal(/create policy|grant |enable row level security/i.test(sql0009), false);
     assert.equal(/create policy|grant |enable row level security/i.test(sql0011), false);
+    assert.equal(/create policy|grant |enable row level security/i.test(sql0019), false);
   });
 });
 

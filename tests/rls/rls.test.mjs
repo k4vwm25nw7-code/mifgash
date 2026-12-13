@@ -1355,6 +1355,18 @@ describe('subject and level vocabulary', () => {
     assert.deepEqual(data.levels, ['השכלה גבוהה']);
   });
 
+  it('a tutor can save אמירנט and פסיכומטרי אנגלית is rejected with 23514', async () => {
+    const tutor = await makeUser('tutor', { subjects: ['אמירנט'], levels: ['פסיכומטרי'] });
+    const { data, error } = await tutor.client.from('tutors').select('subjects').eq('id', tutor.id).single();
+    assert.ifError(error);
+    assert.deepEqual(data.subjects, ['אמירנט']);
+    const rejected = await tutor.client.from('tutors').update({ subjects: ['פסיכומטרי אנגלית'] }).eq('id', tutor.id);
+    assert.equal(rejected.error?.code, '23514');
+    const unchanged = await admin.from('tutors').select('subjects').eq('id', tutor.id).single();
+    assert.ifError(unchanged.error);
+    assert.deepEqual(unchanged.data.subjects, ['אמירנט']);
+  });
+
   it('a tutor can insert and update music subjects and levels', async () => {
     const tutor = await makeUser('tutor', music);
     const inserted = await admin.from('tutors').select('subjects, levels').eq('id', tutor.id).single();
