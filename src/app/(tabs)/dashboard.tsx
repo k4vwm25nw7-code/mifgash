@@ -7,6 +7,7 @@ import { Button } from '@/components/Button';
 import { Enter } from '@/components/Enter';
 import { LinkCard } from '@/components/LinkCard';
 import { PressableScale } from '@/components/PressableScale';
+import { slop, TouchSlop } from '@/components/TouchSlop';
 import { ScreenShell } from '@/components/ScreenShell';
 import { Banner, Section } from '@/components/Section';
 import { Segmented } from '@/components/Segmented';
@@ -451,8 +452,9 @@ function ShareProfile({ url, approved }: { url: string; approved: boolean }) {
 
 function PagerButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <PressableScale accessibilityRole="button" onPress={onPress} style={styles.pagerButton}>
+    <PressableScale accessibilityRole="button" onPress={onPress} hitSlop={slop(3)} style={styles.pagerButton}>
       <Text style={styles.pagerLabel}>{label}</Text>
+      <TouchSlop v={3} />
     </PressableScale>
   );
 }

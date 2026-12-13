@@ -8,6 +8,7 @@ import { formatDayLabel, formatShortDay, formatTime } from '@/lib/format';
 import { useNow } from '@/lib/useNow';
 
 import { PressableScale } from './PressableScale';
+import { slop, TouchSlop } from './TouchSlop';
 import { Skeleton, useShimmer } from './Skeleton';
 import { EmptyState, ErrorState, LoadingState } from './States';
 import { colors, fonts, radius, shadow, space, type, ui } from './theme';
@@ -198,8 +199,10 @@ export function SlotPicker({ tutorId, settings, lessonType, rules, timeOff, excl
                       accessibilityRole="button"
                       accessibilityLabel={formatTime(slot)}
                       onPress={() => onSelect(slot.toISOString())}
+                      hitSlop={slop(2)}
                       style={styles.slot}>
                       <Text style={styles.slotText}>{formatTime(slot)}</Text>
+                      <TouchSlop v={2} />
                     </PressableScale>
                   ))}
                 </View>

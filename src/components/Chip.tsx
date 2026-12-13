@@ -1,6 +1,7 @@
 import { StyleSheet, Text } from 'react-native';
 
 import { PressableScale } from './PressableScale';
+import { slop, TouchSlop } from './TouchSlop';
 import { colors, fonts, radius, space, type } from './theme';
 
 type Props = { label: string; selected: boolean; onPress: () => void };
@@ -12,8 +13,10 @@ export function Chip({ label, selected, onPress }: Props) {
       accessibilityState={{ checked: selected }}
       aria-checked={selected}
       onPress={onPress}
+      hitSlop={slop(4)}
       style={[styles.chip, selected && styles.selected]}>
       <Text style={[styles.label, selected && styles.selectedLabel]}>{label}</Text>
+      <TouchSlop v={4} />
     </PressableScale>
   );
 }
