@@ -56,6 +56,65 @@ test('hearts a tutor, lists them in מועדפים, unhearts to empty', async ({
   }
 });
 
+test('tutor profile bottom favorites button syncs with header and מועדפים', async ({ browser }) => {
+  const context = await signedInContext(browser, student.session);
+  try {
+    const page = await context.newPage();
+    await page.goto(`tutor?id=${tutorId}`);
+    await roleLoaded(page);
+    await expect(page.getByRole('heading', { name: tutorName })).toBeVisible();
+
+    const profileFav = page.getByTestId('tutor-favorite-button').getByRole('button');
+    await expect(profileFav).toHaveAttribute('aria-label', 'שמירה במועדפים');
+    await profileFav.scrollIntoViewIfNeeded();
+    // The full reload below reads favorites from the server, so wait for the save to land.
+    const saved = page.waitForResponse(
+      (r) => r.url().includes('/rest/v1/favorites') && r.request().method() === 'POST' && r.ok(),
+    );
+    await profileFav.click();
+    await saved;
+    await expect(profileFav).toHaveAttribute('aria-pressed', 'true');
+    await expect(profileFav).toHaveAttribute('aria-label', 'הסרה ממועדפים');
+
+    await expect(page.getByRole('button', { name: 'הסרה ממועדפים', exact: true })).toHaveCount(2);
+    const headerFav = page.getByRole('button', { name: 'הסרה ממועדפים', exact: true }).nth(1);
+    await expect(headerFav).toHaveAttribute('aria-pressed', 'true');
+
+    await page.goto('favorites');
+    await expect(page).toHaveURL(/\/mifgash\/favorites$/);
+    await expect(page.getByText(tutorName)).toBeVisible();
+
+    await page.goto(`tutor?id=${tutorId}`);
+    await roleLoaded(page);
+    const remove = page.getByTestId('tutor-favorite-button').getByRole('button');
+    await expect(remove).toHaveAttribute('aria-label', 'הסרה ממועדפים');
+    await remove.scrollIntoViewIfNeeded();
+    const removed = page.waitForResponse(
+      (r) => r.url().includes('/rest/v1/favorites') && r.request().method() === 'DELETE' && r.ok(),
+    );
+    await remove.click();
+    await removed;
+    await expect(remove).toHaveAttribute('aria-pressed', 'false');
+
+    await page.goto('favorites');
+    await expect(page.getByText('עוד לא שמרת מורים.')).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test('signed-out tutor profile favorites button opens the profile tab', async ({ page }) => {
+  await page.goto(`tutor?id=${tutorId}`);
+  const profileFav = page.getByTestId('tutor-favorite-button').getByRole('button', {
+    name: 'שמירה במועדפים',
+    exact: true,
+  });
+  await profileFav.scrollIntoViewIfNeeded();
+  await profileFav.click();
+  await expect(page).toHaveURL(/\/mifgash\/profile$/);
+  await expect(page.getByRole('button', { name: 'שליחת קוד התחברות' })).toBeVisible();
+});
+
 test('card tap still opens the tutor profile', async ({ browser }) => {
   const context = await signedInContext(browser, student.session);
   try {

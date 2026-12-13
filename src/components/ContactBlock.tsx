@@ -13,7 +13,7 @@ function WhatsAppButton({ href, onOpen }: { href: string; onOpen: () => void }) 
   const [pressed, setPressed] = useState(false);
   const highlighted = hovered || pressed;
   const content = (
-    <View style={styles.waRow}>
+    <View style={styles.waRow} {...(Platform.OS === 'web' ? ({ dir: 'rtl' } as const) : {})}>
       <Icon name="logo-whatsapp" size={22} color={colors.whatsappOn} />
       <Text style={styles.waLabel}>שלחו הודעה בוואטסאפ</Text>
     </View>
@@ -25,7 +25,8 @@ function WhatsAppButton({ href, onOpen }: { href: string; onOpen: () => void }) 
         target="_blank"
         rel="noopener noreferrer"
         accessibilityRole="link"
-        style={[styles.actionButton, styles.waButton, highlighted && styles.waButtonActive]}
+        {...({ dir: 'rtl' } as const)}
+        style={[styles.actionButton, styles.waButton, styles.waButtonWeb, highlighted && styles.waButtonActive]}
         onPointerEnter={() => setHovered(true)}
         onPointerLeave={() => {
           setHovered(false);
@@ -89,6 +90,13 @@ const styles = StyleSheet.create({
   },
   waButton: { backgroundColor: colors.whatsapp },
   waButtonActive: { backgroundColor: colors.whatsappHover },
-  waRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  waButtonWeb: { width: '100%' },
+  waRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    width: '100%',
+  },
   waLabel: { ...type.body, fontWeight: fonts.bold, color: colors.whatsappOn },
 });

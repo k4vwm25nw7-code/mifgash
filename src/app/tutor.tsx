@@ -32,6 +32,7 @@ import {
   type Rect,
 } from '@/components/expand';
 import { FavoriteButton } from '@/components/FavoriteButton';
+import { TutorFavoriteButton } from '@/components/TutorFavoriteButton';
 import { Glass } from '@/components/Glass';
 import {
   COLLAPSE_DISTANCE,
@@ -71,6 +72,7 @@ const HERO_AVATAR = 104;
 const HERO_NAME_HEIGHT = 34; // lineHeight of type.title
 const BAR_HEIGHT = 56;
 const CTA_BAR = 56 + space.md * 2;
+const SCROLL_BOTTOM_PAD = CTA_BAR + space.xxl + space.lg;
 const webScrollHide = { scrollbarWidth: 'none' };
 
 function estimateHeroDest(topInset: number, width: number, nameWidth: number): { avatar: Rect; name: Rect } {
@@ -619,7 +621,6 @@ function TutorProfile({ id }: { id?: string }) {
   const lessonType = calendar?.lessonTypes.find((t) => t.id === typeId) ?? calendar?.lessonTypes[0];
   const canBook = data ? data.tutor.status === 'approved' && !!lessonType : false;
   const priceLabel = data && data.tutor.price_ils !== null ? `₪${data.tutor.price_ils}` : null;
-
   return (
     <View style={styles.screen}>
       <PageTitle title={displayName || 'פרופיל מורה'} />
@@ -628,7 +629,7 @@ function TutorProfile({ id }: { id?: string }) {
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         style={Platform.OS === 'web' ? (webScrollHide as object) : undefined}
-        contentContainerStyle={{ paddingBottom: bottom + CTA_BAR + space.xxl }}>
+        contentContainerStyle={{ paddingBottom: bottom + SCROLL_BOTTOM_PAD }}>
         <View style={[styles.hero, { height: HERO_HEIGHT + top }]}>
           <Animated.View style={[styles.stage, stageStyle]} />
           {heroTutor ? (
@@ -696,6 +697,7 @@ function TutorProfile({ id }: { id?: string }) {
               ) : null}
               {reviewError ? <Text style={ui.error}>{reviewError}</Text> : null}
               <ReviewList reviews={data.reviews} onDelete={role === 'admin' ? removeReview : undefined} />
+              {data.tutor.status === 'approved' ? <TutorFavoriteButton tutorId={data.tutor.id} /> : null}
             </Animated.View>
           ) : null}
         </Animated.View>
@@ -857,7 +859,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   copyButtonHover: { backgroundColor: colors.primaryTintHover },
-  copyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  copyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    alignSelf: 'stretch',
+  },
   copyLabel: { ...type.body, color: colors.primary, fontWeight: fonts.bold },
   copyLabelError: { color: colors.danger },
   copyLive: { position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' },
