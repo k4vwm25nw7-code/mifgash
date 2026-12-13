@@ -4,7 +4,8 @@ import Animated from 'react-native-reanimated';
 
 import type { Booking } from '@/lib/api';
 import {
-  bookingStudentLabel,
+  ANONYMOUS_STUDENT_LABEL,
+  bookingStudentName,
   DELETED_TUTOR_LABEL,
   showDeletedTutorLabel,
   jerusalemDay,
@@ -35,8 +36,8 @@ export const STATUS_COLOR: Record<BookingStatus, string> = {
 };
 
 const CANCEL_REASON_LABEL: Record<NonNullable<Booking['cancel_reason']>, string> = {
-  student_account_deleted: 'בוטל: החשבון של צד התלמיד נמחק',
-  student_cancelled: 'בוטל על ידי צד התלמיד',
+  student_account_deleted: 'בוטל: החשבון שהזמין את השיעור נמחק',
+  student_cancelled: 'בוטל בבקשה מצד מי שהזמין',
 };
 
 const STATUS_TINT: Record<BookingStatus, string> = {
@@ -99,6 +100,7 @@ export function BookingCard({ booking, showTutor = true, hint, expanded = false,
   const inactive = booking.status === 'cancelled' || booking.status === 'declined';
   const tutor = showTutor ? booking.tutors : null;
   const deletedTutor = showTutor && showDeletedTutorLabel(booking.tutor_id);
+  const studentName = bookingStudentName(booking.student_name);
   const summary = (
     <>
       <View style={styles.top}>
@@ -114,7 +116,7 @@ export function BookingCard({ booking, showTutor = true, hint, expanded = false,
           ) : null}
           {!showTutor ? (
             <Text style={styles.student} numberOfLines={1}>
-              {`שיעור עם ${bookingStudentLabel(booking.student_name)}`}
+              {studentName ? `שיעור עם ${studentName}` : ANONYMOUS_STUDENT_LABEL}
               {booking.booked_by_name ? ` · דרך ${booking.booked_by_name}` : ''}
             </Text>
           ) : null}

@@ -12,7 +12,7 @@ import { ui } from '@/components/theme';
 import { acceptInvite, peekInvite, type InvitePreview } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useFamily } from '@/lib/family';
-import { studentDisplayName } from '@/lib/domain';
+import { ANONYMOUS_STUDENT_LABEL, studentDisplayName } from '@/lib/domain';
 import { inviteTitle } from '@/lib/familyLabels';
 
 const browseAction = { title: 'מציאת מורה', onPress: () => router.push('/') };
@@ -24,7 +24,7 @@ function joinError(message: string): string {
   if (/already used/.test(message)) return 'כבר השתמשו בהזמנה הזו. בקשו קישור חדש.';
   if (/already a member/.test(message)) return 'כבר נמצאים במשפחה הזו.';
   if (/other members/.test(message)) return 'אי אפשר להצטרף: למשפחה הנוכחית שלך יש עוד בני משפחה.';
-  if (/cannot join as a child/.test(message)) return 'אי אפשר להצטרף כתלמיד: בחשבון שלך יש שיעורים של כמה תלמידים.';
+  if (/cannot join as a child/.test(message)) return 'אי אפשר להצטרף בהזמנה הזו: בחשבון שלך יש שיעורים של כמה תלמידים.';
   return 'ההצטרפות נכשלה. נסו שוב.';
 }
 
@@ -125,12 +125,13 @@ function Join({ token }: { token: string }) {
   }
 
   const myName = name ?? family.family?.me?.name ?? '';
+  const studentName = preview.student_name ? studentDisplayName(preview.student_name).trim() : '';
   const as =
     preview.kind === 'parent'
       ? 'כהורה'
-      : preview.student_name
-        ? `בתור התלמיד (${studentDisplayName(preview.student_name)})`
-        : 'בתור התלמיד';
+      : studentName && studentName !== ANONYMOUS_STUDENT_LABEL
+        ? `עם הפרופיל של ${studentName}`
+        : 'עם פרופיל תלמיד';
 
   async function accept() {
     setBusy(true);
@@ -152,7 +153,7 @@ function Join({ token }: { token: string }) {
         {preview.kind === 'parent' ? (
           <Text style={ui.muted}>הורה רואה ומנהל את השיעורים של כל התלמידים במשפחה.</Text>
         ) : (
-          <Text style={ui.muted}>חשבון של תלמיד רואה רק את השיעורים של אותו תלמיד.</Text>
+          <Text style={ui.muted}>בחשבון הזה יופיעו רק השיעורים של הפרופיל המקושר.</Text>
         )}
         <Field label="השם שלך" value={myName} onChangeText={setName} maxLength={60} />
         <Button title="הצטרפות למשפחה" onPress={accept} busy={busy} block />

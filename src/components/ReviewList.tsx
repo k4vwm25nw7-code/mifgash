@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { Review } from '@/lib/api';
 import { finalConfirm } from '@/lib/confirm';
-import { averageRating, countLabel, reviewerName, TIME_ZONE } from '@/lib/domain';
+import { ANONYMOUS_STUDENT_LABEL, averageRating, countLabel, reviewerName, TIME_ZONE } from '@/lib/domain';
 
 import { Button } from './Button';
 import { EmptyState } from './States';
@@ -46,7 +46,11 @@ export function ReviewList({ reviews, onDelete }: { reviews: Review[]; onDelete?
             <View style={styles.actions}>
               <Button
                 title="מחיקה"
-                accessibilityLabel={`מחיקת הביקורת של ${reviewerName(r.student_first_name)}`}
+                accessibilityLabel={
+                  reviewerName(r.student_first_name) === ANONYMOUS_STUDENT_LABEL
+                    ? `מחיקת הביקורת מ־${dateOf(r.created_at)}`
+                    : `מחיקת הביקורת של ${reviewerName(r.student_first_name)}`
+                }
                 variant="destructive"
                 onPress={() => void confirmDelete(r.id)}
               />

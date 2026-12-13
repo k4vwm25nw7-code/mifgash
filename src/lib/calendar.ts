@@ -146,8 +146,9 @@ function lessonLocation(tutor: LessonEventInput['tutor']): string {
 export function lessonEvent(input: LessonEventInput): CalendarEvent {
   const { tutor, viewer } = input;
   const what = input.lessonType ?? 'שיעור';
-  const withWhom = viewer === 'student' ? (tutor?.display_name ?? 'המורה') : 'ללא שם';
-  const lines = [`${what} עם ${withWhom}`];
+  // The tutor sees no student identity: the lesson type alone.
+  const withWhom = viewer === 'student' ? (tutor?.display_name ?? 'המורה') : null;
+  const lines = [withWhom ? `${what} עם ${withWhom}` : what];
   if (viewer === 'student' && tutor) {
     if (tutor.phone) lines.push(`טלפון: ${tutor.phone}`);
     if (tutor.email) lines.push(`מייל: ${tutor.email}`);
@@ -159,7 +160,7 @@ export function lessonEvent(input: LessonEventInput): CalendarEvent {
     uid: `${input.id}@mifgash`,
     start: new Date(input.starts_at),
     end: new Date(input.ends_at),
-    title: `שיעור עם ${withWhom} · ${what}`,
+    title: withWhom ? `שיעור עם ${withWhom} · ${what}` : what,
     description: lines.join('\n'),
     location: lessonLocation(tutor),
   };

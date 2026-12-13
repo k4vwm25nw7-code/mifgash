@@ -33,7 +33,7 @@ export default function Login() {
     return (
       <ScreenShell title="התחברות" subtitle="כבר התחברת">
         <EmptyState
-          title={`החשבון: ${session.user.email}`}
+          title={`התחברת עם ${session.user.email}`}
           action={{ title: 'מציאת מורה', onPress: () => router.push('/') }}
         />
       </ScreenShell>

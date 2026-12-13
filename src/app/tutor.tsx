@@ -589,7 +589,7 @@ function TutorProfile({ id }: { id?: string }) {
   if (data === null) {
     return (
       <View style={styles.screen}>
-        <PageTitle title="המורה לא נמצא" />
+        <PageTitle title="הפרופיל לא נמצא" />
         <View style={[styles.topBar, { paddingTop: top, height: top + BAR_HEIGHT }]}>
           <PressableScale
             accessibilityRole="button"

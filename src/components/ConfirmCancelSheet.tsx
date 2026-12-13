@@ -13,7 +13,7 @@ type Props = {
   open: boolean;
   onClose: () => void;
   booking: Booking;
-  /** Who the lesson is with: the tutor on the student screen, the student on the tutor screen. */
+  /** Who the lesson is with: the tutor on the student screen, the student on the tutor screen; empty when unnamed. */
   partyName: string;
   onCancelled: () => void;
 };
@@ -50,7 +50,8 @@ export function ConfirmCancelSheet({ open, onClose, booking, partyName, onCancel
       <View style={styles.body}>
         <Text style={styles.bodyText}>
           האם לבטל את השיעור ביום {weekday} {formatShortDay(day)} ·{' '}
-          {formatTimeRange(booking.starts_at, booking.ends_at)} עם {partyName}?
+          {formatTimeRange(booking.starts_at, booking.ends_at)}
+          {partyName.trim() ? ` עם ${partyName}` : ''}?
         </Text>
         <Text style={ui.muted}>{cancelBeforeLessonPhrase(booking.cancel_window_hours, { reschedule: true })}</Text>
         {error ? <Banner tone="danger" message={error} /> : null}

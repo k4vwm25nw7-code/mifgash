@@ -1210,7 +1210,7 @@ try {
   await shoot(cdp, 'v6-join', {
     path: 'join?token=screenshot',
     session: student.session,
-    waitFor: [`הזמנה מ${FAMILY_PARENT_NAME} להצטרף למשפחה`, 'בתור התלמיד (נועה)', 'הצטרפות למשפחה'],
+    waitFor: [`הזמנה מאת ${FAMILY_PARENT_NAME} להצטרף למשפחה`, 'עם הפרופיל של נועה', 'הצטרפות למשפחה'],
   });
   // The tutor's pending lessons: whom each is with, and the parent who booked it.
   await shoot(cdp, 'v6-family-dashboard', {

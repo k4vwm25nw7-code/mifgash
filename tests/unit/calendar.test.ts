@@ -101,7 +101,8 @@ describe('lessonEvent', () => {
   });
   it('gives the tutor no student identity and none of its own contact', () => {
     const e = lessonEvent({ ...input, viewer: 'tutor', link: 'https://example.com/mifgash/dashboard' });
-    assert.equal(e.title, 'שיעור עם ללא שם · שיעור מתמטיקה');
+    assert.equal(e.title, 'שיעור מתמטיקה');
+    assert.equal(e.description.split('\n')[0], 'שיעור מתמטיקה');
     assert.equal(e.description.includes('+972'), false);
     assert.equal(e.description.includes('דנה'), false);
   });

@@ -48,7 +48,8 @@ describe('buildCancelEmail', () => {
     assert.ok(text.includes('15'), text);
     assert.ok(text.includes('דצמבר'), text);
     assert.ok(text.includes('שלישי'), text);
-    assert.match(text, /כי החשבון של צד התלמיד נמחק ממפגש/);
+    assert.match(text, /בוטל, כי החשבון שהזמין אותו נמחק ממפגש\./);
+    assert.match(html, /בוטל, כי החשבון שהזמין אותו נמחק ממפגש\./);
     assert.ok(!text.includes('יובל'), text);
     assertRtlTableInBody(html);
     assert.ok(html.includes('<bdi dir="ltr">17:30</bdi>'), html);
@@ -65,7 +66,8 @@ describe('buildCancelEmail', () => {
     assert.match(subject, /בוטל/);
     assert.ok(subject.includes('⁦17:30⁩'), subject);
     assertRlmLines(text);
-    assert.ok(text.includes('יובל'), text);
+    assert.ok(text.includes('בוטל על ידי יובל.'), text);
+    assert.ok(html.includes('בוטל על ידי יובל.'), html);
     assert.ok(text.includes('"שיעור פרטי"'), text);
     assert.ok(text.includes('⁦17:30⁩'), text);
     assert.ok(!text.includes('נמחק ממפגש'), text);
@@ -94,6 +96,16 @@ describe('buildCancelEmail', () => {
     assertRlmLines(text);
     assert.ok(text.startsWith(`${RLM}שלום,`), text);
     assert.ok(!text.includes('""'), text);
+    const unnamed = buildCancelEmail({
+      tutorName: 'דנה',
+      startsAt: WINTER,
+      lessonName: '',
+      cancelReason: 'student_cancelled',
+      studentName: 'תלמיד/ה',
+    });
+    assert.ok(unnamed.text.includes('בוטל בבקשה מצד מי שהזמין.'), unnamed.text);
+    assert.ok(unnamed.html.includes('בוטל בבקשה מצד מי שהזמין.'), unnamed.html);
+    assert.ok(!unnamed.text.includes('ללא שם') && !unnamed.text.includes('תלמיד/ה'), unnamed.text);
     for (const part of [subject, text]) assert.ok(!part.includes('undefined'), part);
     const named = buildCancelEmail({
       tutorName: 'דנה',
@@ -119,9 +131,9 @@ describe('buildNewTutorAlertEmail', () => {
       priceIls: 150,
       unsubscribeUrl: 'https://example.test/u?token=ab&c=1',
     });
-    assert.match(subject, /הצטרפות חדשה/);
+    assert.equal(subject, 'פרופיל מורה חדש במפגש: דנה <script>');
     assertRlmLines(text);
-    assert.ok(text.includes('דנה <script>'));
+    assert.ok(text.includes('פרופיל מורה חדש שמתאים לסינון ששמרת: דנה <script> (מתמטיקה, א&ב).'), text);
     assert.ok(text.includes('החל מ-₪150 לשיעור'));
     assert.ok(html.includes('החל מ-<bdi dir="ltr">₪150</bdi> לשיעור'));
     assert.ok(text.includes('k4vwm25nw7-code.github.io/mifgash/tutor?id=t1'));
@@ -129,6 +141,19 @@ describe('buildNewTutorAlertEmail', () => {
     assert.ok(html.includes(escapeHtml('דנה <script>')));
     assert.ok(html.includes('example.test/u?token=ab&amp;c=1'));
     assert.ok(!html.includes('<script>'));
+  });
+
+  it('drops the name part when the tutor has no name', () => {
+    const { subject, text, html } = buildNewTutorAlertEmail({
+      tutorName: ' ',
+      tutorId: 't1',
+      subjects: ['מתמטיקה'],
+      priceIls: 150,
+      unsubscribeUrl: 'https://example.test/u',
+    });
+    assert.equal(subject, 'פרופיל מורה חדש במפגש');
+    assert.ok(text.includes('פרופיל מורה חדש שמתאים לסינון ששמרת (מתמטיקה).'), text);
+    assert.ok(html.includes('פרופיל מורה חדש שמתאים לסינון ששמרת (מתמטיקה).'), html);
   });
 });
 

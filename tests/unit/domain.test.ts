@@ -56,6 +56,7 @@ import {
   zonedToUtc,
   type SlotInput,
   bookingStudentLabel,
+  bookingStudentName,
   deleteAccountConfirmOk,
   showDeletedTutorLabel,
   hasActiveFilters,
@@ -811,6 +812,12 @@ describe('bookingStudentLabel', () => {
     assert.equal(bookingStudentLabel('נועה'), 'נועה');
     assert.equal(bookingStudentLabel(''), 'ללא שם');
     assert.equal(bookingStudentLabel('תלמיד/ה'), 'ללא שם');
+  });
+  it('bookingStudentName is empty for unnamed rows, for use inside sentences', () => {
+    assert.equal(bookingStudentName(' נועה '), 'נועה');
+    assert.equal(bookingStudentName(''), '');
+    assert.equal(bookingStudentName('תלמיד/ה'), '');
+    assert.equal(bookingStudentName('ללא שם'), '');
   });
 });
 

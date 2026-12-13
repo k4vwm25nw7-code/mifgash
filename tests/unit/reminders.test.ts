@@ -118,6 +118,21 @@ describe('buildMessages', () => {
     assert.deepEqual(messages[0].data, { booking_id: 'a', kind: 'day' });
   });
 
+  it('drops the student part for an unnamed student', () => {
+    const b = { ...booking('a', '2026-12-14T15:30:00Z'), student_name: 'תלמיד/ה' };
+    const tokens = new Map([
+      ['mom', ['ExponentPushToken[m1]']],
+      ['t-a', ['ExponentPushToken[t1]']],
+    ]);
+    assert.deepEqual(
+      buildMessages([{ booking: b, kind: 'day' }], MEMBERS, tokens).map((m) => [m.to, m.body]),
+      [
+        ['ExponentPushToken[t1]', 'שיעור מחר בשעה 17:30'],
+        ['ExponentPushToken[m1]', 'שיעור עם יוסי מחר בשעה 17:30'],
+      ],
+    );
+  });
+
   it('builds nothing for users without tokens', () => {
     assert.deepEqual(buildMessages([{ booking: booking('a', inHours(24)), kind: 'day' }], MEMBERS, new Map()), []);
   });
