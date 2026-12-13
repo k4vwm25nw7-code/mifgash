@@ -43,8 +43,8 @@ import {
 } from '@/components/motion';
 import { NavMenu } from '@/components/NavMenu';
 import { PageTitle } from '@/components/PageTitle';
+import { Icon } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
-import { slop, TouchSlop } from '@/components/TouchSlop';
 import { ReviewList } from '@/components/ReviewList';
 import { SlotPicker } from '@/components/SlotPicker';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
@@ -311,14 +311,33 @@ function CopyLink({ tutorId }: { tutorId: string }) {
   async function copy() {
     setCopied(await copyText(tutorShareUrl(origin, publicBase(), tutorId)));
   }
+  const label =
+    copied === true ? 'הקישור הועתק' : copied === false ? 'ההעתקה נכשלה' : 'העתקת קישור לעמוד';
   return (
     <View style={styles.copy}>
-      <PressableScale accessibilityRole="button" onPress={copy} hitSlop={slop(8)} style={styles.copyButton}>
-        <Text style={styles.copyLabel}>העתקת קישור לעמוד</Text>
-        <TouchSlop v={8} />
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel="העתקת קישור לעמוד"
+        onPress={copy}
+        style={styles.copyButton}>
+        <View style={styles.copyRow}>
+          {copied === true ? (
+            <Icon name="checkmark" size={20} color={colors.primary} />
+          ) : (
+            <Icon name="link-outline" size={20} color={copied === false ? colors.danger : colors.primary} />
+          )}
+          <Text
+            style={[styles.copyLabel, copied === false && styles.copyLabelError]}
+            numberOfLines={1}>
+            {label}
+          </Text>
+        </View>
       </PressableScale>
-      {copied === true ? <Text style={ui.success}>הקישור הועתק</Text> : null}
-      {copied === false ? <Text style={ui.error}>ההעתקה נכשלה</Text> : null}
+      {copied !== null ? (
+        <Text accessibilityLiveRegion="polite" style={styles.copyLive}>
+          {copied ? 'הקישור הועתק' : 'ההעתקה נכשלה'}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -641,8 +660,10 @@ function TutorProfile({ id }: { id?: string }) {
                 </View>
               ) : null}
               <ProfileDetails tutor={data.tutor} />
-              <ContactBlock contact={data.tutor} />
-              <CopyLink tutorId={data.tutor.id} />
+              <View style={styles.contactGroup}>
+                <ContactBlock contact={data.tutor} />
+                <CopyLink tutorId={data.tutor.id} />
+              </View>
               {data.tutor.status !== 'approved' ? (
                 <Text style={ui.muted}>הפרופיל ממתין לאישור מנהל ואינו מוצג לציבור.</Text>
               ) : null}
@@ -792,9 +813,22 @@ const styles = StyleSheet.create({
   skeletonCtaTitle: { width: 120, height: 18 },
   skeletonCtaSub: { width: 160, height: 12 },
   skeletonCtaPrice: { width: 56, height: 36, borderRadius: radius.md },
-  copy: { gap: space.xs, alignItems: 'flex-start' },
-  copyButton: { paddingVertical: space.xs },
-  copyLabel: { ...type.small, color: colors.primary, fontWeight: fonts.medium },
+  contactGroup: { gap: space.sm, width: '100%' },
+  copy: { gap: space.xs, width: '100%' },
+  copyButton: {
+    alignSelf: 'stretch',
+    minHeight: 44,
+    paddingHorizontal: space.xl - 4,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  copyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  copyLabel: { ...type.body, color: colors.primary, fontWeight: fonts.bold },
+  copyLabelError: { color: colors.danger },
+  copyLive: { position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' },
   topBar: { position: 'absolute', top: 0, left: 0, right: 0 },
   barRow: {
     flex: 1,
@@ -837,17 +871,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,
     borderRadius: radius.xl,
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.primary,
+    borderWidth: 0,
     maxWidth: 640,
     alignSelf: 'center',
     width: '100%',
     boxShadow: shadow.lifted,
   },
-  ctaTitle: { ...type.heading, color: colors.text },
-  ctaSub: { ...type.caption, color: colors.muted },
+  ctaTitle: { ...type.heading, color: colors.onPrimary },
+  ctaSub: { ...type.caption, color: colors.onBrandMuted },
   ctaPriceCol: { alignItems: 'flex-end' },
-  ctaPriceCaption: { ...type.caption, color: colors.muted },
-  ctaPrice: { ...type.price, color: colors.text },
+  ctaPriceCaption: { ...type.caption, color: colors.onBrandMuted },
+  ctaPrice: { ...type.price, color: colors.onPrimary },
 });
