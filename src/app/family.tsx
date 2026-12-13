@@ -20,6 +20,7 @@ import {
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useFamily } from '@/lib/family';
+import { memberDisplay } from '@/lib/familyLabels';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 import { copyText, shareLink, type ShareResult } from '@/lib/share';
 
@@ -75,12 +76,6 @@ export default function FamilyScreen() {
   );
 }
 
-function memberLabel(member: FamilyMember, profiles: StudentProfile[]): string {
-  if (member.role === 'parent') return 'הורה';
-  const profile = profiles.find((p) => p.id === member.student_profile_id);
-  return profile ? `תלמיד/ה: ${profile.name}` : 'תלמיד/ה';
-}
-
 function FamilyDetails({ family, me, onChanged }: { family: Family; me: FamilyMember; onChanged: () => Promise<void> }) {
   const isParent = me.role === 'parent';
   return (
@@ -99,15 +94,18 @@ function FamilyDetails({ family, me, onChanged }: { family: Family; me: FamilyMe
         {isParent ? <AddStudent familyId={me.family_id} onChanged={onChanged} /> : null}
       </Section>
       <Section title="בני המשפחה">
-        {family.members.map((m) => (
-          <View key={m.user_id} style={styles.member}>
-            <Text style={styles.memberName} numberOfLines={1}>
-              {m.name || 'ללא שם'}
-              {m.user_id === me.user_id ? ' (את/ה)' : ''}
-            </Text>
-            <Text style={ui.muted}>{memberLabel(m, family.profiles)}</Text>
-          </View>
-        ))}
+        {family.members.map((m) => {
+          const { title, subtitle } = memberDisplay(m, family.profiles);
+          return (
+            <View key={m.user_id} style={styles.member}>
+              <Text style={styles.memberName} numberOfLines={1}>
+                {title}
+                {m.user_id === me.user_id ? ' (את/ה)' : ''}
+              </Text>
+              {subtitle ? <Text style={ui.muted}>{subtitle}</Text> : null}
+            </View>
+          );
+        })}
       </Section>
       <Invites family={family} me={me} />
     </Screen>

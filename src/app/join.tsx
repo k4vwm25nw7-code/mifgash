@@ -12,6 +12,7 @@ import { ui } from '@/components/theme';
 import { acceptInvite, peekInvite, type InvitePreview } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useFamily } from '@/lib/family';
+import { inviteTitle } from '@/lib/familyLabels';
 
 const browseAction = { title: 'מציאת מורה', onPress: () => router.push('/') };
 
@@ -123,7 +124,6 @@ function Join({ token }: { token: string }) {
   }
 
   const myName = name ?? family.family?.me?.name ?? '';
-  const inviter = preview.inviter_name || 'בן/בת משפחה';
   const as =
     preview.kind === 'parent'
       ? 'כהורה'
@@ -146,7 +146,7 @@ function Join({ token }: { token: string }) {
 
   return (
     <Screen>
-      <Section title={`${inviter} מזמין/ה אותך למשפחה`}>
+      <Section title={inviteTitle(preview.inviter_name)}>
         <Text style={ui.text}>{`ההצטרפות היא ${as}.`}</Text>
         {preview.kind === 'parent' ? (
           <Text style={ui.muted}>הורה רואה ומנהל את השיעורים של כל התלמידים במשפחה.</Text>
