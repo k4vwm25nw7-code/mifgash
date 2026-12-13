@@ -2,7 +2,7 @@ import { Icon } from '@/components/Icon';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { BottomSheet } from './BottomSheet';
+import { BottomSheet } from './LazySheet';
 import { PressableScale } from './PressableScale';
 import { colors, fonts, radius, space, type } from './theme';
 import { districtLabel, searchLocalities, type Locality } from '@/lib/domain';

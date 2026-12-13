@@ -6,7 +6,7 @@ import type { Role } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { navItems, type NavLink } from '@/lib/nav';
 
-import { BottomSheet } from './BottomSheet';
+import { BottomSheet } from './LazySheet';
 import { LegalLinks } from './LegalPage';
 import { PressableScale } from './PressableScale';
 import { Skeleton, useShimmer } from './Skeleton';

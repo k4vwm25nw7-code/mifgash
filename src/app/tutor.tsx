@@ -18,7 +18,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { Avatar } from '@/components/Avatar';
 import { Badge } from '@/components/Badge';
-import { BottomSheet } from '@/components/BottomSheet';
+import { BottomSheet } from '@/components/LazySheet';
 import { Chip } from '@/components/Chip';
 import { ContactBlock } from '@/components/ContactBlock';
 import {

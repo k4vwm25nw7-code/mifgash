@@ -25,7 +25,7 @@ import {
 } from '@/lib/domain';
 import { formatDayLabel, formatShortDay } from '@/lib/format';
 
-import { BottomSheet } from './BottomSheet';
+import { BottomSheet } from './LazySheet';
 import { Button } from './Button';
 import { Chip } from './Chip';
 import { LocalityFilter } from './LocalityFilter';
