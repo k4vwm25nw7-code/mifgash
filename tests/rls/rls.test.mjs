@@ -7,7 +7,7 @@ import { Buffer } from 'node:buffer';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { after, before, describe, it } from 'node:test';
+import { after, afterEach, before, describe, it } from 'node:test';
 
 import {
   addDays,
@@ -1701,12 +1701,21 @@ describe('tutor payment methods', () => {
     accepts_paybox: false,
     accepts_cash: false,
   };
+  const COLUMNS = 'payment_url, payment_phone, accepts_bit, accepts_paybox, accepts_cash';
+  const restore = async (tutor) =>
+    assert.ifError((await admin.from('tutor_private').update({ ...PRIVATE }).eq('tutor_id', tutor.id)).error);
+
+  // Every test starts and ends with the fixture rows, so order does not matter.
+  afterEach(async () => {
+    await restore(tutor3);
+    await restore(tutorA);
+  });
 
   it('a tutor can save and clear each payment field', async () => {
     assert.ifError(
       (await tutor3.client.from('tutor_private').update({ ...METHODS, payment_url: null }).eq('tutor_id', tutor3.id)).error,
     );
-    let row = await admin.from('tutor_private').select('payment_url, payment_phone, accepts_bit, accepts_paybox, accepts_cash').eq('tutor_id', tutor3.id).single();
+    let row = await admin.from('tutor_private').select(COLUMNS).eq('tutor_id', tutor3.id).single();
     assert.ifError(row.error);
     assert.deepEqual(row.data, { payment_url: null, ...METHODS });
 
@@ -1716,7 +1725,7 @@ describe('tutor payment methods', () => {
         .update({ accepts_bit: false, accepts_paybox: true, accepts_cash: true })
         .eq('tutor_id', tutor3.id)).error,
     );
-    row = await admin.from('tutor_private').select('payment_url, payment_phone, accepts_bit, accepts_paybox, accepts_cash').eq('tutor_id', tutor3.id).single();
+    row = await admin.from('tutor_private').select(COLUMNS).eq('tutor_id', tutor3.id).single();
     assert.deepEqual(row.data, {
       payment_url: null,
       payment_phone: PAY_PHONE,
@@ -1737,7 +1746,7 @@ describe('tutor payment methods', () => {
         })
         .eq('tutor_id', tutor3.id)).error,
     );
-    row = await admin.from('tutor_private').select('payment_url, payment_phone, accepts_bit, accepts_paybox, accepts_cash').eq('tutor_id', tutor3.id).single();
+    row = await admin.from('tutor_private').select(COLUMNS).eq('tutor_id', tutor3.id).single();
     assert.deepEqual(row.data, { ...PRIVATE, payment_phone: null, accepts_bit: false, accepts_paybox: false, accepts_cash: false });
   });
 
@@ -1756,25 +1765,28 @@ describe('tutor payment methods', () => {
     assert.ifError(cashOnly.error);
   });
 
+  // tutorA has a calendar and lesson types, so it can really be booked and
+  // confirmed. Its PRIVATE row is restored in afterEach (4i relies on it).
   it('students see payment methods only with a confirmed booking', async () => {
-    const select =
-      'payment_url, payment_phone, accepts_bit, accepts_paybox, accepts_cash';
     assert.ifError(
-      (await tutor3.client.from('tutor_private').update({ ...METHODS, payment_url: null }).eq('tutor_id', tutor3.id)).error,
+      (await tutorA.client.from('tutor_private').update({ ...METHODS, payment_url: null }).eq('tutor_id', tutorA.id)).error,
     );
-    const lt = tutor3.lessonTypes[0].id;
-    const pendingId = assertBooked(await book(studentC, lt, at(addDays(today, 12), '10:00')), 'pending');
-    const pendingRead = await studentC.client.from('tutor_private').select(select).eq('tutor_id', tutor3.id);
-    assert.deepEqual(pendingRead.data, []);
-    const otherRead = await studentB.client.from('tutor_private').select(select).eq('tutor_id', tutor3.id);
-    assert.deepEqual(otherRead.data, []);
-    const anonRead = await anon.from('tutor_private').select(select).eq('tutor_id', tutor3.id);
-    assert.deepEqual(anonRead.data, []);
+    const read = (client) => client.from('tutor_private').select(COLUMNS).eq('tutor_id', tutorA.id);
+    const lt = tutorA.lessonTypes[0].id;
+    const id = assertBooked(await book(studentC, lt, at(addDays(today, 12), '10:00')), 'pending');
+    try {
+      assert.deepEqual((await read(studentC.client)).data, [], 'hidden while pending');
+      assertHidden(await read(studentB.client));
+      assertHidden(await read(anon));
 
-    assert.ifError((await setStatus(tutor3, pendingId, 'confirmed')).error);
-    const confirmedRead = await studentC.client.from('tutor_private').select(select).eq('tutor_id', tutor3.id);
-    assert.deepEqual(confirmedRead.data, [{ payment_url: null, ...METHODS }]);
-    assert.ifError((await setStatus(tutor3, pendingId, 'cancelled')).error);
+      assert.ifError((await setStatus(tutorA, id, 'confirmed')).error);
+      assert.deepEqual((await read(studentC.client)).data, [{ payment_url: null, ...METHODS }]);
+      assert.deepEqual((await read(studentB.client)).data, [], 'a student without a confirmed booking sees nothing');
+      assertHidden(await read(anon));
+    } finally {
+      assert.ifError((await setStatus(tutorA, id, 'cancelled')).error);
+    }
+    assert.deepEqual((await read(studentC.client)).data, [], 'hidden again after cancel');
   });
 });
 
@@ -2350,13 +2362,11 @@ describe('families', () => {
       assert.match(result.error?.message ?? '', /booking not found/);
     }
     assert.equal(await bookingStatus(bookingB), 'pending');
-    assert.deepEqual((await CA.client.from('tutor_private').select('payment_url').eq('tutor_id', famTutor2.id)).data, []);
-    assert.deepEqual((await CB.client.from('tutor_private').select('payment_url').eq('tutor_id', famTutor2.id)).data, [
-      { payment_url: PRIVATE.payment_url },
-    ]);
-    assert.deepEqual((await P.client.from('tutor_private').select('payment_url').eq('tutor_id', famTutor2.id)).data, [
-      { payment_url: PRIVATE.payment_url },
-    ]);
+    const pay = (user) => user.client.from('tutor_private').select('payment_url, payment_phone').eq('tutor_id', famTutor2.id);
+    const famPayment = { payment_url: PRIVATE.payment_url, payment_phone: PRIVATE.payment_phone };
+    assert.deepEqual((await pay(CA)).data, []);
+    assert.deepEqual((await pay(CB)).data, [famPayment]);
+    assert.deepEqual((await pay(P)).data, [famPayment]);
 
     assert.equal((await CA.client.rpc('can_access_student', { p_student: profileB })).data, false);
     assert.equal((await CA.client.rpc('can_access_student', { p_student: profileA })).data, true);

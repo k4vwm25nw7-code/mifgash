@@ -317,7 +317,7 @@ test('Bit-only payment and empty payment both work for students', async ({ brows
       try {
         const studentPage = await studentCtx.newPage();
         await studentPage.goto('my-bookings');
-        await expect(studentPage.getByText('Bit למספר 050-2222222')).toBeVisible();
+        await expect(studentPage.getByText(/^Bit למספר \u{2066}?050-2222222\u{2069}?$/u)).toBeVisible();
         await expect(studentPage.getByText('PayBox', { exact: true })).toHaveCount(0);
         await expect(studentPage.getByText('אפשר לשלם גם במזומן')).toHaveCount(0);
       } finally {

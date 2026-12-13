@@ -42,6 +42,7 @@ import {
   reviewTargets,
   upcomingReminder,
   type MyReview,
+  type PaymentLines,
   type Tutor,
 } from '@/lib/domain';
 import { useFamily } from '@/lib/family';
@@ -90,16 +91,8 @@ async function fetchData(profileId: string | null): Promise<Data> {
   };
 }
 
-function PaymentBlock({ payment }: { payment: TutorPrivate }) {
+function PaymentBlock({ info }: { info: PaymentLines }) {
   const [copyResult, setCopyResult] = useState<ShareResult>(null);
-  const info = paymentLines({
-    accepts_bit: payment.accepts_bit,
-    accepts_paybox: payment.accepts_paybox,
-    accepts_cash: payment.accepts_cash,
-    payment_phone: payment.payment_phone,
-    payment_url: payment.payment_url,
-  });
-  if (!info.showPanel) return null;
 
   async function copyPhone() {
     if (!info.copyPhone) return;
@@ -134,20 +127,13 @@ function PaymentBlock({ payment }: { payment: TutorPrivate }) {
 // null once the tutor is no longer listed.
 function Contact({ booking, payment }: { booking: Booking; payment?: TutorPrivate }) {
   const tutor = booking.tutors;
-  const showPayment =
-    payment &&
-    paymentLines({
-      accepts_bit: payment.accepts_bit,
-      accepts_paybox: payment.accepts_paybox,
-      accepts_cash: payment.accepts_cash,
-      payment_phone: payment.payment_phone,
-      payment_url: payment.payment_url,
-    }).showPanel;
+  const info = payment ? paymentLines(payment) : null;
+  const showPayment = info?.showPanel ?? false;
   const hasContact = tutor && (tutor.phone || tutor.email || tutor.whatsapp);
   if (!showPayment && !hasContact) return null;
   return (
     <View style={styles.panel}>
-      {showPayment && payment ? <PaymentBlock payment={payment} /> : null}
+      {info && showPayment ? <PaymentBlock info={info} /> : null}
       {tutor ? <ContactBlock contact={tutor} /> : null}
     </View>
   );
