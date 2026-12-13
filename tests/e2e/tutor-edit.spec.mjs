@@ -131,6 +131,8 @@ test('the tutor adds a day off with the date inputs', async ({ browser }) => {
     const panel = page.getByRole('button', { name: 'הוספה', exact: true }).last();
     await panel.click();
     await expect(page.getByText('יש להזין תאריך תקין')).toBeVisible();
+    const box = await page.getByLabel('מתאריך', { exact: true }).boundingBox();
+    expect(box.height).toBeLessThan(80);
 
     await page.getByLabel('מתאריך', { exact: true }).fill('2030-03-05');
     await page.getByLabel('עד תאריך (לא חובה)').fill('2030-03-04');

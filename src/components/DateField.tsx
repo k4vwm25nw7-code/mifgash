@@ -47,6 +47,8 @@ const styles = StyleSheet.create({
   label: { ...type.label, color: colors.text },
   input: {
     ...type.body,
+    // A raw DOM input: a unitless lineHeight would be a multiplier (24x the font size).
+    lineHeight: '24px' as unknown as number,
     boxSizing: 'border-box',
     width: '100%',
     minHeight: 48,
