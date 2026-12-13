@@ -5,28 +5,45 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatIsraeliPhone, whatsappLink, type TutorContact } from '@/lib/domain';
 
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 import { colors, fonts, radius, space, type, ui } from './theme';
 
-function WhatsAppButton({ href, onOpen }: { href: string; onOpen: () => void }) {
+function ContactButton({
+  href,
+  icon,
+  label,
+  accessibilityLabel,
+  variant,
+  newTab,
+}: {
+  href: string;
+  icon: IconName;
+  label: string;
+  accessibilityLabel?: string;
+  variant: 'whatsapp' | 'brand';
+  newTab?: boolean;
+}) {
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
   const highlighted = hovered || pressed;
+  const wa = variant === 'whatsapp';
+  const base = wa ? styles.waButton : styles.brandButton;
+  const active = wa ? styles.waButtonActive : styles.brandButtonActive;
   const content = (
-    <View style={styles.waRow} {...(Platform.OS === 'web' ? ({ dir: 'rtl' } as const) : {})}>
-      <Icon name="logo-whatsapp" size={22} color={colors.whatsappOn} />
-      <Text style={styles.waLabel}>שלחו הודעה בוואטסאפ</Text>
+    <View style={styles.row} {...(Platform.OS === 'web' ? ({ dir: 'rtl' } as const) : {})}>
+      <Icon name={icon} size={wa ? 22 : 20} color={wa ? colors.whatsappOn : colors.primary} />
+      <Text style={wa ? styles.waLabel : styles.brandLabel}>{label}</Text>
     </View>
   );
   if (Platform.OS === 'web') {
     return (
       <Link
         href={href as ExternalPathString}
-        target="_blank"
-        rel="noopener noreferrer"
+        {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
         accessibilityRole="link"
+        accessibilityLabel={accessibilityLabel}
         {...({ dir: 'rtl' } as const)}
-        style={[styles.actionButton, styles.waButton, styles.waButtonWeb, highlighted && styles.waButtonActive]}
+        style={[styles.actionButton, base, styles.actionButtonWeb, highlighted && active]}
         onPointerEnter={() => setHovered(true)}
         onPointerLeave={() => {
           setHovered(false);
@@ -41,8 +58,9 @@ function WhatsAppButton({ href, onOpen }: { href: string; onOpen: () => void }) 
   return (
     <Pressable
       accessibilityRole="link"
-      onPress={onOpen}
-      style={({ pressed }) => [styles.actionButton, styles.waButton, pressed && styles.waButtonActive]}>
+      accessibilityLabel={accessibilityLabel}
+      onPress={() => void Linking.openURL(href).catch(() => undefined)}
+      style={({ pressed }) => [styles.actionButton, base, pressed && active]}>
       {content}
     </Pressable>
   );
@@ -53,23 +71,31 @@ function WhatsAppButton({ href, onOpen }: { href: string; onOpen: () => void }) 
 export function ContactBlock({ contact }: { contact: TutorContact }) {
   const { phone, email, whatsapp } = contact;
   if (!phone && !email && !whatsapp) return null;
-  const waHref = whatsapp ? whatsappLink(whatsapp) : '';
+  // An LTR isolate keeps the dash-separated number in order inside RTL text.
+  const phoneLabel = phone ? `התקשרות ⁦${formatIsraeliPhone(phone)}⁩` : '';
   return (
     <View style={styles.block}>
       <Text style={ui.muted}>יצירת קשר</Text>
       {phone ? (
-        <Link href={`tel:${phone}`} style={ui.link}>
-          {/* An LTR isolate keeps the dash-separated number in order inside RTL text. */}
-          {`טלפון: ⁦${formatIsraeliPhone(phone)}⁩`}
-        </Link>
+        <ContactButton href={`tel:${phone}`} icon="call-outline" label={phoneLabel} variant="brand" />
       ) : null}
       {email ? (
-        <Link href={`mailto:${email}`} style={ui.link}>
-          {`מייל: ⁦${email}⁩`}
-        </Link>
+        <ContactButton
+          href={`mailto:${email}`}
+          icon="mail-outline"
+          label="שליחת מייל"
+          accessibilityLabel={`שליחת מייל ל־⁦${email}⁩`}
+          variant="brand"
+        />
       ) : null}
       {whatsapp ? (
-        <WhatsAppButton href={waHref} onOpen={() => void Linking.openURL(waHref).catch(() => undefined)} />
+        <ContactButton
+          href={whatsappLink(whatsapp)}
+          icon="logo-whatsapp"
+          label="שלחו הודעה בוואטסאפ"
+          variant="whatsapp"
+          newTab
+        />
       ) : null}
     </View>
   );
@@ -88,10 +114,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
+  actionButtonWeb: { width: '100%' },
   waButton: { backgroundColor: colors.whatsapp },
   waButtonActive: { backgroundColor: colors.whatsappHover },
-  waButtonWeb: { width: '100%' },
-  waRow: {
+  // 1px border keeps the outer size equal to the borderless WhatsApp button.
+  brandButton: {
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 11,
+    paddingHorizontal: space.xl - 5,
+  },
+  brandButtonActive: { backgroundColor: colors.primaryTint },
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -99,4 +134,5 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   waLabel: { ...type.body, fontWeight: fonts.bold, color: colors.whatsappOn },
+  brandLabel: { ...type.body, fontWeight: fonts.bold, color: colors.primary },
 });
