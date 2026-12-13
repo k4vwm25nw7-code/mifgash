@@ -169,6 +169,22 @@ export async function removeAvatar(userId: string): Promise<void> {
 
 const PAGE_SIZE = 1000;
 
+/** Pages a list; exact row count on the first request when the server provides it. */
+export async function fetchAll<T>(
+  fetchPage: (offset: number, wantCount: boolean) => Promise<{ rows: T[]; total: number | null }>,
+): Promise<T[]> {
+  const all: T[] = [];
+  let total: number | null = null;
+  for (;;) {
+    const { rows, total: pageTotal } = await fetchPage(all.length, total === null);
+    if (total === null && pageTotal !== null) total = pageTotal;
+    if (rows.length === 0) break;
+    all.push(...rows);
+    if (total !== null && all.length >= total) break;
+  }
+  return all;
+}
+
 const LOCALITY_COLUMNS = 'id, name_he, district, population, lat, lng';
 let localitiesRequest: Promise<Locality[]> | null = null;
 let localitiesLoaded: Locality[] | null = null;
@@ -178,19 +194,16 @@ let localitiesLoaded: Locality[] | null = null;
 // caps rows per request; a failed load is retried on the next call.
 export function fetchLocalities(): Promise<Locality[]> {
   localitiesRequest ??= (async () => {
-    const all: Locality[] = [];
-    for (;;) {
-      const page = check(
-        await getSupabase()
-          .from('localities')
-          .select(LOCALITY_COLUMNS)
-          .order('id', { ascending: true })
-          .range(all.length, all.length + PAGE_SIZE - 1)
-          .returns<Locality[]>(),
-      );
-      if (page.length === 0) break;
-      all.push(...page);
-    }
+    const all = await fetchAll<Locality>(async (offset, wantCount) => {
+      const res = await getSupabase()
+        .from('localities')
+        .select(LOCALITY_COLUMNS, wantCount ? { count: 'exact' } : undefined)
+        .order('id', { ascending: true })
+        .range(offset, offset + PAGE_SIZE - 1)
+        .returns<Locality[]>();
+      const rows = check(res);
+      return { rows, total: wantCount ? (res.count ?? null) : null };
+    });
     localitiesLoaded = all;
     return all;
   })().catch((e: unknown) => {
@@ -217,44 +230,43 @@ export async function listApprovedTutors(
   ids?: string[],
 ): Promise<Tutor[]> {
   if (ids?.length === 0) return [];
-  const all: Tutor[] = [];
   const clauses = tutorQueryFilters(filters);
-  for (;;) {
+  return fetchAll<Tutor>(async (offset, wantCount) => {
     signal.throwIfAborted();
-    let query = getSupabase().from('tutors').select(TUTOR_COLUMNS).eq('status', 'approved');
+    let query = getSupabase()
+      .from('tutors')
+      .select(TUTOR_COLUMNS, wantCount ? { count: 'exact' } : undefined)
+      .eq('status', 'approved');
     for (const f of clauses) query = 'or' in f ? query.or(f.or) : query.filter(f.column, f.operator, f.value);
     if (ids) query = query.in('id', ids);
-    const page = check(
-      await query
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: false })
-        .range(all.length, all.length + PAGE_SIZE - 1)
-        .abortSignal(signal)
-        .returns<Tutor[]>(),
-    );
-    if (page.length === 0) return all;
-    all.push(...page);
-  }
+    const res = await query
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(offset, offset + PAGE_SIZE - 1)
+      .abortSignal(signal)
+      .returns<Tutor[]>();
+    const rows = check(res);
+    return { rows, total: wantCount ? (res.count ?? null) : null };
+  });
 }
 
 // Pages until an empty page, so a server row cap below PAGE_SIZE cannot truncate
 // the list; id breaks starts_at ties to keep the order stable across pages.
 export async function listBookings(filter: { studentProfileId?: string; tutorId?: string }): Promise<Booking[]> {
-  const all: Booking[] = [];
-  for (;;) {
-    let query = getSupabase().from('bookings').select(BOOKING_COLUMNS);
+  return fetchAll<Booking>(async (offset, wantCount) => {
+    let query = getSupabase()
+      .from('bookings')
+      .select(BOOKING_COLUMNS, wantCount ? { count: 'exact' } : undefined);
     if (filter.studentProfileId) query = query.eq('student_profile_id', filter.studentProfileId);
     if (filter.tutorId) query = query.eq('tutor_id', filter.tutorId);
-    const page = check(
-      await query
-        .order('starts_at', { ascending: true })
-        .order('id', { ascending: true })
-        .range(all.length, all.length + PAGE_SIZE - 1)
-        .returns<Booking[]>(),
-    );
-    if (page.length === 0) return all;
-    all.push(...page);
-  }
+    const res = await query
+      .order('starts_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1)
+      .returns<Booking[]>();
+    const rows = check(res);
+    return { rows, total: wantCount ? (res.count ?? null) : null };
+  });
 }
 
 // One booking, if the caller may see it (its family, its tutor or an admin).
@@ -356,17 +368,21 @@ export async function saveSettings(tutorId: string, settings: TutorSettings): Pr
 // until an empty page so the API row cap cannot hide busy time; active ranges
 // never overlap, so busy_from alone gives a stable order.
 export async function getBusy(tutorId: string, from: Date, to: Date): Promise<BusyRange[]> {
-  const all: BusyRange[] = [];
-  for (;;) {
-    const page = check<{ busy_from: string; busy_to: string }[]>(
-      await getSupabase()
-        .rpc('tutor_busy', { p_tutor: tutorId, p_from: from.toISOString(), p_to: to.toISOString() })
-        .order('busy_from', { ascending: true })
-        .range(all.length, all.length + PAGE_SIZE - 1),
-    );
-    if (page.length === 0) return all;
-    all.push(...page.map((r) => ({ start: r.busy_from, end: r.busy_to })));
-  }
+  return fetchAll<BusyRange>(async (offset, wantCount) => {
+    const res = await getSupabase()
+      .rpc(
+        'tutor_busy',
+        { p_tutor: tutorId, p_from: from.toISOString(), p_to: to.toISOString() },
+        wantCount ? { count: 'exact' } : undefined,
+      )
+      .order('busy_from', { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1);
+    const page = check<{ busy_from: string; busy_to: string }[]>(res);
+    return {
+      rows: page.map((r) => ({ start: r.busy_from, end: r.busy_to })),
+      total: wantCount ? (res.count ?? null) : null,
+    };
+  });
 }
 
 // Without studentProfileId the server picks the caller's only profile.
