@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { cancelBeforeLessonPhrase, changeTimeQuestion, groupSlotsByPeriod, slotCountLabel, zonedToUtc } from '../../src/lib/domain.ts';
+import { cancelBeforeLessonPhrase, cancelAllowedPhrase, changeTimeQuestion, groupSlotsByPeriod, slotCountLabel, zonedToUtc } from '../../src/lib/domain.ts';
 
 const DAY = '2025-06-15';
 
@@ -46,6 +46,14 @@ describe('changeTimeQuestion', () => {
     assert.equal(changeTimeQuestion(24), 'צריך לבטל או לשנות מועד? אפשר עד 24 שעות לפני השיעור.');
     assert.equal(changeTimeQuestion(1), 'צריך לבטל או לשנות מועד? אפשר עד שעה לפני השיעור.');
     assert.equal(changeTimeQuestion(0), 'צריך לבטל או לשנות מועד? אפשר עד תחילת השיעור.');
+  });
+});
+
+describe('cancelAllowedPhrase', () => {
+  it('uses the neutral allowed-until wording', () => {
+    assert.equal(cancelAllowedPhrase(24), 'אפשר לבטל עד 24 שעות לפני השיעור.');
+    assert.equal(cancelAllowedPhrase(1), 'אפשר לבטל עד שעה לפני השיעור.');
+    assert.equal(cancelAllowedPhrase(0), 'אפשר לבטל עד תחילת השיעור.');
   });
 });
 

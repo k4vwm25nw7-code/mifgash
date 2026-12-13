@@ -62,7 +62,7 @@ import {
   type Review,
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { cancelBeforeLessonPhrase, coverageDetail, extraLocalityCount, tutorShareUrl, type Locality, type Tutor } from '@/lib/domain';
+import { cancelAllowedPhrase, coverageDetail, extraLocalityCount, tutorShareUrl, type Locality, type Tutor } from '@/lib/domain';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 import { copyText } from '@/lib/share';
 
@@ -771,8 +771,8 @@ function TutorProfile({ id }: { id?: string }) {
                 }}
               />
               <Text style={ui.muted}>
-                {data.tutor.auto_confirm ? 'השיעור נקבע מיד עם ההזמנה.' : 'המורה מאשר/ת כל הזמנה.'}{' '}
-                {cancelBeforeLessonPhrase(data.tutor.cancel_window_hours)}. פרטי התשלום יוצגו לאחר אישור השיעור.
+                {data.tutor.auto_confirm ? 'השיעור נקבע מיד עם ההזמנה.' : 'כל הזמנה נשלחת למורה לאישור.'}{' '}
+                {cancelAllowedPhrase(data.tutor.cancel_window_hours)}
               </Text>
             </>
           )}

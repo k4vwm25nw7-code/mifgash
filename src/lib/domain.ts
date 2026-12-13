@@ -732,6 +732,12 @@ export function changeTimeQuestion(hours: number): string {
   return hours === 1 ? `${question} אפשר עד שעה לפני השיעור.` : `${question} אפשר עד ${hours} שעות לפני השיעור.`;
 }
 
+/** Tutor booking sheet notice: how late a lesson may be cancelled. */
+export function cancelAllowedPhrase(hours: number): string {
+  if (hours === 0) return 'אפשר לבטל עד תחילת השיעור.';
+  return hours === 1 ? 'אפשר לבטל עד שעה לפני השיעור.' : `אפשר לבטל עד ${hours} שעות לפני השיעור.`;
+}
+
 /** "מועד אחד" / "12 מועדים". */
 export function slotCountLabel(count: number): string {
   return count === 1 ? 'מועד אחד' : `${count} מועדים`;
