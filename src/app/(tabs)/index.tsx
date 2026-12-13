@@ -59,14 +59,14 @@ const BAR_HEIGHT = 60;
 const SKELETON_CARDS = 4;
 const webScrollHide = { scrollbarWidth: 'none' };
 
-// Three bars, descending width: the sort glyph.
+// Up/down chevrons: distinct from the filter sliders.
 function SortGlyph({ onBrand }: { onBrand?: boolean }) {
-  const tone = { backgroundColor: onBrand ? colors.onPrimary : colors.text };
+  const stroke = onBrand ? colors.onPrimary : colors.text;
   return (
-    <View style={styles.sortBars}>
-      <View style={[styles.sortBar, tone, { width: 16 }]} />
-      <View style={[styles.sortBar, tone, { width: 12 }]} />
-      <View style={[styles.sortBar, tone, { width: 8 }]} />
+    <View style={styles.sortGlyph}>
+      <View style={[styles.sortChevUp, { borderBottomColor: stroke }]} />
+      <View style={styles.sortChevGap} />
+      <View style={[styles.sortChevDown, { borderTopColor: stroke }]} />
     </View>
   );
 }
@@ -262,6 +262,7 @@ export default function Browse() {
     setQuery((q) => ({ ...q, [key]: toggleFilter(q[key], v) }));
   const setLocality = (id: number | undefined) => {
     set('locality', id);
+    if (id === undefined) setSort((s) => (s === 'nearest' ? 'recommended' : s));
     void saveStudentLocality(id ?? null);
   };
   const pickLocality = (l: Locality) => setLocality(l.id);
@@ -272,6 +273,7 @@ export default function Browse() {
   const clearEverything = () => {
     if (query.locality !== undefined) void saveStudentLocality(null);
     setQuery({});
+    setSort((s) => (s === 'nearest' ? 'recommended' : s));
   };
   const retry = () => {
     setResult(null);
@@ -564,8 +566,26 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.onBrandBorder,
   },
-  sortBars: { gap: 3, alignItems: 'center' },
-  sortBar: { height: 2, borderRadius: 1 },
+  sortGlyph: { alignItems: 'center', justifyContent: 'center' },
+  sortChevUp: {
+    width: 0,
+    height: 0,
+    borderLeftWidth: 5,
+    borderRightWidth: 5,
+    borderBottomWidth: 6,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+  },
+  sortChevGap: { height: 3 },
+  sortChevDown: {
+    width: 0,
+    height: 0,
+    borderLeftWidth: 5,
+    borderRightWidth: 5,
+    borderTopWidth: 6,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+  },
   sliders: { gap: 4, alignItems: 'center' },
   slider: { height: 2, borderRadius: 1 },
   count: {

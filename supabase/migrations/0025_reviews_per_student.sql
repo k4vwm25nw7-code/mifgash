@@ -6,9 +6,10 @@
 -- trigger reviews_fill_profile picks the profile. A later contract migration
 -- revokes that insert and makes student_profile_id not null.
 --
--- student_profile_id cascades like favorites (0018): a restrict FK would break
--- empty-family cleanup. What happens to reviews on delete_my_account (unchanged):
---   - the family's last login: its profiles are deleted, their reviews cascade;
+-- student_profile_id is on delete set null so reviews survive when profiles are
+-- removed (anonymized to student_first_name 'תלמיד/ה'). What happens on
+-- delete_my_account:
+--   - the family's last login: profiles are deleted, reviews stay anonymized;
 --   - a login while others remain: the review stays, student_id becomes null;
 --   - a tutor: the tutor's reviews go with the tutor_id cascade.
 --
@@ -19,7 +20,7 @@
 -- Columns and constraints -------------------------------------------------------
 
 alter table public.reviews
-  add column student_profile_id uuid references public.student_profiles (id) on delete cascade,
+  add column student_profile_id uuid references public.student_profiles (id) on delete set null,
   add column student_first_name text not null default 'תלמיד/ה'
     check (char_length(student_first_name) between 1 and 60),
   add column updated_at timestamptz;
@@ -51,7 +52,7 @@ immutable
 security definer
 set search_path = ''
 as $$
-  select coalesce(left((regexp_match(coalesce(p_name, ''), '\S+'))[1], 60), 'תלמיד/ה');
+  select coalesce(left((regexp_match(btrim(coalesce(p_name, '')), '\S+'))[1], 60), 'תלמיד/ה');
 $$;
 
 -- The profile a login may still review the tutor for: the one of the latest
@@ -133,6 +134,29 @@ create trigger reviews_fill_profile
   execute function public.reviews_fill_profile();
 
 revoke all on function public.reviews_fill_profile() from public, anon, authenticated;
+
+-- FK on delete set null clears student_profile_id; RI fires row triggers, so
+-- anonymize the public name on the same update.
+create function public.reviews_anonymize_on_profile_drop()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.student_profile_id is null and old.student_profile_id is not null then
+    new.student_first_name := 'תלמיד/ה';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger reviews_anonymize_on_profile_drop
+  before update on public.reviews
+  for each row
+  execute function public.reviews_anonymize_on_profile_drop();
+
+revoke all on function public.reviews_anonymize_on_profile_drop() from public, anon, authenticated;
 
 -- RPCs ---------------------------------------------------------------------------
 
@@ -279,6 +303,23 @@ grant delete on public.reviews to authenticated;
 create policy reviews_delete_admin on public.reviews
   for delete to authenticated
   using ((select public.is_admin()));
+
+-- Legacy insert: same rule as 0017, plus an explicit block on self-review
+-- (tutor id equals the caller's auth uid).
+drop policy reviews_insert_after_lesson on public.reviews;
+create policy reviews_insert_after_lesson on public.reviews
+  for insert to authenticated
+  with check (
+    student_id = (select auth.uid())
+    and reviews.tutor_id <> (select auth.uid())
+    and exists (
+      select 1 from public.bookings b
+      where b.tutor_id = reviews.tutor_id
+        and public.can_access_student(b.student_profile_id)
+        and b.status = 'confirmed'
+        and b.ends_at < now()
+    )
+  );
 
 -- Per-student merge / empty checks (bodies from 0018_favorites, extended for reviews).
 

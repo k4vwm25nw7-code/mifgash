@@ -998,7 +998,9 @@ describe('reviews', () => {
     assert.equal((await review(0)).error?.code, '23514');
     assert.equal((await review(6)).error?.code, '23514');
     assert.ifError((await review(5)).error);
-    assert.equal((await review(4, 'שוב')).error?.code, '23505');
+    const again = await review(4, 'שוב');
+    assert.equal(again.error?.code, '42501', 'second legacy insert (reviews_fill_profile)');
+    assert.match(again.error?.message ?? '', /no lesson to review/i);
     const mine = await studentR.client.rpc('my_reviewed_tutors');
     assert.deepEqual(mine.data, [tutorA.id]);
   });
@@ -1081,6 +1083,13 @@ describe('reviews', () => {
       status: 'confirmed',
     });
     assert.equal((await upsert(student, tutorB.id)).error?.code, '42501', 'future');
+    await fixtureBooking({
+      tutorId: tutorB.id,
+      studentId: student.id,
+      startsAt: new Date(Date.now() - HOUR / 2).toISOString(),
+      status: 'confirmed',
+    });
+    assert.equal((await upsert(student, tutorB.id)).error?.code, '42501', 'lesson in progress');
     await fixtureBooking({
       tutorId: tutorB.id,
       studentId: student.id,
@@ -1263,7 +1272,7 @@ describe('reviews', () => {
     assert.equal(is_empty, false);
   });
 
-  it('delete_my_account removes reviews when the family is removed', async () => {
+  it('delete_my_account anonymizes reviews when the family is removed', async () => {
     const lone = await makeUser('student');
     const profile = await profileOf(lone);
     await fixtureBooking({
@@ -1276,11 +1285,67 @@ describe('reviews', () => {
       (await lone.client.rpc('upsert_review', { p_student: profile, p_tutor: tutorDST.id, p_rating: 5, p_body: 'bye' }))
         .error,
     );
+    const { data: before } = await admin.from('reviews').select('id').eq('tutor_id', tutorDST.id).single();
     assert.ifError((await lone.client.rpc('delete_my_account')).error);
-    assert.deepEqual(
-      (await admin.from('reviews').select('id').eq('student_profile_id', profile)).data,
-      [],
+    const { data: row, error } = await admin
+      .from('reviews')
+      .select('student_profile_id, student_id, student_first_name')
+      .eq('id', before.id)
+      .single();
+    assert.ifError(error);
+    assert.equal(row.student_profile_id, null);
+    assert.equal(row.student_id, null);
+    assert.equal(row.student_first_name, 'תלמיד/ה');
+  });
+
+  it('delete_my_account nulls student_id when another family login remains', async () => {
+    const parent = await makeUser('student');
+    const child = await makeUser('student');
+    const profile = await profileOf(parent);
+    await inviteAndAccept(parent, child, { p_kind: 'child', p_student: profile }, 'ילד');
+    await fixtureBooking({
+      tutorId: tutorO.id,
+      studentId: parent.id,
+      startsAt: new Date(Date.now() - 48 * HOUR).toISOString(),
+      status: 'confirmed',
+    });
+    assert.ifError(
+      (
+        await parent.client.from('reviews').insert({
+          tutor_id: tutorO.id,
+          student_id: parent.id,
+          rating: 4,
+          body: 'legacy',
+        })
+      ).error,
     );
+    const { data: before } = await admin
+      .from('reviews')
+      .select('id, student_profile_id, student_first_name')
+      .eq('tutor_id', tutorO.id)
+      .eq('student_id', parent.id)
+      .single();
+    assert.ifError((await parent.client.rpc('delete_my_account')).error);
+    const { data: row, error } = await admin
+      .from('reviews')
+      .select('student_id, student_profile_id, student_first_name')
+      .eq('id', before.id)
+      .single();
+    assert.ifError(error);
+    assert.equal(row.student_id, null);
+    assert.equal(row.student_profile_id, before.student_profile_id);
+    assert.equal(row.student_first_name, before.student_first_name);
+  });
+
+  it('legacy insert is blocked when the tutor reviews themselves', async () => {
+    const tutor = await makeApprovedTutor({ rules: everyDay(['08:00', '09:00']) });
+    const { error } = await tutor.client.from('reviews').insert({
+      tutor_id: tutor.id,
+      student_id: tutor.id,
+      rating: 5,
+      body: 'self',
+    });
+    assert.equal(error?.code, '42501');
   });
 });
 

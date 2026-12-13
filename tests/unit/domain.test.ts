@@ -870,6 +870,29 @@ describe('sortTutors', () => {
     assert.deepEqual(sortTutors(tutors, 'rating', s, now).map((x) => x.id), ['many', 'few']);
   });
 
+  it('sorts recommended by score descending', () => {
+    const tutors = [t('low', 1), t('mid', 1), t('high', 1)];
+    const soon = new Date(now.getTime() + 2 * 86_400_000).toISOString();
+    const s = map(
+      stats('low', { review_count: 0, rating_avg: null, completed_lessons: 0 }),
+      stats('mid', { review_count: 5, rating_avg: 4.5, completed_lessons: 10 }),
+      stats('high', {
+        review_count: 10,
+        rating_avg: 5,
+        completed_lessons: 50,
+        students: 8,
+        next_free_at: soon,
+      }),
+    );
+    assert.deepEqual(sortTutors(tutors, 'recommended', s, now).map((x) => x.id), ['high', 'mid', 'low']);
+  });
+
+  it('keeps server order on recommended ties', () => {
+    const tutors = [t('first', 1), t('second', 1), t('third', 1)];
+    const s = map(stats('first', {}), stats('second', {}), stats('third', {}));
+    assert.deepEqual(sortTutors(tutors, 'recommended', s, now).map((x) => x.id), ['first', 'second', 'third']);
+  });
+
   it('falls back to recommended without locality for הכי קרוב', () => {
     const tutors = [t('low', 1), t('high', 1)];
     const s = map(
