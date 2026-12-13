@@ -7,7 +7,7 @@ A Hebrew, mobile-first marketplace that connects Israeli students and parents wi
 - On the tutor page a signed-in student picks a lesson type, a day and a free slot, adds an optional note and books it. The booking is `pending`, or `confirmed` straight away with auto-confirm. The database makes double booking impossible.
 - Tutors see a day/week calendar of their bookings and confirm, decline, cancel or reschedule. Students see upcoming and past lessons in "my lessons" and can cancel or reschedule until the tutor's cancellation window starts.
 - Tutors can upload one profile photo (cropped to a square in the browser) and add a mobile phone, email and WhatsApp. All are optional and shown publicly on the approved profile.
-- After confirm, the student sees the tutor's PayBox/Bit payment link. Payment happens outside the app.
+- After confirm, the student sees the tutor's payment link. Payment happens outside the app.
 - After a confirmed lesson has ended, the student can rate the tutor once (1-5 and a short text). The tutor page shows reviews and the average.
 - Every tutor page has a share link (`/mifgash/tutor?id=...`) with a copy button.
 - New tutors stay pending until an admin approves them.
@@ -178,6 +178,6 @@ Global setup creates four throwaway users (`test-e2e-<uuid>@example.com`, no ema
 These need Gilad's approval because they cost money:
 
 - **WhatsApp/SMS reminders** before lessons.
-- **In-app card payments:** payment stays outside the app (PayBox/Bit link).
+- **In-app card payments:** payment stays outside the app, directly between student and tutor.
 - **Receipts** for lessons.
 - **Custom SMTP:** configured in the Supabase project (Auth SMTP settings, or the Management API config/auth): Gmail SMTP smtp.gmail.com:465, the sender is the Gmail SMTP account configured in the Auth SMTP settings (the same account as the functions' `SMTP_USER` secret), sender name "מפגש", email rate limit 100/hour. The Gmail app password lives only in the Supabase settings and in ~/.config/mifgash/gmail-app-password on the box, never in the repo. The Hebrew sign-in code templates (magic link, confirmation, invite) show the 6-digit code.

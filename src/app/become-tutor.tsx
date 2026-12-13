@@ -574,7 +574,7 @@ function TutorForm({ userId }: { userId: string }) {
       <Enter index={4}>
         <Section title="פרטים פרטיים" hint="יוצגו רק לתלמיד/ה שבקשתו/ה אושרה על ידך.">
           <Field
-            label="קישור תשלום PayBox או Bit"
+            label="קישור לתשלום"
             value={form.payment_url}
             onChangeText={update('payment_url')}
             autoCapitalize="none"
