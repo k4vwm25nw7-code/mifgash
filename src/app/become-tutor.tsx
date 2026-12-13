@@ -206,7 +206,7 @@ function SubjectGroup({ title, count, open, onToggle, children }: {
     <View style={styles.group}>
       <PressableScale
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        aria-expanded={open}
         accessibilityLabel={label}
         onPress={onToggle}
         style={styles.groupHeader}>
