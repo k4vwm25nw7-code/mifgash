@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/Icon';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -80,10 +80,10 @@ export function FavoriteButton({ tutorId, tone = 'surface', style }: Props) {
         style={({ pressed }) => [styles.hit, pressed && styles.pressed]}>
         <View style={[styles.disc, brand ? styles.discBrand : styles.discSurface]}>
           <Animated.View style={[styles.icon, outline]}>
-            <Ionicons name="heart-outline" size={ICON} color={brand ? colors.onPrimary : colors.muted} />
+            <Icon name="heart-outline" size={ICON} color={brand ? colors.onPrimary : colors.muted} />
           </Animated.View>
           <Animated.View style={[styles.icon, filled]}>
-            <Ionicons name="heart" size={ICON} color={brand ? colors.onPrimary : colors.primary} />
+            <Icon name="heart" size={ICON} color={brand ? colors.onPrimary : colors.primary} />
           </Animated.View>
         </View>
       </Pressable>
