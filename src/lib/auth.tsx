@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { getMyRole, type Role } from './api';
 import { registerForPush, unregisterPush } from './push';
@@ -82,20 +82,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await getSupabase().auth.signOut({ scope: 'local' });
   }, [updateSession]);
 
-  return (
-    <AuthContext.Provider
-      value={{
-        loading,
-        session,
-        sessionVersion: version,
-        role: current?.role ?? null,
-        roleLoading: !!userId && !current,
-        refreshRole,
-        signOut,
-      }}>
-      {children}
-    </AuthContext.Provider>
+  const role = current?.role ?? null;
+  const roleLoading = !!userId && !current;
+  const value = useMemo<AuthState>(
+    () => ({ loading, session, sessionVersion: version, role, roleLoading, refreshRole, signOut }),
+    [loading, session, version, role, roleLoading, refreshRole, signOut],
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthState {
