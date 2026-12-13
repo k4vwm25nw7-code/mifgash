@@ -1,29 +1,49 @@
-// The menu's destinations for the current viewer; sign-out is separate.
-// Import-free (types only) so `node --test` can load it.
+// The tab bar's and the menu's destinations for the current viewer; sign-out
+// is separate. Import-free (types only) so `node --test` can load it.
 import type { Href } from 'expo-router';
 
 import type { Role } from './api';
 
 export type NavLink = { key: string; href: Href; label: string };
-// A placeholder row for a destination that depends on the role still loading.
+// A placeholder for a destination that depends on the role still loading.
 export type NavSkeleton = { key: string; skeleton: true };
 export type NavEntry = NavLink | NavSkeleton;
 
+type Viewer = { signedIn: boolean; role: Role | null; roleLoading: boolean };
+
+// Route names in `src/app/(tabs)/`; the icon is an Ionicons base name (the
+// bar adds `-outline` for inactive tabs).
+export type TabName = 'index' | 'my-bookings' | 'dashboard' | 'availability' | 'profile';
+export type TabIcon = 'search' | 'calendar' | 'grid' | 'time' | 'person-circle';
+export type TabLink = { key: TabName; name: TabName; label: string; icon: TabIcon };
+export type TabEntry = TabLink | NavSkeleton;
+
+const tab = (name: TabName, label: string, icon: TabIcon): TabLink => ({ key: name, name, label, icon });
+const profileTab = tab('profile', 'פרופיל', 'person-circle');
+
+// Three tabs, first on the right (RTL). Until the role is known the first two
+// are placeholders, so a tutor never sees the student tabs flash.
+export function tabItems({ signedIn, role, roleLoading }: Viewer): TabEntry[] {
+  if (signedIn && roleLoading) return [{ key: 'tab-1', skeleton: true }, { key: 'tab-2', skeleton: true }, profileTab];
+  if (signedIn && role === 'tutor') {
+    return [tab('dashboard', 'לוח מורה', 'grid'), tab('availability', 'זמינות', 'time'), profileTab];
+  }
+  return [tab('index', 'חיפוש', 'search'), tab('my-bookings', 'השיעורים שלי', 'calendar'), profileTab];
+}
+
 const link = (href: Href, label: string): NavLink => ({ key: label, href, label });
 
-export function navItems({ signedIn, role, roleLoading }: {
-  signedIn: boolean;
-  role: Role | null;
-  roleLoading: boolean;
-}): NavEntry[] {
-  if (!signedIn) return [link('/', 'מורים'), link('/login', 'התחברות')];
-  const common = [link('/', 'מורים'), link('/my-bookings', 'השיעורים שלי')];
+// Less-used destinations that are not tabs for this viewer.
+export function navItems({ signedIn, role, roleLoading }: Viewer): NavEntry[] {
+  if (!signedIn) return [link('/become-tutor', 'הצטרפות כמורה')];
   // Until the role is known no row may claim the viewer is a student.
-  if (roleLoading) return [...common, { key: 'role-1', skeleton: true }, { key: 'role-2', skeleton: true }];
-  return [
-    ...common,
-    ...(role === 'tutor' ? [link('/dashboard', 'לוח מורה'), link('/availability', 'זמינות')] : []),
-    ...(role === 'admin' ? [link('/admin', 'ניהול')] : []),
-    link('/become-tutor', role === 'tutor' ? 'הפרופיל שלי' : 'הצטרפות כמורה'),
-  ];
+  if (roleLoading) return [{ key: 'role-1', skeleton: true }, { key: 'role-2', skeleton: true }];
+  if (role === 'tutor') {
+    return [
+      link('/', 'חיפוש מורים'),
+      link('/my-bookings', 'השיעורים שלי'),
+      link('/become-tutor', 'פרופיל המורה שלי'),
+    ];
+  }
+  return [...(role === 'admin' ? [link('/admin', 'ניהול')] : []), link('/become-tutor', 'הצטרפות כמורה')];
 }

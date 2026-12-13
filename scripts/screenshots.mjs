@@ -1,5 +1,5 @@
 // Captures 390x844 @2x screenshots of the main screens (plus my-bookings with
-// lessons, empty and loading, and the family screens) with headless Chrome over raw CDP (Node's
+// lessons, empty and loading, the tab bar per viewer, and the family screens) with headless Chrome over raw CDP (Node's
 // built-in WebSocket). Signed-in screens use fixture
 // users: unsigned local sessions, injected only into trusted origins, that the
 // live API would reject. Browser REST and RPC calls (role lookups included) are
@@ -10,7 +10,7 @@
 // The script only reads demo tutors with the anon key; nothing is written to
 // the live database. Chrome is cleaned up on completion or interruption.
 //
-// Usage: node scripts/screenshots.mjs [--url http://localhost:3000/mifgash/] [--out DIR]
+// Usage: node scripts/screenshots.mjs [--url http://localhost:3000/mifgash/] [--out DIR] [--store]
 import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -29,13 +29,16 @@ const { values: args } = parseArgs({
     url: { type: 'string', default: 'http://localhost:3000/mifgash/' },
     out: { type: 'string', default: '/workspace/apps/mifgash-screens' },
     chrome: { type: 'string', default: '/usr/bin/google-chrome' },
+    store: { type: 'boolean', default: false },
   },
 });
 const BASE = args.url.endsWith('/') ? args.url : `${args.url}/`;
-// Local dev/preview servers and the GitHub Pages site (the auth redirect allow-list).
+// Local dev/preview servers and the GitHub Pages site (the auth redirect
+// allow-list), plus a spare local port for a second checkout's server.
 const TRUSTED_ORIGINS = [
   'http://localhost:3000',
   'http://localhost:8081',
+  'http://localhost:8124',
   'https://k4vwm25nw7-code.github.io',
 ];
 const ORIGIN = new URL(BASE).origin;
@@ -263,10 +266,12 @@ async function tap(cdp, text) {
 }
 
 const VIEWPORT = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true };
+const STORE_IOS_VIEWPORT = { width: 430, height: 932, deviceScaleFactor: 3, mobile: true };
+const STORE_ANDROID_VIEWPORT = { width: 360, height: 640, deviceScaleFactor: 3, mobile: true };
 
 // Grows the viewport to the page's full height (header plus the whole
 // scrolled content), so one shot can show more than a phone screen.
-async function growToContent(cdp) {
+async function growToContent(cdp, viewport) {
   const height = await cdp.eval(`(() => {
     const scroller = [...document.querySelectorAll('body *')]
       .filter((e) => e.scrollHeight > e.clientHeight && getComputedStyle(e).overflowY !== 'visible')
@@ -274,12 +279,29 @@ async function growToContent(cdp) {
     if (!scroller) return document.documentElement.scrollHeight;
     return Math.ceil(scroller.getBoundingClientRect().top + scroller.scrollHeight);
   })()`);
-  await cdp.send('Emulation.setDeviceMetricsOverride', { ...VIEWPORT, height: Math.max(VIEWPORT.height, height) });
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    ...viewport,
+    height: Math.max(viewport.height, height),
+  });
 }
 
 // before: optional async step after waitFor (tap, scroll), then waitAfter.
 // fullHeight: capture the whole page instead of one phone screen.
-async function shoot(cdp, name, { path, session, waitFor, before, waitAfter = [], fullHeight = false }) {
+async function shoot(
+  cdp,
+  name,
+  {
+    path,
+    session,
+    waitFor,
+    before,
+    waitAfter = [],
+    fullHeight = false,
+    viewport = VIEWPORT,
+    outPath = join(args.out, `${name}.png`),
+  },
+) {
+  await cdp.send('Emulation.setDeviceMetricsOverride', viewport);
   await navigate(cdp, '');
   await waitForText(cdp, ['מפגש']);
   // The origin check runs in the same evaluation as the write, so a redirect
@@ -298,14 +320,13 @@ async function shoot(cdp, name, { path, session, waitFor, before, waitAfter = []
     await before();
     await waitForText(cdp, waitAfter);
   }
-  if (fullHeight) await growToContent(cdp);
+  if (fullHeight) await growToContent(cdp, viewport);
   await waitForImages(cdp);
   await sleep(500, undefined, { signal });
   const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
-  if (fullHeight) await cdp.send('Emulation.setDeviceMetricsOverride', VIEWPORT);
-  const file = join(args.out, `${name}.png`);
-  writeFileSync(file, Buffer.from(data, 'base64'));
-  console.log(`wrote ${file}`);
+  if (fullHeight) await cdp.send('Emulation.setDeviceMetricsOverride', viewport);
+  writeFileSync(outPath, Buffer.from(data, 'base64'));
+  console.log(`wrote ${outPath}`);
 }
 
 // The dashboard and admin show examples, never real booking notes.
@@ -440,7 +461,15 @@ function buildFixtures(demos, demoCalendar, { tutor }, learnerProfile) {
       status: start > now && i % 3 === 1 ? 'pending' : 'confirmed',
       created_at: now.toISOString(),
       cancel_window_hours: SETTINGS.cancel_window_hours,
-      tutors: { display_name: FIXTURE_TUTOR_NAME, photo_url: avatarUrl(tutor.id), ...FIXTURE_CONTACT },
+      tutors: {
+        display_name: FIXTURE_TUTOR_NAME,
+        photo_url: avatarUrl(tutor.id),
+        ...FIXTURE_CONTACT,
+        online: TUTOR_FIELDS.online,
+        in_person: TUTOR_FIELDS.in_person,
+        regions: TUTOR_FIELDS.regions,
+        base_locality: null,
+      },
       lesson_types: { name: lt.name },
     };
   });
@@ -796,6 +825,67 @@ try {
   const musicDemos = demos.filter((row) => row.subjects.some((s) => MUSIC_SUBJECTS.includes(s)));
   const academicDemo = demos.find((row) => !musicDemos.includes(row));
   if (musicDemos.length === 0 || !academicDemo) throw new Error('Expected academic and music demo tutors; run npm run seed');
+
+  const storeShots = () => [
+    {
+      file: '01-browse',
+      opts: {
+        path: '',
+        waitFor: [`נמצאו ${demos.length} מורים`, 'כל המקצועות', 'מתי שנוח', demos[0].display_name],
+      },
+    },
+    {
+      file: '02-tutor-profile',
+      opts: {
+        path: `tutor?id=${demo.id}`,
+        waitFor: [demo.display_name, '₪', 'ביקורות', 'יצירת קשר'],
+      },
+    },
+    {
+      file: '03-slots-booking',
+      opts: {
+        path: `tutor?id=${demo.id}`,
+        waitFor: [demo.display_name, 'הזמנת שיעור'],
+        before: () => tap(cdp, 'הזמנת שיעור'),
+        waitAfter: ['בחירת מועד', 'שעון ישראל'],
+      },
+    },
+    {
+      file: '04-my-lessons',
+      opts: {
+        path: 'my-bookings',
+        session: learner.session,
+        waitFor: ['השיעורים שלי', 'השיעור הבא', FIXTURE_TUTOR_NAME],
+        before: () => tap(cdp, 'מאושר'),
+        waitAfter: ['לתשלום ב-PayBox / Bit', 'ביטול השיעור'],
+      },
+    },
+    {
+      file: '05-tutor-availability',
+      opts: {
+        path: 'availability',
+        session: tutor.session,
+        waitFor: ['שעות פעילות שבועיות', '16:00–19:00', 'שיעור כפול', 'כללי הזמנה'],
+      },
+    },
+  ];
+
+  if (args.store) {
+    for (const { subdir, viewport } of [
+      { subdir: 'ios-6.7', viewport: STORE_IOS_VIEWPORT },
+      { subdir: 'android-phone', viewport: STORE_ANDROID_VIEWPORT },
+    ]) {
+      const dir = join(args.out, subdir);
+      mkdirSync(dir, { recursive: true });
+      for (const { file, opts } of storeShots()) {
+        await shoot(cdp, file, {
+          ...opts,
+          viewport,
+          outPath: join(dir, `${file}.png`),
+        });
+      }
+    }
+  } else {
   await shoot(cdp, '1-browse', { path: '', waitFor: [`נמצאו ${demos.length} מורים`, 'כל המקצועות', 'מתי שנוח', ...demos.map((row) => row.display_name)] });
   await shoot(cdp, 'v4-browse-music', {
     path: '',
@@ -874,6 +964,21 @@ try {
     before: () => tap(cdp, 'מאושר'),
     waitAfter: ['לתשלום ב-PayBox / Bit', 'ביטול השיעור', 'העברה למועד אחר'],
   });
+  // The tab bar for each kind of viewer.
+  await shoot(cdp, 'v6-tabs-student', {
+    path: '',
+    session: student.session,
+    waitFor: [`נמצאו ${demos.length} מורים`, 'חיפוש', 'השיעורים שלי', 'פרופיל'],
+  });
+  await shoot(cdp, 'v6-tabs-tutor', {
+    path: 'dashboard',
+    session: tutor.session,
+    waitFor: ['הפרופיל מאושר ומוצג בחיפוש.', 'לוח מורה', 'זמינות', 'פרופיל'],
+  });
+  await shoot(cdp, 'v6-tabs-profile-signed-out', {
+    path: 'profile',
+    waitFor: ['פרופיל', 'שליחת קוד התחברות', 'חיפוש', 'השיעורים שלי'],
+  });
   // The fixture student has no bookings (only the tutor's list has rows).
   await shoot(cdp, 'states-empty', {
     path: 'my-bookings',
@@ -918,6 +1023,7 @@ try {
   } finally {
     onHeld = () => {};
     await releaseHeld(cdp);
+  }
   }
 } catch (error) {
   if (!process.exitCode) reportFailure(signal.aborted ? signal.reason : error);

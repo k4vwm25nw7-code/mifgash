@@ -153,7 +153,7 @@ type Tab = 'upcoming' | 'past';
 
 function Screen({ summary, children }: { summary?: ReactNode; children?: ReactNode }) {
   return (
-    <ScreenShell title="השיעורים שלי" summary={summary}>
+    <ScreenShell title="השיעורים שלי" summary={summary} back={null}>
       {children}
     </ScreenShell>
   );

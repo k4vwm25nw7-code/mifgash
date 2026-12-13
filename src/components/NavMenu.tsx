@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import type { Role } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { navItems, type NavLink } from '@/lib/nav';
 
@@ -28,6 +29,13 @@ function SkeletonRows({ count }: { count: number }) {
 
 const FAMILY_LINK: NavLink = { key: 'family', href: '/family', label: 'המשפחה' };
 
+// Signed-in non-tutors reach lessons from a tab, so the menu adds המשפחה explicitly.
+function withFamily(links: NavLink[], role: Role | null) {
+  const out = links.flatMap((item) => (item.href === '/my-bookings' ? [item, FAMILY_LINK] : [item]));
+  if (role !== 'tutor' && !out.some((item) => item.href === '/family')) out.unshift(FAMILY_LINK);
+  return out;
+}
+
 // Round menu button in every screen's hero; opens the app's destinations in a sheet.
 export function NavMenu() {
   const [open, setOpen] = useState(false);
@@ -35,8 +43,7 @@ export function NavMenu() {
   const items = navItems({ signedIn: !!session, role, roleLoading });
   const navLinks = items.filter((item): item is NavLink => !('skeleton' in item));
   const skeletons = items.length - navLinks.length;
-  // Every signed-in login belongs to a family; its page follows the lessons.
-  const links = navLinks.flatMap((item) => (item.href === '/my-bookings' ? [item, FAMILY_LINK] : [item]));
+  const links = session && !roleLoading ? withFamily(navLinks, role) : navLinks;
   const go = (action: () => void) => {
     setOpen(false);
     action();

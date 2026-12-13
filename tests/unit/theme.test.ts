@@ -41,6 +41,18 @@ describe('theme contrast (WCAG AA, 4.5:1)', () => {
     });
   }
 
+  // Tab bar: inactive and active labels on the white glass, the active icon on its pill.
+  for (const [fg, bg] of [
+    ['muted', 'background'],
+    ['primary', 'background'],
+    ['primary', 'primaryTint'],
+  ] as const) {
+    it(`tab bar ${fg} on ${bg}`, () => {
+      const ratio = contrast(colors[fg], colors[bg]);
+      assert.ok(ratio >= AA, `${fg} ${colors[fg]} on ${bg} ${colors[bg]}: ${ratio.toFixed(2)}`);
+    });
+  }
+
   avatarGradients.forEach((stops, i) => {
     for (const stop of stops) {
       it(`monogram initials on avatar gradient ${i} stop ${stop}`, () => {

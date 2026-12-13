@@ -1,4 +1,3 @@
-import { Link } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -36,7 +35,6 @@ import { EmptyState, ErrorState } from '@/components/States';
 import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
 import { availableOn, fetchLocalities, listApprovedTutors } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
 import {
   DOMAINS,
   hasActiveFilters,
@@ -147,22 +145,6 @@ function SummaryPill({
   );
 }
 
-// A small calendar glyph linking to the signed-in user's lessons.
-function MyLessonsButton() {
-  return (
-    <Link href="/my-bookings" asChild>
-      <PressableScale accessibilityRole="link" accessibilityLabel="השיעורים שלי" style={roundOnBrandStyle}>
-        <View style={styles.calendar}>
-          <View style={styles.calendarRings}>
-            <View style={styles.calendarRing} />
-            <View style={styles.calendarRing} />
-          </View>
-        </View>
-      </PressableScale>
-    </Link>
-  );
-}
-
 // An applied filter that is not visible elsewhere; tap to remove it.
 function AppliedChip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
@@ -181,7 +163,6 @@ export default function Browse() {
   const [query, setQuery] = useState<BrowseQuery>({});
   // Dates depend on the current day, so they appear only after hydration.
   const today = useToday();
-  const { session } = useAuth();
   // Results are tagged with the query they answer; anything else counts as loading.
   const [result, setResult] = useState<{ query: BrowseQuery; tutors?: Tutor[] } | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -460,7 +441,6 @@ export default function Browse() {
             <Animated.View style={barStyle} pointerEvents={collapsed ? 'auto' : 'none'}>
               <FilterButton count={activeCount} onPress={openSheet} onBrand />
             </Animated.View>
-            {session ? <MyLessonsButton /> : null}
             <NavMenu />
           </View>
         </View>
@@ -549,23 +529,6 @@ const styles = StyleSheet.create({
   },
   countOnBrand: { top: -4, end: -4, borderColor: colors.brandDeep },
   countText: { ...type.caption, fontSize: 11, lineHeight: 14, fontWeight: fonts.bold, color: colors.onPrimary },
-  calendar: {
-    width: 18,
-    height: 16,
-    borderRadius: 4,
-    borderWidth: 2,
-    borderTopWidth: 5,
-    borderColor: colors.onPrimary,
-  },
-  calendarRings: {
-    position: 'absolute',
-    top: -9,
-    left: 1,
-    right: 1,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  calendarRing: { width: 2, height: 5, borderRadius: 1, backgroundColor: colors.onPrimary },
   body: {
     marginTop: -radius.xl,
     paddingTop: space.lg + 4,
@@ -624,6 +587,3 @@ const styles = StyleSheet.create({
   wordmark: { ...type.heading, fontSize: 22, lineHeight: 28, color: colors.onPrimary },
   barActions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });
-
-// Link asChild merges styles by object spread, so the child needs a flat style.
-const roundOnBrandStyle = StyleSheet.flatten([styles.round, styles.roundOnBrand]);
