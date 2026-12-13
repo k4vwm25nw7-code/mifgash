@@ -10,7 +10,7 @@ Under **בגרויות**, tutors may optionally declare which unit levels they t
 
 ## Acceptance criteria
 1. [ ] `BAGRUT_UNITS` + pure helpers in `domain.ts` (import-free); single-option subjects excluded from UI/storage.
-2. [ ] `tutors.bagrut_units text[]` migration `0032`: vocabulary check + before-write trigger pruning tokens whose subject ∉ `subjects` or **בגרויות** ∉ `levels`; grants like `subjects`; demo seed data (+ seed script).
+2. [ ] `tutors.bagrut_units text[]` migration `0033`: vocabulary check + before-write trigger pruning tokens whose subject ∉ `subjects` or **בגרויות** ∉ `levels`; grants like `subjects`; demo seed data (+ seed script).
 3. [ ] `become-tutor`: multi-select unit chips per subject (2+ options) when **בגרויות** selected; prune on subject/level change; optional.
 4. [ ] Search: `FilterSheet` unit chips when **בגרויות** + picked subjects with choices; `tutorQueryFilters` OR-overlap logic; chips/count/query pruning.
 5. [ ] `TutorCard` + `tutor.tsx` compact display (`4–5 יח׳` / `3, 5 יח׳`); neutral when empty.
