@@ -1027,7 +1027,7 @@ describe('reviews', () => {
     assert.equal(hiddenProfile.error?.code, '42501');
     const { error: fixtureError } = await admin
       .from('reviews')
-      .insert({ tutor_id: tutorP.id, student_id: studentR.id, rating: 3, body: '' });
+      .insert({ tutor_id: tutorP.id, student_id: studentR.id, student_profile_id: await profileOf(studentR.id), rating: 3, body: '' });
     assert.ifError(fixtureError);
     assert.deepEqual((await anon.from('reviews').select('id').eq('tutor_id', tutorP.id)).data, []);
   });
@@ -1109,7 +1109,7 @@ describe('reviews', () => {
     await fixtureBooking({
       tutorId: tutorB.id,
       studentId: student.id,
-      startsAt: new Date(Date.now() - 48 * HOUR).toISOString(),
+      startsAt: new Date(Date.now() - 120 * HOUR).toISOString(),
       status: 'confirmed',
     });
     assert.equal((await upsert(student, tutorB.id, 0)).error?.code, '22023');
