@@ -33,7 +33,9 @@ const CARD_AVATAR = 60;
 function cardBadges(tutor: Tutor, match: LocalityMatch | null | undefined): { mode: string; place: string | null } {
   if (match?.kind === 'online') return { mode: 'אונליין', place: null };
   if (match?.kind === 'covers') return { mode: modeLabel(tutor), place: match.km === null ? null : distanceLabel(match.km) };
-  return { mode: modeLabel(tutor), place: regionsLabel(tutor.regions) };
+  const mode = modeLabel(tutor);
+  // Online-only tutors list "אונליין" as a legacy region too; show it once.
+  return { mode, place: regionsLabel(tutor.regions.filter((r) => r !== mode)) };
 }
 
 type CardProps = { tutor: Tutor; index?: number; match?: LocalityMatch | null; favorite?: boolean };
