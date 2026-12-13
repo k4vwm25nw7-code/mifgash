@@ -20,7 +20,13 @@ export const DEFAULT_TUTOR = {
   in_person: false,
 };
 
-export const TUTOR_PRIVATE = { payment_url: 'https://payboxapp.com/test' };
+export const TUTOR_PRIVATE = {
+  payment_url: 'https://payboxapp.com/test',
+  payment_phone: null,
+  accepts_bit: false,
+  accepts_paybox: false,
+  accepts_cash: false,
+};
 
 // role: 'student' | 'tutor' | 'admin'. Tutors sign up through their own
 // client (so they start pending) and get no private data yet.

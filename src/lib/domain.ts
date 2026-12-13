@@ -647,6 +647,82 @@ export function visiblePaymentUrl(stored: string | null | undefined): string | n
   return 'url' in normalized ? normalized.url : null;
 }
 
+export type TutorPaymentInput = {
+  accepts_bit: boolean;
+  accepts_paybox: boolean;
+  accepts_cash: boolean;
+  payment_phone: string;
+};
+
+export type TutorPaymentStored = {
+  accepts_bit: boolean;
+  accepts_paybox: boolean;
+  accepts_cash: boolean;
+  payment_phone: string | null;
+};
+
+// Validates tutor payment-method flags and phone for save.
+export function parseTutorPayment(
+  input: TutorPaymentInput,
+): { values: TutorPaymentStored } | { errors: { payment_phone?: string } } {
+  const needsPhone = input.accepts_bit || input.accepts_paybox;
+  if (!needsPhone) {
+    return {
+      values: {
+        accepts_bit: false,
+        accepts_paybox: false,
+        accepts_cash: input.accepts_cash,
+        payment_phone: null,
+      },
+    };
+  }
+  const phone = normalizeIsraeliPhone(input.payment_phone);
+  if ('error' in phone) return { errors: { payment_phone: phone.error } };
+  return {
+    values: {
+      accepts_bit: input.accepts_bit,
+      accepts_paybox: input.accepts_paybox,
+      accepts_cash: input.accepts_cash,
+      payment_phone: phone.phone,
+    },
+  };
+}
+
+export type PaymentLines = {
+  methodLines: string[];
+  cashLine: string | null;
+  paymentUrl: string | null;
+  copyPhone: string | null;
+  showPanel: boolean;
+};
+
+// What a student sees for payment on a confirmed lesson.
+export function paymentLines(stored: {
+  accepts_bit: boolean;
+  accepts_paybox: boolean;
+  accepts_cash: boolean;
+  payment_phone: string | null;
+  payment_url: string | null | undefined;
+}): PaymentLines {
+  const paymentUrl = visiblePaymentUrl(stored.payment_url);
+  const methodLines: string[] = [];
+  let copyPhone: string | null = null;
+  if (stored.payment_phone && (stored.accepts_bit || stored.accepts_paybox)) {
+    const formatted = formatIsraeliPhone(stored.payment_phone);
+    copyPhone = stored.payment_phone;
+    if (stored.accepts_bit && stored.accepts_paybox) {
+      methodLines.push(`Bit או PayBox למספר ${formatted}`);
+    } else if (stored.accepts_bit) {
+      methodLines.push(`Bit למספר ${formatted}`);
+    } else {
+      methodLines.push(`PayBox למספר ${formatted}`);
+    }
+  }
+  const cashLine = stored.accepts_cash ? 'אפשר לשלם גם במזומן' : null;
+  const showPanel = methodLines.length > 0 || cashLine !== null || paymentUrl !== null;
+  return { methodLines, cashLine, paymentUrl, copyPhone, showPanel };
+}
+
 // Contact and photo ---------------------------------------------------------
 
 export const EMAIL_MAX = 254;

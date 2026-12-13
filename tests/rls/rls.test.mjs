@@ -1682,7 +1682,7 @@ describe('public contact and photo', () => {
     }
   });
 
-  it('tutor_private holds only the payment link', async () => {
+  it('tutor_private holds payment details only (no legacy contact columns)', async () => {
     for (const column of ['phone', 'email']) {
       const { error } = await tutor1.client.from('tutor_private').select(column).eq('tutor_id', tutor1.id);
       assert.ok(error, `tutor_private.${column} should not exist`);
@@ -1690,6 +1690,91 @@ describe('public contact and photo', () => {
     const { data, error } = await tutor1.client.from('tutor_private').select('*').eq('tutor_id', tutor1.id);
     assert.ifError(error);
     assert.deepEqual(data, [{ tutor_id: tutor1.id, ...PRIVATE }]);
+  });
+});
+
+describe('tutor payment methods', () => {
+  const PAY_PHONE = '+972501111111';
+  const METHODS = {
+    payment_phone: PAY_PHONE,
+    accepts_bit: true,
+    accepts_paybox: false,
+    accepts_cash: false,
+  };
+
+  it('a tutor can save and clear each payment field', async () => {
+    assert.ifError(
+      (await tutor3.client.from('tutor_private').update({ ...METHODS, payment_url: null }).eq('tutor_id', tutor3.id)).error,
+    );
+    let row = await admin.from('tutor_private').select('payment_url, payment_phone, accepts_bit, accepts_paybox, accepts_cash').eq('tutor_id', tutor3.id).single();
+    assert.ifError(row.error);
+    assert.deepEqual(row.data, { payment_url: null, ...METHODS });
+
+    assert.ifError(
+      (await tutor3.client
+        .from('tutor_private')
+        .update({ accepts_bit: false, accepts_paybox: true, accepts_cash: true })
+        .eq('tutor_id', tutor3.id)).error,
+    );
+    row = await admin.from('tutor_private').select('payment_url, payment_phone, accepts_bit, accepts_paybox, accepts_cash').eq('tutor_id', tutor3.id).single();
+    assert.deepEqual(row.data, {
+      payment_url: null,
+      payment_phone: PAY_PHONE,
+      accepts_bit: false,
+      accepts_paybox: true,
+      accepts_cash: true,
+    });
+
+    assert.ifError(
+      (await tutor3.client
+        .from('tutor_private')
+        .update({
+          payment_phone: null,
+          accepts_bit: false,
+          accepts_paybox: false,
+          accepts_cash: false,
+          payment_url: PRIVATE.payment_url,
+        })
+        .eq('tutor_id', tutor3.id)).error,
+    );
+    row = await admin.from('tutor_private').select('payment_url, payment_phone, accepts_bit, accepts_paybox, accepts_cash').eq('tutor_id', tutor3.id).single();
+    assert.deepEqual(row.data, { ...PRIVATE, payment_phone: null, accepts_bit: false, accepts_paybox: false, accepts_cash: false });
+  });
+
+  it('rejects Bit or PayBox without a phone and rejects a malformed phone', async () => {
+    const noPhone = await tutor3.client.from('tutor_private').update({ accepts_bit: true, payment_phone: null }).eq('tutor_id', tutor3.id);
+    assert.equal(noPhone.error?.code, '23514');
+    const badPhone = await tutor3.client
+      .from('tutor_private')
+      .update({ accepts_bit: true, payment_phone: '+97231234567' })
+      .eq('tutor_id', tutor3.id);
+    assert.equal(badPhone.error?.code, '23514');
+    const cashOnly = await tutor3.client
+      .from('tutor_private')
+      .update({ payment_phone: null, accepts_bit: false, accepts_paybox: false, accepts_cash: true })
+      .eq('tutor_id', tutor3.id);
+    assert.ifError(cashOnly.error);
+  });
+
+  it('students see payment methods only with a confirmed booking', async () => {
+    const select =
+      'payment_url, payment_phone, accepts_bit, accepts_paybox, accepts_cash';
+    assert.ifError(
+      (await tutor3.client.from('tutor_private').update({ ...METHODS, payment_url: null }).eq('tutor_id', tutor3.id)).error,
+    );
+    const lt = tutor3.lessonTypes[0].id;
+    const pendingId = assertBooked(await book(studentC, lt, at(addDays(today, 12), '10:00')), 'pending');
+    const pendingRead = await studentC.client.from('tutor_private').select(select).eq('tutor_id', tutor3.id);
+    assert.deepEqual(pendingRead.data, []);
+    const otherRead = await studentB.client.from('tutor_private').select(select).eq('tutor_id', tutor3.id);
+    assert.deepEqual(otherRead.data, []);
+    const anonRead = await anon.from('tutor_private').select(select).eq('tutor_id', tutor3.id);
+    assert.deepEqual(anonRead.data, []);
+
+    assert.ifError((await setStatus(tutor3, pendingId, 'confirmed')).error);
+    const confirmedRead = await studentC.client.from('tutor_private').select(select).eq('tutor_id', tutor3.id);
+    assert.deepEqual(confirmedRead.data, [{ payment_url: null, ...METHODS }]);
+    assert.ifError((await setStatus(tutor3, pendingId, 'cancelled')).error);
   });
 });
 

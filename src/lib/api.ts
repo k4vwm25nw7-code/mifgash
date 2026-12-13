@@ -35,6 +35,10 @@ export type TutorInput = Omit<
 export type TutorPrivate = {
   tutor_id: string;
   payment_url: string | null;
+  payment_phone: string | null;
+  accepts_bit: boolean;
+  accepts_paybox: boolean;
+  accepts_cash: boolean;
 };
 
 export type Booking = {
@@ -118,7 +122,7 @@ export async function getTutorPrivate(tutorId: string): Promise<TutorPrivate | n
   return check(
     await getSupabase()
       .from('tutor_private')
-      .select('tutor_id, payment_url')
+      .select('tutor_id, payment_url, payment_phone, accepts_bit, accepts_paybox, accepts_cash')
       .eq('tutor_id', tutorId)
       .maybeSingle<TutorPrivate>(),
   );
@@ -129,7 +133,7 @@ export async function listTutorPrivate(tutorIds: string[]): Promise<TutorPrivate
   return check(
     await getSupabase()
       .from('tutor_private')
-      .select('tutor_id, payment_url')
+      .select('tutor_id, payment_url, payment_phone, accepts_bit, accepts_paybox, accepts_cash')
       .in('tutor_id', tutorIds)
       .returns<TutorPrivate[]>(),
   );

@@ -165,6 +165,13 @@ test('short profile link opens the tutor page', async ({ browser }) => {
   await expect(page.getByRole('heading', { name: lessons.tutorName })).toBeVisible({ timeout: 20_000 });
 });
 
+test('student sees the tutor payment panel on a confirmed lesson', async () => {
+  const page = await studentContext.newPage();
+  await page.goto('my-bookings');
+  await expect(page.getByRole('heading', { name: 'תשלום' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'לקישור התשלום של המורה' })).toBeVisible();
+});
+
 test('tutor marks paid and the student sees it', async () => {
   const tutorPage = await tutorContext.newPage();
   await tutorPage.goto('dashboard');
