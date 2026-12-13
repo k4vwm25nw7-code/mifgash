@@ -13,7 +13,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import {
-  activeFilterCount,
   ANY_TIME,
   ANYWHERE,
   clearedQuery,
@@ -32,14 +31,14 @@ import { EmptyState, ErrorState } from '@/components/States';
 import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
 import { availableOn, fetchLocalities, listApprovedTutors } from '@/lib/api';
-import { DOMAINS, hasActiveFilters, localityMatch, pickSummary, toggleFilter, type Locality, type Tutor } from '@/lib/domain';
+import { activeFilterCount, DOMAINS, hasActiveFilters, localityMatch, pickSummary, toggleFilter, type Locality, type Tutor } from '@/lib/domain';
 import { loadStudentLocality, saveStudentLocality } from '@/lib/studentLocality';
 import { useToday } from '@/lib/useToday';
 
 const logo = require('@/assets/images/logo.png');
 
 // Bar, a two-line headline at 390px and the pill, with even gaps between them.
-const HERO_HEIGHT = 252;
+const HERO_HEIGHT = 290;
 const BAR_HEIGHT = 60;
 const SKELETON_CARDS = 4;
 const webScrollHide = { scrollbarWidth: 'none' };

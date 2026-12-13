@@ -6,7 +6,6 @@ import Animated from 'react-native-reanimated';
 import {
   addDays,
   DOMAINS,
-  activeFilterCount,
   hasActiveFilters,
   keepFilter,
   LEVELS,
@@ -81,8 +80,6 @@ export function withDomain(q: BrowseQuery, domain: Domain | undefined): BrowseQu
     levels: domain ? keepFilter(q.levels, levelsOf(domain)) : q.levels,
   };
 }
-
-export { activeFilterCount };
 
 // Clearing the filters keeps the remembered locality.
 export const clearedQuery = (q: BrowseQuery): BrowseQuery => (q.locality === undefined ? {} : { locality: q.locality });
