@@ -19,6 +19,9 @@ import { fetchLocalities, getTutor, getTutorPrivate, removeAvatar, saveTutor, up
 import { useAuth } from '@/lib/auth';
 import { AvatarError, chooseAndUploadAvatar, chooseAvatar, type PickedAvatar } from '@/lib/avatar';
 import {
+  bagrutSubjectsWithUnitChoice,
+  bagrutUnitOptions,
+  bagrutUnitToken,
   formatIsraeliPhone,
   LEVELS,
   MUSIC_LEVELS,
@@ -26,11 +29,13 @@ import {
   normalizeEmail,
   normalizeIsraeliPhone,
   optionalPaymentUrl,
+  pruneBagrutUnits,
   pruneCoverageEdits,
   replaceGroup,
   SUBJECTS,
   subjectLevelError,
   teachingModeError,
+  toggleBagrutUnit,
   valuesIn,
   type TutorContact,
   type TutorStatus,
@@ -43,6 +48,7 @@ type Form = Coverage & {
   bio: string;
   subjects: string[];
   levels: string[];
+  bagrut_units: string[];
   regions: string[];
   payment_url: string;
   phone: string;
@@ -57,6 +63,7 @@ const EMPTY: Form = {
   bio: '',
   subjects: [],
   levels: [],
+  bagrut_units: [],
   regions: [],
   online: false,
   in_person: false,
@@ -265,6 +272,45 @@ function MultiSelect({
   );
 }
 
+function BagrutUnitsPicker({
+  subjects,
+  levels,
+  value,
+  onChange,
+}: {
+  subjects: string[];
+  levels: string[];
+  value: string[];
+  onChange: (v: string[]) => void;
+}) {
+  if (!levels.includes('בגרויות')) return null;
+  const rows = bagrutSubjectsWithUnitChoice(subjects);
+  if (rows.length === 0) return null;
+  return (
+    <View style={styles.group}>
+      <GroupLabel>יחידות לימוד בבגרות (לא חובה)</GroupLabel>
+      {rows.map((subject) => (
+        <View key={subject} style={styles.bagrutRow}>
+          <Text style={styles.bagrutSubject}>{subject}</Text>
+          <View style={ui.row}>
+            {bagrutUnitOptions(subject).map((units) => {
+              const token = bagrutUnitToken(subject, units);
+              return (
+                <Chip
+                  key={token}
+                  label={String(units)}
+                  selected={value.includes(token)}
+                  onPress={() => onChange(toggleBagrutUnit(value, token) ?? [])}
+                />
+              );
+            })}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 // The title waits for the profile: it differs for new and existing tutors.
 function Shell({ status, footer, children }: {
   status?: TutorStatus | null;
@@ -334,6 +380,7 @@ function TutorForm({ userId }: { userId: string }) {
                 bio: tutor.bio,
                 subjects: tutor.subjects,
                 levels: tutor.levels,
+                bagrut_units: tutor.bagrut_units,
                 regions: tutor.regions,
                 online: tutor.online,
                 in_person: tutor.in_person,
@@ -403,6 +450,7 @@ function TutorForm({ userId }: { userId: string }) {
           bio: form.bio.trim(),
           subjects: form.subjects,
           levels: form.levels,
+          bagrut_units: pruneBagrutUnits(form.bagrut_units, form.subjects, form.levels) ?? [],
           regions: form.regions,
           online: form.online,
           in_person: form.in_person,
@@ -498,13 +546,31 @@ function TutorForm({ userId }: { userId: string }) {
               label="מקצועות"
               options={SUBJECTS}
               value={valuesIn(form.subjects, SUBJECTS)}
-              onChange={(next) => update('subjects')(replaceGroup(form.subjects, SUBJECTS, next))}
+              onChange={(next) => {
+                const subjects = replaceGroup(form.subjects, SUBJECTS, next);
+                patch({
+                  subjects,
+                  bagrut_units: pruneBagrutUnits(form.bagrut_units, subjects, form.levels) ?? [],
+                });
+              }}
             />
             <MultiSelect
               label="שלבים"
               options={LEVELS}
               value={valuesIn(form.levels, LEVELS)}
-              onChange={(next) => update('levels')(replaceGroup(form.levels, LEVELS, next))}
+              onChange={(next) => {
+                const levels = replaceGroup(form.levels, LEVELS, next);
+                patch({
+                  levels,
+                  bagrut_units: pruneBagrutUnits(form.bagrut_units, form.subjects, levels) ?? [],
+                });
+              }}
+            />
+            <BagrutUnitsPicker
+              subjects={valuesIn(form.subjects, SUBJECTS)}
+              levels={valuesIn(form.levels, LEVELS)}
+              value={form.bagrut_units}
+              onChange={update('bagrut_units')}
             />
           </SubjectGroup>
           <SubjectGroup
@@ -609,6 +675,8 @@ const styles = StyleSheet.create({
   },
   groupTitle: { ...type.label, color: colors.text },
   groupChevron: { ...type.label, color: colors.muted },
+  bagrutRow: { gap: space.xs },
+  bagrutSubject: { ...type.small, color: colors.muted },
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   stepMark: { ...type.label, width: 20, textAlign: 'center' },
   stepDone: { color: colors.success },

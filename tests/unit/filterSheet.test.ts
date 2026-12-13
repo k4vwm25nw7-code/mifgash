@@ -14,5 +14,6 @@ describe('activeFilterCount', () => {
       activeFilterCount({ levels: ['מתחילים'], mode: 'online', day: '2026-01-01', maxPrice: 150 }),
       4,
     );
+    assert.equal(activeFilterCount({ subjects: ['מתמטיקה'], units: ['מתמטיקה:4'], levels: ['בגרויות'] }), 3);
   });
 });

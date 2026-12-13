@@ -78,7 +78,7 @@ export type Review = {
 export type BookingResult = { booking_id: string; booking_status: BookingStatus };
 
 const TUTOR_COLUMNS =
-  'id, display_name, photo_url, bio, subjects, levels, regions, online, in_person, price_ils, status, is_demo, ' +
+  'id, display_name, photo_url, bio, subjects, levels, bagrut_units, regions, online, in_person, price_ils, status, is_demo, ' +
   'phone, email, whatsapp, buffer_min, horizon_days, min_notice_hours, cancel_window_hours, auto_confirm, ' +
   'base_locality_id, radius_km, extra_locality_ids, excluded_locality_ids, coverage_locality_ids, at_home';
 const BOOKING_COLUMNS =

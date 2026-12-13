@@ -3,7 +3,7 @@ import { memo, useRef, type ComponentRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { distanceLabel, type LocalityMatch, type Tutor, type TutorStats } from '@/lib/domain';
+import { distanceLabel, tutorSubjectsDisplayLine, type LocalityMatch, type Tutor, type TutorStats } from '@/lib/domain';
 
 import { Avatar } from './Avatar';
 import { Badge } from './Badge';
@@ -83,7 +83,7 @@ export const TutorCard = memo(function TutorCard({ tutor, index = 0, match, favo
                 {tutor.display_name}
               </Text>
               <Text style={styles.subjects} numberOfLines={1}>
-                {tutor.subjects.join(' · ')}
+                {tutorSubjectsDisplayLine(tutor)}
               </Text>
               {ratingLine ? <Text style={styles.rating}>{ratingLine}</Text> : null}
               <View style={styles.badges}>

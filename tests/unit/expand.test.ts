@@ -27,6 +27,7 @@ const tutor = {
   whatsapp: null,
   subjects: [] as string[],
   levels: [] as string[],
+  bagrut_units: [] as string[],
   regions: [] as string[],
   online: true,
   in_person: false,

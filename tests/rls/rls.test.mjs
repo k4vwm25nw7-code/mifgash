@@ -1748,6 +1748,35 @@ describe('subject and level vocabulary', () => {
     assert.deepEqual(data, music);
   });
 
+  it('a tutor can save valid bagrut unit tokens', async () => {
+    const tutor = await makeUser('tutor', { subjects: ['מתמטיקה', 'אנגלית'], levels: ['בגרויות'] });
+    const units = ['מתמטיקה:4', 'אנגלית:5'];
+    const { error } = await tutor.client.from('tutors').update({ bagrut_units: units }).eq('id', tutor.id);
+    assert.ifError(error);
+    const { data, error: readError } = await admin.from('tutors').select('bagrut_units').eq('id', tutor.id).single();
+    assert.ifError(readError);
+    assert.deepEqual(data.bagrut_units.sort(), units.sort());
+  });
+
+  it('an invalid bagrut unit token is rejected with 23514', async () => {
+    const tutor = await makeUser('tutor', { subjects: ['מתמטיקה'], levels: ['בגרויות'] });
+    const { error } = await tutor.client.from('tutors').update({ bagrut_units: ['מתמטיקה:2'] }).eq('id', tutor.id);
+    assert.equal(error?.code, '23514');
+  });
+
+  it('another login cannot update a tutor bagrut_units', async () => {
+    const tutor = await makeUser('tutor', { subjects: ['מתמטיקה'], levels: ['בגרויות'] });
+    const other = await makeUser('student');
+    const upd = await other.client
+      .from('tutors')
+      .update({ bagrut_units: ['מתמטיקה:5'] })
+      .eq('id', tutor.id)
+      .select('id');
+    assert.deepEqual(upd.data ?? [], []);
+    const { data } = await admin.from('tutors').select('bagrut_units').eq('id', tutor.id).single();
+    assert.deepEqual(data.bagrut_units, []);
+  });
+
   it('anon overlap on music subjects returns the music demos and not the academic ones', async () => {
     const { data: demos, error } = await anon
       .from('tutors')
