@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
@@ -154,10 +154,15 @@ function FormPanel({ title, children }: { title: string; children: ReactNode }) 
 }
 
 // Add/save button, plus a cancel button while editing an existing row.
-function FormButtons({ editing, onSubmit, onCancel }: { editing: boolean; onSubmit: () => void; onCancel: () => void }) {
+function FormButtons({ editing, busy, onSubmit, onCancel }: {
+  editing: boolean;
+  busy: boolean;
+  onSubmit: () => void;
+  onCancel: () => void;
+}) {
   return (
     <View style={ui.row}>
-      <Button title={editing ? 'שמירה' : 'הוספה'} onPress={onSubmit} />
+      <Button title={editing ? 'שמירה' : 'הוספה'} onPress={onSubmit} busy={busy} />
       {editing ? <Button title="ביטול עריכה" variant="ghost" onPress={onCancel} /> : null}
     </View>
   );
@@ -166,6 +171,9 @@ function FormButtons({ editing, onSubmit, onCancel }: { editing: boolean; onSubm
 function Availability({ userId }: { userId: string }) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // A ref, not state, so a second tap in the same frame is already refused.
+  const writing = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -193,8 +201,12 @@ function Availability({ userId }: { userId: string }) {
     );
   }
 
-  // Runs a write, then reloads. Returns whether it succeeded.
+  // Runs a write, then reloads. Returns whether it succeeded; refuses while
+  // another write is in flight, so a double tap cannot write twice.
   async function run(write: () => Promise<void>): Promise<boolean> {
+    if (writing.current) return false;
+    writing.current = true;
+    setBusy(true);
     setError(null);
     try {
       await write();
@@ -203,6 +215,9 @@ function Availability({ userId }: { userId: string }) {
     } catch (e) {
       setError(saveError(e));
       return false;
+    } finally {
+      writing.current = false;
+      setBusy(false);
     }
   }
 
@@ -210,24 +225,29 @@ function Availability({ userId }: { userId: string }) {
     <Shell>
       {error ? <Banner tone="danger" message={error} /> : null}
       <Enter>
-        <WeeklyHours userId={userId} calendar={data.calendar} run={run} />
+        <WeeklyHours userId={userId} calendar={data.calendar} run={run} busy={busy} />
       </Enter>
       <Enter index={1}>
-        <LessonTypes userId={userId} calendar={data.calendar} run={run} />
+        <LessonTypes userId={userId} calendar={data.calendar} run={run} busy={busy} />
       </Enter>
       <Enter index={2}>
-        <DaysOff userId={userId} calendar={data.calendar} run={run} />
+        <DaysOff userId={userId} calendar={data.calendar} run={run} busy={busy} />
       </Enter>
       <Enter index={3}>
-        <Rules key={JSON.stringify(settingsOf(data.tutor))} userId={userId} tutor={data.tutor} run={run} />
+        <Rules key={JSON.stringify(settingsOf(data.tutor))} userId={userId} tutor={data.tutor} run={run} busy={busy} />
       </Enter>
     </Shell>
   );
 }
 
-type SectionProps = { userId: string; calendar: Calendar; run: (write: () => Promise<void>) => Promise<boolean> };
+type SectionProps = {
+  userId: string;
+  calendar: Calendar;
+  run: (write: () => Promise<void>) => Promise<boolean>;
+  busy: boolean;
+};
 
-function WeeklyHours({ userId, calendar, run }: SectionProps) {
+function WeeklyHours({ userId, calendar, run, busy }: SectionProps) {
   const [weekday, setWeekday] = useState(0);
   const [from, setFrom] = useState('16:00');
   const [to, setTo] = useState('20:00');
@@ -259,6 +279,10 @@ function WeeklyHours({ userId, calendar, run }: SectionProps) {
     if (saved) setEditingId(null);
   }
 
+  async function remove(id: string) {
+    if ((await run(() => deleteRule(id))) && editingId === id) setEditingId(null);
+  }
+
   return (
     <Section title="שעות פעילות שבועיות" hint="אפשר כמה טווחים ביום; הזמן שביניהם הוא הפסקה.">
       <View>
@@ -275,7 +299,7 @@ function WeeklyHours({ userId, calendar, run }: SectionProps) {
                       {formatTimeOfDay(r.start_min)}–{formatTimeOfDay(r.end_min)}
                     </Text>
                     <EditButton label="טווח" onPress={() => edit(r)} />
-                    <RemoveButton label="טווח" onPress={() => run(() => deleteRule(r.id))} />
+                    <RemoveButton label="טווח" onPress={() => remove(r.id)} />
                   </View>
                 ))}
               </View>
@@ -298,13 +322,13 @@ function WeeklyHours({ userId, calendar, run }: SectionProps) {
           </View>
         </View>
         {invalid ? <Text style={ui.error}>{invalid}</Text> : null}
-        <FormButtons editing={editingId !== null} onSubmit={submit} onCancel={() => setEditingId(null)} />
+        <FormButtons editing={editingId !== null} busy={busy} onSubmit={submit} onCancel={() => setEditingId(null)} />
       </FormPanel>
     </Section>
   );
 }
 
-function LessonTypes({ userId, calendar, run }: SectionProps) {
+function LessonTypes({ userId, calendar, run, busy }: SectionProps) {
   const [name, setName] = useState('');
   const [minutes, setMinutes] = useState(60);
   const [price, setPrice] = useState('');
@@ -354,7 +378,9 @@ function LessonTypes({ userId, calendar, run }: SectionProps) {
           meta={`${t.minutes} דקות · ₪${t.price_ils}`}
           label={t.name}
           onEdit={() => edit(t)}
-          onRemove={() => run(() => deleteLessonType(t.id))}
+          onRemove={async () => {
+            if ((await run(() => deleteLessonType(t.id))) && editingId === t.id) reset();
+          }}
         />
       ))}
       <FormPanel title={editingId ? 'עריכת סוג שיעור' : 'הוספת סוג שיעור'}>
@@ -367,13 +393,13 @@ function LessonTypes({ userId, calendar, run }: SectionProps) {
         </View>
         <Field label="מחיר (₪)" value={price} onChangeText={(v) => setPrice(digitsOnly(v))} inputMode="numeric" />
         {invalid ? <Text style={ui.error}>{invalid}</Text> : null}
-        <FormButtons editing={editingId !== null} onSubmit={submit} onCancel={reset} />
+        <FormButtons editing={editingId !== null} busy={busy} onSubmit={submit} onCancel={reset} />
       </FormPanel>
     </Section>
   );
 }
 
-function DaysOff({ userId, calendar, run }: SectionProps) {
+function DaysOff({ userId, calendar, run, busy }: SectionProps) {
   const today = jerusalemDay(new Date());
   const [first, setFirst] = useState('');
   const [last, setLast] = useState('');
@@ -424,7 +450,9 @@ function DaysOff({ userId, calendar, run }: SectionProps) {
           }
           label="ימי חופש"
           onEdit={() => edit(t)}
-          onRemove={() => run(() => deleteTimeOff(t.id))}
+          onRemove={async () => {
+            if ((await run(() => deleteTimeOff(t.id))) && editingId === t.id) reset();
+          }}
         />
       ))}
       <FormPanel title={editingId ? 'עריכת ימי חופש' : 'הוספת ימי חופש'}>
@@ -437,7 +465,7 @@ function DaysOff({ userId, calendar, run }: SectionProps) {
           </View>
         </View>
         {invalid ? <Text style={ui.error}>{invalid}</Text> : null}
-        <FormButtons editing={editingId !== null} onSubmit={submit} onCancel={reset} />
+        <FormButtons editing={editingId !== null} busy={busy} onSubmit={submit} onCancel={reset} />
       </FormPanel>
     </Section>
   );
@@ -451,7 +479,7 @@ const settingsOf = (t: Tutor): TutorSettings => ({
   auto_confirm: t.auto_confirm,
 });
 
-function Rules({ userId, tutor, run }: { userId: string; tutor: Tutor; run: SectionProps['run'] }) {
+function Rules({ userId, tutor, run, busy }: { userId: string; tutor: Tutor; run: SectionProps['run']; busy: boolean }) {
   const initial = settingsOf(tutor);
   const [values, setValues] = useState<Record<NumericSetting, string>>({
     buffer_min: String(initial.buffer_min),
@@ -506,7 +534,7 @@ function Rules({ userId, tutor, run }: { userId: string; tutor: Tutor; run: Sect
       />
       {invalid ? <Banner tone="danger" message={invalid} /> : null}
       {saved ? <Banner tone="success" message="נשמר." /> : null}
-      <Button title="שמירת הכללים" onPress={save} block />
+      <Button title="שמירת הכללים" onPress={save} busy={busy} block />
     </Section>
   );
 }
