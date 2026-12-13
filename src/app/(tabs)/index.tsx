@@ -238,7 +238,7 @@ export default function Browse() {
       const tutorsP = query.day
         ? availableOn(query.day, signal).then((ids) => listApprovedTutors(query, signal, ids))
         : listApprovedTutors(query, signal);
-      Promise.all([tutorsP, listTutorStats(signal)])
+      Promise.all([tutorsP, listTutorStats()])
         .then(([list, stats]) => {
           if (!signal.aborted) {
             setResult({
