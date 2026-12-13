@@ -59,12 +59,18 @@ export default function Contact() {
     }
     setBusy(true);
     setError(null);
-    const code = await sendContactMessage({
-      ...checked.value,
-      website,
-      elapsedMs: Date.now() - openedAt.current,
-    });
-    setBusy(false);
+    let code: string | null;
+    try {
+      code = await sendContactMessage({
+        ...checked.value,
+        website,
+        elapsedMs: Date.now() - openedAt.current,
+      });
+    } catch {
+      code = 'network';
+    } finally {
+      setBusy(false);
+    }
     if (code) setError(code);
     else setSent(true);
   }
