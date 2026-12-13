@@ -52,6 +52,7 @@ import {
   whatsappLink,
   zonedToUtc,
   type SlotInput,
+  hasActiveFilters,
   paidLabel,
 } from '../../src/lib/domain.ts';
 
@@ -705,3 +706,21 @@ describe('paidLabel', () => {
   });
 });
 
+describe('hasActiveFilters', () => {
+  it('is false for an empty query and empty picks', () => {
+    assert.equal(hasActiveFilters({}), false);
+    assert.equal(hasActiveFilters({ subjects: [], levels: [] }), false);
+  });
+  it('is true for any single filter', () => {
+    const singles = [
+      { domain: 'music' as const },
+      { locality: 8600 },
+      { levels: ['תיכון'] },
+      { subjects: ['מתמטיקה'] },
+      { mode: 'online' as const },
+      { maxPrice: 150 },
+      { day: '2026-12-14' },
+    ];
+    for (const q of singles) assert.equal(hasActiveFilters(q), true, JSON.stringify(q));
+  });
+});
