@@ -125,7 +125,8 @@ function AdminPanel() {
           {pending.map((t, i) => (
             <Enter key={t.id} index={i}>
               <View style={styles.pending}>
-                <TutorCard tutor={t} />
+                {/* Pending tutors cannot be saved. */}
+                <TutorCard tutor={t} favorite={false} />
                 <View style={styles.decision}>
                   <View style={styles.flex}>
                     <Button title="אישור" onPress={() => decide(t.id, 'approved')} busy={busyId === t.id} block />

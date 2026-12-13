@@ -434,6 +434,53 @@ export async function addReview(input: {
   );
 }
 
+// Favorites ----------------------------------------------------------------------
+
+// Saved tutor ids for one student profile. RLS allows every profile the caller can access.
+export async function listFavoriteIds(studentProfileId: string): Promise<string[]> {
+  const rows = check(
+    await getSupabase()
+      .from('favorites')
+      .select('tutor_id')
+      .eq('student_profile_id', studentProfileId)
+      .returns<{ tutor_id: string }[]>(),
+  );
+  return rows.map((r) => r.tutor_id);
+}
+
+// Saved tutors for one profile, newest first. The inner join with the status filter drops
+// tutors that are no longer approved.
+export async function listFavoriteTutors(studentProfileId: string): Promise<Tutor[]> {
+  const rows = check(
+    await getSupabase()
+      .from('favorites')
+      .select(`created_at, tutors!inner(${TUTOR_COLUMNS})`)
+      .eq('student_profile_id', studentProfileId)
+      .eq('tutors.status', 'approved')
+      .order('created_at', { ascending: false })
+      .returns<{ created_at: string; tutors: Tutor }[]>(),
+  );
+  return rows.map((r) => r.tutors);
+}
+
+// Saving twice is not an error: a duplicate (23505) means it is already saved.
+export async function addFavorite(studentProfileId: string, tutorId: string): Promise<void> {
+  const { error } = await getSupabase()
+    .from('favorites')
+    .insert({ student_profile_id: studentProfileId, tutor_id: tutorId });
+  if (error && error.code !== '23505') throw new Error(error.message);
+}
+
+export async function removeFavorite(studentProfileId: string, tutorId: string): Promise<void> {
+  check(
+    await getSupabase()
+      .from('favorites')
+      .delete()
+      .eq('student_profile_id', studentProfileId)
+      .eq('tutor_id', tutorId),
+  );
+}
+
 export async function listPendingTutors(): Promise<Tutor[]> {
   return check(
     await getSupabase()

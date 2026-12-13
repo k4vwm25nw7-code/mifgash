@@ -278,7 +278,24 @@ describe('schema', () => {
   it('4a: RLS is enabled on every public table, including the calendar tables and reviews', async () => {
     const rows = await managementQuery("select tablename, rowsecurity from pg_tables where schemaname = 'public'");
     const names = rows.map((r) => r.tablename);
-    for (const t of ['profiles', 'tutors', 'tutor_private', 'bookings', 'lesson_types', 'availability_rules', 'time_off', 'reviews', 'push_tokens', 'lesson_reminders_sent', 'localities', 'families', 'student_profiles', 'family_members', 'family_invites']) {
+    for (const t of [
+      'profiles',
+      'tutors',
+      'tutor_private',
+      'bookings',
+      'lesson_types',
+      'availability_rules',
+      'time_off',
+      'reviews',
+      'favorites',
+      'push_tokens',
+      'lesson_reminders_sent',
+      'localities',
+      'families',
+      'student_profiles',
+      'family_members',
+      'family_invites',
+    ]) {
       assert.ok(names.includes(t), `${t} missing`);
     }
     for (const r of rows) assert.equal(r.rowsecurity, true, `${r.tablename} has RLS off`);
@@ -985,6 +1002,162 @@ describe('reviews', () => {
     assert.equal(upd.error?.code, '42501');
     const del = await studentR.client.from('reviews').delete().eq('tutor_id', tutorA.id);
     assert.equal(del.error?.code, '42501');
+  });
+});
+
+describe('favorites', () => {
+  const row = (profileId, tutorId) => ({ student_profile_id: profileId, tutor_id: tutorId });
+  const insert = (user, body) => user.client.from('favorites').insert(body);
+  const selectOwn = (user) => user.client.from('favorites').select('student_profile_id, tutor_id, created_at');
+
+  it('4m: a student inserts, selects and deletes their own profile favorites', async () => {
+    const profile = await profileOf(studentA);
+    assert.ifError((await insert(studentA, row(profile, tutorA.id))).error);
+    const { data, error } = await selectOwn(studentA);
+    assert.ifError(error);
+    assert.equal(data.length, 1);
+    assert.equal(data[0].tutor_id, tutorA.id);
+    assert.ifError((await studentA.client.from('favorites').delete().eq('tutor_id', tutorA.id)).error);
+    assert.deepEqual((await selectOwn(studentA)).data, []);
+  });
+
+  it('4m: a parent manages favorites on each child profile', async () => {
+    const parent = await makeUser('student');
+    const own = await profileOf(parent);
+    const { data: fam, error: famErr } = await admin
+      .from('family_members')
+      .select('family_id')
+      .eq('user_id', parent.id)
+      .single();
+    assert.ifError(famErr);
+    const { data: child, error } = await parent.client
+      .from('student_profiles')
+      .insert({ family_id: fam.family_id, name: 'שני' })
+      .select('id')
+      .single();
+    assert.ifError(error);
+    assert.ifError((await insert(parent, row(own, tutorA.id))).error);
+    assert.ifError((await insert(parent, row(child.id, tutorB.id))).error);
+    const { data } = await selectOwn(parent);
+    assert.equal(data.length, 2);
+    assert.ifError((await parent.client.from('favorites').delete().eq('tutor_id', tutorA.id)).error);
+    assert.ifError((await parent.client.from('favorites').delete().eq('tutor_id', tutorB.id)).error);
+  });
+
+  it('4m: a child login only manages its own profile favorites', async () => {
+    const parent = await makeUser('student');
+    const parentProfile = await profileOf(parent);
+    const { data: fam } = await admin.from('family_members').select('family_id').eq('user_id', parent.id).single();
+    const { data: childProfile, error } = await parent.client
+      .from('student_profiles')
+      .insert({ family_id: fam.family_id, name: 'ילד' })
+      .select('id')
+      .single();
+    assert.ifError(error);
+    const child = await makeUser('student');
+    await inviteAndAccept(parent, child, { p_kind: 'child', p_student: childProfile.id }, 'ילד');
+    assert.ifError((await insert(child, row(childProfile.id, tutorA.id))).error);
+    assert.equal((await insert(child, row(parentProfile, tutorA.id))).error?.code, '42501');
+    assert.ifError((await child.client.from('favorites').delete().eq('tutor_id', tutorA.id)).error);
+  });
+
+  it('4m: cannot read, insert for or delete another family\'s favorites', async () => {
+    const profileB = await profileOf(studentB);
+    assert.ifError((await insert(studentB, row(profileB, tutorB.id))).error);
+    assertHidden(await selectOwn(studentA));
+    assert.equal((await insert(studentA, row(profileB, tutorA.id))).error?.code, '42501');
+    const del = await studentA.client
+      .from('favorites')
+      .delete()
+      .eq('student_profile_id', profileB)
+      .select('tutor_id');
+    assert.ifError(del.error);
+    assert.deepEqual(del.data, []);
+    const intact = await admin.from('favorites').select('tutor_id').eq('student_profile_id', profileB);
+    assert.ifError(intact.error);
+    assert.equal(intact.data.length, 1);
+    assert.ifError((await studentB.client.from('favorites').delete().eq('tutor_id', tutorB.id)).error);
+  });
+
+  it('4m: anon cannot read or insert; authenticated cannot update', async () => {
+    const profile = await profileOf(studentA);
+    assert.ok((await anon.from('favorites').select('tutor_id')).error);
+    assert.ok((await anon.from('favorites').insert(row(profile, tutorA.id))).error);
+    assert.ifError((await insert(studentA, row(profile, tutor3.id))).error);
+    assert.equal(
+      (await studentA.client.from('favorites').update({ tutor_id: tutorA.id }).eq('tutor_id', tutor3.id)).error?.code,
+      '42501',
+    );
+    assert.ifError((await studentA.client.from('favorites').delete().eq('tutor_id', tutor3.id)).error);
+  });
+
+  it('4m: duplicate insert fails; pending tutor insert is rejected', async () => {
+    const profile = await profileOf(studentC);
+    assert.ifError((await insert(studentC, row(profile, tutorA.id))).error);
+    assert.equal((await insert(studentC, row(profile, tutorA.id))).error?.code, '23505');
+    assert.equal((await insert(studentC, row(profile, tutorP.id))).error?.code, '42501');
+    assert.ifError((await studentC.client.from('favorites').delete().eq('tutor_id', tutorA.id)).error);
+  });
+
+  it('4m: merge_student_profile and student_profile_is_empty keep favorites', async () => {
+    const parent = await makeUser('student');
+    const from = await profileOf(parent);
+    const { data: fam } = await admin.from('family_members').select('family_id').eq('user_id', parent.id).single();
+    const { data: into, error } = await parent.client
+      .from('student_profiles')
+      .insert({ family_id: fam.family_id, name: 'מיזוג' })
+      .select('id')
+      .single();
+    assert.ifError(error);
+    assert.ifError((await insert(parent, row(from, tutor1.id))).error);
+    assert.ifError((await insert(parent, row(into.id, tutor1.id))).error);
+    const [{ is_empty: emptyFrom }] = await managementQuery(
+      `select public.student_profile_is_empty('${from}'::uuid) as is_empty`,
+    );
+    assert.equal(emptyFrom, false);
+    await managementQuery(`select public.merge_student_profile('${from}'::uuid, '${into.id}'::uuid)`);
+    assert.deepEqual(
+      (await admin.from('favorites').select('tutor_id').eq('student_profile_id', from)).data,
+      [],
+    );
+    const intoFavs = (await admin.from('favorites').select('tutor_id').eq('student_profile_id', into.id)).data;
+    assert.equal(intoFavs.length, 1);
+    assert.equal(intoFavs[0].tutor_id, tutor1.id);
+    const [{ is_empty: emptyAfterMerge }] = await managementQuery(
+      `select public.student_profile_is_empty('${from}'::uuid) as is_empty`,
+    );
+    assert.equal(emptyAfterMerge, true);
+    assert.ifError((await admin.from('student_profiles').delete().eq('id', from)).error);
+  });
+
+  it('4m: deleting a student user or a tutor cascades favorites rows', async () => {
+    const extra = await makeUser('student');
+    const pid = await profileOf(extra);
+    assert.ifError((await insert(extra, row(pid, tutor1.id))).error);
+    const beforeDemo = await demoSnapshot();
+    assert.ifError((await admin.auth.admin.deleteUser(extra.id)).error);
+    assert.deepEqual((await admin.from('favorites').select('student_profile_id').eq('student_profile_id', pid)).data, []);
+
+    const ephemeral = await makeApprovedTutor({ rules: everyDay(['09:00', '10:00']) });
+    const fan = await makeUser('student');
+    const fanProfile = await profileOf(fan);
+    assert.ifError((await insert(fan, row(fanProfile, ephemeral.id))).error);
+    assert.ifError((await admin.auth.admin.deleteUser(ephemeral.id)).error);
+    assert.deepEqual((await admin.from('favorites').select('tutor_id').eq('tutor_id', ephemeral.id)).data, []);
+    assert.deepEqual(await demoSnapshot(), beforeDemo);
+    assert.ifError((await admin.auth.admin.deleteUser(fan.id)).error);
+  });
+
+  it('4m: schema — RLS on, no anon grants and no update grant', async () => {
+    const grants = await managementQuery(
+      "select grantee, privilege_type from information_schema.role_table_grants where table_schema = 'public' and table_name = 'favorites' and grantee in ('anon', 'authenticated', 'PUBLIC')",
+    );
+    assert.ok(grants.every((g) => g.grantee !== 'anon'));
+    assert.ok(!grants.some((g) => g.grantee === 'authenticated' && g.privilege_type === 'UPDATE'));
+    const [{ relrowsecurity }] = await managementQuery(
+      "select relrowsecurity from pg_class join pg_namespace on pg_namespace.oid = pg_class.relnamespace where nspname = 'public' and relname = 'favorites'",
+    );
+    assert.equal(relrowsecurity, true);
   });
 });
 

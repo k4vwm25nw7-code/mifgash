@@ -1,5 +1,6 @@
 // Captures 390x844 @2x screenshots of the main screens (plus my-bookings with
-// lessons, empty and loading, the tab bar per viewer, and the family screens) with headless Chrome over raw CDP (Node's
+// lessons, empty and loading, the tab bar per viewer, favorites and the family
+// screens) with headless Chrome over raw CDP (Node's
 // built-in WebSocket). Signed-in screens use fixture
 // users: unsigned local sessions, injected only into trusted origins, that the
 // live API would reject. Browser REST and RPC calls (role lookups included) are
@@ -34,11 +35,12 @@ const { values: args } = parseArgs({
 });
 const BASE = args.url.endsWith('/') ? args.url : `${args.url}/`;
 // Local dev/preview servers and the GitHub Pages site (the auth redirect
-// allow-list), plus a spare local port for a second checkout's server.
+// allow-list), plus spare local ports for other checkouts' servers.
 const TRUSTED_ORIGINS = [
   'http://localhost:3000',
   'http://localhost:8081',
   'http://localhost:8124',
+  'http://localhost:8141',
   'https://k4vwm25nw7-code.github.io',
 ];
 const ORIGIN = new URL(BASE).origin;
@@ -129,7 +131,10 @@ class Cdp {
       awaitPromise: true,
       returnByValue: true,
     });
-    if (exceptionDetails) throw new Error('Chrome page evaluation failed');
+    if (exceptionDetails) {
+      const text = exceptionDetails.exception?.description ?? JSON.stringify(exceptionDetails);
+      throw new Error(`Chrome page evaluation failed: ${text}`);
+    }
     return result.value;
   }
 }
@@ -198,14 +203,16 @@ function launchChrome() {
 }
 
 async function waitForText(cdp, texts, timeoutMs = 20000) {
-  const check = `(${JSON.stringify(texts)}).every((t) => document.body.innerText.includes(t))`;
+  const check = `document.body && (${JSON.stringify(texts)}).every((t) => document.body.innerText.includes(t))`;
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (await cdp.eval(check)) return;
     await sleep(250, undefined, { signal });
   }
   // Report only the route and missing markers: page text can hold private data.
-  const missing = await cdp.eval(`(${JSON.stringify(texts)}).filter((t) => !document.body.innerText.includes(t))`);
+  const missing = await cdp.eval(
+    `document.body ? (${JSON.stringify(texts)}).filter((t) => !document.body.innerText.includes(t)) : ${JSON.stringify(texts)}`,
+  );
   const route = await cdp.eval('location.pathname');
   throw new Error(`Timed out on ${route} waiting for: ${missing.join(', ')}`);
 }
@@ -423,7 +430,7 @@ const REVIEWS = [
 ];
 
 // Everything the browser may ask for. Times are relative to now, in Israel time.
-function buildFixtures(demos, demoCalendar, { tutor }, learnerProfile) {
+function buildFixtures(demos, demoCalendar, { tutor }, learnerProfile, studentProfileId) {
   const now = new Date();
   const today = jerusalemDay(now);
   // On Friday and Saturday the rest of the week is past, so the lessons go in
@@ -543,6 +550,14 @@ function buildFixtures(demos, demoCalendar, { tutor }, learnerProfile) {
     // tutors free that day: every other demo.
     searchDay,
     availableOnSearchDay: demos.filter((_, i) => i % 2 === 0).map((d) => d.id),
+    // The student's saved tutors, newest first: an academic and a music demo.
+    favorites: [false, true]
+      .map((music) => demos.find((d) => d.subjects.some((s) => MUSIC_SUBJECTS.includes(s)) === music))
+      .map((t, i) => ({
+        student_profile_id: studentProfileId,
+        created_at: new Date(now - (i + 1) * 86_400_000).toISOString(),
+        tutors: t,
+      })),
   };
 }
 
@@ -626,8 +641,20 @@ async function loadLocalities(anon) {
   }
 }
 
+// The fixture user a request is made as (the unsigned token's subject).
+function viewerOf(request) {
+  const auth = request.headers.Authorization ?? request.headers.authorization ?? '';
+  const payload = auth.replace(/^Bearer /, '').split('.')[1];
+  if (!payload) return null;
+  try {
+    return JSON.parse(Buffer.from(payload, 'base64url').toString()).sub ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function serveFixtures(cdp, demos, fx, users) {
-  const { tutor, waiting, learner } = users;
+  const { tutor, waiting, learner, student } = users;
   const roles = new Map(Object.values(users).map((u) => [`eq.${u.id}`, u.role]));
   const byToken = new Map(Object.values(users).map((u) => [`Bearer ${u.session.access_token}`, u]));
   const profileOf = (user) => fx.families.get(user.id).profiles[0].id;
@@ -699,6 +726,16 @@ async function serveFixtures(cdp, demos, fx, users) {
       if (table === 'localities') {
         if (id?.startsWith('eq.')) rows = fx.localities.filter((l) => id === `eq.${l.id}`);
         else rows = offset === 0 ? fx.localities : [];
+      }
+      // Favorites: every profile the viewer can access; optional student_profile_id filter.
+      if (table === 'favorites') {
+        const accessible = new Set((fx.families.get(caller?.id)?.profiles ?? []).map((p) => p.id));
+        let saved = fx.favorites.filter((f) => accessible.has(f.student_profile_id));
+        if (profileFilter?.startsWith('eq.')) {
+          const pid = profileFilter.slice(3);
+          saved = saved.filter((f) => f.student_profile_id === pid);
+        }
+        rows = params.get('select')?.includes('tutors') ? saved : saved.map((f) => ({ tutor_id: f.tutors.id }));
       }
       if (table === 'reviews' && tutorFilter) rows = tutorFilter === fx.demo.id ? fx.reviews : [];
       if (table === 'bookings') {
@@ -812,7 +849,13 @@ try {
 
   const families = familyFixtures(users);
   const fx = {
-    ...buildFixtures(demos, demoCalendar, users, families.get(learner.id).profiles[0].id),
+    ...buildFixtures(
+      demos,
+      demoCalendar,
+      users,
+      families.get(learner.id).profiles[0].id,
+      families.get(student.id).profiles[0].id,
+    ),
     families,
     localities: await loadLocalities(anon),
   };
@@ -968,7 +1011,7 @@ try {
   await shoot(cdp, 'v6-tabs-student', {
     path: '',
     session: student.session,
-    waitFor: [`נמצאו ${demos.length} מורים`, 'חיפוש', 'השיעורים שלי', 'פרופיל'],
+    waitFor: [`נמצאו ${demos.length} מורים`, 'חיפוש', 'מועדפים', 'השיעורים שלי', 'פרופיל'],
   });
   await shoot(cdp, 'v6-tabs-tutor', {
     path: 'dashboard',
@@ -977,7 +1020,30 @@ try {
   });
   await shoot(cdp, 'v6-tabs-profile-signed-out', {
     path: 'profile',
-    waitFor: ['פרופיל', 'שליחת קוד התחברות', 'חיפוש', 'השיעורים שלי'],
+    waitFor: ['פרופיל', 'שליחת קוד התחברות', 'חיפוש', 'מועדפים', 'השיעורים שלי'],
+  });
+  // Favorites: the learner has none, the student two (hearts filled in search).
+  await shoot(cdp, 'v7-favorites-empty', {
+    path: 'favorites',
+    session: learner.session,
+    waitFor: ['מועדפים', 'עוד לא שמרת מורים.', 'חיפוש מורים'],
+  });
+  await shoot(cdp, 'v7-favorites', {
+    path: 'favorites',
+    session: student.session,
+    waitFor: ['המורים ששמרת', ...fx.favorites.map((f) => f.tutors.display_name)],
+  });
+  await shoot(cdp, 'v7-favorites-search', {
+    path: '',
+    session: student.session,
+    waitFor: [`נמצאו ${demos.length} מורים`, 'מועדפים'],
+    before: async () => {
+      const deadline = Date.now() + 20000;
+      while (!(await cdp.eval(`document.querySelectorAll('[aria-pressed="true"][aria-label="הסרה ממועדפים"]').length === ${fx.favorites.length}`))) {
+        if (Date.now() > deadline) throw new Error('Search shows no filled hearts for the saved tutors');
+        await sleep(250, undefined, { signal });
+      }
+    },
   });
   // The fixture student has no bookings (only the tutor's list has rows).
   await shoot(cdp, 'states-empty', {
