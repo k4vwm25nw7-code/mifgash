@@ -17,6 +17,34 @@ const timeFormat = new Intl.DateTimeFormat('en-GB', {
   hourCycle: 'h23',
 });
 
+const RLM = '\u200F';
+
+export function rlmPlainText(text: string): string {
+  return text.split('\n').map((line) => RLM + line).join('\n');
+}
+
+export function wrapRtlEmailHtml(inner: string): string {
+  return `<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head><meta charset="utf-8"></head>
+<body dir="rtl" style="margin:0;padding:0">
+<table role="presentation" width="100%" dir="rtl" style="direction:rtl;text-align:right;border-collapse:collapse">
+<tr><td dir="rtl" style="direction:rtl;text-align:right;padding:16px;font-family:Arial,Helvetica,sans-serif;line-height:1.5;color:#111">
+${inner}
+</td></tr>
+</table>
+</body>
+</html>`;
+}
+
+function pRtl(content: string, align: 'right' | 'center' = 'right', extra = ''): string {
+  const style =
+    align === 'center'
+      ? `direction:rtl;text-align:center${extra ? `;${extra}` : ''}`
+      : `direction:rtl;text-align:right${extra ? `;${extra}` : ''}`;
+  return `<p dir="rtl" style="${style}">${content}</p>`;
+}
+
 export type CancelReason = 'student_account_deleted' | 'student_cancelled';
 
 export function buildCancelEmail({
@@ -31,12 +59,15 @@ export function buildCancelEmail({
   lessonName: string;
   cancelReason: CancelReason;
   studentName?: string;
-}): { subject: string; text: string } {
+}): { subject: string; text: string; html: string } {
   const date = dateFormat.format(new Date(startsAt));
   // LTR isolate so bidi never reorders the digits inside Hebrew text.
-  const time = `⁦${timeFormat.format(new Date(startsAt))}⁩`;
+  const timeRaw = timeFormat.format(new Date(startsAt));
+  const time = `⁦${timeRaw}⁩`;
+  const timeHtml = `<bdi dir="ltr">${escapeHtml(timeRaw)}</bdi>`;
   const lesson = lessonName ? `השיעור "${lessonName}"` : 'השיעור';
   const when = `${lesson} ב${date} בשעה ${time}`;
+  const whenHtml = `${lessonName ? `השיעור &quot;${escapeHtml(lessonName)}&quot;` : 'השיעור'} ב${escapeHtml(date)} בשעה ${timeHtml}`;
   const name = studentName.trim();
   const reasonLine =
     cancelReason === 'student_account_deleted'
@@ -44,16 +75,34 @@ export function buildCancelEmail({
       : name
         ? `${when} בוטל. ${name} ביטל/ה את השיעור במפגש.`
         : `${when} בוטל. התלמיד/ה ביטל/ה את השיעור במפגש.`;
+  const reasonHtml =
+    cancelReason === 'student_account_deleted'
+      ? `${whenHtml} בוטל, כי התלמיד/ה מחק/ה את החשבון במפגש.`
+      : name
+        ? `${whenHtml} בוטל. ${escapeHtml(name)} ביטל/ה את השיעור במפגש.`
+        : `${whenHtml} בוטל. התלמיד/ה ביטל/ה את השיעור במפגש.`;
+  const greeting = tutorName ? `שלום ${tutorName},` : 'שלום,';
+  const greetingHtml = tutorName ? `שלום ${escapeHtml(tutorName)},` : 'שלום,';
+  const plain = [
+    greeting,
+    '',
+    reasonLine,
+    'השעה פנויה שוב ביומן שלך.',
+    '',
+    'מפגש',
+  ].join('\n');
+  const html = wrapRtlEmailHtml(
+    [
+      pRtl(greetingHtml),
+      pRtl(reasonHtml),
+      pRtl('השעה פנויה שוב ביומן שלך.'),
+      pRtl('מפגש'),
+    ].join('\n'),
+  );
   return {
     subject: `שיעור בוטל: ${date} בשעה ${time}`,
-    text: [
-      tutorName ? `שלום ${tutorName},` : 'שלום,',
-      '',
-      reasonLine,
-      'השעה פנויה שוב ביומן שלך.',
-      '',
-      'מפגש',
-    ].join('\n'),
+    text: rlmPlainText(plain),
+    html,
   };
 }
 
@@ -91,7 +140,7 @@ export function buildNewTutorAlertEmail({
   const priceLine = `החל מ-₪${priceIls} לשיעור`;
   const profileUrl = `${PUBLIC_APP_BASE}/tutor?id=${encodeURIComponent(tutorId)}`;
   const subject = `מורה חדש/ה במפגש: ${name}`;
-  const text = [
+  const plain = [
     'שלום,',
     '',
     `מורה חדש/ה שמתאים/ה לסינון ששמרת: ${name} (${subjectLine}).`,
@@ -106,17 +155,21 @@ export function buildNewTutorAlertEmail({
   const btn =
     'display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;' +
     'text-decoration:none;border-radius:6px;font-weight:bold;';
-  const html = `<!DOCTYPE html>
-<html lang="he" dir="rtl">
-<head><meta charset="utf-8"></head>
-<body style="font-family:Arial,Helvetica,sans-serif;line-height:1.5;color:#111;margin:16px;">
-<p>שלום,</p>
-<p>מורה חדש/ה שמתאים/ה לסינון ששמרת: <strong>${escapeHtml(name)}</strong> (${escapeHtml(subjectLine)}).</p>
-<p>${escapeHtml(priceLine)}</p>
-<p><a href="${escapeHtml(profileUrl)}" style="${btn}">לפרופיל המורה</a></p>
-<p style="font-size:14px;color:#555;"><a href="${escapeHtml(unsubscribeUrl)}">ביטול התראה זו</a></p>
-<p>מפגש</p>
-</body>
-</html>`;
-  return { subject, text, html };
+  const priceHtml = `החל מ-<bdi dir="ltr">₪${priceIls}</bdi> לשיעור`;
+  const inner = [
+    pRtl('שלום,'),
+    pRtl(
+      `מורה חדש/ה שמתאים/ה לסינון ששמרת: <strong>${escapeHtml(name)}</strong> (${escapeHtml(subjectLine)}).`,
+    ),
+    pRtl(priceHtml),
+    pCenter(`<a href="${escapeHtml(profileUrl)}" style="${btn}">לפרופיל המורה</a>`),
+    pRtl(`<a href="${escapeHtml(unsubscribeUrl)}" style="font-size:14px;color:#555">ביטול התראה זו</a>`),
+    pRtl('מפגש'),
+  ].join('\n');
+  const html = wrapRtlEmailHtml(inner);
+  return { subject, text: rlmPlainText(plain), html };
+}
+
+function pCenter(content: string): string {
+  return pRtl(content, 'center');
 }

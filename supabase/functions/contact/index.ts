@@ -7,7 +7,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6';
 
-import { contactBody, contactSubject, MIN_FILL_MS, validateContact } from './contact.ts';
+import { contactBody, contactBodyHtml, contactSubject, MIN_FILL_MS, validateContact } from './contact.ts';
 
 const MAX_BODY_BYTES = 8 * 1024;
 const RATE_LIMIT = 5;
@@ -121,11 +121,13 @@ Deno.serve(async (req) => {
   }
   try {
     const transport = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user, pass } });
+    const signedIn = userId !== null;
     await transport.sendMail({
       from: `מפגש <${user}>`,
       to,
       subject: contactSubject(category),
-      text: contactBody({ category, message, replyEmail, signedIn: userId !== null }),
+      text: contactBody({ category, message, replyEmail, signedIn }),
+      html: contactBodyHtml({ category, message, replyEmail, signedIn }),
       ...(replyEmail ? { replyTo: replyEmail } : {}),
     });
   } catch {

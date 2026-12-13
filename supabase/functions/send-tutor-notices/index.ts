@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
       const { data: tutorUser } = await db.auth.admin.getUserById(b.tutor_id);
       const to = tutorUser?.user?.email;
       if (!deliverable(to)) continue;
-      const { subject, text } = buildCancelEmail({
+      const { subject, text, html } = buildCancelEmail({
         // deno-lint-ignore no-explicit-any
         tutorName: (b.tutors as any)?.display_name ?? '',
         startsAt: b.starts_at,
@@ -75,7 +75,7 @@ Deno.serve(async (req) => {
         studentName: reason === 'student_cancelled' ? (b.student_name ?? '') : '',
       });
       try {
-        await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text });
+        await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text, html });
       } catch {
         continue;
       }
