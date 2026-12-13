@@ -10,7 +10,11 @@ import { AVATAR_MAX_BYTES, AVATAR_SIZE, coverCrop } from './domain';
 // A failure with a Hebrew message to show as is.
 export class AvatarError extends Error {}
 
-async function toJpeg(uri: string, width: number, height: number): Promise<ArrayBuffer> {
+// A chosen, cropped photo that is not uploaded yet: the JPEG for uploadAvatar
+// and a local URI for the preview.
+export type PickedAvatar = { jpeg: ArrayBuffer; uri: string };
+
+async function toJpeg(uri: string, width: number, height: number): Promise<PickedAvatar> {
   const { sx, sy, size } = coverCrop(width, height);
   let image;
   try {
@@ -28,14 +32,13 @@ async function toJpeg(uri: string, width: number, height: number): Promise<Array
     });
     const file = new File(saved.uri);
     // RN fetch uploads blobs empty, so the bytes go up as an ArrayBuffer.
-    if ((file.size ?? Infinity) < AVATAR_MAX_BYTES) return file.arrayBuffer();
+    if ((file.size ?? Infinity) < AVATAR_MAX_BYTES) return { jpeg: await file.arrayBuffer(), uri: saved.uri };
   }
   throw new AvatarError('התמונה גדולה מדי');
 }
 
-// Lets the tutor choose a photo and uploads it; returns the new photo_url, or
-// null when no photo was chosen.
-export async function chooseAndUploadAvatar(userId: string): Promise<string | null> {
+// Lets the tutor choose a photo without uploading it; null when no photo was chosen.
+export async function chooseAvatar(): Promise<PickedAvatar | null> {
   const result = await launchImageLibraryAsync({
     mediaTypes: 'images',
     allowsEditing: true,
@@ -43,5 +46,12 @@ export async function chooseAndUploadAvatar(userId: string): Promise<string | nu
   });
   const asset = result.canceled ? null : result.assets[0];
   if (!asset) return null;
-  return uploadAvatar(userId, await toJpeg(asset.uri, asset.width, asset.height));
+  return toJpeg(asset.uri, asset.width, asset.height);
+}
+
+// Lets the tutor choose a photo and uploads it; returns the new photo_url, or
+// null when no photo was chosen.
+export async function chooseAndUploadAvatar(userId: string): Promise<string | null> {
+  const picked = await chooseAvatar();
+  return picked ? uploadAvatar(userId, picked.jpeg) : null;
 }

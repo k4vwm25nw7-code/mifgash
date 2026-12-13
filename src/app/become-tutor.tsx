@@ -15,9 +15,9 @@ import { Banner, GroupLabel, Section } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { ErrorState, LoadingState } from '@/components/States';
 import { colors, radius, space, type, ui } from '@/components/theme';
-import { fetchLocalities, getTutor, getTutorPrivate, removeAvatar, saveTutor } from '@/lib/api';
+import { fetchLocalities, getTutor, getTutorPrivate, removeAvatar, saveTutor, uploadAvatar } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { AvatarError, chooseAndUploadAvatar } from '@/lib/avatar';
+import { AvatarError, chooseAndUploadAvatar, chooseAvatar, type PickedAvatar } from '@/lib/avatar';
 import {
   formatIsraeliPhone,
   LEVELS,
@@ -35,6 +35,7 @@ import {
   type TutorContact,
   type TutorStatus,
 } from '@/lib/domain';
+import { groupStartsOpen, nextSteps, selectedCountLabel } from '@/lib/tutorJoin';
 
 // regions is legacy: loaded and saved back unchanged, no longer edited.
 type Form = Coverage & {
@@ -127,16 +128,22 @@ function Checkbox({ label, value, onChange }: { label: string; value: boolean; o
   );
 }
 
-// Upload and removal save at once; they need an existing tutor profile
-// (storage policies check the tutor role).
-function PhotoPicker({ userId, name, photoUrl, onChange }: {
+const PHOTO_NOT_UPLOADED = 'הפרופיל נשמר, אבל התמונה לא הועלתה. אפשר לנסות שוב מכאן.';
+
+// With a tutor profile, upload and removal save at once (storage policies
+// check the tutor role). Without one (draft), the chosen photo is only kept
+// locally and submit uploads it right after creating the profile.
+function PhotoPicker({ userId, name, photoUrl, onChange, draft, onDraftChange }: {
   userId: string;
   name: string;
   photoUrl: string | null;
   onChange: (url: string | null) => void;
+  draft?: PickedAvatar | null;
+  onDraftChange?: (picked: PickedAvatar | null) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const uri = onDraftChange ? (draft?.uri ?? null) : photoUrl;
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -152,11 +159,20 @@ function PhotoPicker({ userId, name, photoUrl, onChange }: {
 
   const replace = () =>
     run(async () => {
+      if (onDraftChange) {
+        const picked = await chooseAvatar();
+        if (picked) onDraftChange(picked);
+        return;
+      }
       const url = await chooseAndUploadAvatar(userId);
       if (url) onChange(url);
     });
   const remove = () =>
     run(async () => {
+      if (onDraftChange) {
+        onDraftChange(null);
+        return;
+      }
       await removeAvatar(userId);
       onChange(null);
     });
@@ -165,15 +181,60 @@ function PhotoPicker({ userId, name, photoUrl, onChange }: {
     <View style={styles.group}>
       <GroupLabel>תמונת פרופיל (לא חובה)</GroupLabel>
       <View style={styles.photoRow}>
-        <Avatar name={name || '?'} uri={photoUrl} size={80} />
+        <Avatar name={name || '?'} uri={uri} size={80} />
         <View style={styles.photoActions}>
           <Button title="החלפת תמונה" variant="secondary" onPress={replace} busy={busy} />
-          {photoUrl ? <Button title="הסרה" variant="ghost" onPress={remove} disabled={busy} /> : null}
+          {uri ? <Button title="הסרה" variant="ghost" onPress={remove} disabled={busy} /> : null}
         </View>
       </View>
       <Text style={ui.muted}>JPEG, PNG או WebP. התמונה נחתכת לריבוע ומוצגת לכולם.</Text>
       {error ? <Banner tone="danger" message={error} /> : null}
     </View>
+  );
+}
+
+// A collapsible group of subject chips; the header counts the chosen subjects.
+function SubjectGroup({ title, count, open, onToggle, children }: {
+  title: string;
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  const label = selectedCountLabel(title, count);
+  return (
+    <View style={styles.group}>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={label}
+        onPress={onToggle}
+        style={styles.groupHeader}>
+        <Text style={styles.groupTitle}>{label}</Text>
+        <Text style={styles.groupChevron}>{open ? '▴' : '▾'}</Text>
+      </PressableScale>
+      {open ? children : null}
+    </View>
+  );
+}
+
+function NextSteps({ hasPhoto }: { hasPhoto: boolean }) {
+  return (
+    <Section title="הצעדים הבאים" hint="כדי שתלמידים יוכלו להזמין שיעור:">
+      {nextSteps(hasPhoto).map((step) => (
+        <View
+          key={step.key}
+          accessible
+          accessibilityLabel={`${step.label}: ${step.done ? 'הושלם' : 'חסר'}`}
+          style={styles.stepRow}>
+          <Text style={[styles.stepMark, step.done ? styles.stepDone : styles.stepMissing]}>
+            {step.done ? '✓' : '✗'}
+          </Text>
+          <Text style={ui.text}>{step.label}</Text>
+        </View>
+      ))}
+      <Button title="להוספת סוגי שיעורים ושעות" onPress={() => router.push('/availability')} />
+    </Section>
   );
 }
 
@@ -250,6 +311,11 @@ function TutorForm({ userId }: { userId: string }) {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  // A photo chosen before the profile exists; submit uploads it.
+  const [draftPhoto, setDraftPhoto] = useState<PickedAvatar | null>(null);
+  // Set by the first save of a new tutor; shows the next-steps checklist.
+  const [created, setCreated] = useState(false);
+  const [openGroups, setOpenGroups] = useState({ study: false, music: false });
 
   useEffect(() => {
     let active = true;
@@ -258,6 +324,10 @@ function TutorForm({ userId }: { userId: string }) {
         if (!active) return;
         setStatus(tutor?.status ?? null);
         setPhotoUrl(tutor?.photo_url ?? null);
+        setOpenGroups({
+          study: groupStartsOpen(!!tutor, valuesIn(tutor?.subjects ?? [], SUBJECTS).length),
+          music: groupStartsOpen(!!tutor, valuesIn(tutor?.subjects ?? [], MUSIC_SUBJECTS).length),
+        });
         setForm(
           tutor
             ? {
@@ -311,6 +381,7 @@ function TutorForm({ userId }: { userId: string }) {
     setError(invalid ?? ('errors' in parsed ? 'יש לתקן את השדות המסומנים' : null));
     if (invalid || 'errors' in parsed) return;
     const { payment_url, ...contact } = parsed.values;
+    const isNew = status === null;
     setBusy(true);
     try {
       // Coverage only applies to in-person lessons; turning them off clears it.
@@ -355,7 +426,20 @@ function TutorForm({ userId }: { userId: string }) {
           : f,
       );
       setStatus((s) => s ?? 'pending');
-      setSaved(true);
+      // The row exists now, so the photo can go up. uploadAvatar removes a
+      // first upload again if pointing photo_url at it fails: no orphan file.
+      let photoFailed = false;
+      if (isNew && draftPhoto) {
+        try {
+          setPhotoUrl(await uploadAvatar(userId, draftPhoto.jpeg));
+        } catch {
+          photoFailed = true;
+        }
+        setDraftPhoto(null);
+      }
+      if (isNew) setCreated(true);
+      if (photoFailed) setError(PHOTO_NOT_UPLOADED);
+      setSaved(!photoFailed);
       await refreshRole();
     } catch {
       setError('השמירה נכשלה. בדקו את הפרטים ונסו שוב.');
@@ -371,11 +455,15 @@ function TutorForm({ userId }: { userId: string }) {
       {status ? (
         <>
           <Banner tone={STATUS_TONE[status]} message={STATUS_COPY[status]} />
-          <LinkCard
-            title="זמינות ויומן"
-            hint="שעות פעילות, סוגי שיעורים ומחירים"
-            onPress={() => router.push('/availability')}
-          />
+          {created ? (
+            <NextSteps hasPhoto={photoUrl !== null} />
+          ) : (
+            <LinkCard
+              title="זמינות ויומן"
+              hint="שעות פעילות, סוגי שיעורים ומחירים"
+              onPress={() => router.push('/availability')}
+            />
+          )}
         </>
       ) : (
         <Banner tone="info" message="כל מורה נבדק ומאושר ידנית לפני שהפרופיל מוצג באתר." />
@@ -385,40 +473,55 @@ function TutorForm({ userId }: { userId: string }) {
           title="עליך"
           hint={status ? undefined : 'אחרי השמירה מגדירים שעות פעילות, סוגי שיעורים ומחירים.'}>
           <Field label="שם לתצוגה" value={form.display_name} onChangeText={update('display_name')} maxLength={80} />
-          {status ? (
-            <PhotoPicker userId={userId} name={form.display_name} photoUrl={photoUrl} onChange={setPhotoUrl} />
-          ) : (
-            <Text style={ui.muted}>אחרי השמירה אפשר להוסיף תמונת פרופיל.</Text>
-          )}
+          <PhotoPicker
+            userId={userId}
+            name={form.display_name}
+            photoUrl={photoUrl}
+            onChange={setPhotoUrl}
+            draft={draftPhoto}
+            onDraftChange={status ? undefined : setDraftPhoto}
+          />
           <Field label="קצת עליי" value={form.bio} onChangeText={update('bio')} multiline maxLength={2000} />
         </Section>
       </Enter>
       <Enter index={1}>
         <Section title="מה מלמדים" hint="אפשר לבחור גם מקצועות וגם כלי נגינה.">
-          <MultiSelect
-            label="מקצועות"
-            options={SUBJECTS}
-            value={valuesIn(form.subjects, SUBJECTS)}
-            onChange={(next) => update('subjects')(replaceGroup(form.subjects, SUBJECTS, next))}
-          />
-          <MultiSelect
-            label="שלבים"
-            options={LEVELS}
-            value={valuesIn(form.levels, LEVELS)}
-            onChange={(next) => update('levels')(replaceGroup(form.levels, LEVELS, next))}
-          />
-          <MultiSelect
-            label="כלי נגינה"
-            options={MUSIC_SUBJECTS}
-            value={valuesIn(form.subjects, MUSIC_SUBJECTS)}
-            onChange={(next) => update('subjects')(replaceGroup(form.subjects, MUSIC_SUBJECTS, next))}
-          />
-          <MultiSelect
-            label="רמות נגינה"
-            options={MUSIC_LEVELS}
-            value={valuesIn(form.levels, MUSIC_LEVELS)}
-            onChange={(next) => update('levels')(replaceGroup(form.levels, MUSIC_LEVELS, next))}
-          />
+          <SubjectGroup
+            title="לימודים"
+            count={valuesIn(form.subjects, SUBJECTS).length}
+            open={openGroups.study}
+            onToggle={() => setOpenGroups((g) => ({ ...g, study: !g.study }))}>
+            <MultiSelect
+              label="מקצועות"
+              options={SUBJECTS}
+              value={valuesIn(form.subjects, SUBJECTS)}
+              onChange={(next) => update('subjects')(replaceGroup(form.subjects, SUBJECTS, next))}
+            />
+            <MultiSelect
+              label="שלבים"
+              options={LEVELS}
+              value={valuesIn(form.levels, LEVELS)}
+              onChange={(next) => update('levels')(replaceGroup(form.levels, LEVELS, next))}
+            />
+          </SubjectGroup>
+          <SubjectGroup
+            title="כלי נגינה"
+            count={valuesIn(form.subjects, MUSIC_SUBJECTS).length}
+            open={openGroups.music}
+            onToggle={() => setOpenGroups((g) => ({ ...g, music: !g.music }))}>
+            <MultiSelect
+              label="כלי נגינה"
+              options={MUSIC_SUBJECTS}
+              value={valuesIn(form.subjects, MUSIC_SUBJECTS)}
+              onChange={(next) => update('subjects')(replaceGroup(form.subjects, MUSIC_SUBJECTS, next))}
+            />
+            <MultiSelect
+              label="רמות נגינה"
+              options={MUSIC_LEVELS}
+              value={valuesIn(form.levels, MUSIC_LEVELS)}
+              onChange={(next) => update('levels')(replaceGroup(form.levels, MUSIC_LEVELS, next))}
+            />
+          </SubjectGroup>
         </Section>
       </Enter>
       <Enter index={2}>
@@ -489,6 +592,24 @@ const styles = StyleSheet.create({
   ltr: { textAlign: 'left' },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   photoActions: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  groupHeader: {
+    minHeight: 44,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  groupTitle: { ...type.label, color: colors.text },
+  groupChevron: { ...type.label, color: colors.muted },
+  stepRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  stepMark: { ...type.label, width: 20, textAlign: 'center' },
+  stepDone: { color: colors.success },
+  stepMissing: { color: colors.danger },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44, alignSelf: 'flex-start' },
   checkBox: {
     width: 24,
