@@ -7,8 +7,10 @@ import {
   chunk,
   israelTime,
   reminderKind,
+  recipientsFor,
   reminderText,
   selectDue,
+  type FamilyMember,
   type ReminderBooking,
 } from '../../supabase/functions/send-lesson-reminders/reminders.ts';
 
@@ -16,9 +18,10 @@ const NOW = new Date('2026-12-13T10:00:00Z');
 const inHours = (h: number) => new Date(NOW.getTime() + h * 3600 * 1000).toISOString();
 const booking = (id: string, startsAt: string): ReminderBooking => ({
   id,
-  student_id: `s-${id}`,
   tutor_id: `t-${id}`,
   starts_at: startsAt,
+  student_profile_id: `p-${id}`,
+  family_id: `f-${id}`,
   student_name: 'דנה',
   tutor_name: 'יוסי',
 });
@@ -69,27 +72,54 @@ describe('Hebrew text in Israel time', () => {
   });
 });
 
+// Family f-a: two parents, child login c1 of profile p-a, sibling login c2 of
+// p-b. Family f-x is someone else's.
+const MEMBERS: FamilyMember[] = [
+  { user_id: 'mom', family_id: 'f-a', role: 'parent', student_profile_id: null },
+  { user_id: 'dad', family_id: 'f-a', role: 'parent', student_profile_id: null },
+  { user_id: 'c1', family_id: 'f-a', role: 'child', student_profile_id: 'p-a' },
+  { user_id: 'c2', family_id: 'f-a', role: 'child', student_profile_id: 'p-b' },
+  { user_id: 'other', family_id: 'f-x', role: 'parent', student_profile_id: null },
+];
+
+describe('recipientsFor', () => {
+  it('is the tutor, every parent of the family and the child logins of the profile, never a sibling', () => {
+    const recipients = recipientsFor(booking('a', inHours(24)), MEMBERS);
+    assert.deepEqual(
+      recipients.map((r) => r.userId),
+      ['t-a', 'mom', 'dad', 'c1'],
+    );
+  });
+
+  it('is only the tutor when the family has no other members', () => {
+    assert.deepEqual(recipientsFor(booking('a', inHours(24)), []).map((r) => r.userId), ['t-a']);
+  });
+});
+
 describe('buildMessages', () => {
-  it('sends to every token of the student and the tutor, naming the other side', () => {
+  it('sends to every token of every recipient with Hebrew text for that recipient', () => {
     const b = booking('a', '2026-12-14T15:30:00Z');
     const tokens = new Map([
-      ['s-a', ['ExponentPushToken[s1]', 'ExponentPushToken[s2]']],
+      ['mom', ['ExponentPushToken[m1]', 'ExponentPushToken[m2]']],
+      ['c1', ['ExponentPushToken[c1]']],
+      ['c2', ['ExponentPushToken[c2]']],
       ['t-a', ['ExponentPushToken[t1]']],
     ]);
-    const messages = buildMessages([{ booking: b, kind: 'day' }], tokens);
+    const messages = buildMessages([{ booking: b, kind: 'day' }], MEMBERS, tokens);
     assert.deepEqual(
       messages.map((m) => [m.to, m.body]),
       [
-        ['ExponentPushToken[s1]', 'שיעור עם יוסי מחר בשעה 17:30'],
-        ['ExponentPushToken[s2]', 'שיעור עם יוסי מחר בשעה 17:30'],
         ['ExponentPushToken[t1]', 'שיעור עם דנה מחר בשעה 17:30'],
+        ['ExponentPushToken[m1]', 'שיעור של דנה עם יוסי מחר בשעה 17:30'],
+        ['ExponentPushToken[m2]', 'שיעור של דנה עם יוסי מחר בשעה 17:30'],
+        ['ExponentPushToken[c1]', 'שיעור עם יוסי מחר בשעה 17:30'],
       ],
     );
     assert.deepEqual(messages[0].data, { booking_id: 'a', kind: 'day' });
   });
 
   it('builds nothing for users without tokens', () => {
-    assert.deepEqual(buildMessages([{ booking: booking('a', inHours(24)), kind: 'day' }], new Map()), []);
+    assert.deepEqual(buildMessages([{ booking: booking('a', inHours(24)), kind: 'day' }], MEMBERS, new Map()), []);
   });
 });
 

@@ -75,7 +75,7 @@ export async function deleteUsers(admin, ids) {
     }
   };
   const list = ids.join(',');
-  await step('bookings', () => admin.from('bookings').delete().or(`student_id.in.(${list}),tutor_id.in.(${list})`));
+  await step('bookings', () => admin.from('bookings').delete().or(`booked_by.in.(${list}),tutor_id.in.(${list})`));
   await step('reviews', () => admin.from('reviews').delete().or(`student_id.in.(${list}),tutor_id.in.(${list})`));
   await step('availability_rules', () => admin.from('availability_rules').delete().in('tutor_id', ids));
   await step('time_off', () => admin.from('time_off').delete().in('tutor_id', ids));

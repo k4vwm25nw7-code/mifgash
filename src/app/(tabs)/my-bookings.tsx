@@ -16,6 +16,7 @@ import { SignInPrompt } from '@/components/SignInPrompt';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { SlotPicker } from '@/components/SlotPicker';
 import { EmptyState, ErrorState } from '@/components/States';
+import { StudentSwitcher } from '@/components/StudentSwitcher';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
 import {
   addReview,
@@ -40,6 +41,7 @@ import {
   upcomingReminder,
   type Tutor,
 } from '@/lib/domain';
+import { useFamily } from '@/lib/family';
 import { formatDayLabel, formatTimeRange } from '@/lib/format';
 import { useNow } from '@/lib/useNow';
 
@@ -58,16 +60,22 @@ export default function MyBookings() {
 }
 
 type Data = {
+  // The student profile these bookings are for.
+  profileId: string | null;
   bookings: Booking[];
   payments: Record<string, TutorPrivate>;
   reviewed: Set<string>;
 };
 
-async function fetchData(userId: string): Promise<Data> {
-  const [bookings, reviewed] = await Promise.all([listBookings({ studentId: userId }), listReviewedTutorIds()]);
+async function fetchData(profileId: string | null): Promise<Data> {
+  const [bookings, reviewed] = await Promise.all([
+    profileId ? listBookings({ studentProfileId: profileId }) : [],
+    listReviewedTutorIds(),
+  ]);
   const confirmedTutors = [...new Set(bookings.filter((b) => b.status === 'confirmed').map((b) => b.tutor_id))];
   const privs = await listTutorPrivate(confirmedTutors);
   return {
+    profileId,
     bookings,
     payments: Object.fromEntries(privs.map((p) => [p.tutor_id, p])),
     reviewed: new Set(reviewed),
@@ -194,7 +202,12 @@ function NextLesson({ next, onPress }: { next: Booking | undefined; onPress: () 
 const browseAction = { title: 'מציאת מורה', onPress: () => router.push('/') };
 
 function StudentBookings({ userId }: { userId: string }) {
-  const [data, setData] = useState<Data | null>(null);
+  const family = useFamily();
+  const profileId = family.selectedId;
+  const familyReady = !family.loading && !family.failed;
+  const [loaded, setData] = useState<Data | null>(null);
+  // Bookings of another profile are not shown while the selected one loads.
+  const data = familyReady && loaded?.profileId === profileId ? loaded : null;
   // Fetch failures (retryable via reload) apart from failed actions.
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -210,9 +223,10 @@ function StudentBookings({ userId }: { userId: string }) {
   // open slot picker closes because its booking may have moved.
   useFocusEffect(
     useCallback(() => {
+      if (!familyReady) return;
       const request = ++latest.current;
       setMoving(null);
-      fetchData(userId).then(
+      fetchData(profileId).then(
         (loaded) => {
           if (request !== latest.current) return;
           setData(loaded);
@@ -223,15 +237,15 @@ function StudentBookings({ userId }: { userId: string }) {
       return () => {
         latest.current++;
       };
-    }, [userId]),
+    }, [familyReady, profileId]),
   );
 
   async function reload() {
     const request = ++latest.current;
     try {
-      const loaded = await fetchData(userId);
+      const next = await fetchData(profileId);
       if (request !== latest.current) return;
-      setData(loaded);
+      setData(next);
       setLoadError(null);
     } catch {
       if (request === latest.current) setLoadError('לא הצלחנו לרענן את השיעורים');
@@ -280,7 +294,9 @@ function StudentBookings({ userId }: { userId: string }) {
     if (moving?.booking.id === id) setMoving(null);
   }
 
-  const loadErrorState = loadError ? (
+  const loadErrorState = family.failed ? (
+    <ErrorState message="לא הצלחנו לטעון את פרטי המשפחה" onRetry={() => void family.refresh()} />
+  ) : loadError ? (
     <ErrorState
       message={loadError}
       onRetry={() => {
@@ -290,9 +306,22 @@ function StudentBookings({ userId }: { userId: string }) {
     />
   ) : null;
 
+  const switcher = (
+    <StudentSwitcher
+      label="השיעורים של"
+      profiles={family.profiles}
+      selectedId={profileId}
+      onSelect={(id) => {
+        setExpandedId(null);
+        family.select(id);
+      }}
+    />
+  );
+
   if (!data || !now) {
     return (
       <Screen summary={loadErrorState ? undefined : <NextLessonSkeleton />}>
+        {familyReady ? switcher : null}
         {loadErrorState ?? (
           <View role="progressbar" aria-label="טוענים את השיעורים" style={styles.list}>
             {[0, 1, 2].map((i) => (
@@ -400,6 +429,7 @@ function StudentBookings({ userId }: { userId: string }) {
           }}
         />
       }>
+      {switcher}
       {reminder ? (
         <LessonReminder
           booking={reminder}

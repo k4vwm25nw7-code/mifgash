@@ -79,8 +79,9 @@ type Props = {
   children?: ReactNode;
 };
 
-// One lesson: a big date, the time, lesson type, status and (for students)
-// the tutor. Actions go in children.
+// One lesson: a big date, the time, lesson type, status and the tutor (for
+// students) or whom the lesson is with and who booked it (for the tutor).
+// Actions go in children.
 export function BookingCard({ booking, showTutor = true, hint, expanded = false, onToggle, persistent, children }: Props) {
   const inactive = booking.status === 'cancelled' || booking.status === 'declined';
   const tutor = showTutor ? booking.tutors : null;
@@ -95,6 +96,12 @@ export function BookingCard({ booking, showTutor = true, hint, expanded = false,
           {booking.lesson_types ? (
             <Text style={styles.lessonType} numberOfLines={1}>
               {booking.lesson_types.name}
+            </Text>
+          ) : null}
+          {!showTutor && booking.student_name ? (
+            <Text style={styles.student} numberOfLines={1}>
+              {`שיעור עם ${booking.student_name}`}
+              {booking.booked_by_name ? ` · דרך ${booking.booked_by_name}` : ''}
             </Text>
           ) : null}
           <View style={styles.meta}>
@@ -192,6 +199,7 @@ const styles = StyleSheet.create({
   time: { ...type.heading, fontSize: 20, lineHeight: 26, color: colors.text, fontVariant: ['tabular-nums'] },
   timeInactive: { color: colors.muted, textDecorationLine: 'line-through' },
   lessonType: { ...type.small, color: colors.muted, alignSelf: 'stretch' },
+  student: { ...type.small, fontWeight: fonts.medium, color: colors.text, alignSelf: 'stretch' },
   status: {
     flexDirection: 'row',
     alignItems: 'center',

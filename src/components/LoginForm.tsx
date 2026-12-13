@@ -1,50 +1,107 @@
-import { useState } from 'react';
-import { Platform, StyleSheet, Text } from 'react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text } from 'react-native';
 
-import { sendMagicLink } from '@/lib/api';
+import { sendCode, verifyCode } from '@/lib/otp';
 
 import { Button } from './Button';
 import { Field } from './Field';
-import { Banner, Section } from './Section';
+import { Section } from './Section';
 import { ui } from './theme';
 
-// The magic link works only where it was requested (PKCE).
-const SAME_PLACE = Platform.OS === 'web' ? 'באותו דפדפן' : 'באותו מכשיר';
+const RESEND_SECONDS = 60;
 
-// Email field that sends a magic sign-in link; on /login and the profile tab.
+// Email then 6-digit code; on /login and the profile tab.
 export function LoginForm() {
   const [email, setEmail] = useState('');
-  const [sent, setSent] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [wait, setWait] = useState(0);
 
-  async function submit() {
-    const value = email.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-      setError('יש להזין כתובת מייל תקינה');
-      return;
-    }
+  useEffect(() => {
+    if (wait <= 0) return;
+    const timer = setTimeout(() => setWait((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [wait]);
+
+  async function send(to: string) {
     setError(null);
     setBusy(true);
     try {
-      await sendMagicLink(value);
-      setSent(true);
+      await sendCode('email', to);
+      setSentTo(to);
+      setCode('');
+      setWait(RESEND_SECONDS);
     } catch {
-      setError('לא הצלחנו לשלוח את הקישור. נסו שוב בעוד דקה.');
+      setError('לא הצלחנו לשלוח את הקוד. נסו שוב בעוד דקה.');
     } finally {
       setBusy(false);
     }
   }
 
-  return sent ? (
-    <Section>
-      <Banner tone="success" message="שלחנו לך קישור התחברות למייל" />
-      <Text style={ui.muted}>
-        {`פתחו את המייל ולחצו על הקישור כדי להתחבר. יש לפתוח את הקישור ${SAME_PLACE} שבו ביקשתם אותו.`}
-      </Text>
+  async function submitEmail() {
+    const value = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      setError('יש להזין כתובת מייל תקינה');
+      return;
+    }
+    await send(value);
+  }
+
+  async function submitCode() {
+    if (!sentTo) return;
+    if (!/^\d{6}$/.test(code)) {
+      setError('יש להזין את 6 הספרות מהמייל');
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      await verifyCode('email', sentTo, code);
+    } catch {
+      setError('הקוד שגוי או שפג תוקפו. אפשר לבקש קוד חדש.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return sentTo ? (
+    <Section title="הקוד מהמייל" hint={`שלחנו קוד בן 6 ספרות אל ${sentTo}.`}>
+      <Field
+        label="קוד"
+        value={code}
+        onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
+        inputMode="numeric"
+        keyboardType="number-pad"
+        autoComplete="one-time-code"
+        textContentType="oneTimeCode"
+        maxLength={6}
+        placeholder="123456"
+        error={error ?? undefined}
+        style={styles.ltr}
+      />
+      <Button title="התחברות" onPress={submitCode} busy={busy} block />
+      <Button
+        title={wait > 0 ? `שליחה חוזרת בעוד ${wait} שניות` : 'שליחת קוד חדש'}
+        variant="secondary"
+        onPress={() => send(sentTo)}
+        disabled={wait > 0 || busy}
+        block
+      />
+      <Button
+        title="שינוי מייל"
+        variant="secondary"
+        onPress={() => {
+          setSentTo(null);
+          setError(null);
+        }}
+        block
+      />
+      <Text style={ui.muted}>אפשר גם ללחוץ על הקישור שבמייל.</Text>
     </Section>
   ) : (
-    <Section title="המייל שלך" hint="נשלח אליך קישור התחברות במייל. אין צורך בסיסמה.">
+    <Section title="המייל שלך" hint="נשלח אליך קוד התחברות במייל. אין צורך בסיסמה.">
       <Field
         label="מייל"
         value={email}
@@ -56,7 +113,7 @@ export function LoginForm() {
         error={error ?? undefined}
         style={styles.ltr}
       />
-      <Button title="שליחת קישור התחברות" onPress={submit} busy={busy} block />
+      <Button title="שליחת קוד התחברות" onPress={submitEmail} busy={busy} block />
     </Section>
   );
 }

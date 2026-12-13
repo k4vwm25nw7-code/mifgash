@@ -5,6 +5,7 @@
 // reviews.
 import { Buffer } from 'node:buffer';
 import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { after, before, describe, it } from 'node:test';
 
@@ -23,6 +24,7 @@ import {
   anonClient,
   cleanup,
   createdUserIds,
+  inviteAndAccept,
   makeApprovedTutor,
   makeUser,
   makeUsers,
@@ -100,6 +102,28 @@ async function bookingStatus(id) {
   return data.status;
 }
 
+// The student profile a login books for: a child's own profile, else the
+// family's oldest profile.
+async function profileOf(user) {
+  const { data: member, error } = await admin
+    .from('family_members')
+    .select('family_id, student_profile_id')
+    .eq('user_id', user.id ?? user)
+    .single();
+  assert.ifError(error);
+  if (member.student_profile_id) return member.student_profile_id;
+  const { data, error: profileError } = await admin
+    .from('student_profiles')
+    .select('id')
+    .eq('family_id', member.family_id)
+    .order('created_at')
+    .order('id')
+    .limit(1)
+    .single();
+  assert.ifError(profileError);
+  return data.id;
+}
+
 // Inserts a booking fixture as service_role (bypasses the RPC rules; past rows allowed).
 async function fixtureBooking({ tutorId, studentId, startsAt, minutes = 60, status }) {
   const endsAt = new Date(Date.parse(startsAt) + minutes * 60_000).toISOString();
@@ -107,7 +131,8 @@ async function fixtureBooking({ tutorId, studentId, startsAt, minutes = 60, stat
     .from('bookings')
     .insert({
       tutor_id: tutorId,
-      student_id: studentId,
+      booked_by: studentId,
+      student_profile_id: await profileOf(studentId),
       starts_at: startsAt,
       ends_at: endsAt,
       blocked: `[${startsAt},${endsAt})`,
@@ -138,6 +163,7 @@ let adm, studentA, studentB, studentC, studentR, tutor1, tutor2, tutor3, tutor4;
 // DST (fixed calendar with no days off or bookings, for the fixed-date parity test).
 let tutorA, tutorB, tutorP, tutorS, tutorO, tutorDST;
 let demoBefore;
+const runStart = new Date().toISOString();
 
 before(async () => {
   demoBefore = await demoSnapshot();
@@ -211,13 +237,35 @@ before(async () => {
 
 after(async () => {
   const ids = createdUserIds();
+  // Families and profiles of the throwaway users, read before they go.
+  const { data: memberRows } = await admin.from('family_members').select('family_id').in('user_id', ids);
+  const familyIds = [...new Set((memberRows ?? []).map((m) => m.family_id))];
+  const { data: profileRows } = await admin.from('student_profiles').select('id').in('family_id', familyIds);
+  const profileIds = (profileRows ?? []).map((p) => p.id);
   await cleanup();
   for (const id of ids) {
     const { data } = await admin.auth.admin.getUserById(id);
     assert.equal(data?.user ?? null, null, `user ${id} still exists`);
   }
-  const { count } = await admin.from('bookings').select('id', { count: 'exact', head: true }).in('student_id', ids);
+  const { count } = await admin.from('bookings').select('id', { count: 'exact', head: true }).in('booked_by', ids);
   assert.equal(count, 0, 'throwaway bookings remain');
+  const members = await admin.from('family_members').select('user_id', { count: 'exact', head: true }).in('user_id', ids);
+  assert.equal(members.count, 0, 'throwaway family members remain');
+  const profiles = await admin.from('student_profiles').select('id', { count: 'exact', head: true }).in('id', profileIds);
+  assert.equal(profiles.count, 0, 'throwaway student profiles remain');
+  const families = await admin.from('families').select('id', { count: 'exact', head: true }).in('id', familyIds);
+  assert.equal(families.count, 0, 'throwaway families remain');
+  const profileBookings = await admin
+    .from('bookings')
+    .select('id', { count: 'exact', head: true })
+    .in('student_profile_id', profileIds);
+  assert.equal(profileBookings.count, 0, 'bookings of throwaway student profiles remain');
+  const memberless = await managementQuery(
+    `select count(*)::int as n from public.families f
+     where f.created_at >= '${runStart}'
+       and not exists (select 1 from public.family_members m where m.family_id = f.id)`,
+  );
+  assert.equal(memberless[0].n, 0, 'a family without members was left');
   assert.deepEqual(await demoSnapshot(), demoBefore, 'demo tutors changed');
   for (const id of ids) {
     const { data, error } = await admin.storage.from('avatars').list(id);
@@ -230,7 +278,7 @@ describe('schema', () => {
   it('4a: RLS is enabled on every public table, including the calendar tables and reviews', async () => {
     const rows = await managementQuery("select tablename, rowsecurity from pg_tables where schemaname = 'public'");
     const names = rows.map((r) => r.tablename);
-    for (const t of ['profiles', 'tutors', 'tutor_private', 'bookings', 'lesson_types', 'availability_rules', 'time_off', 'reviews', 'push_tokens', 'lesson_reminders_sent', 'localities']) {
+    for (const t of ['profiles', 'tutors', 'tutor_private', 'bookings', 'lesson_types', 'availability_rules', 'time_off', 'reviews', 'push_tokens', 'lesson_reminders_sent', 'localities', 'families', 'student_profiles', 'family_members', 'family_invites']) {
       assert.ok(names.includes(t), `${t} missing`);
     }
     for (const r of rows) assert.equal(r.rowsecurity, true, `${r.tablename} has RLS off`);
@@ -449,7 +497,7 @@ describe('availability', () => {
 
 describe('bookings: direct writes', () => {
   it('4d: authenticated users cannot insert or update bookings directly', async () => {
-    const row = { student_id: studentA.id, tutor_id: tutorA.id, starts_at: at(D, '08:00'), ends_at: at(D, '09:00'), note: '' };
+    const row = { booked_by: studentA.id, tutor_id: tutorA.id, starts_at: at(D, '08:00'), ends_at: at(D, '09:00'), note: '' };
     for (const user of [studentA, tutorA, adm]) {
       const ins = await user.client.from('bookings').insert(row);
       assert.equal(ins.error?.code, '42501', 'insert');
@@ -506,7 +554,7 @@ describe('book_slot', () => {
     for (const [label, startsAt] of Object.entries(cases)) assertNotBooked(await book(studentC, lt, startsAt), label);
     // tutor B needs 72 hours notice; two days ahead is always inside it.
     assertNotBooked(await book(studentC, tutorB.lessonTypes[0].id, at(addDays(today, 2), '10:00')), 'inside notice');
-    const { count } = await admin.from('bookings').select('id', { count: 'exact', head: true }).eq('student_id', studentC.id);
+    const { count } = await admin.from('bookings').select('id', { count: 'exact', head: true }).eq('booked_by', studentC.id);
     assert.equal(count, 0);
   });
 
@@ -643,8 +691,13 @@ describe('cancel/reschedule', () => {
     const moved = await reschedule(studentA, blockerId, at(D, '15:45'));
     const newId = assertBooked(moved, 'pending');
     assert.equal(await bookingStatus(blockerId), 'cancelled');
-    const { data } = await admin.from('bookings').select('student_id, starts_at, ends_at').eq('id', newId).single();
-    assert.equal(data.student_id, studentA.id);
+    const { data } = await admin
+      .from('bookings')
+      .select('booked_by, student_profile_id, starts_at, ends_at')
+      .eq('id', newId)
+      .single();
+    assert.equal(data.booked_by, studentA.id);
+    assert.equal(data.student_profile_id, await profileOf(studentA));
     assert.equal(Date.parse(data.starts_at), Date.parse(at(D, '15:45')));
     assert.equal(Date.parse(data.ends_at), Date.parse(at(D, '16:45')));
   });
@@ -1438,5 +1491,308 @@ describe('localities and tutor coverage', () => {
       const tsD = distanceKm(lat1, lng1, lat2, lng2);
       assert.ok(Math.abs(Number(data) - tsD) < 1e-6, `sql ${data} ts ${tsD}`);
     }
+  });
+});
+
+describe('families', () => {
+  // P: parent of profiles A ('נועה') and B ('יואב'); CA: child login of A;
+  // CB: child login of B; CP: second parent; J: a joiner with a booking;
+  // M: a parent with two profiles that have lessons; K: a student with a
+  // lesson who invites its parent Q. studentC is the outsider.
+  let P, CA, CB, CP, J, M, K, Q, famTutor, famTutor2;
+  let familyId, profileA, profileB, bookingA, bookingB, bookingB2, bookingJ, bookingK;
+  const FD = addDays(today, 4);
+  const lt = () => famTutor.lessonTypes[0].id;
+  const lt2 = () => famTutor2.lessonTypes[0].id;
+  const bookFor = (user, lessonType, startsAt, student) =>
+    user.client
+      .rpc('book_slot', { p_lesson_type: lessonType, p_starts_at: startsAt, p_note: '', p_student: student })
+      .single();
+  const memberOf = async (user) => {
+    const { data, error } = await admin.from('family_members').select('*').eq('user_id', user.id).maybeSingle();
+    assert.ifError(error);
+    return data;
+  };
+  const sha256 = (token) => `\\x${createHash('sha256').update(token).digest('hex')}`;
+
+  before(async () => {
+    const calendar = {
+      rules: everyDay(['08:00', '20:00']),
+      settings: { min_notice_hours: 0, cancel_window_hours: 0 },
+    };
+    const tutors = await Promise.allSettled([makeApprovedTutor(calendar), makeApprovedTutor(calendar)]);
+    const failed = tutors.find((r) => r.status === 'rejected');
+    if (failed) throw failed.reason;
+    [famTutor, famTutor2] = tutors.map((r) => r.value);
+    [P, CA, CB, CP, J, M, K, Q] = await makeUsers(Array.from({ length: 8 }, () => ['student']));
+
+    familyId = (await memberOf(P)).family_id;
+    profileA = await profileOf(P);
+    assert.ifError((await P.client.from('student_profiles').update({ name: 'נועה' }).eq('id', profileA)).error);
+    assert.ifError((await P.client.from('family_members').update({ name: 'אמא' }).eq('user_id', P.id)).error);
+    await inviteAndAccept(P, CA, { p_kind: 'child', p_student: profileA }, 'נועה');
+    await inviteAndAccept(P, CB, { p_kind: 'child', p_new_student_name: 'יואב' }, 'יואב');
+    profileB = (await memberOf(CB)).student_profile_id;
+  });
+
+  it('1: every booking has a student profile and every non-tutor profile one membership', async () => {
+    const [row] = await managementQuery(`
+      select
+        (select count(*) from public.bookings where student_profile_id is null)::int as unlinked,
+        (select count(*) from public.profiles p
+          where p.role <> 'tutor'
+            and not exists (select 1 from public.family_members m where m.user_id = p.id))::int as homeless,
+        (select count(*) from supabase_migrations.schema_migrations where version = '0017')::int as applied`);
+    assert.deepEqual(row, { unlinked: 0, homeless: 0, applied: 1 });
+  });
+
+  it('2: family_invites has no grants, booked_by is not selectable, definer functions are locked down', async () => {
+    const grants = await managementQuery(`
+      select grantee, privilege_type from information_schema.role_table_grants
+      where table_schema = 'public' and table_name = 'family_invites' and grantee in ('anon', 'authenticated')
+      union all
+      select grantee, privilege_type from information_schema.column_privileges
+      where table_schema = 'public' and table_name = 'family_invites' and grantee in ('anon', 'authenticated')`);
+    assert.deepEqual(grants, []);
+    const [col] = await managementQuery(
+      "select has_column_privilege('authenticated', 'public.bookings', 'booked_by', 'select') as can",
+    );
+    assert.equal(col.can, false);
+    const direct = await P.client.from('bookings').select('booked_by').limit(1);
+    assert.equal(direct.error?.code, '42501');
+
+    const names = [
+      'my_family_id', 'is_parent_of', 'my_student_ids', 'can_access_student', 'student_profile_is_empty',
+      'merge_student_profile', 'family_members_drop_empty_family', 'handle_new_user', 'create_booking',
+      'book_slot', 'set_booking_status', 'reschedule_booking', 'create_family_invite', 'peek_family_invite',
+      'accept_family_invite',
+    ];
+    const fns = await managementQuery(`
+      select p.proname, p.prosecdef, p.proconfig, has_function_privilege('anon', p.oid, 'execute') as anon_exec
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.proname in (${names.map((n) => `'${n}'`).join(', ')})`);
+    assert.deepEqual([...new Set(fns.map((f) => f.proname))].sort(), [...names].sort());
+    for (const f of fns) {
+      assert.equal(f.prosecdef, true, `${f.proname} is not security definer`);
+      assert.ok((f.proconfig ?? []).includes('search_path=""'), `${f.proname} search_path`);
+      assert.equal(f.anon_exec, false, `${f.proname} executable by anon`);
+    }
+  });
+
+  it('3: a parent sees both profiles, books for each, reschedules and cancels', async () => {
+    const byId = (x, y) => (x.id < y.id ? -1 : 1);
+    const { data: profiles } = await P.client.from('student_profiles').select('id, name');
+    assert.deepEqual(profiles.sort(byId), [{ id: profileA, name: 'נועה' }, { id: profileB, name: 'יואב' }].sort(byId));
+
+    const ambiguous = await book(P, lt(), at(FD, '08:00'));
+    assert.equal(ambiguous.error?.code, '22023');
+    assert.match(ambiguous.error?.message ?? '', /choose a student/);
+
+    const first = assertBooked(await bookFor(P, lt(), at(FD, '08:00'), profileA), 'pending');
+    bookingA = assertBooked(await reschedule(P, first, at(FD, '12:00')), 'pending');
+    assert.equal(await bookingStatus(first), 'cancelled');
+    const extra = assertBooked(await bookFor(P, lt(), at(FD, '14:00'), profileA), 'pending');
+    assert.ifError((await setStatus(P, extra, 'cancelled')).error);
+    assert.equal(await bookingStatus(extra), 'cancelled');
+
+    bookingB = assertBooked(await bookFor(P, lt(), at(FD, '10:00'), profileB), 'pending');
+    bookingB2 = assertBooked(await bookFor(P, lt2(), at(FD, '10:00'), profileB), 'pending');
+    assert.ifError((await setStatus(famTutor2, bookingB2, 'confirmed')).error);
+
+    const { data: seen } = await P.client.from('bookings').select('id, student_profile_id').in('id', [bookingA, bookingB, bookingB2]);
+    assert.equal(seen.length, 3);
+    const { data: moved } = await admin.from('bookings').select('booked_by, student_profile_id').eq('id', bookingA).single();
+    assert.deepEqual(moved, { booked_by: P.id, student_profile_id: profileA });
+  });
+
+  it('6: the tutor sees the name snapshots and nothing of the family', async () => {
+    const { data, error } = await famTutor.client
+      .from('bookings')
+      .select('student_name, booked_by_name')
+      .eq('id', bookingA)
+      .single();
+    assert.ifError(error);
+    assert.deepEqual(data, { student_name: 'נועה', booked_by_name: 'אמא' });
+    for (const table of ['student_profiles', 'family_members', 'families']) {
+      const { data: rows, error: readError } = await famTutor.client.from(table).select('*');
+      assert.ifError(readError);
+      assert.deepEqual(rows, [], table);
+    }
+  });
+
+  it('4: a child sees only its own profile, itself, the parents and its own bookings', async () => {
+    const { data: profiles } = await CA.client.from('student_profiles').select('id');
+    assert.deepEqual(profiles, [{ id: profileA }]);
+    const { data: members } = await CA.client.from('family_members').select('user_id, role');
+    assert.deepEqual(
+      members.map((m) => m.user_id).sort(),
+      [CA.id, P.id].sort(),
+      'own row and the parent, never the sibling login',
+    );
+    const own = assertBooked(await book(CA, lt(), at(FD, '16:00')), 'pending');
+    const { data: snapshot } = await famTutor.client.from('bookings').select('student_name, booked_by_name').eq('id', own).single();
+    assert.deepEqual(snapshot, { student_name: 'נועה', booked_by_name: '' });
+    const { data: bookings } = await CA.client.from('bookings').select('id, student_profile_id');
+    assert.ok(bookings.length >= 2);
+    assert.ok(bookings.every((b) => b.student_profile_id === profileA), 'only profile A bookings');
+    assert.ok(!bookings.some((b) => [bookingB, bookingB2].includes(b.id)));
+  });
+
+  it('4: a child cannot book, cancel, move or read anything of its sibling', async () => {
+    const other = await bookFor(CA, lt(), at(FD, '17:00'), profileB);
+    assert.equal(other.error?.code, 'P0002');
+    for (const result of [await setStatus(CA, bookingB, 'cancelled'), await reschedule(CA, bookingB, at(FD, '17:00'))]) {
+      assert.equal(result.error?.code, 'P0002');
+      assert.match(result.error?.message ?? '', /booking not found/);
+    }
+    assert.equal(await bookingStatus(bookingB), 'pending');
+    assert.deepEqual((await CA.client.from('tutor_private').select('payment_url').eq('tutor_id', famTutor2.id)).data, []);
+    assert.deepEqual((await CB.client.from('tutor_private').select('payment_url').eq('tutor_id', famTutor2.id)).data, [PRIVATE]);
+    assert.deepEqual((await P.client.from('tutor_private').select('payment_url').eq('tutor_id', famTutor2.id)).data, [PRIVATE]);
+
+    assert.equal((await CA.client.rpc('can_access_student', { p_student: profileB })).data, false);
+    assert.equal((await CA.client.rpc('can_access_student', { p_student: profileA })).data, true);
+    await CA.client.from('student_profiles').update({ name: 'פרוץ' }).eq('id', profileB);
+    const { data: b } = await admin.from('student_profiles').select('name').eq('id', profileB).single();
+    assert.equal(b.name, 'יואב');
+    const invite = await CA.client.rpc('create_family_invite', { p_kind: 'child', p_new_student_name: 'אח' });
+    assert.equal(invite.error?.code, '42501');
+  });
+
+  it('5: an outsider and anon see nothing of the family', async () => {
+    for (const client of [studentC.client, anon]) {
+      assertHidden(await client.from('families').select('id').eq('id', familyId));
+      assertHidden(await client.from('student_profiles').select('id').eq('family_id', familyId));
+      assertHidden(await client.from('family_members').select('user_id').eq('family_id', familyId));
+      assertHidden(await client.from('family_invites').select('id').eq('family_id', familyId));
+      assertHidden(await client.from('bookings').select('id').in('id', [bookingA, bookingB, bookingB2]));
+    }
+    assert.equal((await studentC.client.rpc('can_access_student', { p_student: profileA })).data, false);
+    const calls = {
+      book_slot: { p_lesson_type: lt(), p_starts_at: at(FD, '17:00'), p_note: '', p_student: profileA },
+      create_family_invite: { p_kind: 'parent' },
+      peek_family_invite: { p_token: 'x' },
+      accept_family_invite: { p_token: 'x', p_name: '' },
+      my_family_id: {},
+      is_parent_of: { p_family: familyId },
+      my_student_ids: {},
+      can_access_student: { p_student: profileA },
+    };
+    for (const [fn, args] of Object.entries(calls)) {
+      const { error } = await anon.rpc(fn, args);
+      assert.ok(error, `anon may call ${fn}`);
+    }
+  });
+
+  it('7: invites store only the token hash, and accept a parent; expired, used and unknown tokens fail', async () => {
+    const { data: token, error } = await P.client.rpc('create_family_invite', { p_kind: 'parent' });
+    assert.ifError(error);
+    const { data: stored } = await admin
+      .from('family_invites')
+      .select('id, token_hash')
+      .eq('family_id', familyId)
+      .eq('token_hash', sha256(token))
+      .single();
+    assert.equal(stored.token_hash, sha256(token));
+    assert.notEqual(stored.token_hash, token);
+    const { data: preview } = await CP.client.rpc('peek_family_invite', { p_token: token }).single();
+    assert.deepEqual(
+      { kind: preview.kind, inviter_name: preview.inviter_name, status: preview.status },
+      { kind: 'parent', inviter_name: 'אמא', status: 'open' },
+    );
+
+    const { error: acceptError } = await CP.client.rpc('accept_family_invite', { p_token: token, p_name: 'אבא' });
+    assert.ifError(acceptError);
+    assert.deepEqual(
+      (({ family_id, role }) => ({ family_id, role }))(await memberOf(CP)),
+      { family_id: familyId, role: 'parent' },
+    );
+    const { data: cpProfiles } = await CP.client.from('student_profiles').select('id');
+    assert.equal(cpProfiles.length, 2);
+
+    const again = await studentC.client.rpc('accept_family_invite', { p_token: token, p_name: '' });
+    assert.equal(again.error?.code, '22023');
+    assert.match(again.error?.message ?? '', /invite already used/);
+
+    const { data: late } = await P.client.rpc('create_family_invite', { p_kind: 'parent' });
+    assert.ifError(
+      (await admin.from('family_invites').update({ expires_at: new Date(Date.now() - HOUR).toISOString() }).eq('token_hash', sha256(late))).error,
+    );
+    const expired = await studentC.client.rpc('accept_family_invite', { p_token: late, p_name: '' });
+    assert.equal(expired.error?.code, '22023');
+    assert.match(expired.error?.message ?? '', /invite expired/);
+
+    const random = await studentC.client.rpc('accept_family_invite', {
+      p_token: randomBytes(32).toString('base64url'),
+      p_name: '',
+    });
+    assert.equal(random.error?.code, 'P0002');
+    assert.notEqual((await memberOf(studentC)).family_id, familyId);
+  });
+
+  it('8: a joiner with a lesson joins as a child; its booking moves and its old family is gone', async () => {
+    const oldFamily = (await memberOf(J)).family_id;
+    bookingJ = assertBooked(await book(J, lt(), at(FD, '18:00')), 'pending');
+    await inviteAndAccept(P, J, { p_kind: 'child', p_student: profileA }, 'נועה');
+    const { data: moved } = await admin.from('bookings').select('id, student_profile_id').eq('id', bookingJ).single();
+    assert.deepEqual(moved, { id: bookingJ, student_profile_id: profileA });
+    const { data: gone } = await admin.from('families').select('id').eq('id', oldFamily);
+    assert.deepEqual(gone, []);
+    const member = await memberOf(J);
+    assert.deepEqual(
+      { family_id: member.family_id, role: member.role, student_profile_id: member.student_profile_id },
+      { family_id: familyId, role: 'child', student_profile_id: profileA },
+    );
+  });
+
+  it('8: a parent of two students with lessons cannot join as a child, and nothing changes', async () => {
+    const before = await memberOf(M);
+    assertBooked(await book(M, lt(), at(FD, '19:00')), 'pending');
+    const { data: second, error } = await M.client
+      .from('student_profiles')
+      .insert({ family_id: before.family_id, name: 'שני' })
+      .select('id')
+      .single();
+    assert.ifError(error);
+    assertBooked(await bookFor(M, lt2(), at(FD, '11:00'), second.id), 'pending');
+    const snapshot = async () => ({
+      member: await memberOf(M),
+      profiles: (await admin.from('student_profiles').select('id, family_id, name').eq('family_id', before.family_id).order('id')).data,
+    });
+    const was = await snapshot();
+
+    const { data: token } = await P.client.rpc('create_family_invite', { p_kind: 'child', p_new_student_name: 'מ' });
+    const refused = await M.client.rpc('accept_family_invite', { p_token: token, p_name: '' });
+    assert.equal(refused.error?.code, '42501');
+    assert.match(refused.error?.message ?? '', /cannot join as a child/);
+    assert.deepEqual(await snapshot(), was);
+    const { data: invite } = await admin.from('family_invites').select('used_at').eq('token_hash', sha256(token)).single();
+    assert.equal(invite.used_at, null);
+  });
+
+  it('8: a member of a family with other members cannot join another family', async () => {
+    const { data: token } = await M.client.rpc('create_family_invite', { p_kind: 'parent' });
+    const refused = await CB.client.rpc('accept_family_invite', { p_token: token, p_name: '' });
+    assert.equal(refused.error?.code, '42501');
+    assert.match(refused.error?.message ?? '', /other members/);
+    assert.equal((await memberOf(CB)).family_id, familyId);
+  });
+
+  it('8: child first: a student with a lesson invites its parent and becomes the child', async () => {
+    bookingK = assertBooked(await book(K, lt(), at(FD, '13:00')), 'pending');
+    const kProfile = await profileOf(K);
+    const kFamily = (await memberOf(K)).family_id;
+    await inviteAndAccept(K, Q, { p_kind: 'parent', p_student: kProfile, p_inviter_is_child: true }, 'אמא של ק');
+    const k = await memberOf(K);
+    assert.deepEqual(
+      { family_id: k.family_id, role: k.role, student_profile_id: k.student_profile_id },
+      { family_id: kFamily, role: 'child', student_profile_id: kProfile },
+    );
+    assert.deepEqual(
+      (({ family_id, role }) => ({ family_id, role }))(await memberOf(Q)),
+      { family_id: kFamily, role: 'parent' },
+    );
+    const { data } = await Q.client.from('bookings').select('id').eq('id', bookingK);
+    assert.deepEqual(data, [{ id: bookingK }]);
   });
 });

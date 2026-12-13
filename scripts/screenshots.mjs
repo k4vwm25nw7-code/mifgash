@@ -1,11 +1,11 @@
 // Captures 390x844 @2x screenshots of the main screens (plus my-bookings with
-// lessons, empty and loading, and the tab bar per viewer) with headless Chrome over raw CDP (Node's
+// lessons, empty and loading, the tab bar per viewer, and the family screens) with headless Chrome over raw CDP (Node's
 // built-in WebSocket). Signed-in screens use fixture
 // users: unsigned local sessions, injected only into trusted origins, that the
 // live API would reject. Browser REST and RPC calls (role lookups included) are
 // answered locally: real demo tutors with their real lesson types and hours,
-// plus fixtures (users, the screenshot tutor and its calendar, bookings, busy
-// ranges, reviews) generated relative to now. Avatar images are served from
+// plus fixtures (users, their families, the screenshot tutor and its calendar,
+// bookings, busy ranges, reviews, an invite) generated relative to now. Avatar images are served from
 // scripts/assets, matched by their ?v= file hash. Browser auth calls are blocked.
 // The script only reads demo tutors with the anon key; nothing is written to
 // the live database. Chrome is cleaned up on completion or interruption.
@@ -390,6 +390,32 @@ function fixtureUser(n, role) {
   };
 }
 const hm = (hhmm) => hhmm.split(':').map(Number).reduce((h, m) => h * 60 + m);
+// Each fixture user is the parent of a family of one with one student
+// profile, except `parent`, whose family has two students, a second parent
+// and a child login. By user id: { profiles, members }.
+const FAMILY_PARENT_NAME = 'רונית כהן';
+function familyFixtures(users) {
+  const families = new Map();
+  Object.values(users).forEach((u, i) => {
+    const familyId = fixtureId(700 + i);
+    families.set(u.id, {
+      profiles: [{ id: fixtureId(800 + i), family_id: familyId, name: 'תלמיד/ה' }],
+      members: [{ user_id: u.id, family_id: familyId, role: 'parent', student_profile_id: null, name: '' }],
+    });
+  });
+  const family = families.get(users.parent.id);
+  const [{ id: noa, family_id: familyId }] = family.profiles;
+  family.profiles = [
+    { id: noa, family_id: familyId, name: 'נועה' },
+    { id: fixtureId(850), family_id: familyId, name: 'יואב' },
+  ];
+  family.members = [
+    { ...family.members[0], name: FAMILY_PARENT_NAME },
+    { user_id: fixtureId(851), family_id: familyId, role: 'parent', student_profile_id: null, name: 'אבי כהן' },
+    { user_id: fixtureId(852), family_id: familyId, role: 'child', student_profile_id: noa, name: 'נועה' },
+  ];
+  return families;
+}
 const REVIEWS = [
   { rating: 5, body: 'הסבירה סבלנית וברורה, הבת שלי עלתה ב-20 נקודות במבחן.' },
   { rating: 5, body: 'שיעורים מסודרים ותמיד בזמן.' },
@@ -397,7 +423,7 @@ const REVIEWS = [
 ];
 
 // Everything the browser may ask for. Times are relative to now, in Israel time.
-function buildFixtures(demos, demoCalendar, { tutor, learner }) {
+function buildFixtures(demos, demoCalendar, { tutor }, learnerProfile) {
   const now = new Date();
   const today = jerusalemDay(now);
   // On Friday and Saturday the rest of the week is past, so the lessons go in
@@ -416,13 +442,17 @@ function buildFixtures(demos, demoCalendar, { tutor, learner }) {
   const timeOff = [{ id: fixtureId(200), tutor_id: tutor.id, first_day: addDays(today, 21), last_day: addDays(today, 24) }];
   // A week of lessons for the dashboard and admin; only future ones may still be pending.
   const week = [[0, '16:00', 1], [0, '19:30', 2], [1, '17:00', 1], [2, '16:00', 0], [2, '18:00', 1], [3, '19:30', 2], [4, '16:30', 1], [5, '10:00', 1]];
+  // Every third lesson (the pending ones among them) was booked by a parent.
+  const students = ['דנה לוי', 'נועה כהן', 'איתי מזרחי'];
   const bookings = week.map(([offset, time, type], i) => {
     const day = addDays(weekStart, offset);
     const start = zonedToUtc(day, hm(time));
     const lt = lessonTypes[type];
     return {
       id: fixtureId(300 + i),
-      student_id: fixtureId(400),
+      student_profile_id: fixtureId(400 + (i % 3)),
+      student_name: students[i % 3],
+      booked_by_name: i % 3 === 1 ? FAMILY_PARENT_NAME : '',
       tutor_id: tutor.id,
       lesson_type_id: lt.id,
       starts_at: start.toISOString(),
@@ -452,7 +482,7 @@ function buildFixtures(demos, demoCalendar, { tutor, learner }) {
     return {
       ...bookings[0],
       id: fixtureId(600 + i),
-      student_id: learner.id,
+      student_profile_id: learnerProfile,
       lesson_type_id: lt.id,
       starts_at: start.toISOString(),
       ends_at: new Date(start.getTime() + lt.minutes * 60_000).toISOString(),
@@ -500,6 +530,13 @@ function buildFixtures(demos, demoCalendar, { tutor, learner }) {
     bookings,
     studentBookings,
     busy,
+    invite: {
+      kind: 'child',
+      student_name: 'נועה',
+      inviter_name: FAMILY_PARENT_NAME,
+      expires_at: new Date(now.getTime() + 7 * 86_400_000).toISOString(),
+      status: 'open',
+    },
     bookStart: bookable[0].toISOString(),
     bookType: firstType,
     // The first Sunday-Thursday after today (demo tutors work then), and the
@@ -592,6 +629,8 @@ async function loadLocalities(anon) {
 async function serveFixtures(cdp, demos, fx, users) {
   const { tutor, waiting, learner } = users;
   const roles = new Map(Object.values(users).map((u) => [`eq.${u.id}`, u.role]));
+  const byToken = new Map(Object.values(users).map((u) => [`Bearer ${u.session.access_token}`, u]));
+  const profileOf = (user) => fx.families.get(user.id).profiles[0].id;
   const cors = [
     { name: 'Access-Control-Allow-Origin', value: ORIGIN },
     { name: 'Access-Control-Allow-Headers', value: '*' },
@@ -604,6 +643,8 @@ async function serveFixtures(cdp, demos, fx, users) {
     const status = params.get('status');
     const tutorFilter = params.get('tutor_id')?.replace(/^eq\./, '');
     const offset = Number(params.get('offset') ?? 0);
+    const profileFilter = params.get('student_profile_id');
+    const caller = byToken.get(request.headers.Authorization ?? request.headers.authorization);
     let rows;
     if (request.method === 'OPTIONS') {
       await cdp.send('Fetch.fulfillRequest', { requestId, responseCode: 204, responseHeaders: cors });
@@ -622,7 +663,7 @@ async function serveFixtures(cdp, demos, fx, users) {
       }
       return;
     }
-    if (pathname === '/rest/v1/bookings' && params.get('student_id') === `eq.${waiting.id}`) {
+    if (pathname === '/rest/v1/bookings' && profileFilter === `eq.${profileOf(waiting)}`) {
       held.push(requestId);
       onHeld();
       return;
@@ -661,10 +702,12 @@ async function serveFixtures(cdp, demos, fx, users) {
       }
       if (table === 'reviews' && tutorFilter) rows = tutorFilter === fx.demo.id ? fx.reviews : [];
       if (table === 'bookings') {
-        const student = params.get('student_id');
-        if (student === `eq.${learner.id}`) rows = offset === 0 ? fx.studentBookings : [];
-        else rows = offset === 0 && (!tutorFilter || tutorFilter === tutor.id) && !student ? fx.bookings : [];
+        if (profileFilter === `eq.${profileOf(learner)}`) rows = offset === 0 ? fx.studentBookings : [];
+        else rows = offset === 0 && (!tutorFilter || tutorFilter === tutor.id) && !profileFilter ? fx.bookings : [];
       }
+      // What RLS shows the caller: its own family.
+      if (table === 'student_profiles') rows = fx.families.get(caller?.id)?.profiles ?? [];
+      if (table === 'family_members') rows = fx.families.get(caller?.id)?.members ?? [];
     }
     if (request.method === 'POST') {
       // Paged like the tutors list, with an emulated API cap of 3 rows.
@@ -673,6 +716,8 @@ async function serveFixtures(cdp, demos, fx, users) {
       }
       if (pathname === '/rest/v1/rpc/tutors_available_on') rows = fx.availableOnSearchDay;
       if (pathname === '/rest/v1/rpc/my_reviewed_tutors') rows = [];
+      // peekInvite asks for a single object.
+      if (pathname === '/rest/v1/rpc/peek_family_invite') rows = fx.invite;
     }
     if (!rows) {
       await cdp.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' });
@@ -758,13 +803,19 @@ try {
     adm: fixtureUser(903, 'admin'),
     waiting: fixtureUser(904, 'student'),
     learner: fixtureUser(905, 'student'),
+    parent: fixtureUser(906, 'student'),
   };
-  const { adm, student, tutor, waiting, learner } = users;
+  const { adm, student, tutor, waiting, learner, parent } = users;
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
   await cdp.send('Emulation.setDeviceMetricsOverride', VIEWPORT);
 
-  const fx = { ...buildFixtures(demos, demoCalendar, users), localities: await loadLocalities(anon) };
+  const families = familyFixtures(users);
+  const fx = {
+    ...buildFixtures(demos, demoCalendar, users, families.get(learner.id).profiles[0].id),
+    families,
+    localities: await loadLocalities(anon),
+  };
   await serveFixtures(cdp, demos, fx, users);
   // The date as the filter sheet's day strip shows it.
   const [, searchMonth, searchDate] = fx.searchDay.split('-').map(Number);
@@ -926,13 +977,30 @@ try {
   });
   await shoot(cdp, 'v6-tabs-profile-signed-out', {
     path: 'profile',
-    waitFor: ['פרופיל', 'שליחת קישור התחברות', 'חיפוש', 'השיעורים שלי'],
+    waitFor: ['פרופיל', 'שליחת קוד התחברות', 'חיפוש', 'השיעורים שלי'],
   });
   // The fixture student has no bookings (only the tutor's list has rows).
   await shoot(cdp, 'states-empty', {
     path: 'my-bookings',
     session: student.session,
     waitFor: ['השיעורים שלי', 'אין שיעורים קרובים.', 'מציאת מורה'],
+  });
+  await shoot(cdp, 'v6-family', {
+    path: 'family',
+    session: parent.session,
+    waitFor: ['המשפחה', 'התלמידים במשפחה', 'בני המשפחה', 'אבי כהן', 'תלמיד/ה: נועה', 'הזמנת ילד/ה'],
+    fullHeight: true,
+  });
+  await shoot(cdp, 'v6-join', {
+    path: 'join?token=screenshot',
+    session: student.session,
+    waitFor: [`${FAMILY_PARENT_NAME} מזמין/ה אותך למשפחה`, 'כתלמיד/ה (נועה)', 'הצטרפות למשפחה'],
+  });
+  // The tutor's pending lessons: whom each is with, and the parent who booked it.
+  await shoot(cdp, 'v6-family-dashboard', {
+    path: 'dashboard',
+    session: tutor.session,
+    waitFor: ['לוח מורה', 'ממתינות לאישור', `שיעור עם נועה כהן · דרך ${FAMILY_PARENT_NAME}`],
   });
   // Captured while the bookings request is still paused, then released.
   const bookingsHeld = new Promise((resolve) => (onHeld = resolve));

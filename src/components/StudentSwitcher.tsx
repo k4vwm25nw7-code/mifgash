@@ -1,0 +1,36 @@
+import { StyleSheet, Text, View } from 'react-native';
+
+import type { StudentProfile } from '@/lib/api';
+
+import { Chip } from './Chip';
+import { colors, space, type, ui } from './theme';
+
+// Whose lessons: one chip per visible student profile. Nothing with one profile.
+export function StudentSwitcher({
+  label,
+  profiles,
+  selectedId,
+  onSelect,
+}: {
+  label: string;
+  profiles: StudentProfile[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}) {
+  if (profiles.length < 2) return null;
+  return (
+    <View role="group" aria-label={label} style={styles.wrap}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={ui.row}>
+        {profiles.map((p) => (
+          <Chip key={p.id} label={p.name} selected={p.id === selectedId} onPress={() => onSelect(p.id)} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: space.xs },
+  label: { ...type.label, color: colors.text },
+});

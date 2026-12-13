@@ -9,6 +9,7 @@ import { Platform } from 'react-native';
 
 import { colors } from '@/components/theme';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { FamilyProvider } from '@/lib/family';
 
 const LANDED_KEY = 'mifgash.landed';
 let landedThisRun = false;
@@ -59,24 +60,28 @@ export default function RootLayout() {
   ]);
   return (
     <AuthProvider>
-      <StatusBar style="light" />
-      <TutorLanding />
-      {/* Every screen draws its own hero with the NavMenu. The main pages are
-          tabs; profiles, booking and the rest open above the tab bar. */}
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.background },
-          title: 'מפגש',
-        }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="tutor" />
-        <Stack.Screen name="t" />
-        <Stack.Screen name="book" />
-        <Stack.Screen name="login" />
-        <Stack.Screen name="become-tutor" />
-        <Stack.Screen name="admin" />
-      </Stack>
+      <FamilyProvider>
+        <StatusBar style="light" />
+        <TutorLanding />
+        {/* Every screen draws its own hero with the NavMenu. The main pages are
+            tabs; profiles, booking and the rest open above the tab bar. */}
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.background },
+            title: 'מפגש',
+          }}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="tutor" />
+          <Stack.Screen name="t" />
+          <Stack.Screen name="book" />
+          <Stack.Screen name="login" />
+          <Stack.Screen name="family" />
+          <Stack.Screen name="join" />
+          <Stack.Screen name="become-tutor" />
+          <Stack.Screen name="admin" />
+        </Stack>
+      </FamilyProvider>
     </AuthProvider>
   );
 }
