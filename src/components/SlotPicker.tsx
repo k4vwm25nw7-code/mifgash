@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { getBusy } from '@/lib/api';
@@ -64,25 +64,26 @@ export function SlotPicker({ tutorId, settings, lessonType, rules, timeOff, excl
   const today = now ? jerusalemDay(now) : null;
   const { horizon_days: horizonDays, buffer_min: bufferMin } = settings;
 
+  // Only the newest fetch may update the slots or the error.
+  const latest = useRef(0);
   // "now" is only known on the client, so it is read in the effect, never during render.
-  useFocusEffect(
-    useCallback(() => {
-      if (!today) return;
-      let active = true;
-      const range = busyWindow(new Date(), { horizon_days: horizonDays, buffer_min: bufferMin });
-      getBusy(tutorId, new Date(range.from), new Date(range.to)).then(
-        (busy) => {
-          if (!active) return;
-          setLoaded({ busy, range });
-          setFailed(false);
-        },
-        () => active && setFailed(true),
-      );
-      return () => {
-        active = false;
-      };
-    }, [tutorId, horizonDays, bufferMin, today]),
-  );
+  const load = useCallback(() => {
+    if (!today) return;
+    const request = ++latest.current;
+    const range = busyWindow(new Date(), { horizon_days: horizonDays, buffer_min: bufferMin });
+    getBusy(tutorId, new Date(range.from), new Date(range.to)).then(
+      (busy) => {
+        if (request !== latest.current) return;
+        setLoaded({ busy, range });
+        setFailed(false);
+      },
+      () => request === latest.current && setFailed(true),
+    );
+    return () => {
+      latest.current++;
+    };
+  }, [tutorId, horizonDays, bufferMin, today]);
+  useFocusEffect(load);
 
   const days = useMemo(() => {
     if (!loaded || !now) return [];
@@ -125,7 +126,13 @@ export function SlotPicker({ tutorId, settings, lessonType, rules, timeOff, excl
     return new Set<SlotPeriod>(first ? [first] : []);
   }, [day, expandedByDay, slotGroups]);
 
-  if (failed) return <ErrorState message="לא הצלחנו לטעון את המועדים הפנויים" />;
+  if (failed) {
+    const retry = () => {
+      setFailed(false);
+      load();
+    };
+    return <ErrorState message="לא הצלחנו לטעון את המועדים הפנויים" onRetry={retry} />;
+  }
   if (!loaded || !now) return <SlotsSkeleton />;
   if (!day) return <EmptyState title="אין כרגע מועדים פנויים." />;
 
