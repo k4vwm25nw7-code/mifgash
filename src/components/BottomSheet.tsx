@@ -104,10 +104,10 @@ export function BottomSheet({ open, ...rest }: Props) {
 
 function Sheet({ open, onClose, onClosed, title, children, footer, tall }: Props & { onClosed: () => void }) {
   const reduce = useReducedMotion();
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const { bottom } = useSafeAreaInsets();
-  // A phone in landscape: tighter chrome and a taller sheet leave the content most of the height.
-  const compact = windowHeight < COMPACT_HEIGHT;
+  // A phone in landscape (not portrait with the keyboard open): tighter chrome and a taller sheet leave the content most of the height.
+  const compact = windowHeight < COMPACT_HEIGHT && windowWidth > windowHeight;
   const maxHeight = compact ? windowHeight - space.lg : windowHeight * 0.9;
   const sheetHeight = useSharedValue(windowHeight);
   const sheetOffset = useSharedValue(windowHeight);
