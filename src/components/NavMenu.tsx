@@ -26,13 +26,17 @@ function SkeletonRows({ count }: { count: number }) {
   );
 }
 
+const FAMILY_LINK: NavLink = { key: 'family', href: '/family', label: 'המשפחה' };
+
 // Round menu button in every screen's hero; opens the app's destinations in a sheet.
 export function NavMenu() {
   const [open, setOpen] = useState(false);
   const { session, role, roleLoading, signOut } = useAuth();
   const items = navItems({ signedIn: !!session, role, roleLoading });
-  const links = items.filter((item): item is NavLink => !('skeleton' in item));
-  const skeletons = items.length - links.length;
+  const navLinks = items.filter((item): item is NavLink => !('skeleton' in item));
+  const skeletons = items.length - navLinks.length;
+  // Every signed-in login belongs to a family; its page follows the lessons.
+  const links = navLinks.flatMap((item) => (item.href === '/my-bookings' ? [item, FAMILY_LINK] : [item]));
   const go = (action: () => void) => {
     setOpen(false);
     action();

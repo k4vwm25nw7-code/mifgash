@@ -11,10 +11,12 @@ import { Banner, Section } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
+import { StudentSwitcher } from '@/components/StudentSwitcher';
 import { SuccessBurst } from '@/components/SuccessBurst';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
 import { bookSlot, getBooking, getLessonType, getTutor, rescheduleBooking, type BookingResult } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useFamily } from '@/lib/family';
 import { NOTE_MAX, validateBooking, type LessonType, type Tutor } from '@/lib/domain';
 import { formatDate, formatTimeRange } from '@/lib/format';
 
@@ -23,6 +25,7 @@ const browseAction = { title: 'לחיפוש מורים', onPress: () => router.p
 // Server error text -> Hebrew. The slot may have been taken since it was shown.
 function bookingError(message: string): string {
   if (/not available|bookings_no_overlap/.test(message)) return 'המועד כבר לא פנוי. חזרו לבחור מועד אחר.';
+  if (/choose a student/.test(message)) return 'יש לבחור בשביל מי השיעור.';
   if (/cancellation window/.test(message)) return 'עבר מועד הביטול, ולכן אי אפשר להעביר את השיעור.';
   return 'ההזמנה נכשלה. נסו שוב.';
 }
@@ -142,6 +145,7 @@ function Book({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<BookingResult | null>(null);
+  const family = useFamily();
 
   useEffect(() => {
     let active = true;
@@ -220,7 +224,7 @@ function Book({
     if (invalid) return;
     setBusy(true);
     try {
-      setResult(rescheduleId ? await rescheduleBooking(rescheduleId, start) : await bookSlot(lessonType.id, start, note));
+      setResult(rescheduleId ? await rescheduleBooking(rescheduleId, start) : await bookSlot(lessonType.id, start, note, family.selectedId ?? undefined));
     } catch (e) {
       setError(bookingError(e instanceof Error ? e.message : ''));
     } finally {
@@ -273,6 +277,12 @@ function Book({
       {rescheduleId ? null : (
         <Enter index={2}>
           <Section>
+            <StudentSwitcher
+              label="השיעור בשביל"
+              profiles={family.profiles}
+              selectedId={family.selectedId}
+              onSelect={family.select}
+            />
             <Field
               label="הודעה למורה (לא חובה)"
               value={note}

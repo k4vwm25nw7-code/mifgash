@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { colors } from '@/components/theme';
 import { AuthProvider } from '@/lib/auth';
+import { FamilyProvider } from '@/lib/family';
 
 export default function RootLayout() {
   // Nothing waits for the font: text renders in the system font until Heebo
@@ -23,15 +24,17 @@ export default function RootLayout() {
   ]);
   return (
     <AuthProvider>
-      <StatusBar style="light" />
-      {/* Every screen draws its own hero with the NavMenu. */}
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.background },
-          title: 'מפגש',
-        }}
-      />
+      <FamilyProvider>
+        <StatusBar style="light" />
+        {/* Every screen draws its own hero with the NavMenu. */}
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.background },
+            title: 'מפגש',
+          }}
+        />
+      </FamilyProvider>
     </AuthProvider>
   );
 }

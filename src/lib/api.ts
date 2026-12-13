@@ -32,7 +32,11 @@ export type TutorPrivate = {
 
 export type Booking = {
   id: string;
-  student_id: string;
+  // Who the lesson is for; the name snapshots are taken when it is booked.
+  student_profile_id: string;
+  student_name: string;
+  // The parent who booked it, when that is not the student; else ''.
+  booked_by_name: string;
   tutor_id: string;
   lesson_type_id: string | null;
   starts_at: string;
@@ -61,7 +65,7 @@ const TUTOR_COLUMNS =
   'phone, email, whatsapp, buffer_min, horizon_days, min_notice_hours, cancel_window_hours, auto_confirm, ' +
   'base_locality_id, radius_km, extra_locality_ids, excluded_locality_ids, coverage_locality_ids, at_home';
 const BOOKING_COLUMNS =
-  'id, student_id, tutor_id, lesson_type_id, starts_at, ends_at, note, status, created_at, cancel_window_hours, paid_via, ' +
+  'id, student_profile_id, student_name, booked_by_name, tutor_id, lesson_type_id, starts_at, ends_at, note, status, created_at, cancel_window_hours, paid_via, ' +
   'tutors(display_name, photo_url, phone, email, whatsapp, online, in_person, regions, base_locality:localities(name_he)), ' +
   'lesson_types(name)';
 
@@ -235,11 +239,11 @@ export async function listApprovedTutors(
 
 // Pages until an empty page, so a server row cap below PAGE_SIZE cannot truncate
 // the list; id breaks starts_at ties to keep the order stable across pages.
-export async function listBookings(filter: { studentId?: string; tutorId?: string }): Promise<Booking[]> {
+export async function listBookings(filter: { studentProfileId?: string; tutorId?: string }): Promise<Booking[]> {
   const all: Booking[] = [];
   for (;;) {
     let query = getSupabase().from('bookings').select(BOOKING_COLUMNS);
-    if (filter.studentId) query = query.eq('student_id', filter.studentId);
+    if (filter.studentProfileId) query = query.eq('student_profile_id', filter.studentProfileId);
     if (filter.tutorId) query = query.eq('tutor_id', filter.tutorId);
     const page = check(
       await query
@@ -253,7 +257,7 @@ export async function listBookings(filter: { studentId?: string; tutorId?: strin
   }
 }
 
-// One booking, if the caller may see it (its student, its tutor or an admin).
+// One booking, if the caller may see it (its family, its tutor or an admin).
 export async function getBooking(id: string): Promise<Booking | null> {
   return check(await getSupabase().from('bookings').select(BOOKING_COLUMNS).eq('id', id).maybeSingle<Booking>());
 }
@@ -365,10 +369,21 @@ export async function getBusy(tutorId: string, from: Date, to: Date): Promise<Bu
   }
 }
 
-export async function bookSlot(lessonTypeId: string, startsAt: string, note: string): Promise<BookingResult> {
+// Without studentProfileId the server picks the caller's only profile.
+export async function bookSlot(
+  lessonTypeId: string,
+  startsAt: string,
+  note: string,
+  studentProfileId?: string,
+): Promise<BookingResult> {
   return check(
     await getSupabase()
-      .rpc('book_slot', { p_lesson_type: lessonTypeId, p_starts_at: startsAt, p_note: note.trim() })
+      .rpc('book_slot', {
+        p_lesson_type: lessonTypeId,
+        p_starts_at: startsAt,
+        p_note: note.trim(),
+        p_student: studentProfileId ?? null,
+      })
       .single<BookingResult>(),
   );
 }
@@ -434,4 +449,88 @@ export async function adminSetTutorStatus(tutorId: string, status: TutorStatus):
   check(
     await getSupabase().rpc('admin_set_tutor_status', { p_tutor_id: tutorId, p_status: status }),
   );
+}
+
+// Family -----------------------------------------------------------------------
+
+export type FamilyRole = 'parent' | 'child';
+
+export type StudentProfile = { id: string; family_id: string; name: string };
+
+export type FamilyMember = {
+  user_id: string;
+  family_id: string;
+  role: FamilyRole;
+  student_profile_id: string | null;
+  name: string;
+};
+
+// What RLS lets the caller see: a parent gets every profile and member, a
+// child its own profile, itself and the parents.
+export type Family = { me: FamilyMember | null; profiles: StudentProfile[]; members: FamilyMember[] };
+
+export type InvitePreview = {
+  kind: FamilyRole;
+  student_name: string | null;
+  inviter_name: string;
+  expires_at: string;
+  status: 'open' | 'expired' | 'used';
+};
+
+export async function getMyFamily(userId: string): Promise<Family> {
+  const db = getSupabase();
+  const [profiles, members] = await Promise.all([
+    db
+      .from('student_profiles')
+      .select('id, family_id, name')
+      .order('created_at')
+      .order('id')
+      .returns<StudentProfile[]>(),
+    db
+      .from('family_members')
+      .select('user_id, family_id, role, student_profile_id, name')
+      .order('created_at')
+      .order('user_id')
+      .returns<FamilyMember[]>(),
+  ]);
+  const all = check(members);
+  return { me: all.find((m) => m.user_id === userId) ?? null, profiles: check(profiles), members: all };
+}
+
+export async function addStudent(familyId: string, name: string): Promise<void> {
+  check(await getSupabase().from('student_profiles').insert({ family_id: familyId, name: name.trim() }));
+}
+
+export async function renameStudent(id: string, name: string): Promise<void> {
+  check(await getSupabase().from('student_profiles').update({ name: name.trim() }).eq('id', id));
+}
+
+export async function setMyName(userId: string, name: string): Promise<void> {
+  check(await getSupabase().from('family_members').update({ name: name.trim() }).eq('user_id', userId));
+}
+
+// Returns the invite token; only its hash is stored.
+export async function createInvite(input: {
+  kind: FamilyRole;
+  studentProfileId?: string;
+  newStudentName?: string;
+  inviterIsChild?: boolean;
+}): Promise<string> {
+  return check<string>(
+    await getSupabase().rpc('create_family_invite', {
+      p_kind: input.kind,
+      p_student: input.studentProfileId ?? null,
+      p_new_student_name: input.newStudentName?.trim() || null,
+      p_inviter_is_child: input.inviterIsChild ?? false,
+    }),
+  );
+}
+
+export async function peekInvite(token: string): Promise<InvitePreview> {
+  return check(await getSupabase().rpc('peek_family_invite', { p_token: token }).single<InvitePreview>());
+}
+
+// Returns the joined family's id.
+export async function acceptInvite(token: string, name: string): Promise<string> {
+  return check<string>(await getSupabase().rpc('accept_family_invite', { p_token: token, p_name: name.trim() }));
 }
