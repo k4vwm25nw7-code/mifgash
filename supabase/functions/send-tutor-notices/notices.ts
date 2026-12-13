@@ -62,3 +62,53 @@ export function deliverable(email: string | null | undefined): boolean {
   const address = (email ?? '').trim().toLowerCase();
   return address.includes('@') && !address.endsWith('@example.com');
 }
+
+export const PUBLIC_APP_BASE = 'https://k4vwm25nw7-code.github.io/mifgash';
+
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function buildNewTutorAlertEmail({
+  tutorName,
+  tutorId,
+  subjects,
+  unsubscribeUrl,
+}: {
+  tutorName: string;
+  tutorId: string;
+  subjects: string[];
+  unsubscribeUrl: string;
+}): { subject: string; text: string; html: string } {
+  const name = tutorName.trim() || 'מורה חדש/ה';
+  const subjectLine = subjects.length ? subjects.join(', ') : 'מקצועות שונים';
+  const profileUrl = `${PUBLIC_APP_BASE}/tutor?id=${encodeURIComponent(tutorId)}`;
+  const subject = `מורה חדש/ה במפגש: ${name}`;
+  const text = [
+    'שלום,',
+    '',
+    `מורה חדש/ה שמתאים/ה לסינון ששמרת: ${name} (${subjectLine}).`,
+    '',
+    `פרופיל המורה: ${profileUrl}`,
+    '',
+    `לביטול התראה זו: ${unsubscribeUrl}`,
+    '',
+    'מפגש',
+  ].join('\n');
+  const html = `<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head><meta charset="utf-8"></head>
+<body style="font-family: sans-serif; line-height: 1.5; color: #111;">
+<p>שלום,</p>
+<p>מורה חדש/ה שמתאים/ה לסינון ששמרת: <strong>${escapeHtml(name)}</strong> (${escapeHtml(subjectLine)}).</p>
+<p><a href="${escapeHtml(profileUrl)}">פרופיל המורה במפגש</a></p>
+<p style="font-size: 14px; color: #555;"><a href="${escapeHtml(unsubscribeUrl)}">ביטול התראה זו</a></p>
+<p>מפגש</p>
+</body>
+</html>`;
+  return { subject, text, html };
+}

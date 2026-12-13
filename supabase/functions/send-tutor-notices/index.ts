@@ -7,7 +7,15 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6';
 
-import { buildCancelEmail, type CancelReason, deliverable } from './notices.ts';
+import {
+  buildCancelEmail,
+  buildNewTutorAlertEmail,
+  type CancelReason,
+  deliverable,
+} from './notices.ts';
+
+const UNSUBSCRIBE_BASE =
+  'https://splafkvueovbfavyllfd.supabase.co/functions/v1/unsubscribe-tutor-alert';
 
 Deno.serve(async (req) => {
   const secret = Deno.env.get('CRON_SECRET');
@@ -76,5 +84,56 @@ Deno.serve(async (req) => {
       .eq('booking_id', b.id)
       .eq('channel', channel);
   }
+  const { data: alertClaimed, error: alertClaimError } = await db
+    .from('tutor_alert_emails')
+    .update({ claimed_at: new Date().toISOString() })
+    .is('claimed_at', null)
+    .eq('channel', channel)
+    .select('alert_id, tutor_id');
+  if (alertClaimError) return new Response(alertClaimError.message, { status: 500 });
+
+  for (const row of alertClaimed ?? []) {
+    const { data: alert } = await db
+      .from('tutor_alerts')
+      .select('user_id, unsubscribe_token')
+      .eq('id', row.alert_id)
+      .maybeSingle();
+    if (!alert) continue;
+    const { data: tutorUser } = await db.auth.admin.getUserById(alert.user_id);
+    const to = tutorUser?.user?.email;
+    if (!deliverable(to)) continue;
+    const { data: tutor } = await db
+      .from('tutors')
+      .select('display_name, subjects')
+      .eq('id', row.tutor_id)
+      .maybeSingle();
+    if (!tutor) continue;
+    const unsubscribeUrl = `${UNSUBSCRIBE_BASE}?token=${encodeURIComponent(alert.unsubscribe_token)}`;
+    const { subject, text, html } = buildNewTutorAlertEmail({
+      tutorName: tutor.display_name ?? '',
+      tutorId: row.tutor_id,
+      subjects: tutor.subjects ?? [],
+      unsubscribeUrl,
+    });
+    try {
+      await transport.sendMail({
+        from: `מפגש <${user}>`,
+        to,
+        subject,
+        text,
+        html,
+      });
+    } catch {
+      continue;
+    }
+    sent++;
+    await db
+      .from('tutor_alert_emails')
+      .update({ sent_at: new Date().toISOString() })
+      .eq('alert_id', row.alert_id)
+      .eq('tutor_id', row.tutor_id)
+      .eq('channel', channel);
+  }
+
   return Response.json({ sent });
 });

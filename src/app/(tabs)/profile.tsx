@@ -1,5 +1,6 @@
 import { Icon } from '@/components/Icon';
 import { router } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, type TextStyle, View } from 'react-native';
 
 import { BecomeTutorCard } from '@/components/BecomeTutorCard';
@@ -8,10 +9,13 @@ import { LoginForm } from '@/components/LoginForm';
 import { ScreenShell } from '@/components/ScreenShell';
 import { Section } from '@/components/Section';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
-import { LoadingState } from '@/components/States';
+import { EmptyState, LoadingState } from '@/components/States';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
+import { deleteTutorAlert, fetchLocalities, listTutorAlerts, type TutorAlert } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import type { Locality } from '@/lib/domain';
 import { navItems, type NavLink } from '@/lib/nav';
+import { alertSummary } from '@/lib/tutorAlerts';
 
 const FAMILY_LINK: NavLink = { key: 'family', href: '/family', label: 'המשפחה' };
 
@@ -44,6 +48,73 @@ function Row({ label, onPress, danger }: { label: string; onPress: () => void; d
 }
 
 // The profile tab: the sign-in form, or the account with the menu's rows and sign-out.
+function TutorAlertsSection() {
+  const [alerts, setAlerts] = useState<TutorAlert[] | null>(null);
+  const [localities, setLocalities] = useState<Locality[] | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const byId = useCallback(
+    (id: number | null) => (id != null ? localities?.find((l) => l.id === id)?.name_he : undefined),
+    [localities],
+  );
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const [rows, locs] = await Promise.all([listTutorAlerts(), fetchLocalities()]);
+        if (active) {
+          setAlerts(rows.filter((a) => a.active));
+          setLocalities(locs);
+        }
+      } catch {
+        if (active) setAlerts([]);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const remove = async (id: string) => {
+    setBusyId(id);
+    try {
+      await deleteTutorAlert(id);
+      setAlerts((prev) => prev?.filter((a) => a.id !== id) ?? []);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <Section title="ההתראות שלי">
+      {alerts === null ? (
+        <LoadingState label="טוענים התראות">
+          <SkeletonRows count={2} />
+        </LoadingState>
+      ) : alerts.length === 0 ? (
+        <EmptyState title="אין התראות שמורות." hint="בחיפוש, אחרי סינון, אפשר לשמור התראה על מורים חדשים." />
+      ) : (
+        <View style={styles.list}>
+          {alerts.map((a) => (
+            <View key={a.id} style={styles.alertRow}>
+              <Text style={styles.label}>{alertSummary(a, byId(a.locality))}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="מחיקת התראה"
+                disabled={busyId === a.id}
+                onPress={() => void remove(a.id)}
+                hitSlop={8}
+                style={({ pressed }) => [styles.alertDelete, pressed && styles.rowPressed]}>
+                <Text style={styles.danger}>{busyId === a.id ? '…' : 'מחיקה'}</Text>
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      )}
+    </Section>
+  );
+}
+
 export default function Profile() {
   const { session, loading, role, roleLoading, signOut } = useAuth();
 
@@ -88,6 +159,7 @@ export default function Profile() {
         </View>
       </Section>
       {showTutorJoin ? <BecomeTutorCard /> : null}
+      <TutorAlertsSection />
       <View style={styles.list}>
         {links.map((item) => (
           <Row key={item.key} label={item.label} onPress={() => router.push(item.href)} />
@@ -124,6 +196,15 @@ const styles = StyleSheet.create({
     padding: space.xs,
     gap: 0,
   },
+  alertRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.md,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.md,
+  },
+  alertDelete: { paddingVertical: space.xs, paddingHorizontal: space.xs },
   row: {
     minHeight: 52,
     paddingHorizontal: space.md,

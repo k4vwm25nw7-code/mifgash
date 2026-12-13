@@ -465,7 +465,7 @@ const REVIEWS = [
 ];
 
 // Everything the browser may ask for. Times are relative to now, in Israel time.
-function buildFixtures(demos, demoCalendar, { tutor }, learnerProfile, studentProfileId) {
+function buildFixtures(demos, demoCalendar, { tutor, student: studentUser }, learnerProfile, studentProfileId) {
   const now = new Date();
   const today = jerusalemDay(now);
   // On Friday and Saturday the rest of the week is past, so the lessons go in
@@ -610,6 +610,20 @@ function buildFixtures(demos, demoCalendar, { tutor }, learnerProfile, studentPr
         created_at: new Date(now - (i + 1) * 86_400_000).toISOString(),
         tutors: t,
       })),
+    tutorAlerts: [
+      {
+        id: fixtureId(720),
+        user_id: studentUser.id,
+        domain: 'academic',
+        subjects: ['מתמטיקה'],
+        levels: ['בגרויות'],
+        locality: null,
+        mode: 'online',
+        max_price: 150,
+        active: true,
+        created_at: new Date(now - 86_400_000).toISOString(),
+      },
+    ],
   };
 }
 
@@ -707,6 +721,7 @@ function viewerOf(request) {
 
 async function serveFixtures(cdp, demos, fx, users) {
   const { tutor, waiting, learner, student } = users;
+  const tutorAlerts = [...(fx.tutorAlerts ?? [])];
   const roles = new Map(Object.values(users).map((u) => [`eq.${u.id}`, u.role]));
   const byToken = new Map(Object.values(users).map((u) => [`Bearer ${u.session.access_token}`, u]));
   const profileOf = (user) => fx.families.get(user.id).profiles[0].id;
@@ -797,6 +812,22 @@ async function serveFixtures(cdp, demos, fx, users) {
       // What RLS shows the caller: its own family.
       if (table === 'student_profiles') rows = fx.families.get(caller?.id)?.profiles ?? [];
       if (table === 'family_members') rows = fx.families.get(caller?.id)?.members ?? [];
+      if (table === 'tutor_alerts') {
+        rows = tutorAlerts
+          .filter((a) => a.user_id === caller?.id && a.active)
+          .sort((a, b) => b.created_at.localeCompare(a.created_at));
+      }
+    }
+    if (request.method === 'DELETE') {
+      const table = pathname.replace('/rest/v1/', '');
+      const alertId = params.get('id')?.replace(/^eq\./, '');
+      if (table === 'tutor_alerts' && alertId) {
+        const n = tutorAlerts.length;
+        for (let i = tutorAlerts.length - 1; i >= 0; i--) {
+          if (tutorAlerts[i].id === alertId && tutorAlerts[i].user_id === caller?.id) tutorAlerts.splice(i, 1);
+        }
+        rows = n === tutorAlerts.length ? null : [];
+      }
     }
     if (request.method === 'POST') {
       // Paged like the tutors list, with an emulated API cap of 3 rows.
@@ -1091,6 +1122,25 @@ try {
     path: 'favorites',
     session: student.session,
     waitFor: ['המורים ששמרת', ...fx.favorites.map((f) => f.tutors.display_name)],
+  });
+  await shoot(cdp, 'v9-tutor-alert-cta', {
+    path: '',
+    session: student.session,
+    waitFor: [`נמצאו ${demos.length} מורים`],
+    before: async () => {
+      await tapAria(cdp, 'סינון');
+      await sleep(600, undefined, { signal });
+      await waitForText(cdp, ['תחום']);
+      await tap(cdp, 'מוזיקה');
+      await sleep(400, undefined, { signal });
+      await tap(cdp, 'הצגת');
+      await waitForText(cdp, ['התראה על מורים חדשים']);
+    },
+  });
+  await shoot(cdp, 'v9-tutor-alerts-profile', {
+    path: 'profile',
+    session: student.session,
+    waitFor: ['ההתראות שלי', 'לימודים', 'מתמטיקה', 'בגרויות'],
   });
   await shoot(cdp, 'v8-sort-sheet', {
     path: '',
