@@ -575,7 +575,7 @@ export const SLOT_STEP_MIN = 15;
 export const DAY_START_MIN = 6 * 60;
 export const DAY_END_MIN = 24 * 60;
 export const LESSON_MINUTES = [30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180] as const;
-export const REVIEW_MAX = 300;
+export const REVIEW_MAX = 500;
 export const WEEKDAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'] as const;
 
 export type TutorSettings = {
@@ -826,6 +826,153 @@ export function canReview(
   now: Date,
 ): boolean {
   return booking.status === 'confirmed' && Date.parse(booking.ends_at) < now.getTime() && !alreadyReviewed;
+}
+
+// A review of the caller's family (my_reviews()).
+export type MyReview = { id: string; student_profile_id: string; tutor_id: string; rating: number; body: string };
+
+// Where the review form goes: the latest ended, confirmed lesson of each
+// (student profile, tutor) pair, keyed by booking id. `existing` is that
+// profile's review of the tutor (edit) or null (new review).
+export type ReviewTarget = { studentProfileId: string; tutorId: string; existing: MyReview | null };
+
+export function reviewTargets(
+  bookings: readonly {
+    id: string;
+    status: BookingStatus;
+    ends_at: string;
+    tutor_id: string | null;
+    student_profile_id: string | null;
+  }[],
+  myReviews: readonly MyReview[],
+  now: Date,
+): Map<string, ReviewTarget> {
+  const out = new Map<string, ReviewTarget>();
+  const seen = new Set<string>();
+  const latestFirst = [...bookings].sort((a, b) => Date.parse(b.ends_at) - Date.parse(a.ends_at));
+  for (const b of latestFirst) {
+    if (!b.tutor_id || !b.student_profile_id || !canReview(b, false, now)) continue;
+    const pair = `${b.student_profile_id}|${b.tutor_id}`;
+    if (seen.has(pair)) continue;
+    seen.add(pair);
+    const existing =
+      myReviews.find((r) => r.student_profile_id === b.student_profile_id && r.tutor_id === b.tutor_id) ?? null;
+    out.set(b.id, { studentProfileId: b.student_profile_id, tutorId: b.tutor_id, existing });
+  }
+  return out;
+}
+
+const DEFAULT_REVIEWER = 'תלמיד/ה';
+
+// The reviewer as shown: the first word of the name snapshot, else 'תלמיד/ה'
+// (the server stores the same, see review_first_name).
+export function reviewerName(name: string | null | undefined): string {
+  return name?.trim().split(/\s+/)[0] || DEFAULT_REVIEWER;
+}
+
+// Search sort ---------------------------------------------------------------------
+
+// Public per-tutor aggregates (tutor_stats()).
+export type TutorStats = {
+  tutor_id: string;
+  review_count: number;
+  rating_avg: number | null;
+  completed_lessons: number;
+  students: number;
+  next_free_at: string | null;
+};
+
+export type TutorSort = 'recommended' | 'price_asc' | 'price_desc' | 'rating' | 'popular' | 'nearest' | 'earliest';
+
+// In the order the sort sheet lists them.
+export const SORT_LABELS: Record<TutorSort, string> = {
+  recommended: 'מומלצים',
+  price_asc: 'מחיר: זול ליקר',
+  price_desc: 'מחיר: יקר לזול',
+  rating: 'דירוג',
+  popular: 'הכי פופולרי',
+  nearest: 'הכי קרוב',
+  earliest: 'פנוי הכי מוקדם',
+};
+
+// Bayesian rating: (C·m + Σratings) / (C + n) with C = 3 prior reviews of
+// m = 4.0, so a tutor with few reviews is pulled toward 4.0.
+const PRIOR_REVIEWS = 3;
+const PRIOR_RATING = 4;
+
+export function bayesRating(stats: Pick<TutorStats, 'review_count' | 'rating_avg'> | undefined): number {
+  const n = stats?.review_count ?? 0;
+  const sum = n > 0 ? (stats?.rating_avg ?? 0) * n : 0;
+  return (PRIOR_REVIEWS * PRIOR_RATING + sum) / (PRIOR_REVIEWS + n);
+}
+
+const DAY_MS = 86_400_000;
+
+// "מומלצים": 0.6·(bayes − 1)/4 + 0.25·min(1, ln(1 + lessons)/ln 51)
+// + 0.15 when the tutor has a free slot within 7 days. Range 0..1.
+export function recommendScore(stats: TutorStats | undefined, now: Date): number {
+  const rating = (bayesRating(stats) - 1) / 4;
+  const lessons = Math.min(1, Math.log(1 + (stats?.completed_lessons ?? 0)) / Math.log(51));
+  const next = stats?.next_free_at ? Date.parse(stats.next_free_at) : NaN;
+  const soon = next - now.getTime() <= 7 * DAY_MS ? 1 : 0;
+  return 0.6 * rating + 0.25 * lessons + 0.15 * soon;
+}
+
+// Ascending with null (unknown) last.
+function nullsLast(a: number | null, b: number | null): number {
+  if (a === null || b === null) return (a === null ? 1 : 0) - (b === null ? 1 : 0);
+  return a - b;
+}
+
+const MIN_RATED_REVIEWS = 3;
+
+// Sorts a copy; ties keep the input (server, newest first) order. `distanceKm`
+// gives a tutor's distance from the student's locality, null when unknown or
+// online-only; without it "הכי קרוב" falls back to "מומלצים".
+export function sortTutors<T extends Pick<Tutor, 'id' | 'price_ils'>>(
+  tutors: readonly T[],
+  sort: TutorSort,
+  stats: ReadonlyMap<string, TutorStats>,
+  now: Date,
+  distanceKm?: (t: T) => number | null,
+): T[] {
+  const of = (t: T) => stats.get(t.id);
+  const by = (cmp: (a: T, b: T) => number) => [...tutors].sort(cmp);
+  switch (sort) {
+    case 'price_asc':
+      return by((a, b) => nullsLast(a.price_ils, b.price_ils));
+    case 'price_desc':
+      return by((a, b) => nullsLast(a.price_ils === null ? null : -a.price_ils, b.price_ils === null ? null : -b.price_ils));
+    case 'rating':
+      return by((a, b) => {
+        const sa = of(a);
+        const sb = of(b);
+        const na = sa?.review_count ?? 0;
+        const nb = sb?.review_count ?? 0;
+        const ratedA = na >= MIN_RATED_REVIEWS;
+        const ratedB = nb >= MIN_RATED_REVIEWS;
+        if (ratedA !== ratedB) return ratedA ? -1 : 1;
+        if (ratedA) return (sb?.rating_avg ?? 0) - (sa?.rating_avg ?? 0) || nb - na;
+        return nb - na;
+      });
+    case 'popular':
+      return by(
+        (a, b) =>
+          (of(b)?.students ?? 0) - (of(a)?.students ?? 0) ||
+          (of(b)?.completed_lessons ?? 0) - (of(a)?.completed_lessons ?? 0),
+      );
+    case 'nearest':
+      if (distanceKm) return by((a, b) => nullsLast(distanceKm(a), distanceKm(b)));
+      break;
+    case 'earliest':
+      return by((a, b) => {
+        const na = of(a)?.next_free_at;
+        const nb = of(b)?.next_free_at;
+        return nullsLast(na ? Date.parse(na) : null, nb ? Date.parse(nb) : null);
+      });
+  }
+  const score = new Map(tutors.map((t) => [t.id, recommendScore(of(t), now)]));
+  return by((a, b) => (score.get(b.id) ?? 0) - (score.get(a.id) ?? 0));
 }
 
 // Mean rating rounded to one decimal, or null with no ratings.

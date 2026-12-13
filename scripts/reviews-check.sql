@@ -1,7 +1,7 @@
--- Rollback-only check of 0024_reviews_per_student (see AGENTS.md). Applies
+-- Rollback-only check of 0025_reviews_per_student (see AGENTS.md). Applies
 -- nothing permanently: run the migration and this script in ONE transaction
--- that ends in rollback, e.g. before applying 0024:
---   (echo "begin;"; cat supabase/migrations/0024_reviews_per_student.sql; cat scripts/reviews-check.sql; echo "rollback;") > /tmp/check.sql
+-- that ends in rollback, e.g. before applying 0025:
+--   (echo "begin;"; cat supabase/migrations/0025_reviews_per_student.sql; cat scripts/reviews-check.sql; echo "rollback;") > /tmp/check.sql
 -- and post /tmp/check.sql to the Management API database/query endpoint.
 -- HTTP 201 = every assertion held; any failed assertion raises and aborts.
 -- Throwaway users, tutors and bookings are created inside the transaction

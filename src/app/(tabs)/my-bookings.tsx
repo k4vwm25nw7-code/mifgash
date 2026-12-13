@@ -19,13 +19,13 @@ import { EmptyState, ErrorState } from '@/components/States';
 import { StudentSwitcher } from '@/components/StudentSwitcher';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
 import {
-  addReview,
   getCalendar,
   getTutor,
   listBookings,
-  listReviewedTutorIds,
+  listMyReviews,
   listTutorPrivate,
   setBookingStatus,
+  upsertReview,
   type Booking,
   type Calendar,
   type TutorPrivate,
@@ -33,12 +33,13 @@ import {
 import { useAuth } from '@/lib/auth';
 import {
   ACTIVE_STATUSES,
-  canReview,
   canStudentCancel,
   jerusalemDay,
   normalizePaymentUrl,
   REVIEW_MAX,
+  reviewTargets,
   upcomingReminder,
+  type MyReview,
   type Tutor,
 } from '@/lib/domain';
 import { useFamily } from '@/lib/family';
@@ -56,7 +57,7 @@ export default function MyBookings() {
     );
   }
   // Keyed by user so switching accounts drops the previous user's private data.
-  return <StudentBookings key={session.user.id} userId={session.user.id} />;
+  return <StudentBookings key={session.user.id} />;
 }
 
 type Data = {
@@ -64,13 +65,14 @@ type Data = {
   profileId: string | null;
   bookings: Booking[];
   payments: Record<string, TutorPrivate>;
-  reviewed: Set<string>;
+  // This profile's reviews.
+  reviews: MyReview[];
 };
 
 async function fetchData(profileId: string | null): Promise<Data> {
-  const [bookings, reviewed] = await Promise.all([
+  const [bookings, reviews] = await Promise.all([
     profileId ? listBookings({ studentProfileId: profileId }) : [],
-    listReviewedTutorIds(),
+    listMyReviews(),
   ]);
   const confirmedTutors: string[] = [];
   for (const b of bookings) {
@@ -81,7 +83,7 @@ async function fetchData(profileId: string | null): Promise<Data> {
     profileId,
     bookings,
     payments: Object.fromEntries(privs.map((p) => [p.tutor_id, p])),
-    reviewed: new Set(reviewed),
+    reviews: reviews.filter((r) => r.student_profile_id === profileId),
   };
 }
 
@@ -106,10 +108,23 @@ function Contact({ booking, payment }: { booking: Booking; payment?: TutorPrivat
   );
 }
 
-function ReviewForm({ tutorId, userId, onReviewed }: { tutorId: string; userId: string; onReviewed: () => void }) {
-  const [rating, setRating] = useState(0);
-  const [body, setBody] = useState('');
+// The student profile's review of the tutor: a new one, or the existing one
+// pre-filled for editing.
+function ReviewForm({
+  studentProfileId,
+  tutorId,
+  existing,
+  onSaved,
+}: {
+  studentProfileId: string;
+  tutorId: string;
+  existing: MyReview | null;
+  onSaved: (review: MyReview) => void;
+}) {
+  const [rating, setRating] = useState(existing?.rating ?? 0);
+  const [body, setBody] = useState(existing?.body ?? '');
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function submit() {
@@ -119,19 +134,21 @@ function ReviewForm({ tutorId, userId, onReviewed }: { tutorId: string; userId: 
     }
     setBusy(true);
     setError(null);
+    setSaved(false);
     try {
-      await addReview({ tutorId, studentId: userId, rating, body });
+      const id = await upsertReview({ studentProfileId, tutorId, rating, body });
+      setSaved(true);
+      onSaved({ id, student_profile_id: studentProfileId, tutor_id: tutorId, rating, body: body.trim() });
     } catch {
-      setError('שליחת הביקורת נכשלה.');
+      setError('שמירת הביקורת נכשלה.');
+    } finally {
       setBusy(false);
-      return;
     }
-    onReviewed();
   }
 
   return (
     <View style={styles.panel}>
-      <Text style={styles.panelTitle}>איך היה השיעור?</Text>
+      <Text style={styles.panelTitle}>{existing ? 'עדכון הביקורת' : 'איך היה השיעור?'}</Text>
       <View style={ui.row}>
         {[1, 2, 3, 4, 5].map((n) => (
           <Chip key={n} label={`${n} ★`} selected={rating === n} onPress={() => setRating(n)} />
@@ -146,7 +163,8 @@ function ReviewForm({ tutorId, userId, onReviewed }: { tutorId: string; userId: 
         hint={`${body.trim().length}/${REVIEW_MAX}`}
       />
       {error ? <Text style={ui.error}>{error}</Text> : null}
-      <Button title="שליחת ביקורת" onPress={submit} busy={busy} />
+      {saved ? <Text style={ui.muted}>הביקורת נשמרה.</Text> : null}
+      <Button title={existing ? 'שמירת השינויים' : 'שליחת ביקורת'} onPress={submit} busy={busy} />
     </View>
   );
 }
@@ -204,7 +222,7 @@ function NextLesson({ next, onPress }: { next: Booking | undefined; onPress: () 
 
 const browseAction = { title: 'מציאת מורה', onPress: () => router.push('/') };
 
-function StudentBookings({ userId }: { userId: string }) {
+function StudentBookings() {
   const family = useFamily();
   const profileId = family.selectedId;
   const familyReady = !family.loading && !family.failed;
@@ -255,11 +273,20 @@ function StudentBookings({ userId }: { userId: string }) {
     }
   }
 
-  // The review is saved: hide its form at once, then refresh on the side (a
-  // failed refresh only shows an error).
-  function markReviewed(tutorId: string) {
-    setData((d) => d && { ...d, reviewed: new Set(d.reviewed).add(tutorId) });
-    void reload();
+  // The review is saved: its form turns into the edit form at once.
+  function markReviewed(review: MyReview) {
+    setData(
+      (d) =>
+        d && {
+          ...d,
+          reviews: [
+            ...d.reviews.filter(
+              (r) => !(r.student_profile_id === review.student_profile_id && r.tutor_id === review.tutor_id),
+            ),
+            review,
+          ],
+        },
+    );
   }
 
   async function cancel(id: string) {
@@ -337,23 +364,15 @@ function StudentBookings({ userId }: { userId: string }) {
     );
   }
 
-  const { bookings, payments, reviewed } = data;
+  const { bookings, payments, reviews } = data;
   const isUpcoming = (b: Booking) => ACTIVE_STATUSES.includes(b.status) && Date.parse(b.ends_at) > now.getTime();
   const upcoming = bookings
     .filter(isUpcoming)
     .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
   const past = bookings.filter((b) => !isUpcoming(b)).reverse();
   const reminder = upcomingReminder(bookings, now);
-  // One review per tutor: the form shows on the latest eligible lesson only.
-  const reviewFor = new Set<string>();
-  const reviewOn = new Set<string>();
-  for (const b of past) {
-    if (!b.tutor_id) continue;
-    if (!reviewFor.has(b.tutor_id) && canReview(b, reviewed.has(b.tutor_id), now)) {
-      reviewFor.add(b.tutor_id);
-      reviewOn.add(b.id);
-    }
-  }
+  // One review per profile and tutor: the form shows on the latest eligible lesson only.
+  const targets = reviewTargets(past, reviews, now);
 
   const renderUpcoming = (b: Booking) => {
     const changeable = canStudentCancel(b.starts_at, b.cancel_window_hours, now);
@@ -406,17 +425,22 @@ function StudentBookings({ userId }: { userId: string }) {
 
   // Confirmed lessons keep payment and contact details after they end.
   const renderPast = (b: Booking) => {
-    const details = b.status === 'confirmed' || reviewOn.has(b.id);
-    const tutorId = b.tutor_id;
+    const target = targets.get(b.id);
+    const details = b.status === 'confirmed' || !!target;
     return (
       <BookingCard
         booking={b}
-        hint={reviewOn.has(b.id) ? 'אפשר לדרג ★' : undefined}
+        hint={target && !target.existing ? 'אפשר לדרג ★' : undefined}
         expanded={details && expandedId === b.id}
         onToggle={details ? () => toggle(b.id) : undefined}>
         {b.status === 'confirmed' && b.tutor_id ? <Contact booking={b} payment={payments[b.tutor_id]} /> : null}
-        {reviewOn.has(b.id) && tutorId ? (
-          <ReviewForm tutorId={tutorId} userId={userId} onReviewed={() => markReviewed(tutorId)} />
+        {target ? (
+          <ReviewForm
+            studentProfileId={target.studentProfileId}
+            tutorId={target.tutorId}
+            existing={target.existing}
+            onSaved={markReviewed}
+          />
         ) : null}
       </BookingCard>
     );
