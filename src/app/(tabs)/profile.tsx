@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { LegalLinks } from '@/components/LegalPage';
 import { LoginForm } from '@/components/LoginForm';
 import { ScreenShell } from '@/components/ScreenShell';
 import { Section } from '@/components/Section';
@@ -53,6 +54,7 @@ export default function Profile() {
     return (
       <ScreenShell title="פרופיל" subtitle="התחברות בקישור למייל, בלי סיסמה" back={null}>
         <LoginForm />
+        <LegalLinks />
       </ScreenShell>
     );
   }
@@ -86,6 +88,7 @@ export default function Profile() {
         ) : null}
         <Row label="התנתקות" onPress={signOut} danger />
       </View>
+      <LegalLinks />
     </ScreenShell>
   );
 }
