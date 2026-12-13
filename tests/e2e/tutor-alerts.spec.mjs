@@ -1,0 +1,86 @@
+// New-tutor alerts: save from filtered search, list on profile, delete. Demo
+// tutors only for filtering; throwaway student deleted below.
+import { expect, test } from '@playwright/test';
+
+import { ALERT_SAVED_MESSAGE } from '../../src/lib/tutorAlerts.ts';
+
+import { adminClient, createUser, deleteUsers, readState, sessionFor, signedInContext } from './lib.mjs';
+
+const roleLoaded = (page) => page.waitForResponse((r) => r.url().includes('/rest/v1/profiles'));
+
+async function applyMathFilter(page) {
+  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'סינון' });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: 'מקצוע או כלי: הכול' }).click();
+  const chip = sheet.getByRole('checkbox', { name: 'מתמטיקה', exact: true });
+  await chip.click();
+  await expect(chip).toBeChecked();
+  const show = sheet.getByText(/^הצגת (\d+ מורים|מורה אחד)$/);
+  await expect(show).toBeVisible();
+  await show.click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole('button', { name: /^חיפוש מורים: מתמטיקה/ })).toBeVisible();
+}
+
+test.describe.configure({ mode: 'serial' });
+
+let admin;
+let stateFile;
+let student;
+
+test.beforeAll(async () => {
+  admin = adminClient();
+  stateFile = process.env.E2E_STATE_FILE;
+  student = await createUser(admin, readState(), stateFile);
+  student.session = await sessionFor(admin, student.email);
+});
+
+test.afterAll(async () => {
+  await deleteUsers(admin, [student.id]);
+});
+
+test('signed-out: filtered search shows the alert CTA and opens login', async ({ page }) => {
+  await page.goto('');
+  await expect(page.getByText(/^נמצאו \d+ מורים$/)).toBeVisible();
+  await applyMathFilter(page);
+  const saveAlert = page.getByRole('button', { name: 'התראה על מורים חדשים', exact: true });
+  await expect(saveAlert).toBeVisible();
+  await saveAlert.click();
+  await expect(page).toHaveURL(/\/mifgash\/login/);
+  await expect(page.getByRole('button', { name: 'שליחת קוד התחברות' })).toBeVisible();
+});
+
+test('signed-in: save alert shows success banner', async ({ browser }) => {
+  const context = await signedInContext(browser, student.session);
+  try {
+    const page = await context.newPage();
+    const loaded = roleLoaded(page);
+    await page.goto('');
+    await loaded;
+    await expect(page.getByText(/^נמצאו \d+ מורים$/)).toBeVisible();
+    await applyMathFilter(page);
+    await page.getByRole('button', { name: 'התראה על מורים חדשים', exact: true }).click();
+    await expect(page.getByText(ALERT_SAVED_MESSAGE)).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test('profile lists the alert, delete shows empty state', async ({ browser }) => {
+  const context = await signedInContext(browser, student.session);
+  try {
+    const page = await context.newPage();
+    const alertsLoaded = page.waitForResponse((r) => r.url().includes('/rest/v1/tutor_alerts'));
+    await page.goto('profile');
+    await roleLoaded(page);
+    await alertsLoaded;
+    await expect(page).toHaveURL(/\/mifgash\/profile$/);
+    await expect(page.getByRole('heading', { name: 'ההתראות שלי', exact: true })).toBeVisible();
+    await expect(page.getByText('מתמטיקה', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'מחיקת התראה', exact: true }).click();
+    await expect(page.getByText('אין התראות שמורות.')).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
