@@ -94,6 +94,7 @@
 | שדה | כתובת |
 |-----|--------|
 | Support URL | `https://k4vwm25nw7-code.github.io/mifgash/` |
+| Support email | `mifgash.support@gmail.com` (also shown on /privacy and /terms) |
 | Marketing URL | `https://k4vwm25nw7-code.github.io/mifgash/` |
 | Privacy Policy URL | `https://k4vwm25nw7-code.github.io/mifgash/privacy` (verify: נטען לפני הגשה) |
 | Terms of Use URL | `https://k4vwm25nw7-code.github.io/mifgash/terms` (verify: נטען לפני הגשה) |

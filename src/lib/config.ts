@@ -5,5 +5,5 @@ export const SUPABASE_ANON_KEY =
 // Where the web app is served; links shared from the native app point here.
 export const PUBLIC_WEB_URL = 'https://k4vwm25nw7-code.github.io';
 // Where users send privacy and account requests, shown on /privacy and /terms.
-// Empty until the operator sets it; the pages then point to the app administrator.
-export const CONTACT_EMAIL = '';
+// Empty: the pages then point to the app administrator.
+export const CONTACT_EMAIL = 'mifgash.support@gmail.com';
