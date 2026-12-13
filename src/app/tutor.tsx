@@ -49,7 +49,16 @@ import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { EmptyState } from '@/components/States';
 import { modeLabel } from '@/components/TutorCard';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
-import { fetchLocalities, getCalendar, getLocality, getTutor, listReviews, type Calendar, type Review } from '@/lib/api';
+import {
+  deleteReview,
+  fetchLocalities,
+  getCalendar,
+  getLocality,
+  getTutor,
+  listReviews,
+  type Calendar,
+  type Review,
+} from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cancelBeforeLessonPhrase, coverageDetail, extraLocalityCount, tutorShareUrl, type Locality, type Tutor } from '@/lib/domain';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
@@ -315,6 +324,8 @@ function TutorProfile({ id }: { id?: string }) {
   const [data, setData] = useState<Loaded | null | undefined>(undefined);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [typeId, setTypeId] = useState<string | null>(null);
+  const { role } = useAuth();
+  const [reviewError, setReviewError] = useState<string | null>(null);
 
   const [expandOrigin] = useState(() => {
     if (!id) return null;
@@ -368,6 +379,18 @@ function TutorProfile({ id }: { id?: string }) {
       active = false;
     };
   }, [id]);
+
+  async function removeReview(reviewId: string) {
+    if (!id) return;
+    setReviewError(null);
+    try {
+      await deleteReview(reviewId);
+      const reviews = await listReviews(id);
+      setData((d) => d && { ...d, reviews });
+    } catch {
+      setReviewError('מחיקת הביקורת נכשלה.');
+    }
+  }
 
   function trySyncHeroFlight(): boolean {
     if (!expandOrigin || layoutSynced.current) return false;
@@ -594,7 +617,8 @@ function TutorProfile({ id }: { id?: string }) {
               {data.tutor.status !== 'approved' ? (
                 <Text style={ui.muted}>הפרופיל ממתין לאישור מנהל ואינו מוצג לציבור.</Text>
               ) : null}
-              <ReviewList reviews={data.reviews} />
+              {reviewError ? <Text style={ui.error}>{reviewError}</Text> : null}
+              <ReviewList reviews={data.reviews} onDelete={role === 'admin' ? removeReview : undefined} />
             </Animated.View>
           ) : null}
         </Animated.View>

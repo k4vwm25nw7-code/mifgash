@@ -140,14 +140,14 @@ async function addProfile(parent, familyId, name) {
 }
 
 // Inserts a booking fixture as service_role (bypasses the RPC rules; past rows allowed).
-async function fixtureBooking({ tutorId, studentId, startsAt, minutes = 60, status }) {
+async function fixtureBooking({ tutorId, studentId, studentProfileId, startsAt, minutes = 60, status }) {
   const endsAt = new Date(Date.parse(startsAt) + minutes * 60_000).toISOString();
   const { data, error } = await admin
     .from('bookings')
     .insert({
       tutor_id: tutorId,
       booked_by: studentId,
-      student_profile_id: await profileOf(studentId),
+      student_profile_id: studentProfileId ?? (await profileOf(studentId)),
       starts_at: startsAt,
       ends_at: endsAt,
       blocked: `[${startsAt},${endsAt})`,
@@ -998,7 +998,9 @@ describe('reviews', () => {
     assert.equal((await review(0)).error?.code, '23514');
     assert.equal((await review(6)).error?.code, '23514');
     assert.ifError((await review(5)).error);
-    assert.equal((await review(4, 'שוב')).error?.code, '23505');
+    const again = await review(4, 'שוב');
+    assert.equal(again.error?.code, '42501', 'second legacy insert (reviews_fill_profile)');
+    assert.match(again.error?.message ?? '', /no lesson to review/i);
     const mine = await studentR.client.rpc('my_reviewed_tutors');
     assert.deepEqual(mine.data, [tutorA.id]);
   });
@@ -1011,24 +1013,338 @@ describe('reviews', () => {
   });
 
   it('4j/4b: anon reads reviews of approved tutors without student_id, none of pending tutors', async () => {
-    const { data, error } = await anon.from('reviews').select('id, tutor_id, rating, body, created_at').eq('tutor_id', tutorA.id);
+    const { data, error } = await anon
+      .from('reviews')
+      .select('id, tutor_id, rating, body, created_at, updated_at, student_first_name')
+      .eq('tutor_id', tutorA.id);
     assert.ifError(error);
     assert.equal(data.length, 1);
     assert.equal(data[0].rating, 5);
-    const hidden = await anon.from('reviews').select('student_id').eq('tutor_id', tutorA.id);
-    assert.equal(hidden.error?.code, '42501');
+    assert.ok(data[0].student_first_name);
+    const hiddenId = await anon.from('reviews').select('student_id').eq('tutor_id', tutorA.id);
+    assert.equal(hiddenId.error?.code, '42501');
+    const hiddenProfile = await anon.from('reviews').select('student_profile_id').eq('tutor_id', tutorA.id);
+    assert.equal(hiddenProfile.error?.code, '42501');
     const { error: fixtureError } = await admin
       .from('reviews')
-      .insert({ tutor_id: tutorP.id, student_id: studentR.id, rating: 3, body: '' });
+      .insert({ tutor_id: tutorP.id, student_id: studentR.id, student_profile_id: await profileOf(studentR.id), rating: 3, body: '' });
     assert.ifError(fixtureError);
     assert.deepEqual((await anon.from('reviews').select('id').eq('tutor_id', tutorP.id)).data, []);
   });
 
-  it('4j: reviews cannot be updated or deleted', async () => {
+  it('4j: reviews cannot be updated; a student delete removes nothing; an admin delete works', async () => {
+    const { data: row } = await admin.from('reviews').select('id').eq('tutor_id', tutorA.id).single();
     const upd = await studentR.client.from('reviews').update({ rating: 1 }).eq('tutor_id', tutorA.id);
     assert.equal(upd.error?.code, '42501');
-    const del = await studentR.client.from('reviews').delete().eq('tutor_id', tutorA.id);
-    assert.equal(del.error?.code, '42501');
+    const delStudent = await studentR.client.from('reviews').delete().eq('tutor_id', tutorA.id);
+    assert.ifError(delStudent.error);
+    assert.equal((await admin.from('reviews').select('id').eq('id', row.id)).data.length, 1);
+    assert.ifError((await adm.client.from('reviews').delete().eq('id', row.id)).error);
+    assert.equal((await admin.from('reviews').select('id').eq('id', row.id)).data.length, 0);
+  });
+
+  it('upsert_review succeeds after a past lesson and updates the same row', async () => {
+    const student = await makeUser('student');
+    const profile = await profileOf(student);
+    await fixtureBooking({
+      tutorId: tutorB.id,
+      studentId: student.id,
+      startsAt: new Date(Date.now() - 48 * HOUR).toISOString(),
+      status: 'confirmed',
+    });
+    assert.ifError(
+      (await student.client.rpc('upsert_review', { p_student: profile, p_tutor: tutorB.id, p_rating: 5, p_body: 'מצוין' }))
+        .error,
+    );
+    assert.ifError(
+      (await student.client.rpc('upsert_review', { p_student: profile, p_tutor: tutorB.id, p_rating: 4, p_body: 'עודכן' }))
+        .error,
+    );
+    const { data, error } = await admin
+      .from('reviews')
+      .select('rating, body, student_profile_id')
+      .eq('student_profile_id', profile)
+      .eq('tutor_id', tutorB.id);
+    assert.ifError(error);
+    assert.equal(data.length, 1);
+    assert.equal(data[0].rating, 4);
+  });
+
+  it('upsert_review rejects ineligible callers and bad input', async () => {
+    const student = await makeUser('student');
+    const profile = await profileOf(student);
+    const upsert = (who, tutor, rating = 5, body = 'x') =>
+      who.client.rpc('upsert_review', { p_student: profile, p_tutor: tutor, p_rating: rating, p_body: body });
+    assert.equal((await upsert(student, tutorB.id)).error?.code, '42501', 'no booking');
+    await fixtureBooking({
+      tutorId: tutorB.id,
+      studentId: student.id,
+      startsAt: at(addDays(today, 4), '10:00'),
+      status: 'confirmed',
+    });
+    assert.equal((await upsert(student, tutorB.id)).error?.code, '42501', 'future');
+    await fixtureBooking({
+      tutorId: tutorB.id,
+      studentId: student.id,
+      startsAt: new Date(Date.now() - HOUR / 2).toISOString(),
+      status: 'confirmed',
+    });
+    assert.equal((await upsert(student, tutorB.id)).error?.code, '42501', 'lesson in progress');
+    await fixtureBooking({
+      tutorId: tutorB.id,
+      studentId: student.id,
+      startsAt: new Date(Date.now() - 72 * HOUR).toISOString(),
+      status: 'cancelled',
+    });
+    assert.equal((await upsert(student, tutorB.id)).error?.code, '42501', 'cancelled');
+    assert.equal((await upsert(studentC, tutorB.id)).error?.code, '42501', 'other family');
+    const ownTutor = await makeApprovedTutor({ rules: everyDay(['08:00', '09:00']) });
+    const ownProfile = await profileOf(ownTutor);
+    assert.equal(
+      (await ownTutor.client.rpc('upsert_review', { p_student: ownProfile, p_tutor: ownTutor.id, p_rating: 5, p_body: 'x' }))
+        .error?.code,
+      '42501',
+      'self',
+    );
+    await fixtureBooking({
+      tutorId: tutorB.id,
+      studentId: student.id,
+      startsAt: new Date(Date.now() - 120 * HOUR).toISOString(),
+      status: 'confirmed',
+    });
+    assert.equal((await upsert(student, tutorB.id, 0)).error?.code, '22023');
+    assert.equal((await upsert(student, tutorB.id, 6)).error?.code, '22023');
+    assert.equal((await upsert(student, tutorB.id, 5, 'x'.repeat(501))).error?.code, '22023');
+  });
+
+  it('upsert_review snapshots the first name; a parent and child share one review per profile', async () => {
+    const parent = await makeUser('student');
+    const { data: fam } = await admin.from('family_members').select('family_id').eq('user_id', parent.id).single();
+    const childProfile = await addProfile(parent, fam.family_id, 'נועה כהן');
+    const child = await makeUser('student');
+    await inviteAndAccept(parent, child, { p_kind: 'child', p_student: childProfile.id }, 'נועה');
+    await fixtureBooking({
+      tutorId: tutorO.id,
+      studentId: parent.id,
+      studentProfileId: childProfile.id,
+      startsAt: new Date(Date.now() - 48 * HOUR).toISOString(),
+      status: 'confirmed',
+    });
+    assert.ifError(
+      (await parent.client.rpc('upsert_review', {
+        p_student: childProfile.id,
+        p_tutor: tutorO.id,
+        p_rating: 5,
+        p_body: 'הורה',
+      })).error,
+    );
+    const { data: adminName } = await admin
+      .from('reviews')
+      .select('student_first_name')
+      .eq('tutor_id', tutorO.id)
+      .eq('student_profile_id', childProfile.id)
+      .single();
+    assert.equal(adminName.student_first_name, 'נועה');
+    const { data: anonReviews, error: anonErr } = await anon
+      .from('reviews')
+      .select('student_first_name, rating')
+      .eq('tutor_id', tutorO.id);
+    assert.ifError(anonErr);
+    assert.ok(anonReviews.some((r) => r.student_first_name === 'נועה' && r.rating === 5));
+    assert.ifError(
+      (await child.client.rpc('upsert_review', {
+        p_student: childProfile.id,
+        p_tutor: tutorO.id,
+        p_rating: 3,
+        p_body: 'ילד',
+      })).error,
+    );
+    const { count } = await admin
+      .from('reviews')
+      .select('id', { count: 'exact', head: true })
+      .eq('student_profile_id', childProfile.id)
+      .eq('tutor_id', tutorO.id);
+    assert.equal(count, 1);
+    const { data: after } = await admin
+      .from('reviews')
+      .select('rating, body')
+      .eq('student_profile_id', childProfile.id)
+      .eq('tutor_id', tutorO.id)
+      .single();
+    assert.equal(after.rating, 3);
+    assert.equal(after.body, 'ילד');
+  });
+
+  it('legacy insert fills student_profile_id and student_first_name', async () => {
+    const student = await makeUser('student');
+    const profile = await profileOf(student);
+    await admin.from('student_profiles').update({ name: 'תלמיד/ה' }).eq('id', profile);
+    await fixtureBooking({
+      tutorId: tutorDST.id,
+      studentId: student.id,
+      startsAt: new Date(Date.now() - 48 * HOUR).toISOString(),
+      status: 'confirmed',
+    });
+    assert.ifError(
+      (
+        await student.client.from('reviews').insert({
+          tutor_id: tutorDST.id,
+          student_id: student.id,
+          rating: 4,
+          body: 'legacy',
+        })
+      ).error,
+    );
+    const { data, error } = await admin
+      .from('reviews')
+      .select('student_profile_id, student_first_name')
+      .eq('tutor_id', tutorDST.id)
+      .eq('student_id', student.id)
+      .single();
+    assert.ifError(error);
+    assert.equal(data.student_profile_id, profile);
+    assert.equal(data.student_first_name, 'תלמיד/ה');
+  });
+
+  it('tutor_stats returns only approved tutors and the expected columns', async () => {
+    const { data, error } = await anon.rpc('tutor_stats');
+    assert.ifError(error);
+    assert.ok(data.length > 0);
+    const ids = new Set(data.map((r) => r.tutor_id));
+    assert.ok(ids.has(tutorA.id));
+    assert.ok(!ids.has(tutorP.id));
+    const row = data.find((r) => r.tutor_id === tutorA.id);
+    assert.equal(typeof row.review_count, 'number');
+    assert.deepEqual(Object.keys(row).sort(), [
+      'completed_lessons',
+      'next_free_at',
+      'rating_avg',
+      'review_count',
+      'students',
+      'tutor_id',
+    ]);
+  });
+
+  it('merge_student_profile keeps the newer review on conflict', async () => {
+    const parent = await makeUser('student');
+    const from = await profileOf(parent);
+    const { data: fam } = await admin.from('family_members').select('family_id').eq('user_id', parent.id).single();
+    const into = await addProfile(parent, fam.family_id, 'מיזוג');
+    for (const [prof, rating, age] of [
+      [from, 2, 80],
+      [into.id, 5, 40],
+    ]) {
+      await fixtureBooking({
+        tutorId: tutor1.id,
+        studentId: parent.id,
+        studentProfileId: prof,
+        startsAt: new Date(Date.now() - age * HOUR).toISOString(),
+        status: 'confirmed',
+      });
+      assert.ifError(
+        (await parent.client.rpc('upsert_review', { p_student: prof, p_tutor: tutor1.id, p_rating: rating, p_body: String(rating) }))
+          .error,
+      );
+    }
+    await managementQuery(`select public.merge_student_profile('${from}'::uuid, '${into.id}'::uuid)`);
+    const { data } = await admin.from('reviews').select('rating, student_profile_id').eq('tutor_id', tutor1.id);
+    const merged = data.filter((r) => r.student_profile_id === into.id);
+    assert.equal(merged.length, 1);
+    assert.equal(merged[0].rating, 5);
+    assert.equal(data.filter((r) => r.student_profile_id === from).length, 0);
+  });
+
+  it('a profile with a review is not empty', async () => {
+    const student = await makeUser('student');
+    const profile = await profileOf(student);
+    await fixtureBooking({
+      tutorId: tutorDST.id,
+      studentId: student.id,
+      startsAt: new Date(Date.now() - 72 * HOUR).toISOString(),
+      status: 'confirmed',
+    });
+    assert.ifError(
+      (await student.client.rpc('upsert_review', { p_student: profile, p_tutor: tutorDST.id, p_rating: 5, p_body: '' }))
+        .error,
+    );
+    const [{ is_empty }] = await managementQuery(`select public.student_profile_is_empty('${profile}'::uuid) as is_empty`);
+    assert.equal(is_empty, false);
+  });
+
+  it('delete_my_account anonymizes reviews when the family is removed', async () => {
+    const lone = await makeUser('student');
+    const profile = await profileOf(lone);
+    await fixtureBooking({
+      tutorId: tutorDST.id,
+      studentId: lone.id,
+      startsAt: new Date(Date.now() - 96 * HOUR).toISOString(),
+      status: 'confirmed',
+    });
+    assert.ifError(
+      (await lone.client.rpc('upsert_review', { p_student: profile, p_tutor: tutorDST.id, p_rating: 5, p_body: 'bye' }))
+        .error,
+    );
+    const { data: before } = await admin.from('reviews').select('id').eq('tutor_id', tutorDST.id).eq('body', 'bye').single();
+    assert.ifError((await lone.client.rpc('delete_my_account')).error);
+    const { data: row, error } = await admin
+      .from('reviews')
+      .select('student_profile_id, student_id, student_first_name')
+      .eq('id', before.id)
+      .single();
+    assert.ifError(error);
+    assert.equal(row.student_profile_id, null);
+    assert.equal(row.student_id, null);
+    assert.equal(row.student_first_name, 'תלמיד/ה');
+  });
+
+  it('delete_my_account nulls student_id when another family login remains', async () => {
+    const parent = await makeUser('student');
+    const child = await makeUser('student');
+    const profile = await profileOf(parent);
+    await inviteAndAccept(parent, child, { p_kind: 'child', p_student: profile }, 'ילד');
+    await fixtureBooking({
+      tutorId: tutorO.id,
+      studentId: parent.id,
+      startsAt: new Date(Date.now() - 96 * HOUR).toISOString(),
+      status: 'confirmed',
+    });
+    assert.ifError(
+      (
+        await parent.client.from('reviews').insert({
+          tutor_id: tutorO.id,
+          student_id: parent.id,
+          rating: 4,
+          body: 'legacy',
+        })
+      ).error,
+    );
+    const { data: before } = await admin
+      .from('reviews')
+      .select('id, student_profile_id, student_first_name')
+      .eq('tutor_id', tutorO.id)
+      .eq('student_id', parent.id)
+      .single();
+    assert.ifError((await parent.client.rpc('delete_my_account')).error);
+    const { data: row, error } = await admin
+      .from('reviews')
+      .select('student_id, student_profile_id, student_first_name')
+      .eq('id', before.id)
+      .single();
+    assert.ifError(error);
+    assert.equal(row.student_id, null);
+    assert.equal(row.student_profile_id, before.student_profile_id);
+    assert.equal(row.student_first_name, before.student_first_name);
+  });
+
+  it('legacy insert is blocked when the tutor reviews themselves', async () => {
+    const tutor = await makeApprovedTutor({ rules: everyDay(['08:00', '09:00']) });
+    const { error } = await tutor.client.from('reviews').insert({
+      tutor_id: tutor.id,
+      student_id: tutor.id,
+      rating: 5,
+      body: 'self',
+    });
+    assert.equal(error?.code, '42501');
   });
 });
 

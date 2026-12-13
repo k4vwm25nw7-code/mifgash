@@ -1,16 +1,25 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { Review } from '@/lib/api';
-import { averageRating, TIME_ZONE } from '@/lib/domain';
+import { finalConfirm } from '@/lib/confirm';
+import { averageRating, reviewerName, TIME_ZONE } from '@/lib/domain';
 
+import { Button } from './Button';
 import { EmptyState } from './States';
 import { colors, fonts, type, ui } from './theme';
 
 const stars = (rating: number) => '★'.repeat(rating) + '☆'.repeat(5 - rating);
+const dateOf = (iso: string) => new Date(iso).toLocaleDateString('he-IL', { timeZone: TIME_ZONE });
 
-// Reviewers stay anonymous: other users' profiles are private.
-export function ReviewList({ reviews }: { reviews: Review[] }) {
+// Reviewers show only the student's first name. `onDelete` (admins) adds a
+// delete button behind a final confirm.
+export function ReviewList({ reviews, onDelete }: { reviews: Review[]; onDelete?: (id: string) => void }) {
   const average = averageRating(reviews.map((r) => r.rating));
+
+  async function confirmDelete(id: string) {
+    if (await finalConfirm('למחוק את הביקורת?', 'הביקורת תוסר מהפרופיל לצמיתות.')) onDelete?.(id);
+  }
+
   return (
     <View style={styles.wrap}>
       <Text style={ui.heading}>ביקורות</Text>
@@ -26,8 +35,14 @@ export function ReviewList({ reviews }: { reviews: Review[] }) {
           <Text style={styles.stars}>{stars(r.rating)}</Text>
           {r.body ? <Text style={ui.text}>{r.body}</Text> : null}
           <Text style={ui.muted}>
-            תלמיד/ה · {new Date(r.created_at).toLocaleDateString('he-IL', { timeZone: TIME_ZONE })}
+            {reviewerName(r.student_first_name)} · {dateOf(r.created_at)}
+            {r.updated_at ? ` · נערך ${dateOf(r.updated_at)}` : ''}
           </Text>
+          {onDelete ? (
+            <View style={styles.actions}>
+              <Button title="מחיקה" variant="destructive" onPress={() => void confirmDelete(r.id)} />
+            </View>
+          ) : null}
         </View>
       ))}
     </View>
@@ -38,4 +53,5 @@ const styles = StyleSheet.create({
   wrap: { gap: 8 },
   average: { ...type.body, fontWeight: fonts.bold, color: colors.text },
   stars: { ...type.body, color: colors.warning, letterSpacing: 2 },
+  actions: { alignItems: 'flex-start' },
 });

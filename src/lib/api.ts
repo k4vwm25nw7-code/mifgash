@@ -6,12 +6,14 @@ import {
   type BusyRange,
   type LessonType,
   type Locality,
+  type MyReview,
   type PaidVia,
   type TimeOff,
   type Tutor,
   type TutorContact,
   type TutorFilters,
   type TutorSettings,
+  type TutorStats,
   type TutorStatus,
 } from './domain';
 import { invitePeekFromRpc, type InvitePeekRow } from './invitePeek';
@@ -60,7 +62,15 @@ export type Booking = {
   lesson_types: { name: string } | null;
 };
 
-export type Review = { id: string; rating: number; body: string; created_at: string };
+export type Review = {
+  id: string;
+  rating: number;
+  body: string;
+  created_at: string;
+  // Set when the review was edited.
+  updated_at: string | null;
+  student_first_name: string;
+};
 
 export type BookingResult = { booking_id: string; booking_status: BookingStatus };
 
@@ -440,31 +450,52 @@ export async function listReviews(tutorId: string): Promise<Review[]> {
   return check(
     await getSupabase()
       .from('reviews')
-      .select('id, rating, body, created_at')
+      .select('id, rating, body, created_at, updated_at, student_first_name')
       .eq('tutor_id', tutorId)
       .order('created_at', { ascending: false })
       .returns<Review[]>(),
   );
 }
 
-export async function listReviewedTutorIds(): Promise<string[]> {
-  return check<string[]>(await getSupabase().rpc('my_reviewed_tutors'));
+// The reviews of every student profile the caller can access.
+export async function listMyReviews(): Promise<MyReview[]> {
+  return check<MyReview[]>(await getSupabase().rpc('my_reviews'));
 }
 
-export async function addReview(input: {
+// Creates the profile's review of the tutor, or edits it; returns its id.
+export async function upsertReview(input: {
+  studentProfileId: string;
   tutorId: string;
-  studentId: string;
   rating: number;
   body: string;
-}): Promise<void> {
-  check(
-    await getSupabase().from('reviews').insert({
-      tutor_id: input.tutorId,
-      student_id: input.studentId,
-      rating: input.rating,
-      body: input.body.trim(),
+}): Promise<string> {
+  return check<string>(
+    await getSupabase().rpc('upsert_review', {
+      p_student: input.studentProfileId,
+      p_tutor: input.tutorId,
+      p_rating: input.rating,
+      p_body: input.body.trim(),
     }),
   );
+}
+
+// Admins only (RLS).
+export async function deleteReview(id: string): Promise<void> {
+  check(await getSupabase().from('reviews').delete().eq('id', id));
+}
+
+// Public aggregates of every approved tutor for the search sort. Pages like
+// getBusy; tutor_id gives a stable order.
+export async function listTutorStats(signal: AbortSignal): Promise<TutorStats[]> {
+  return fetchAll<TutorStats>(async (offset, wantCount) => {
+    signal.throwIfAborted();
+    const res = await getSupabase()
+      .rpc('tutor_stats', {}, wantCount ? { count: 'exact' } : undefined)
+      .order('tutor_id', { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1)
+      .abortSignal(signal);
+    return { rows: check<TutorStats[]>(res), total: wantCount ? (res.count ?? null) : null };
+  });
 }
 
 // Favorites ----------------------------------------------------------------------

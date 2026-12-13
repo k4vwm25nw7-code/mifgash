@@ -58,6 +58,12 @@ import {
   hasActiveFilters,
   paidLabel,
   tutorReadinessLabels,
+  bayesRating,
+  recommendScore,
+  sortTutors,
+  reviewerName,
+  reviewTargets,
+  type TutorStats,
 } from '../../src/lib/domain.ts';
 
 describe('constants', () => {
@@ -801,5 +807,162 @@ describe('hasActiveFilters', () => {
       { day: '2026-12-14' },
     ];
     for (const q of singles) assert.equal(hasActiveFilters(q), true, JSON.stringify(q));
+  });
+});
+
+describe('bayesRating', () => {
+  it('pulls tutors with few reviews toward 4.0', () => {
+    assert.equal(bayesRating(undefined), 4);
+    assert.equal(bayesRating({ review_count: 0, rating_avg: null }), 4);
+    assert.equal(bayesRating({ review_count: 1, rating_avg: 5 }), (3 * 4 + 5) / 4);
+    assert.equal(bayesRating({ review_count: 10, rating_avg: 4.5 }), (3 * 4 + 45) / 13);
+  });
+});
+
+describe('recommendScore', () => {
+  it('rewards ratings, volume and a slot within a week', () => {
+    const now = new Date('2026-06-01T12:00:00+03:00');
+    const base: TutorStats = {
+      tutor_id: 'a',
+      review_count: 10,
+      rating_avg: 5,
+      completed_lessons: 50,
+      students: 20,
+      next_free_at: new Date(now.getTime() + 2 * 86_400_000).toISOString(),
+    };
+    const bare: TutorStats = { ...base, completed_lessons: 0, next_free_at: null };
+    assert.ok(recommendScore(base, now) > recommendScore(bare, now));
+  });
+});
+
+describe('sortTutors', () => {
+  const now = new Date('2026-06-01T12:00:00+03:00');
+  const t = (id: string, price: number | null) => ({ id, price_ils: price });
+  const stats = (id: string, partial: Partial<TutorStats>): TutorStats => ({
+    tutor_id: id,
+    review_count: 0,
+    rating_avg: null,
+    completed_lessons: 0,
+    students: 0,
+    next_free_at: null,
+    ...partial,
+  });
+  const map = (...rows: TutorStats[]) => new Map(rows.map((r) => [r.tutor_id, r]));
+
+  it('sorts by price with nulls last', () => {
+    const tutors = [t('a', 200), t('b', null), t('c', 100)];
+    assert.deepEqual(
+      sortTutors(tutors, 'price_asc', map(), now).map((x) => x.id),
+      ['c', 'a', 'b'],
+    );
+    assert.deepEqual(
+      sortTutors(tutors, 'price_desc', map(), now).map((x) => x.id),
+      ['a', 'c', 'b'],
+    );
+  });
+
+  it('puts rated tutors first for דירוג', () => {
+    const tutors = [t('few', 1), t('many', 1)];
+    const s = map(
+      stats('few', { review_count: 2, rating_avg: 5 }),
+      stats('many', { review_count: 4, rating_avg: 4 }),
+    );
+    assert.deepEqual(sortTutors(tutors, 'rating', s, now).map((x) => x.id), ['many', 'few']);
+  });
+
+  it('sorts recommended by score descending', () => {
+    const tutors = [t('low', 1), t('mid', 1), t('high', 1)];
+    const soon = new Date(now.getTime() + 2 * 86_400_000).toISOString();
+    const s = map(
+      stats('low', { review_count: 0, rating_avg: null, completed_lessons: 0 }),
+      stats('mid', { review_count: 5, rating_avg: 4.5, completed_lessons: 10 }),
+      stats('high', {
+        review_count: 10,
+        rating_avg: 5,
+        completed_lessons: 50,
+        students: 8,
+        next_free_at: soon,
+      }),
+    );
+    assert.deepEqual(sortTutors(tutors, 'recommended', s, now).map((x) => x.id), ['high', 'mid', 'low']);
+  });
+
+  it('keeps server order on recommended ties', () => {
+    const tutors = [t('first', 1), t('second', 1), t('third', 1)];
+    const s = map(stats('first', {}), stats('second', {}), stats('third', {}));
+    assert.deepEqual(sortTutors(tutors, 'recommended', s, now).map((x) => x.id), ['first', 'second', 'third']);
+  });
+
+  it('falls back to recommended without locality for הכי קרוב', () => {
+    const tutors = [t('low', 1), t('high', 1)];
+    const s = map(
+      stats('low', { review_count: 1, rating_avg: 3, completed_lessons: 0 }),
+      stats('high', { review_count: 1, rating_avg: 5, completed_lessons: 0 }),
+    );
+    assert.deepEqual(sortTutors(tutors, 'nearest', s, now).map((x) => x.id), ['high', 'low']);
+  });
+
+  it('sorts by distance when locality is set', () => {
+    const tutors = [t('far', 1), t('near', 1), t('unknown', 1)];
+    const order = sortTutors(tutors, 'nearest', map(), now, (row) =>
+      row.id === 'near' ? 2 : row.id === 'far' ? 20 : null,
+    ).map((x) => x.id);
+    assert.deepEqual(order, ['near', 'far', 'unknown']);
+  });
+
+  it('sorts popular and earliest slots', () => {
+    const tutors = [t('a', 1), t('b', 1)];
+    const popular = map(stats('a', { students: 1 }), stats('b', { students: 3, completed_lessons: 10 }));
+    assert.deepEqual(sortTutors(tutors, 'popular', popular, now).map((x) => x.id), ['b', 'a']);
+    const soon = new Date(now.getTime() + 86_400_000).toISOString();
+    const late = new Date(now.getTime() + 5 * 86_400_000).toISOString();
+    const earliest = map(stats('a', { next_free_at: late }), stats('b', { next_free_at: soon }));
+    assert.deepEqual(sortTutors(tutors, 'earliest', earliest, now).map((x) => x.id), ['b', 'a']);
+  });
+});
+
+describe('reviewerName', () => {
+  it('uses the first word or the default', () => {
+    assert.equal(reviewerName('נועה כהן'), 'נועה');
+    assert.equal(reviewerName('  '), 'תלמיד/ה');
+    assert.equal(reviewerName(null), 'תלמיד/ה');
+  });
+});
+
+describe('reviewTargets', () => {
+  const now = new Date('2026-06-15T12:00:00+03:00');
+  const past = '2026-06-01T10:00:00.000Z';
+  const future = '2026-06-20T10:00:00.000Z';
+
+  it('skips siblings, cancelled or future lessons and marks edits', () => {
+    const bookings = [
+      {
+        id: 'b1',
+        status: 'confirmed' as const,
+        ends_at: past,
+        tutor_id: 't1',
+        student_profile_id: 'p1',
+      },
+      {
+        id: 'b2',
+        status: 'confirmed' as const,
+        ends_at: past,
+        tutor_id: 't1',
+        student_profile_id: 'p2',
+      },
+      { id: 'b3', status: 'cancelled' as const, ends_at: past, tutor_id: 't2', student_profile_id: 'p1' },
+      { id: 'b4', status: 'confirmed' as const, ends_at: future, tutor_id: 't3', student_profile_id: 'p1' },
+    ];
+    const myReviews = [
+      { id: 'r1', student_profile_id: 'p1', tutor_id: 't1', rating: 4, body: 'טוב' },
+    ];
+    const targets = reviewTargets(bookings, myReviews, now);
+    assert.equal(targets.size, 2);
+    assert.deepEqual(targets.get('b1'), {
+      studentProfileId: 'p1',
+      tutorId: 't1',
+      existing: myReviews[0],
+    });
+    assert.deepEqual(targets.get('b2'), { studentProfileId: 'p2', tutorId: 't1', existing: null });
   });
 });

@@ -262,3 +262,66 @@ test('tutor history lists a past lesson', async () => {
   await expect(page.getByText('שיעור עבר בדיקה')).toBeVisible();
   await expect(page.getByText('בוטל', { exact: true })).toBeVisible();
 });
+
+test('student reviews a past lesson and can edit it on the tutor profile', async () => {
+  const profileRow = await admin
+    .from('family_members')
+    .select('student_profile_id, family_id')
+    .eq('user_id', lessons.student.id)
+    .single();
+  assertOk(profileRow, 'family member');
+  let profileId = profileRow.data.student_profile_id;
+  if (!profileId) {
+    const prof = await admin
+      .from('student_profiles')
+      .select('id')
+      .eq('family_id', profileRow.data.family_id)
+      .order('created_at')
+      .limit(1)
+      .single();
+    assertOk(prof, 'profile');
+    profileId = prof.data.id;
+  }
+  assertOk(
+    await admin.from('student_profiles').update({ name: 'נועה כהן' }).eq('id', profileId),
+    'profile name',
+  );
+  const startsAt = new Date(Date.now() - 72 * 3_600_000).toISOString();
+  const endsAt = new Date(Date.parse(startsAt) + 60 * 60_000).toISOString();
+  assertOk(
+    await admin.from('bookings').insert({
+      tutor_id: lessons.tutor.id,
+      booked_by: lessons.student.id,
+      student_profile_id: profileId,
+      starts_at: startsAt,
+      ends_at: endsAt,
+      blocked: `[${startsAt},${endsAt})`,
+      note: 'בדיקת ביקורת',
+      status: 'confirmed',
+    }),
+    'past booking',
+  );
+
+  const page = await studentContext.newPage();
+  await page.goto('my-bookings');
+  await page.getByRole('radio', { name: /עברו/ }).click();
+  await page.getByRole('button').filter({ hasText: 'אפשר לדרג' }).first().click();
+  await expect(page.getByText('איך היה השיעור?')).toBeVisible();
+  await page.getByRole('checkbox', { name: '5 ★' }).click();
+  await page.getByRole('button', { name: 'שליחת ביקורת' }).click();
+  await expect(page.getByText('הביקורת נשמרה.')).toBeVisible();
+
+  await page.goto(`tutor?id=${lessons.tutor.id}`);
+  await expect(page.getByText(/^נועה · /)).toBeVisible();
+
+  await page.goto('my-bookings');
+  await page.getByRole('radio', { name: /עברו/ }).click();
+  await page.getByRole('button').filter({ hasText: 'בדיקת ביקורת' }).first().click();
+  await expect(page.getByText('עדכון הביקורת')).toBeVisible();
+  await page.getByRole('checkbox', { name: '3 ★' }).click();
+  await page.getByRole('button', { name: 'שמירת השינויים' }).click();
+  await expect(page.getByText('הביקורת נשמרה.')).toBeVisible();
+
+  await page.goto(`tutor?id=${lessons.tutor.id}`);
+  await expect(page.getByText('★★★☆☆')).toBeVisible();
+});

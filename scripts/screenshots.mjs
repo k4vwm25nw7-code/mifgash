@@ -272,6 +272,28 @@ async function tap(cdp, text) {
   }
 }
 
+// Prefer when several nodes share the same visible text (e.g. domain tiles).
+async function tapAria(cdp, label) {
+  const point = await cdp.eval(`(() => {
+    const el = document.querySelector('[aria-label=${JSON.stringify(label)}]');
+    if (!el) return null;
+    el.scrollIntoView({ block: 'center' });
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+  if (!point) throw new Error(`Nothing to tap (aria-label): ${label}`);
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await cdp.send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+  }
+}
+
+// The filter sheet footer; waits for the live count for the current query.
+async function tapShowResults(cdp, count, timeoutMs = 25000) {
+  const label = count === 1 ? 'הצגת מורה אחד' : `הצגת ${count} מורים`;
+  await waitForText(cdp, [label], timeoutMs);
+  await tap(cdp, label);
+}
+
 const VIEWPORT = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true };
 const STORE_IOS_VIEWPORT = { width: 430, height: 932, deviceScaleFactor: 3, mobile: true };
 const STORE_ANDROID_VIEWPORT = { width: 360, height: 640, deviceScaleFactor: 3, mobile: true };
@@ -294,6 +316,18 @@ async function growToContent(cdp, viewport) {
 
 // before: optional async step after waitFor (tap, scroll), then waitAfter.
 // fullHeight: capture the whole page instead of one phone screen.
+// Scrolls the leaf element whose text is exactly text to the top of the viewport.
+async function scrollToText(cdp, text) {
+  const found = await cdp.eval(`(() => {
+    const el = [...document.querySelectorAll('div')].find((e) => e.children.length === 0 && e.textContent.trim() === ${JSON.stringify(text)});
+    if (!el) return false;
+    el.scrollIntoView({ block: 'start' });
+    return true;
+  })()`);
+  if (!found) throw new Error(`Text not found to scroll to: ${text}`);
+  await sleep(400, undefined, { signal });
+}
+
 async function shoot(
   cdp,
   name,
@@ -304,6 +338,7 @@ async function shoot(
     before,
     waitAfter = [],
     fullHeight = false,
+    images = true,
     viewport = VIEWPORT,
     outPath = join(args.out, `${name}.png`),
   },
@@ -328,7 +363,7 @@ async function shoot(
     await waitForText(cdp, waitAfter);
   }
   if (fullHeight) await growToContent(cdp, viewport);
-  await waitForImages(cdp);
+  if (images) await waitForImages(cdp);
   await sleep(500, undefined, { signal });
   const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
   if (fullHeight) await cdp.send('Emulation.setDeviceMetricsOverride', viewport);
@@ -533,7 +568,24 @@ function buildFixtures(demos, demoCalendar, { tutor }, learnerProfile, studentPr
       [demo.id]: { lesson_types: demoCalendar.lessonTypes, availability_rules: demoCalendar.rules, time_off: [] },
       [tutor.id]: { lesson_types: lessonTypes, availability_rules: rules, time_off: timeOff },
     },
-    reviews: REVIEWS.map((r, i) => ({ id: fixtureId(500 + i), ...r, created_at: new Date(now - (i + 1) * 9 * 86_400_000).toISOString() })),
+    reviews: REVIEWS.map((r, i) => ({
+      id: fixtureId(500 + i),
+      tutor_id: demo.id,
+      rating: r.rating,
+      body: r.body,
+      student_first_name: ['דנה', 'יוסי', 'מיה'][i],
+      created_at: new Date(now - (i + 1) * 9 * 86_400_000).toISOString(),
+      updated_at: i === 1 ? new Date(now - 2 * 86_400_000).toISOString() : null,
+    })),
+    tutorStats: demos.map((d, i) => ({
+      tutor_id: d.id,
+      review_count: i === 0 ? 12 : i < 4 ? REVIEWS.length : 0,
+      rating_avg: i === 0 ? 4.8 : i < 4 ? 4.67 : null,
+      completed_lessons: i === 0 ? 24 : i * 2,
+      students: i === 0 ? 8 : Math.min(i, 5),
+      next_free_at: i === 0 ? (bookable[0]?.toISOString() ?? null) : null,
+    })),
+    myReviews: [],
     bookings,
     studentBookings,
     busy,
@@ -753,6 +805,8 @@ async function serveFixtures(cdp, demos, fx, users) {
       }
       if (pathname === '/rest/v1/rpc/tutors_available_on') rows = fx.availableOnSearchDay;
       if (pathname === '/rest/v1/rpc/my_reviewed_tutors') rows = [];
+      if (pathname === '/rest/v1/rpc/my_reviews') rows = fx.myReviews;
+      if (pathname === '/rest/v1/rpc/tutor_stats') rows = fx.tutorStats.slice(offset, offset + Number(params.get('limit') ?? 1000));
       // peekInvite asks for a single object.
       if (pathname === '/rest/v1/rpc/peek_family_invite') rows = fx.invite;
     }
@@ -874,7 +928,7 @@ try {
       file: '01-browse',
       opts: {
         path: '',
-        waitFor: [`נמצאו ${demos.length} מורים`, 'כל המקצועות', 'מתי שנוח', demos[0].display_name],
+        waitFor: [`נמצאו ${demos.length} מורים`, '★ 4.8 (12)', 'כל המקצועות', 'מתי שנוח', demos[0].display_name],
       },
     },
     {
@@ -932,9 +986,14 @@ try {
   await shoot(cdp, '1-browse', { path: '', waitFor: [`נמצאו ${demos.length} מורים`, 'כל המקצועות', 'מתי שנוח', ...demos.map((row) => row.display_name)] });
   await shoot(cdp, 'v4-browse-music', {
     path: '',
-    waitFor: ['כל המקצועות', 'מוזיקה', `נמצאו ${demos.length} מורים`],
+    waitFor: ['כל המקצועות', `נמצאו ${demos.length} מורים`],
     before: async () => {
-      await tap(cdp, 'מוזיקה');
+      await tap(cdp, 'כל המקצועות');
+      await sleep(800, undefined, { signal });
+      await waitForText(cdp, ['מוזיקה', 'לימודים', 'אופן הלימוד']);
+      // The music tile’s hint is unique on the sheet (domain chips are not on browse).
+      await tap(cdp, 'כלי נגינה, שירה ותאוריה');
+      await tapShowResults(cdp, musicDemos.length);
       await waitForText(cdp, [`נמצאו ${musicDemos.length} מורים`, ...musicDemos.map((row) => row.display_name)]);
       const leaked = await cdp.eval(`document.body.innerText.includes(${JSON.stringify(academicDemo.display_name)})`);
       if (leaked) throw new Error('Music filter still shows an academic tutor');
@@ -991,7 +1050,7 @@ try {
   await shoot(cdp, 'v3-tutor-edit', {
     path: 'become-tutor',
     session: tutor.session,
-    waitFor: ['פרופיל המורה שלי', 'החלפת תמונה', 'כלי נגינה', 'רמות נגינה', 'טווח הגעה', 'יישובים', 'פרטי קשר (מוצגים לכולם)', 'זה גם מספר הוואטסאפ שלי'],
+    waitFor: ['פרופיל המורה שלי', 'החלפת תמונה', 'כלי נגינה', 'טווח הגעה', 'יישובים', 'פרטי קשר (מוצגים לכולם)', 'זה גם מספר הוואטסאפ שלי'],
     fullHeight: true,
   });
   await shoot(cdp, '5-admin-pending', {
@@ -1032,6 +1091,47 @@ try {
     path: 'favorites',
     session: student.session,
     waitFor: ['המורים ששמרת', ...fx.favorites.map((f) => f.tutors.display_name)],
+  });
+  await shoot(cdp, 'v8-sort-sheet', {
+    path: '',
+    session: student.session,
+    waitFor: ['מיון: מומלצים', `נמצאו ${demos.length} מורים`],
+    images: false,
+    before: async () => {
+      await tapAria(cdp, 'מיון');
+      await sleep(800, undefined, { signal });
+      await waitForText(cdp, ['מחיר: זול ליקר', 'פנוי הכי מוקדם']);
+    },
+  });
+  await shoot(cdp, 'v8-reviews', {
+    path: `tutor?id=${demo.id}`,
+    waitFor: [demo.display_name, 'ביקורות', '★', 'דנה', 'נערך'],
+    before: () => scrollToText(cdp, 'ביקורות'),
+  });
+  await shoot(cdp, 'v8-review-form', {
+    path: 'my-bookings',
+    session: learner.session,
+    waitFor: ['השיעורים שלי', 'עברו (2)'],
+    before: async () => {
+      await tap(cdp, 'עברו (2)');
+      await waitForText(cdp, ['אפשר לדרג']);
+      const point = await cdp.eval(`(() => {
+        const btn = [...document.querySelectorAll('[role="button"]')].find((el) =>
+          el.textContent.includes('אפשר לדרג'),
+        );
+        if (!btn) return null;
+        btn.scrollIntoView({ block: 'center' });
+        const r = btn.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      })()`);
+      if (!point) throw new Error('Reviewable past lesson card not found');
+      for (const type of ['mousePressed', 'mouseReleased']) {
+        await cdp.send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+      }
+      await waitForText(cdp, ['איך היה השיעור?']);
+      await scrollToText(cdp, 'איך היה השיעור?');
+    },
+    waitAfter: ['איך היה השיעור?', 'שליחת ביקורת'],
   });
   await shoot(cdp, 'v7-favorites-search', {
     path: '',

@@ -29,11 +29,25 @@ import { COLLAPSE_DISTANCE, COLLAPSED_TITLE_SCALE, PARALLAX } from '@/components
 import { NavMenu } from '@/components/NavMenu';
 import { PressableScale } from '@/components/PressableScale';
 import { EmptyState, ErrorState } from '@/components/States';
+import { SortSheet } from '@/components/SortSheet';
 import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
 import { Banner } from '@/components/Section';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
-import { availableOn, fetchLocalities, listApprovedTutors } from '@/lib/api';
-import { activeFilterCount, DOMAINS, hasActiveFilters, localityMatch, pickSummary, toggleFilter, type Locality, type Tutor } from '@/lib/domain';
+import { availableOn, fetchLocalities, listApprovedTutors, listTutorStats } from '@/lib/api';
+import {
+  activeFilterCount,
+  DOMAINS,
+  hasActiveFilters,
+  localityMatch,
+  pickSummary,
+  SORT_LABELS,
+  sortTutors,
+  toggleFilter,
+  type Locality,
+  type Tutor,
+  type TutorSort,
+  type TutorStats,
+} from '@/lib/domain';
 import { loadStudentLocality, saveStudentLocality } from '@/lib/studentLocality';
 import { useToday } from '@/lib/useToday';
 
@@ -44,6 +58,30 @@ const HERO_HEIGHT = 290;
 const BAR_HEIGHT = 60;
 const SKELETON_CARDS = 4;
 const webScrollHide = { scrollbarWidth: 'none' };
+
+// Up/down chevrons: distinct from the filter sliders.
+function SortGlyph({ onBrand }: { onBrand?: boolean }) {
+  const stroke = onBrand ? colors.onPrimary : colors.text;
+  return (
+    <View style={styles.sortGlyph}>
+      <View style={[styles.sortChevUp, { borderBottomColor: stroke }]} />
+      <View style={styles.sortChevGap} />
+      <View style={[styles.sortChevDown, { borderTopColor: stroke }]} />
+    </View>
+  );
+}
+
+function SortButton({ onPress, onBrand }: { onPress: () => void; onBrand?: boolean }) {
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel="מיון"
+      onPress={onPress}
+      style={[styles.round, onBrand ? styles.roundOnBrand : styles.roundOnPill]}>
+      <SortGlyph onBrand={onBrand} />
+    </PressableScale>
+  );
+}
 
 // Three sliders: the filter glyph.
 function SlidersGlyph({ onBrand }: { onBrand?: boolean }) {
@@ -133,9 +171,13 @@ export default function Browse() {
   // Dates depend on the current day, so they appear only after hydration.
   const today = useToday();
   // Results are tagged with the query they answer; anything else counts as loading.
-  const [result, setResult] = useState<{ query: BrowseQuery; tutors?: Tutor[] } | null>(null);
+  const [result, setResult] = useState<{ query: BrowseQuery; tutors?: Tutor[]; stats?: Map<string, TutorStats> } | null>(
+    null,
+  );
   const [attempt, setAttempt] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
+  const [sort, setSort] = useState<TutorSort>('recommended');
   // The remembered locality is read before the first search, so it does not
   // run once without it.
   const [ready, setReady] = useState(false);
@@ -191,13 +233,22 @@ export default function Browse() {
     const controller = new AbortController();
     const { signal } = controller;
     const timer = setTimeout(() => {
-      (query.day
+      const tutorsP = query.day
         ? availableOn(query.day, signal).then((ids) => listApprovedTutors(query, signal, ids))
-        : listApprovedTutors(query, signal)
-      ).then(
-        (list) => !signal.aborted && setResult({ query, tutors: list }),
-        () => !signal.aborted && setResult({ query }),
-      );
+        : listApprovedTutors(query, signal);
+      Promise.all([tutorsP, listTutorStats(signal)])
+        .then(([list, stats]) => {
+          if (!signal.aborted) {
+            setResult({
+              query,
+              tutors: list,
+              stats: new Map(stats.map((s) => [s.tutor_id, s])),
+            });
+          }
+        })
+        .catch(() => {
+          if (!signal.aborted) setResult({ query });
+        });
     }, 250);
     return () => {
       controller.abort();
@@ -211,6 +262,7 @@ export default function Browse() {
     setQuery((q) => ({ ...q, [key]: toggleFilter(q[key], v) }));
   const setLocality = (id: number | undefined) => {
     set('locality', id);
+    if (id === undefined) setSort((s) => (s === 'nearest' ? 'recommended' : s));
     void saveStudentLocality(id ?? null);
   };
   const pickLocality = (l: Locality) => setLocality(l.id);
@@ -221,12 +273,26 @@ export default function Browse() {
   const clearEverything = () => {
     if (query.locality !== undefined) void saveStudentLocality(null);
     setQuery({});
+    setSort((s) => (s === 'nearest' ? 'recommended' : s));
   };
   const retry = () => {
     setResult(null);
     setAttempt((n) => n + 1);
   };
   const openSheet = () => setSheetOpen(true);
+  const openSort = () => setSortOpen(true);
+  const statsMap = current?.stats;
+  const sorted = useMemo(() => {
+    if (!tutors) return null;
+    const distanceKm = studentLocality
+      ? (t: Tutor) => {
+          const m = localityMatch(t, studentLocality, byId);
+          if (!m || m.kind === 'online') return null;
+          return m.km;
+        }
+      : undefined;
+    return sortTutors(tutors, sort, statsMap ?? new Map(), new Date(), distanceKm);
+  }, [tutors, sort, statsMap, studentLocality, byId]);
 
   const activeChips: { key: string; label: string; clear: () => void }[] = [];
   if (query.locality !== undefined) {
@@ -330,6 +396,7 @@ export default function Browse() {
             </Animated.View>
             <Animated.View style={[styles.pillRow, pillStyle]} pointerEvents={collapsed ? 'none' : 'auto'}>
               <SummaryPill query={query} place={studentLocality?.name_he ?? null} today={today} onPress={openSheet} />
+              <SortButton onPress={openSort} />
               <FilterButton count={activeCount} onPress={openSheet} />
             </Animated.View>
           </View>
@@ -378,13 +445,21 @@ export default function Browse() {
                   action={activeCount > 0 ? { title: 'ניקוי הסינון', onPress: clearAll } : undefined}
                 />
               ) : null}
-              {tutors?.length ? <Text style={ui.muted}>נמצאו {tutors.length} מורים</Text> : null}
-              {tutors?.map((t, i) => (
+              {tutors?.length ? (
+                <View style={styles.resultsMeta}>
+                  <Text style={ui.muted}>נמצאו {tutors.length} מורים</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`מיון: ${SORT_LABELS[sort]}`} onPress={openSort}>
+                    <Text style={styles.sortChip}>מיון: {SORT_LABELS[sort]}</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+              {sorted?.map((t, i) => (
                 <TutorCard
                   key={t.id}
                   tutor={t}
                   index={i}
                   match={studentLocality ? localityMatch(t, studentLocality, byId) : null}
+                  stats={statsMap?.get(t.id)}
                 />
               ))}
             </View>
@@ -402,7 +477,8 @@ export default function Browse() {
             <Text style={styles.wordmark}>מפגש</Text>
           </View>
           <View style={styles.barActions}>
-            <Animated.View style={barStyle} pointerEvents={collapsed ? 'auto' : 'none'}>
+            <Animated.View style={[styles.barCompact, barStyle]} pointerEvents={collapsed ? 'auto' : 'none'}>
+              <SortButton onPress={openSort} onBrand />
               <FilterButton count={activeCount} onPress={openSheet} onBrand />
             </Animated.View>
             <NavMenu />
@@ -410,6 +486,13 @@ export default function Browse() {
         </View>
       </View>
 
+      <SortSheet
+        open={sortOpen}
+        onClose={() => setSortOpen(false)}
+        value={sort}
+        onChange={setSort}
+        localitySelected={query.locality !== undefined}
+      />
       <FilterSheet
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
@@ -483,6 +566,26 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.onBrandBorder,
   },
+  sortGlyph: { alignItems: 'center', justifyContent: 'center' },
+  sortChevUp: {
+    width: 0,
+    height: 0,
+    borderLeftWidth: 5,
+    borderRightWidth: 5,
+    borderBottomWidth: 6,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+  },
+  sortChevGap: { height: 3 },
+  sortChevDown: {
+    width: 0,
+    height: 0,
+    borderLeftWidth: 5,
+    borderRightWidth: 5,
+    borderTopWidth: 6,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+  },
   sliders: { gap: 4, alignItems: 'center' },
   slider: { height: 2, borderRadius: 1 },
   count: {
@@ -539,6 +642,9 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   results: { paddingHorizontal: space.lg, gap: space.md, marginTop: space.xs },
+  resultsMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
+  sortChip: { ...type.caption, fontSize: 13, fontWeight: fonts.medium, color: colors.primary },
+  barCompact: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   bar: { position: 'absolute', top: 0, left: 0, right: 0 },
   barRow: {
     flex: 1,
