@@ -52,7 +52,7 @@ import { loadStudentLocality, saveStudentLocality } from '@/lib/studentLocality'
 import { useToday } from '@/lib/useToday';
 
 const logo = require('@/assets/images/logo.png');
-const handshake = require('@/assets/images/handshake.png');
+const handshake = require('@/assets/images/hq-shaded.png');
 
 // Bar, a two-line headline at 390px and the pill; the sheet-shaped body overlaps the hero bottom.
 const HERO_HEIGHT = 290;
@@ -561,8 +561,9 @@ const styles = StyleSheet.create({
   handshake: {
     width: '100%',
     height: 'auto',
-    aspectRatio: 318 / 240,
-    filter: 'drop-shadow(0 6px 7px rgba(10, 6, 40, 0.45)) drop-shadow(0 0 6px rgba(255, 255, 255, 0.18))',
+    aspectRatio: 960 / 724,
+    // Tight contact shadow only; the depth inside the hands is baked into the PNG.
+    filter: 'drop-shadow(0 2px 2px rgba(8, 5, 30, 0.40))',
   },
   pillRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   pill: {
