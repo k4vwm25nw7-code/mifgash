@@ -12,9 +12,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { Chip } from '@/components/Chip';
 import {
-  activeFilterCount,
   ANY_TIME,
   ANYWHERE,
   clearedQuery,
@@ -26,56 +24,24 @@ import {
   type BrowseQuery,
 } from '@/components/FilterSheet';
 import { Glass } from '@/components/Glass';
-import { LocalityFilter } from '@/components/LocalityFilter';
 import { COLLAPSE_DISTANCE, COLLAPSED_TITLE_SCALE, PARALLAX } from '@/components/motion';
 import { NavMenu } from '@/components/NavMenu';
 import { PressableScale } from '@/components/PressableScale';
-import { Segmented } from '@/components/Segmented';
 import { EmptyState, ErrorState } from '@/components/States';
 import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
 import { availableOn, fetchLocalities, listApprovedTutors } from '@/lib/api';
-import {
-  DOMAINS,
-  hasActiveFilters,
-  localityMatch,
-  MUSIC_SUBJECTS,
-  pickSummary,
-  SUBJECTS,
-  subjectsOf,
-  toggleFilter,
-  type Locality,
-  type Tutor,
-} from '@/lib/domain';
+import { activeFilterCount, DOMAINS, hasActiveFilters, localityMatch, pickSummary, toggleFilter, type Locality, type Tutor } from '@/lib/domain';
 import { loadStudentLocality, saveStudentLocality } from '@/lib/studentLocality';
 import { useToday } from '@/lib/useToday';
 
 const logo = require('@/assets/images/logo.png');
 
-// Bar, a two-line headline at 390px and the pill, with even gaps between them.
-const HERO_HEIGHT = 300;
+// Bar, a two-line headline at 390px and the pill; the sheet-shaped body overlaps the hero bottom.
+const HERO_HEIGHT = 290;
 const BAR_HEIGHT = 60;
 const SKELETON_CARDS = 4;
-const QUICK_SUBJECTS = 3;
 const webScrollHide = { scrollbarWidth: 'none' };
-
-const DOMAIN_SEGMENTS = [
-  { value: 'all', label: 'הכל' },
-  { value: 'academic', label: DOMAINS.academic },
-  { value: 'music', label: DOMAINS.music },
-] as const;
-
-// The first subjects of each list are the most asked for. Chosen subjects
-// that are not among them take the first places, so they stay visible; every
-// chosen subject is kept and unchosen ones fill the rest of the row.
-function quickSubjects(q: BrowseQuery): readonly string[] {
-  const base = q.domain
-    ? subjectsOf(q.domain).slice(0, QUICK_SUBJECTS)
-    : [...SUBJECTS.slice(0, QUICK_SUBJECTS - 1), MUSIC_SUBJECTS[0]];
-  const picks = q.subjects ?? [];
-  const fill = base.filter((s) => !picks.includes(s)).slice(0, Math.max(QUICK_SUBJECTS - picks.length, 0));
-  return [...picks.filter((s) => !base.includes(s)), ...base.filter((s) => picks.includes(s) || fill.includes(s))];
-}
 
 // Three sliders: the filter glyph.
 function SlidersGlyph({ onBrand }: { onBrand?: boolean }) {
@@ -145,7 +111,7 @@ function SummaryPill({
   );
 }
 
-// An applied filter that is not visible elsewhere; tap to remove it.
+// An applied filter; tap to remove it.
 function AppliedChip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
     <Pressable
@@ -247,8 +213,7 @@ export default function Browse() {
   const pickLocality = (l: Locality) => setLocality(l.id);
   const clearLocality = () => setLocality(undefined);
   const activeCount = activeFilterCount(query);
-  const clearAll = () => setQuery(clearedQuery);
-  // "ניקוי הכל" also forgets the locality, so it shows whenever any filter is set.
+  const clearAll = () => setQuery(clearedQuery(query));
   const filtered = hasActiveFilters(query);
   const clearEverything = () => {
     if (query.locality !== undefined) void saveStudentLocality(null);
@@ -260,14 +225,36 @@ export default function Browse() {
   };
   const openSheet = () => setSheetOpen(true);
 
-  // Filters set in the sheet that the quick row does not show.
-  const applied = [
-    ...(query.levels ?? []).map((l) => ({ key: `level-${l}`, label: l, clear: () => toggle('levels', l) })),
-    query.mode ? { key: 'mode', label: modeFilterLabel(query.mode), clear: () => set('mode', undefined) } : null,
-    query.maxPrice !== undefined
-      ? { key: 'price', label: priceLabel(query.maxPrice), clear: () => set('maxPrice', undefined) }
-      : null,
-  ].filter((a) => a !== null);
+  const activeChips: { key: string; label: string; clear: () => void }[] = [];
+  if (query.locality !== undefined) {
+    activeChips.push({
+      key: 'locality',
+      label: studentLocality?.name_he ?? 'היישוב שלי',
+      clear: clearLocality,
+    });
+  }
+  if (query.domain) {
+    activeChips.push({
+      key: 'domain',
+      label: DOMAINS[query.domain],
+      clear: () => setQuery((q) => withDomain(q, undefined)),
+    });
+  }
+  if (query.day && today) {
+    activeChips.push({ key: 'day', label: dayLabel(query.day, today), clear: () => set('day', undefined) });
+  }
+  for (const s of query.subjects ?? []) {
+    activeChips.push({ key: `subject-${s}`, label: s, clear: () => toggle('subjects', s) });
+  }
+  for (const l of query.levels ?? []) {
+    activeChips.push({ key: `level-${l}`, label: l, clear: () => toggle('levels', l) });
+  }
+  if (query.mode) {
+    activeChips.push({ key: 'mode', label: modeFilterLabel(query.mode), clear: () => set('mode', undefined) });
+  }
+  if (query.maxPrice !== undefined) {
+    activeChips.push({ key: 'price', label: priceLabel(query.maxPrice), clear: () => set('maxPrice', undefined) });
+  }
 
   // Hero collapse: scroll-linked, on the UI thread. React state only flips
   // once, when the compact bar's filter button becomes tappable.
@@ -339,53 +326,19 @@ export default function Browse() {
 
         <View style={styles.body}>
           <View style={styles.column}>
-            <View style={styles.localityRow}>
-              <LocalityFilter
-                selectedId={query.locality}
-                locality={studentLocality}
-                onPick={pickLocality}
-                onClear={clearLocality}
-              />
-            </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickRow}>
-              <Segmented
-                label="תחום"
-                size="compact"
-                options={DOMAIN_SEGMENTS}
-                value={query.domain ?? 'all'}
-                onChange={(v) => {
-                  const next = v === 'all' ? undefined : v;
-                  setQuery((q) => (q.domain === next ? q : withDomain(q, next)));
-                }}
-              />
-              <View style={styles.divider} />
-              {today ? (
-                <Chip
-                  label={query.day ? dayLabel(query.day, today) : 'היום'}
-                  selected={!!query.day}
-                  onPress={() => set('day', query.day ? undefined : today)}
-                />
-              ) : null}
-              {quickSubjects(query).map((s) => (
-                <Chip
-                  key={s}
-                  label={s}
-                  selected={!!query.subjects?.includes(s)}
-                  onPress={() => toggle('subjects', s)}
-                />
-              ))}
-            </ScrollView>
             {filtered ? (
-              <View style={styles.appliedRow}>
-                {applied.map((a) => (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chipRow}
+                directionalLockEnabled>
+                <Pressable accessibilityRole="button" onPress={clearEverything} style={styles.clearAll}>
+                  <Text style={styles.clearAllLabel}>ניקוי הכל</Text>
+                </Pressable>
+                {activeChips.map((a) => (
                   <AppliedChip key={a.key} label={a.label} onRemove={a.clear} />
                 ))}
-                {filtered ? (
-                  <Pressable accessibilityRole="button" onPress={clearEverything} style={styles.clearAll}>
-                    <Text style={styles.clearAllLabel}>ניקוי הכל</Text>
-                  </Pressable>
-                ) : null}
-              </View>
+              </ScrollView>
             ) : null}
             <View style={styles.results}>
               {error ? <ErrorState message={error} onRetry={retry} /> : null}
@@ -457,6 +410,7 @@ export default function Browse() {
         locality={studentLocality}
         onPickLocality={pickLocality}
         onClearLocality={clearLocality}
+        onClearAll={clearEverything}
       />
     </View>
   );
@@ -538,12 +492,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: space.md },
-  localityRow: { paddingHorizontal: space.lg },
-  quickRow: { gap: space.sm, paddingHorizontal: space.lg, alignItems: 'center' },
-  divider: { width: 1, height: 24, backgroundColor: colors.border, marginHorizontal: space.xs },
-  appliedRow: {
+  chipRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     gap: space.sm,
     paddingHorizontal: space.lg,

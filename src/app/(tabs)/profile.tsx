@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { BecomeTutorCard } from '@/components/BecomeTutorCard';
 import { LegalLinks } from '@/components/LegalPage';
 import { LoginForm } from '@/components/LoginForm';
 import { ScreenShell } from '@/components/ScreenShell';
@@ -62,6 +63,7 @@ export default function Profile() {
     return (
       <ScreenShell title="פרופיל" subtitle="התחברות בקוד למייל, בלי סיסמה" back={null}>
         <LoginForm />
+        <BecomeTutorCard />
         <LegalLinks />
       </ScreenShell>
     );
@@ -71,6 +73,7 @@ export default function Profile() {
   const navLinks = items.filter((item): item is NavLink => !('skeleton' in item));
   const links = roleLoading ? navLinks : withFamily(navLinks, role);
   const skeletons = items.length - links.length;
+  const showTutorJoin = !roleLoading && role !== 'tutor';
   return (
     <ScreenShell title="פרופיל" back={null}>
       <Section>
@@ -86,6 +89,7 @@ export default function Profile() {
           </View>
         </View>
       </Section>
+      {showTutorJoin ? <BecomeTutorCard /> : null}
       <View style={styles.list}>
         {links.map((item) => (
           <Row key={item.key} label={item.label} onPress={() => router.push(item.href)} />

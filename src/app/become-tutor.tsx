@@ -233,7 +233,7 @@ export default function BecomeTutor() {
   if (!session) {
     return (
       <Shell status={null}>
-        <SignInPrompt message="כדי להצטרף כמורה יש להתחבר." />
+        <SignInPrompt message="כדי להצטרף כמורה יש להתחבר." next="/become-tutor" />
       </Shell>
     );
   }
