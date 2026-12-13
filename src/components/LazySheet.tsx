@@ -1,24 +1,34 @@
-import { lazy, Suspense, useEffect, useState, type ComponentProps } from 'react';
+import { useEffect, useState, type ComponentProps, type ComponentType } from 'react';
 import { Platform } from 'react-native';
 
 import type { BottomSheet as RealBottomSheet } from './BottomSheet';
 
 type Props = ComponentProps<typeof RealBottomSheet>;
 
-const LazyRealBottomSheet = lazy(() =>
-  import('./BottomSheet').then((mod) => ({ default: mod.BottomSheet })),
-);
+let loaded: ComponentType<Props> | null = null;
+let loading: Promise<ComponentType<Props>> | null = null;
 
+// The sheet pulls in gesture-handler, so it is its own chunk. A failed load
+// (offline) is not cached: the next open tries again.
+function loadSheet(): Promise<ComponentType<Props>> {
+  loading ??= import('./BottomSheet')
+    .then((mod) => (loaded = mod.BottomSheet))
+    .catch((e: unknown) => {
+      loading = null;
+      throw e;
+    });
+  return loading;
+}
+
+// Same props as BottomSheet. Nothing renders until the first open; the chunk is
+// fetched when the browser is idle, so the first tap rarely waits for it.
 export function BottomSheet(props: Props) {
   const { open } = props;
-  const [everOpened, setEverOpened] = useState(open);
-  if (open && !everOpened) setEverOpened(true);
+  const [Sheet, setSheet] = useState<ComponentType<Props> | null>(() => loaded);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-    const prefetch = () => {
-      void import('./BottomSheet');
-    };
+    const prefetch = () => void loadSheet().catch(() => {});
     if ('requestIdleCallback' in window) {
       const id = window.requestIdleCallback(prefetch);
       return () => window.cancelIdleCallback(id);
@@ -27,11 +37,18 @@ export function BottomSheet(props: Props) {
     return () => clearTimeout(t);
   }, []);
 
-  if (!everOpened) return null;
+  useEffect(() => {
+    if (!open || Sheet) return;
+    let active = true;
+    loadSheet()
+      .then((component) => {
+        if (active) setSheet(() => component);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [open, Sheet]);
 
-  return (
-    <Suspense fallback={null}>
-      <LazyRealBottomSheet {...props} />
-    </Suspense>
-  );
+  return Sheet ? <Sheet {...props} /> : null;
 }
