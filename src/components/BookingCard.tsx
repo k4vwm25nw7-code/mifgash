@@ -36,6 +36,7 @@ export const STATUS_COLOR: Record<BookingStatus, string> = {
 
 const CANCEL_REASON_LABEL: Record<NonNullable<Booking['cancel_reason']>, string> = {
   student_account_deleted: 'בוטל: התלמיד/ה מחק/ה את החשבון',
+  student_cancelled: 'בוטל: התלמיד/ה ביטל/ה את השיעור',
 };
 
 const STATUS_TINT: Record<BookingStatus, string> = {

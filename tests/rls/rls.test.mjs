@@ -2749,10 +2749,63 @@ describe('family leave', () => {
       status: 'cancelled',
       cancel_reason: 'student_account_deleted',
     });
-    const { data: outbox } = await admin.from('tutor_cancel_emails').select('booking_id').in('booking_id', [pending, confirmed]);
+    const { data: outbox } = await admin
+      .from('tutor_cancel_emails')
+      .select('booking_id, channel')
+      .in('booking_id', [pending, confirmed]);
     assert.equal(outbox.length, 2);
+    for (const row of outbox) assert.deepEqual(row, { booking_id: row.booking_id, channel: 'email' });
     assertHidden(await anon.from('tutor_cancel_emails').select('booking_id'));
     assertHidden(await leaveTutor.client.from('tutor_cancel_emails').select('booking_id'));
+  });
+
+  it('a student cancelling an upcoming lesson sets cancel_reason and queues one email', async () => {
+    const S = await makeUser('student');
+    const booking = assertBooked(await bookFor(S, at(LD, '08:30'), await profileOf(S)), 'pending');
+    assert.ifError((await setStatus(S, booking, 'cancelled')).error);
+    const { data } = await S.client.from('bookings').select('cancel_reason').eq('id', booking).single();
+    assert.equal(data.cancel_reason, 'student_cancelled');
+    const { data: outbox } = await admin
+      .from('tutor_cancel_emails')
+      .select('booking_id, channel')
+      .eq('booking_id', booking);
+    assert.deepEqual(outbox, [{ booking_id: booking, channel: 'email' }]);
+  });
+
+  it('a parent cancelling for the child sets cancel_reason and queues one email', async () => {
+    const [P, C] = await makeUsers([['student'], ['student']]);
+    const profileC = await profileOf(P);
+    await inviteAndAccept(P, C, { p_kind: 'child', p_student: profileC }, 'ילד');
+    const booking = assertBooked(await bookFor(P, at(LD, '09:30'), profileC), 'pending');
+    assert.ifError((await setStatus(P, booking, 'cancelled')).error);
+    const { data } = await P.client.from('bookings').select('cancel_reason').eq('id', booking).single();
+    assert.equal(data.cancel_reason, 'student_cancelled');
+    const { data: outbox } = await admin
+      .from('tutor_cancel_emails')
+      .select('booking_id, channel')
+      .eq('booking_id', booking);
+    assert.deepEqual(outbox, [{ booking_id: booking, channel: 'email' }]);
+  });
+
+  it('reschedule does not set cancel_reason or queue a tutor email', async () => {
+    const S = await makeUser('student');
+    const booking = assertBooked(await bookFor(S, at(LD, '11:00'), await profileOf(S)), 'pending');
+    const rescheduled = assertBooked(await reschedule(S, booking, at(LD, '13:00')), 'pending');
+    assert.notEqual(rescheduled, booking);
+    const { data: old } = await S.client.from('bookings').select('status, cancel_reason').eq('id', booking).single();
+    assert.deepEqual(old, { status: 'cancelled', cancel_reason: null });
+    const { data: outbox } = await admin.from('tutor_cancel_emails').select('booking_id').eq('booking_id', booking);
+    assert.deepEqual(outbox, []);
+  });
+
+  it('an admin cancelling a lesson leaves no cancel_reason and queues no email', async () => {
+    const S = await makeUser('student');
+    const booking = assertBooked(await bookFor(S, at(LD, '19:00'), await profileOf(S)), 'pending');
+    assert.ifError((await setStatus(adm, booking, 'cancelled')).error);
+    const { data } = await S.client.from('bookings').select('cancel_reason').eq('id', booking).single();
+    assert.equal(data.cancel_reason, null);
+    const { data: outbox } = await admin.from('tutor_cancel_emails').select('booking_id').eq('booking_id', booking);
+    assert.deepEqual(outbox, []);
   });
 
   it('a tutor cancelling a lesson leaves no cancel_reason and queues no email', async () => {

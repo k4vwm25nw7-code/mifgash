@@ -10,8 +10,13 @@ const WINTER = '2026-12-15T15:30:00.000Z';
 const SUMMER = '2026-07-01T06:00:00.000Z';
 
 describe('buildCancelEmail', () => {
-  it('names the tutor, the lesson, the Israel date and the LTR-isolated time', () => {
-    const { subject, text } = buildCancelEmail({ tutorName: 'דנה', startsAt: WINTER, lessonName: 'שיעור פרטי' });
+  it('student_account_deleted: names the tutor, the lesson, the Israel date and the LTR-isolated time', () => {
+    const { subject, text } = buildCancelEmail({
+      tutorName: 'דנה',
+      startsAt: WINTER,
+      lessonName: 'שיעור פרטי',
+      cancelReason: 'student_account_deleted',
+    });
     assert.match(subject, /בוטל/);
     assert.ok(subject.includes('⁦17:30⁩'), subject);
     assert.ok(text.startsWith('שלום דנה,'), text);
@@ -21,21 +26,55 @@ describe('buildCancelEmail', () => {
     assert.ok(text.includes('דצמבר'), text);
     assert.ok(text.includes('שלישי'), text);
     assert.match(text, /התלמיד\/ה מחק\/ה את החשבון/);
+    assert.ok(!text.includes('יובל'), text);
+  });
+
+  it('student_cancelled: includes the student display name, lesson and Jerusalem date/time', () => {
+    const { subject, text } = buildCancelEmail({
+      tutorName: 'דנה',
+      startsAt: WINTER,
+      lessonName: 'שיעור פרטי',
+      cancelReason: 'student_cancelled',
+      studentName: 'יובל',
+    });
+    assert.match(subject, /בוטל/);
+    assert.ok(subject.includes('⁦17:30⁩'), subject);
+    assert.ok(text.includes('יובל'), text);
+    assert.ok(text.includes('"שיעור פרטי"'), text);
+    assert.ok(text.includes('⁦17:30⁩'), text);
+    assert.ok(!text.includes('מחק/ה את החשבון'), text);
   });
 
   it('uses summer time in Jerusalem', () => {
-    const { text } = buildCancelEmail({ tutorName: 'דנה', startsAt: SUMMER, lessonName: '' });
+    const { text } = buildCancelEmail({
+      tutorName: 'דנה',
+      startsAt: SUMMER,
+      lessonName: '',
+      cancelReason: 'student_account_deleted',
+    });
     assert.ok(text.includes('⁦09:00⁩'), text);
     assert.ok(text.includes('יולי'), text);
   });
 
-  it('works without a tutor or lesson name and never mentions a student name', () => {
-    const { subject, text } = buildCancelEmail({ tutorName: '', startsAt: WINTER, lessonName: '' });
+  it('works without a tutor or lesson name', () => {
+    const { subject, text } = buildCancelEmail({
+      tutorName: '',
+      startsAt: WINTER,
+      lessonName: '',
+      cancelReason: 'student_account_deleted',
+    });
     assert.ok(text.startsWith('שלום,'), text);
     assert.ok(!text.includes('""'), text);
     for (const part of [subject, text]) assert.ok(!part.includes('undefined'), part);
-    const named = buildCancelEmail({ tutorName: 'דנה', startsAt: WINTER, lessonName: 'גיטרה' });
+    const named = buildCancelEmail({
+      tutorName: 'דנה',
+      startsAt: WINTER,
+      lessonName: 'גיטרה',
+      cancelReason: 'student_cancelled',
+      studentName: 'נועה',
+    });
     assert.equal(Object.keys(named).sort().join(','), 'subject,text');
+    assert.ok(named.text.includes('נועה'), named.text);
   });
 });
 
