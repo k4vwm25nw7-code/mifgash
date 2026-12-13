@@ -114,7 +114,7 @@ export function BookingCard({ booking, showTutor = true, hint, expanded = false,
           ) : null}
           {!showTutor ? (
             <Text style={styles.student} numberOfLines={1}>
-              {bookingStudentLabel(booking.student_name) ? `שיעור עם ${bookingStudentLabel(booking.student_name)}` : 'שיעור עם תלמיד אנונימי'}
+              {`שיעור עם ${bookingStudentLabel(booking.student_name)}`}
               {booking.booked_by_name ? ` · דרך ${booking.booked_by_name}` : ''}
             </Text>
           ) : null}

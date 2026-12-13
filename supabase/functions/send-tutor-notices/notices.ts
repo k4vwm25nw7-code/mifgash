@@ -145,7 +145,7 @@ export function buildNewTutorAlertEmail({
   const plain = [
     'שלום,',
     '',
-    `נוסף מורה חדש שמתאים לסינון ששמרת: ${name} (${subjectLine}).`,
+    name ? `נוסף מורה חדש שמתאים לסינון ששמרת: ${name} (${subjectLine}).` : `נוסף מורה חדש שמתאים לסינון ששמרת (${subjectLine}).`,
     priceLine,
     '',
     `פרופיל המורה: ${profileUrl}`,
@@ -161,7 +161,9 @@ export function buildNewTutorAlertEmail({
   const inner = [
     pRtl('שלום,'),
     pRtl(
-      `נוסף מורה חדש שמתאים לסינון ששמרת: <strong>${escapeHtml(name)}</strong> (${escapeHtml(subjectLine)}).`,
+      name
+        ? `נוסף מורה חדש שמתאים לסינון ששמרת: <strong>${escapeHtml(name)}</strong> (${escapeHtml(subjectLine)}).`
+        : `נוסף מורה חדש שמתאים לסינון ששמרת (${escapeHtml(subjectLine)}).`,
     ),
     pRtl(priceHtml),
     pCenter(`<a href="${escapeHtml(profileUrl)}" style="${btn}">לפרופיל המורה</a>`),

@@ -1110,10 +1110,10 @@ export function deleteAccountConfirmOk(text: string): boolean {
   return text === 'מחק';
 }
 
-// Display label; '' when the name is missing or the stored anonymous placeholder.
+// Display label; 'תלמיד אנונימי' when the name is missing or the stored anonymous placeholder.
 export function bookingStudentLabel(name: string): string {
   const trimmed = name.trim();
-  return !trimmed || trimmed === ANONYMOUS_STUDENT_NAME ? '' : trimmed;
+  return !trimmed || trimmed === ANONYMOUS_STUDENT_NAME ? ANONYMOUS_STUDENT_LABEL : trimmed;
 }
 
 // Family leave/remove guards; `members` is what RLS shows the caller (a child

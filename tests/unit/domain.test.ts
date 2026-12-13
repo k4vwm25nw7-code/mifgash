@@ -809,8 +809,8 @@ describe('deleteAccountConfirmOk', () => {
 describe('bookingStudentLabel', () => {
   it('keeps real names and falls back for anonymized rows', () => {
     assert.equal(bookingStudentLabel('נועה'), 'נועה');
-    assert.equal(bookingStudentLabel(''), '');
-    assert.equal(bookingStudentLabel('תלמיד/ה'), '');
+    assert.equal(bookingStudentLabel(''), 'תלמיד אנונימי');
+    assert.equal(bookingStudentLabel('תלמיד/ה'), 'תלמיד אנונימי');
   });
 });
 
