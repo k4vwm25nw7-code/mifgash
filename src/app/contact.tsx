@@ -127,13 +127,20 @@ export default function Contact() {
             autoCorrect={false}
             error={emailError}
           />
-          {/* Honeypot: invisible and unreachable for people, filled by bots. */}
+          {/* Honeypot: invisible and unreachable for people, filled by bots. Labelled
+            too, for audits that do not honour aria-hidden. */}
           <View
             style={styles.honeypot}
             aria-hidden
             importantForAccessibility="no-hide-descendants"
             accessibilityElementsHidden>
-            <TextInput value={website} onChangeText={setWebsite} tabIndex={-1} autoComplete="off" />
+            <TextInput
+              value={website}
+              onChangeText={setWebsite}
+              tabIndex={-1}
+              autoComplete="off"
+              accessibilityLabel="אתר אינטרנט"
+            />
           </View>
           {otherError ? (
             <Reveal>

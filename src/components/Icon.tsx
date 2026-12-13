@@ -47,6 +47,7 @@ const MifgashIcon = createIconSet(glyphMap, 'MifgashIcons', font);
 
 export type IconProps = ComponentProps<typeof MifgashIcon>;
 
+// Glyphs are decorative by default: the control around them carries the label.
 export function Icon(props: IconProps) {
-  return <MifgashIcon {...props} />;
+  return <MifgashIcon aria-hidden accessible={false} importantForAccessibility="no" {...props} />;
 }

@@ -42,7 +42,9 @@ import {
   quick,
 } from '@/components/motion';
 import { NavMenu } from '@/components/NavMenu';
+import { PageTitle } from '@/components/PageTitle';
 import { PressableScale } from '@/components/PressableScale';
+import { slop, TouchSlop } from '@/components/TouchSlop';
 import { ReviewList } from '@/components/ReviewList';
 import { SlotPicker } from '@/components/SlotPicker';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
@@ -204,7 +206,9 @@ function ProfileDetails({ tutor }: { tutor: Tutor }) {
   if (rows.length === 0 && badges.length === 0) return null;
   return (
     <View style={styles.detailsCard}>
-      <Text style={styles.sectionHeading}>פרטים</Text>
+      <Text role="heading" aria-level={2} style={styles.sectionHeading}>
+        פרטים
+      </Text>
       {rows.map((row, i) => (
         <View key={row.label}>
           {i > 0 ? <View style={styles.hairline} /> : null}
@@ -309,8 +313,9 @@ function CopyLink({ tutorId }: { tutorId: string }) {
   }
   return (
     <View style={styles.copy}>
-      <PressableScale accessibilityRole="button" onPress={copy} style={styles.copyButton}>
+      <PressableScale accessibilityRole="button" onPress={copy} hitSlop={slop(8)} style={styles.copyButton}>
         <Text style={styles.copyLabel}>העתקת קישור לעמוד</Text>
+        <TouchSlop v={8} />
       </PressableScale>
       {copied === true ? <Text style={ui.success}>הקישור הועתק</Text> : null}
       {copied === false ? <Text style={ui.error}>ההעתקה נכשלה</Text> : null}
@@ -536,6 +541,7 @@ function TutorProfile({ id }: { id?: string }) {
   if (data === null) {
     return (
       <View style={styles.screen}>
+        <PageTitle title="המורה לא נמצא/ה" />
         <View style={[styles.topBar, { paddingTop: top, height: top + BAR_HEIGHT }]}>
           <PressableScale
             accessibilityRole="button"
@@ -570,6 +576,7 @@ function TutorProfile({ id }: { id?: string }) {
 
   return (
     <View style={styles.screen}>
+      <PageTitle title={displayName || 'פרופיל מורה'} />
       <Animated.ScrollView
         onScroll={onScroll}
         scrollEventThrottle={16}
@@ -627,7 +634,9 @@ function TutorProfile({ id }: { id?: string }) {
             <Animated.View style={[styles.loadedBody, loadedFade]} pointerEvents={loading ? 'none' : 'auto'}>
               {data.tutor.bio ? (
                 <View style={styles.about}>
-                  <Text style={styles.sectionHeading}>אודות</Text>
+                  <Text role="heading" aria-level={2} style={styles.sectionHeading}>
+                    אודות
+                  </Text>
                   <Text style={styles.bioText}>{data.tutor.bio}</Text>
                 </View>
               ) : null}

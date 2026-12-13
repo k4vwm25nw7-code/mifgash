@@ -137,11 +137,11 @@ test.afterAll(async () => {
 test('reminder banner shows for tutor and student', async () => {
   const tutorPage = await tutorContext.newPage();
   await tutorPage.goto('dashboard');
-  await expect(tutorPage.getByLabel('תזכורת לשיעור')).toBeVisible();
+  await expect(tutorPage.getByLabel(/^תזכורת: /)).toBeVisible();
 
   const studentPage = await studentContext.newPage();
   await studentPage.goto('my-bookings');
-  const reminder = studentPage.getByLabel('תזכורת לשיעור');
+  const reminder = studentPage.getByLabel(/^תזכורת: /);
   await expect(reminder).toBeVisible();
   // The "with <tutor> · <lesson type>" line wraps instead of being cut off.
   const withLine = reminder.getByText(lessons.tutorName);
@@ -188,7 +188,7 @@ test('add-to-calendar links include lesson details', async () => {
   const google = page.getByRole('link', { name: 'Google Calendar' }).first();
   await expect(ics).toBeVisible();
   await expect(google).toBeVisible();
-  await expect(page.getByText('הוסף ליומן').first()).toBeVisible();
+  await expect(page.getByText('הוספה ליומן').first()).toBeVisible();
   expect((await ics.boundingBox()).height).toBeLessThan(60);
 
   const icsHref = await ics.getAttribute('href');

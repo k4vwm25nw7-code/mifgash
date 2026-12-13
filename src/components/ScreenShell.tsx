@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass } from './Glass';
 import { NavMenu } from './NavMenu';
+import { PageTitle } from './PageTitle';
 import { PressableScale } from './PressableScale';
 import { Skeleton, useShimmer } from './Skeleton';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from './theme';
@@ -42,6 +43,7 @@ export function ScreenShell({ title, subtitle, summary, back = backToBrowse, foo
   const { top, bottom } = useSafeAreaInsets();
   return (
     <View style={styles.page}>
+      <PageTitle title={title} />
       <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           style={styles.page}

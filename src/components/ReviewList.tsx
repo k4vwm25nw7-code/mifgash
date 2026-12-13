@@ -22,7 +22,9 @@ export function ReviewList({ reviews, onDelete }: { reviews: Review[]; onDelete?
 
   return (
     <View style={styles.wrap}>
-      <Text style={ui.heading}>ביקורות</Text>
+      <Text role="heading" aria-level={2} style={ui.heading}>
+        ביקורות
+      </Text>
       {average === null ? (
         <EmptyState title="עדיין אין ביקורות." />
       ) : (
@@ -32,7 +34,9 @@ export function ReviewList({ reviews, onDelete }: { reviews: Review[]; onDelete?
       )}
       {reviews.map((r) => (
         <View key={r.id} style={ui.card}>
-          <Text style={styles.stars}>{stars(r.rating)}</Text>
+          <Text style={styles.stars} aria-label={`דירוג ${r.rating} מתוך 5`}>
+            {stars(r.rating)}
+          </Text>
           {r.body ? <Text style={ui.text}>{r.body}</Text> : null}
           <Text style={ui.muted}>
             {reviewerName(r.student_first_name)} · {dateOf(r.created_at)}
@@ -40,7 +44,12 @@ export function ReviewList({ reviews, onDelete }: { reviews: Review[]; onDelete?
           </Text>
           {onDelete ? (
             <View style={styles.actions}>
-              <Button title="מחיקה" variant="destructive" onPress={() => void confirmDelete(r.id)} />
+              <Button
+                title="מחיקה"
+                accessibilityLabel={`מחיקת הביקורת של ${reviewerName(r.student_first_name)}`}
+                variant="destructive"
+                onPress={() => void confirmDelete(r.id)}
+              />
             </View>
           ) : null}
         </View>

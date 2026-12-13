@@ -321,7 +321,11 @@ function WeeklyHours({ userId, calendar, run, busy }: SectionProps) {
             <Field label="עד שעה" value={to} onChangeText={setTo} placeholder="20:00" style={styles.ltr} />
           </View>
         </View>
-        {invalid ? <Text style={ui.error}>{invalid}</Text> : null}
+        {invalid ? (
+          <Text role="alert" accessibilityLiveRegion="polite" style={ui.error}>
+            {invalid}
+          </Text>
+        ) : null}
         <FormButtons editing={editingId !== null} busy={busy} onSubmit={submit} onCancel={() => setEditingId(null)} />
       </FormPanel>
     </Section>
@@ -392,7 +396,11 @@ function LessonTypes({ userId, calendar, run, busy }: SectionProps) {
           ))}
         </View>
         <Field label="מחיר (₪)" value={price} onChangeText={(v) => setPrice(digitsOnly(v))} inputMode="numeric" />
-        {invalid ? <Text style={ui.error}>{invalid}</Text> : null}
+        {invalid ? (
+          <Text role="alert" accessibilityLiveRegion="polite" style={ui.error}>
+            {invalid}
+          </Text>
+        ) : null}
         <FormButtons editing={editingId !== null} busy={busy} onSubmit={submit} onCancel={reset} />
       </FormPanel>
     </Section>
@@ -464,7 +472,11 @@ function DaysOff({ userId, calendar, run, busy }: SectionProps) {
             <DateField label="עד תאריך (לא חובה)" value={last} onChange={setLast} min={first || today} />
           </View>
         </View>
-        {invalid ? <Text style={ui.error}>{invalid}</Text> : null}
+        {invalid ? (
+          <Text role="alert" accessibilityLiveRegion="polite" style={ui.error}>
+            {invalid}
+          </Text>
+        ) : null}
         <FormButtons editing={editingId !== null} busy={busy} onSubmit={submit} onCancel={reset} />
       </FormPanel>
     </Section>

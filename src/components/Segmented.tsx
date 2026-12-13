@@ -4,6 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 
 import { haptic } from './PressableScale';
 import { quick } from './motion';
+import { slop, TouchSlop } from './TouchSlop';
 import { colors, fonts, radius, shadow, space, type } from './theme';
 
 type Option<T extends string> = { value: T; label: string };
@@ -43,11 +44,13 @@ function Segment<T extends string>({
         haptic();
         onPress();
       }}
+      hitSlop={slop(compact ? 3 : 2)}
       style={[styles.segment, compact ? styles.segmentCompact : styles.segmentRegular]}>
       <Animated.View style={[styles.thumb, compact && styles.thumbCompact, thumb]} pointerEvents="none" />
       <Text style={[styles.label, selected && styles.labelSelected]} numberOfLines={1}>
         {option.label}
       </Text>
+      <TouchSlop v={compact ? 3 : 2} />
     </Pressable>
   );
 }

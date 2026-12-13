@@ -56,7 +56,7 @@ async function typeKeepingFocus(page, picker, word) {
 
 test('a. the student locality search keeps focus while typing, and the filter sheet stays open', async ({ page }) => {
   await page.goto('');
-  await page.getByRole('search').click();
+  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
   const filter = page.getByRole('dialog', { name: 'סינון' });
   await expect(filter).toBeVisible();
   await filter.getByRole('button', { name: 'בחר/י יישוב', exact: true }).click();
