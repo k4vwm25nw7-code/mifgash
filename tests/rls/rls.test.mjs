@@ -1922,6 +1922,11 @@ describe('families', () => {
     });
     assert.equal(random.error?.code, 'P0002');
     assert.notEqual((await memberOf(studentC)).family_id, familyId);
+
+    const unknownToken = randomBytes(32).toString('base64url');
+    const unknownPeek = await studentC.client.rpc('peek_family_invite', { p_token: unknownToken });
+    assert.ifError(unknownPeek.error); // needs migration 0023 (live DB still raises P0002 until applied)
+    assert.deepEqual(unknownPeek.data ?? [], []);
   });
 
   it('8: a joiner with a lesson joins as a child; its booking moves and its old family is gone', async () => {
