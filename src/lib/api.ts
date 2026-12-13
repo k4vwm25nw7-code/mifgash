@@ -1,7 +1,3 @@
-
-import * as Linking from 'expo-linking';
-import { Platform } from 'react-native';
-
 import {
   avatarCleanupOnFailedSave,
   tutorQueryFilters,
@@ -72,14 +68,6 @@ const BOOKING_COLUMNS =
 function check<T>({ data, error }: { data: T | null; error: { message: string } | null }): T {
   if (error) throw new Error(error.message);
   return data as T;
-}
-
-export async function sendMagicLink(email: string): Promise<void> {
-  const base = process.env.EXPO_BASE_URL ?? '';
-  // Native apps get the link back through the mifgash:// scheme.
-  const emailRedirectTo = Platform.OS === 'web' ? `${window.location.origin}${base}/` : Linking.createURL('/login');
-  const { error } = await getSupabase().auth.signInWithOtp({ email, options: { emailRedirectTo } });
-  if (error) throw new Error(error.message);
 }
 
 export async function registerPushToken(token: string, platform: 'ios' | 'android'): Promise<void> {

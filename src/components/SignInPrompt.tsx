@@ -2,12 +2,17 @@ import { router } from 'expo-router';
 
 import { EmptyState } from './States';
 
-export function SignInPrompt({ message }: { message: string }) {
+// next: an internal path to return to after signing in.
+export function SignInPrompt({ message, next }: { message: string; next?: string }) {
   return (
     <EmptyState
       title={message}
-      hint="נשלח אליך קישור התחברות במייל, בלי סיסמה."
-      action={{ title: 'להתחברות', onPress: () => router.push('/login'), primary: true }}
+      hint="נשלח אליך קוד התחברות במייל, בלי סיסמה."
+      action={{
+        title: 'להתחברות',
+        onPress: () => router.push(next ? { pathname: '/login', params: { next } } : '/login'),
+        primary: true,
+      }}
     />
   );
 }
