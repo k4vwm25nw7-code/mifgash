@@ -134,7 +134,7 @@ test('student reschedules in the sheet and sees the new time on my-bookings', as
         .eq('tutor_id', reschedule.tutorId)
         .eq('status', 'confirmed');
       if (error) throw new Error(error.message);
-      return data?.some((b) => b.starts_at === reschedule.second) ?? false;
+      return data?.some((b) => Date.parse(b.starts_at) === Date.parse(reschedule.second)) ?? false;
     })
     .toBe(true);
 });
