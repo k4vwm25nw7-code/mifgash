@@ -277,7 +277,7 @@ describe('tutorQueryFilters', () => {
         { column: 'levels', operator: 'ov', value: '{"בגרויות"}' },
         { column: 'subjects', operator: 'ov', value: '{"מתמטיקה"}' },
         {
-          or: 'bagrut_units.ov.{"מתמטיקה:4","מתמטיקה:5"},not.bagrut_units.ov.{"מתמטיקה:3","מתמטיקה:4","מתמטיקה:5"}',
+          or: 'bagrut_units.ov.{"מתמטיקה:4","מתמטיקה:5"},bagrut_units.not.ov.{"מתמטיקה:3","מתמטיקה:4","מתמטיקה:5"}',
         },
       ],
     );

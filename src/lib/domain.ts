@@ -547,7 +547,7 @@ export function tutorQueryFilters(f: TutorFilters): QueryFilter[] {
     for (const [subject, selected] of bySubject) {
       const all = bagrutUnitOptions(subject).map((u) => bagrutUnitToken(subject, u));
       out.push({
-        or: `bagrut_units.ov.${pgArrayLiteral(selected)},not.bagrut_units.ov.${pgArrayLiteral(all)}`,
+        or: `bagrut_units.ov.${pgArrayLiteral(selected)},bagrut_units.not.ov.${pgArrayLiteral(all)}`,
       });
     }
   }
