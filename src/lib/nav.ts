@@ -62,3 +62,11 @@ export function internalPath(next: string | string[] | undefined): Href | null {
   const path = Array.isArray(next) ? next[0] : next;
   return path && path.startsWith('/') && !path.startsWith('//') && !path.includes('\\') ? (path as Href) : null;
 }
+
+export const SITE_TITLE = 'מפגש – מורים פרטיים';
+
+// The browser tab title: the page's own title, then the site name.
+export function documentTitle(page?: string): string {
+  const name = page?.trim();
+  return name ? `${name} – מפגש` : SITE_TITLE;
+}
