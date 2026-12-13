@@ -38,6 +38,7 @@ import {
   parseDay,
   parseTimeOfDay,
   SETTINGS_LIMITS,
+  digitsOnly,
   validateSettings,
   WEEKDAYS,
   type AvailabilityRule,
@@ -364,7 +365,7 @@ function LessonTypes({ userId, calendar, run }: SectionProps) {
             <Chip key={m} label={String(m)} selected={minutes === m} onPress={() => setMinutes(m)} />
           ))}
         </View>
-        <Field label="מחיר (₪)" value={price} onChangeText={setPrice} inputMode="numeric" />
+        <Field label="מחיר (₪)" value={price} onChangeText={(v) => setPrice(digitsOnly(v))} inputMode="numeric" />
         {invalid ? <Text style={ui.error}>{invalid}</Text> : null}
         <FormButtons editing={editingId !== null} onSubmit={submit} onCancel={reset} />
       </FormPanel>
@@ -487,7 +488,7 @@ function Rules({ userId, tutor, run }: { userId: string; tutor: Tutor; run: Sect
           value={values[key]}
           onChangeText={(v) => {
             setSaved(false);
-            setValues((old) => ({ ...old, [key]: v }));
+            setValues((old) => ({ ...old, [key]: digitsOnly(v) }));
           }}
           inputMode="numeric"
           hint={`${SETTINGS_LIMITS[key].min}–${SETTINGS_LIMITS[key].max}`}
