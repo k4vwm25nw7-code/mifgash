@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { BookingCard, BookingCardSkeleton } from '@/components/BookingCard';
 import { Button } from '@/components/Button';
@@ -8,21 +8,15 @@ import { Enter } from '@/components/Enter';
 import { LinkCard } from '@/components/LinkCard';
 import { PressableScale } from '@/components/PressableScale';
 import { ScreenShell } from '@/components/ScreenShell';
-import { Banner } from '@/components/Section';
+import { Banner, Section } from '@/components/Section';
 import { Segmented } from '@/components/Segmented';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { SlotPicker } from '@/components/SlotPicker';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { WeekCalendar } from '@/components/WeekCalendar';
-import { colors, radius, space, type, ui } from '@/components/theme';
-import {
-  AddToCalendar,
-  LessonReminder,
-  MonthStats,
-  PaymentToggle,
-  ShareProfile,
-} from '@/components/LessonExtras';
+import { colors, fonts, radius, space, type, ui } from '@/components/theme';
+import { AddToCalendar, LessonReminder, MonthStats, PaymentToggle } from '@/components/LessonExtras';
 import {
   getCalendar,
   getTutor,
@@ -49,6 +43,7 @@ import {
 } from '@/lib/domain';
 import { formatDayLabel } from '@/lib/format';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
+import { copyText, shareLink, type ShareResult } from '@/lib/share';
 import { useNow } from '@/lib/useNow';
 
 const STATUS_COPY = {
@@ -406,6 +401,50 @@ function TutorDashboard({ userId }: { userId: string }) {
   );
 }
 
+function ShareProfile({ url, approved }: { url: string; approved: boolean }) {
+  const [result, setResult] = useState<ShareResult>(null);
+  const canShare = Platform.OS !== 'web' || typeof navigator.share === 'function';
+
+  async function copy() {
+    setResult(null);
+    setResult((await copyText(url)) ? 'copied' : 'failed');
+  }
+  async function share() {
+    setResult(null);
+    setResult(await shareLink('הפרופיל שלי במפגש', url));
+  }
+
+  return (
+    <Section
+      title="הקישור לפרופיל שלי"
+      hint={
+        approved ? 'תלמידים שמקבלים את הקישור יכולים לקבוע שיעור איתך' : 'הקישור יעבוד אחרי שהפרופיל יאושר.'
+      }>
+      <View style={styles.shareRow}>
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel={`העתקת קישור ${url}`}
+          onPress={copy}
+          style={styles.shareCopy}>
+          <Text style={styles.shareCopyLabel}>העתקת קישור</Text>
+        </PressableScale>
+        {canShare ? (
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={`שיתוף ${url}`}
+            onPress={share}
+            style={styles.sharePrimary}>
+            <Text style={styles.sharePrimaryLabel}>שיתוף</Text>
+          </PressableScale>
+        ) : null}
+      </View>
+      {result === 'copied' ? <Text style={styles.shareOk}>הקישור הועתק</Text> : null}
+      {result === 'shared' ? <Text style={styles.shareOk}>הקישור שותף</Text> : null}
+      {result === 'failed' ? <Text style={ui.error}>ההעתקה נכשלה. נסו שוב.</Text> : null}
+    </Section>
+  );
+}
+
 function PagerButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <PressableScale accessibilityRole="button" onPress={onPress} style={styles.pagerButton}>
@@ -437,4 +476,26 @@ const styles = StyleSheet.create({
   pagerLabel: { ...type.label, color: colors.primary },
   skeletonLink: { height: 64, borderRadius: radius.xl },
   skeletonWeek: { height: 360, borderRadius: radius.xl },
+  shareRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  shareCopy: {
+    minHeight: 44,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shareCopyLabel: { ...type.label, fontWeight: fonts.bold, color: colors.text },
+  sharePrimary: {
+    minHeight: 44,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.md,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sharePrimaryLabel: { ...type.label, fontWeight: fonts.bold, color: colors.onPrimary },
+  shareOk: { ...type.small, color: colors.success },
 });

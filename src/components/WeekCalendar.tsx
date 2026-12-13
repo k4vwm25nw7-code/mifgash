@@ -9,7 +9,7 @@ import { PressableScale } from './PressableScale';
 import { colors, fonts, radius, shadow, space, type } from './theme';
 
 const SHORT_WEEKDAYS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
-const HOUR_HEIGHT = 30;
+const HOUR_HEIGHT = 28;
 const AXIS_WIDTH = 34;
 
 type Props = {
@@ -19,7 +19,7 @@ type Props = {
   onSelectDay: (day: string) => void;
 };
 
-// Sunday-to-Saturday grid, 06:00-24:00 Israel time (wider if a lesson falls
+// Sunday-to-Saturday grid, 08:00-22:00 Israel time (wider if a lesson falls
 // outside), with the active bookings as blocks. Tapping a day header or a
 // booking opens that day.
 export function WeekCalendar({ weekStart, today, bookings, onSelectDay }: Props) {
@@ -52,6 +52,7 @@ export function WeekCalendar({ weekStart, today, bookings, onSelectDay }: Props)
           </PressableScale>
         ))}
       </View>
+      {lessons.length === 0 ? <Text style={styles.emptyWeek}>אין שיעורים בשבוע הזה</Text> : null}
       <View style={styles.row}>
         <View style={{ width: AXIS_WIDTH }}>
           {hours.map((h) => (
@@ -105,6 +106,7 @@ const styles = StyleSheet.create({
     boxShadow: shadow.lifted,
   },
   row: { flexDirection: 'row' },
+  emptyWeek: { ...type.small, color: colors.muted, textAlign: 'center', paddingVertical: space.sm },
   header: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: space.sm, backgroundColor: colors.surface },
   headerName: { ...type.caption, color: colors.muted },
   todayName: { color: colors.primary, fontWeight: fonts.bold },
