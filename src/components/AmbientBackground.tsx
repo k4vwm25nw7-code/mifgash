@@ -18,7 +18,7 @@ import { radius } from './theme';
 // is seamless. Hidden from assistive tech, ignores touches, and stays still with reduce motion.
 const tile = require('@/assets/images/bg/w1.webp');
 const TILE = 720;
-const LOOP_MS = 120000;
+const LOOP_MS = 480000;
 
 function TileGrid({ width, height }: { width: number; height: number }) {
   const reduce = useReducedMotion();
