@@ -114,7 +114,11 @@ function SavedTutors() {
       </Screen>
     );
   }
-  if (!tutors || !ready || !familyReady) {
+  // Without a student profile nothing is loaded and nothing can be saved.
+  // Unsaving here removes the card at once; a failed unsave brings it back.
+  const saved =
+    familyReady && !profileId ? [] : tutors && ready && familyReady ? tutors.filter((t) => ids.has(t.id)) : null;
+  if (!saved) {
     return (
       <Screen>
         {familyReady ? switcher : null}
@@ -122,9 +126,6 @@ function SavedTutors() {
       </Screen>
     );
   }
-
-  // Unsaving here removes the card at once; a failed unsave brings it back.
-  const saved = tutors.filter((t) => ids.has(t.id));
   return (
     <Screen>
       {switcher}
