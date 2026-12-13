@@ -19,6 +19,7 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.background },
       }}>
       <Tabs.Screen name="index" />
+      <Tabs.Screen name="favorites" />
       <Tabs.Screen name="my-bookings" />
       <Tabs.Screen name="dashboard" />
       <Tabs.Screen name="availability" />

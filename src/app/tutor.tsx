@@ -31,6 +31,7 @@ import {
   type Flight,
   type Rect,
 } from '@/components/expand';
+import { FavoriteButton } from '@/components/FavoriteButton';
 import { Glass } from '@/components/Glass';
 import {
   COLLAPSE_DISTANCE,
@@ -610,7 +611,12 @@ function TutorProfile({ id }: { id?: string }) {
           <Animated.Text style={[styles.compactName, compactNameStyle]} numberOfLines={1}>
             {displayName}
           </Animated.Text>
-          <NavMenu />
+          {/* Over the hero and still there once it collapses; only listed
+              tutors can be saved (FavoriteButton hides itself for tutors). */}
+          <View style={styles.barActions}>
+            {data?.tutor.status === 'approved' ? <FavoriteButton tutorId={data.tutor.id} tone="brand" /> : null}
+            <NavMenu />
+          </View>
         </View>
       </View>
 
@@ -759,6 +765,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   backGlyph: { fontFamily: fonts.family, fontSize: 22, lineHeight: 26, color: colors.onPrimary, fontWeight: fonts.bold },
+  barActions: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   compactName: { ...type.label, flex: 1, color: colors.onPrimary, textAlign: 'center', opacity: 0 },
   cta: {
     position: 'absolute',
