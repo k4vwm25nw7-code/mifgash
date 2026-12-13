@@ -231,6 +231,34 @@ begin
     raise exception 'locality with no mode should match in_person coverage';
   end if;
 
+  -- Radius via coverage_locality_ids (Tel Aviv 5000, 15 km covers Ramat Gan 8600, not Haifa 4000).
+  update public.tutors set
+    base_locality_id = 5000,
+    radius_km = 15,
+    extra_locality_ids = '{}',
+    excluded_locality_ids = '{}',
+    online = false,
+    in_person = true
+  where id = v_tutor;
+  if not (select 8600 = any (coverage_locality_ids) from public.tutors where id = v_tutor) then
+    raise exception 'fixture: Ramat Gan should be in coverage from Tel Aviv 15km';
+  end if;
+  if (select 4000 = any (coverage_locality_ids) from public.tutors where id = v_tutor) then
+    raise exception 'fixture: Haifa should not be in Tel Aviv 15km coverage';
+  end if;
+  update public.tutor_alerts set mode = 'in_person', locality = 8600 where id = v_alert;
+  if not public.tutor_alert_matches(v_alert, v_tutor) then
+    raise exception 'radius: Ramat Gan in_person should match';
+  end if;
+  update public.tutor_alerts set mode = null, locality = 8600 where id = v_alert;
+  if not public.tutor_alert_matches(v_alert, v_tutor) then
+    raise exception 'radius: Ramat Gan with mode null should match';
+  end if;
+  update public.tutor_alerts set locality = 4000 where id = v_alert;
+  if public.tutor_alert_matches(v_alert, v_tutor) then
+    raise exception 'radius: Haifa outside coverage should not match';
+  end if;
+
   delete from public.tutor_alerts where id = v_alert;
 end;
 $$;

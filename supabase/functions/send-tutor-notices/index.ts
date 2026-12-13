@@ -106,16 +106,16 @@ Deno.serve(async (req) => {
     }
     const { data: alert } = await db
       .from('tutor_alerts')
-      .select('user_id, unsubscribe_token')
+      .select('user_id, unsubscribe_token, active')
       .eq('id', row.alert_id)
       .maybeSingle();
-    if (!alert) continue;
+    if (!alert || !alert.active) continue;
     const { data: tutorUser } = await db.auth.admin.getUserById(alert.user_id);
     const to = tutorUser?.user?.email;
     if (!deliverable(to)) continue;
     const { data: tutor } = await db
       .from('tutors')
-      .select('display_name, subjects')
+      .select('display_name, subjects, price_ils')
       .eq('id', row.tutor_id)
       .maybeSingle();
     if (!tutor) continue;
@@ -124,6 +124,7 @@ Deno.serve(async (req) => {
       tutorName: tutor.display_name ?? '',
       tutorId: row.tutor_id,
       subjects: tutor.subjects ?? [],
+      priceIls: tutor.price_ils ?? 0,
       unsubscribeUrl,
     });
     try {

@@ -77,21 +77,25 @@ export function buildNewTutorAlertEmail({
   tutorName,
   tutorId,
   subjects,
+  priceIls,
   unsubscribeUrl,
 }: {
   tutorName: string;
   tutorId: string;
   subjects: string[];
+  priceIls: number;
   unsubscribeUrl: string;
 }): { subject: string; text: string; html: string } {
   const name = tutorName.trim() || 'מורה חדש/ה';
   const subjectLine = subjects.length ? subjects.join(', ') : 'מקצועות שונים';
+  const priceLine = `החל מ-₪${priceIls} לשיעור`;
   const profileUrl = `${PUBLIC_APP_BASE}/tutor?id=${encodeURIComponent(tutorId)}`;
   const subject = `מורה חדש/ה במפגש: ${name}`;
   const text = [
     'שלום,',
     '',
     `מורה חדש/ה שמתאים/ה לסינון ששמרת: ${name} (${subjectLine}).`,
+    priceLine,
     '',
     `פרופיל המורה: ${profileUrl}`,
     '',
@@ -99,14 +103,18 @@ export function buildNewTutorAlertEmail({
     '',
     'מפגש',
   ].join('\n');
+  const btn =
+    'display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;' +
+    'text-decoration:none;border-radius:6px;font-weight:bold;';
   const html = `<!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head><meta charset="utf-8"></head>
-<body style="font-family: sans-serif; line-height: 1.5; color: #111;">
+<body style="font-family:Arial,Helvetica,sans-serif;line-height:1.5;color:#111;margin:16px;">
 <p>שלום,</p>
 <p>מורה חדש/ה שמתאים/ה לסינון ששמרת: <strong>${escapeHtml(name)}</strong> (${escapeHtml(subjectLine)}).</p>
-<p><a href="${escapeHtml(profileUrl)}">פרופיל המורה במפגש</a></p>
-<p style="font-size: 14px; color: #555;"><a href="${escapeHtml(unsubscribeUrl)}">ביטול התראה זו</a></p>
+<p>${escapeHtml(priceLine)}</p>
+<p><a href="${escapeHtml(profileUrl)}" style="${btn}">לפרופיל המורה</a></p>
+<p style="font-size:14px;color:#555;"><a href="${escapeHtml(unsubscribeUrl)}">ביטול התראה זו</a></p>
 <p>מפגש</p>
 </body>
 </html>`;

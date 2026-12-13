@@ -89,10 +89,13 @@ describe('buildNewTutorAlertEmail', () => {
       tutorName: 'דנה <script>',
       tutorId: 't1',
       subjects: ['מתמטיקה', 'א&ב'],
+      priceIls: 150,
       unsubscribeUrl: 'https://example.test/u?token=ab&c=1',
     });
     assert.match(subject, /מורה חדש/);
     assert.ok(text.includes('דנה <script>'));
+    assert.ok(text.includes('החל מ-₪150 לשיעור'));
+    assert.ok(html.includes('החל מ-₪150 לשיעור'));
     assert.ok(text.includes('k4vwm25nw7-code.github.io/mifgash/tutor?id=t1'));
     assert.ok(html.includes('dir="rtl"'));
     assert.ok(html.includes(escapeHtml('דנה <script>')));

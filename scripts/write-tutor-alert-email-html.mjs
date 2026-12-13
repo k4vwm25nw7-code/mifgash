@@ -13,6 +13,7 @@ const { html } = buildNewTutorAlertEmail({
   tutorName: 'דנה כהן',
   tutorId: '00000000-0000-0000-0000-000000000001',
   subjects: ['מתמטיקה', 'פיזיקה'],
+  priceIls: 180,
   unsubscribeUrl:
     'https://splafkvueovbfavyllfd.supabase.co/functions/v1/unsubscribe-tutor-alert?token=sample',
 });
