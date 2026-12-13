@@ -496,9 +496,13 @@ export async function listPendingTutors(): Promise<Tutor[]> {
 }
 
 export async function adminSetTutorStatus(tutorId: string, status: TutorStatus): Promise<void> {
-  check(
-    await getSupabase().rpc('admin_set_tutor_status', { p_tutor_id: tutorId, p_status: status }),
-  );
+  const { error } = await getSupabase().rpc('admin_set_tutor_status', { p_tutor_id: tutorId, p_status: status });
+  if (error) {
+    if (error.code === '23514' && error.message.includes('lesson types')) {
+      throw new Error('tutor has no lesson types');
+    }
+    throw new Error(error.message);
+  }
 }
 
 // Family -----------------------------------------------------------------------

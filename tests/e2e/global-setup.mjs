@@ -86,6 +86,15 @@ export default async function globalSetup() {
       await admin.from('tutor_private').insert({ tutor_id: musician.id, payment_url: 'https://payboxapp.com/e2e' }),
       'musician private',
     );
+    assertOk(
+      await admin.from('lesson_types').insert({
+        tutor_id: musician.id,
+        name: 'שיעור ניסיון',
+        minutes: 60,
+        price_ils: 100,
+      }),
+      'musician lesson type',
+    );
 
     // Sessions one after another, to stay well under the auth rate limit.
     const users = {};

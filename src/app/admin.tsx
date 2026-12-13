@@ -105,8 +105,14 @@ function AdminPanel() {
     try {
       await adminSetTutorStatus(id, status);
       apply(await fetchAdminData());
-    } catch {
-      if (mounted.current) setError('העדכון נכשל.');
+    } catch (e) {
+      if (mounted.current) {
+        setError(
+          e instanceof Error && e.message === 'tutor has no lesson types'
+            ? 'אי אפשר לאשר מורה בלי סוג שיעור. המורה צריך/ה להוסיף סוג שיעור ומחיר בעמוד הזמינות.'
+            : 'העדכון נכשל.',
+        );
+      }
     } finally {
       if (mounted.current) setBusyId(null);
     }
