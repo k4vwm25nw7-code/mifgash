@@ -314,6 +314,7 @@ describe('schema', () => {
       'student_profiles',
       'family_members',
       'family_invites',
+      'contact_messages',
     ]) {
       assert.ok(names.includes(t), `${t} missing`);
     }
@@ -1912,6 +1913,52 @@ describe('push tokens', () => {
     assert.ifError((await register(u, t)).error);
     assert.ifError((await admin.auth.admin.deleteUser(u.id)).error);
     assert.equal(await owner(t), null);
+  });
+});
+
+describe('contact messages', () => {
+  it('RLS on, no policies, no table or column grants for anon and authenticated', async () => {
+    const [{ relrowsecurity }] = await managementQuery(
+      "select relrowsecurity from pg_class join pg_namespace on pg_namespace.oid = pg_class.relnamespace where nspname = 'public' and relname = 'contact_messages'",
+    );
+    assert.equal(relrowsecurity, true);
+    const policies = await managementQuery(
+      "select policyname from pg_policies where schemaname = 'public' and tablename = 'contact_messages'",
+    );
+    assert.deepEqual(policies, []);
+    const tableGrants = await managementQuery(
+      "select grantee, privilege_type from information_schema.role_table_grants where table_schema = 'public' and table_name = 'contact_messages' and grantee in ('anon', 'authenticated', 'PUBLIC')",
+    );
+    assert.deepEqual(tableGrants, []);
+    const columnGrants = await managementQuery(
+      "select grantee, column_name from information_schema.column_privileges where table_schema = 'public' and table_name = 'contact_messages' and grantee in ('anon', 'authenticated', 'PUBLIC')",
+    );
+    assert.deepEqual(columnGrants, []);
+  });
+
+  it('anon and a signed-in student cannot select, insert, update or delete', async () => {
+    const [student] = await makeUsers([['student']]);
+    const { data: row, error } = await admin
+      .from('contact_messages')
+      .insert({ category: 'שאלה', message: '[בדיקה] rls row', ip_hash: `test-${randomBytes(8).toString('hex')}` })
+      .select('id')
+      .single();
+    assert.ifError(error);
+    try {
+      for (const client of [anon, student.client]) {
+        assertHidden(await client.from('contact_messages').select('id').eq('id', row.id));
+        const ins = await client
+          .from('contact_messages')
+          .insert({ category: 'שאלה', message: '[בדיקה] direct insert', ip_hash: 'x' });
+        assert.ok(ins.error, 'insert');
+        await client.from('contact_messages').update({ message: '[בדיקה] changed!!' }).eq('id', row.id);
+        await client.from('contact_messages').delete().eq('id', row.id);
+        const { data: kept } = await admin.from('contact_messages').select('message').eq('id', row.id).single();
+        assert.equal(kept?.message, '[בדיקה] rls row', 'update or delete went through');
+      }
+    } finally {
+      assert.ifError((await admin.from('contact_messages').delete().eq('id', row.id)).error);
+    }
   });
 });
 

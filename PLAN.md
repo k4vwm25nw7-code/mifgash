@@ -31,7 +31,7 @@
 - `supabase/functions/send-tutor-notices/notices.ts` (new, import-free): `buildCancelEmail({tutorName, startsAt, lessonName})` → `{subject, text}` in Hebrew with Israel time, and `deliverable(email)`, which rejects `@example.com` and empty addresses.
 - `src/lib/api.ts`: `leaveFamily`, `removeFamilyMember`, `countUpcomingLessons(profileIds)`, `cancel_reason` in `Booking`/`BOOKING_COLUMNS`. `src/lib/domain.ts`: pure `canLeaveFamily(members)` / `canRemoveMember(me, target, members)`.
 - `src/app/family.tsx`, `src/app/delete-account.tsx`, `src/components/BookingCard.tsx`, `AGENTS.md` (family rules, lock order, outbox), `README.md` (function deploy and secrets).
-- Function env (set by the coordinator with `supabase secrets set`, never in the repo): `CRON_SECRET` (existing), `NOTICE_EMAIL_ENABLED=true`, `SMTP_USER=mifgash.support@gmail.com`, `SMTP_PASS` (Gmail app password). `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are injected automatically. Deploy with `--no-verify-jwt`.
+- Function env (set by the coordinator with `supabase secrets set`, never in the repo): `CRON_SECRET` (existing), `NOTICE_EMAIL_ENABLED=true`, `SMTP_USER` (the Gmail SMTP account configured in the function secrets), `SMTP_PASS` (Gmail app password). `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are injected automatically. Deploy with `--no-verify-jwt`.
 
 ## 5. Tests
 - **RLS** (`tests/rls/rls.test.mjs`, new `describe('family leave')`):
@@ -46,7 +46,7 @@
   - `delete_my_account` sets `cancel_reason` and an outbox row, and promotes children. Anon and authenticated cannot read the outbox.
 - **Unit:** `tests/unit/familyLeave.test.ts` (domain guards) and `tests/unit/notices.test.ts` (subject/body, Jerusalem time, LTR-isolated time, no student name, `deliverable`).
 - **E2E:** `tests/e2e/family.spec.mjs` gets "d. a child leaves" and "e. a parent removes a parent". `delete-account.spec.mjs` gets "the last login sees its profile names and the lesson count".
-- **Mail without strangers (the coordinator, not you, deploys the function, sets secrets and smoke-tests):** sending is off unless `NOTICE_EMAIL_ENABLED=true`, and `example.com` recipients are skipped. The coordinator smoke-tests with a tutor whose login is `mifgash.support+notice@gmail.com`.
+- **Mail without strangers (the coordinator, not you, deploys the function, sets secrets and smoke-tests):** sending is off unless `NOTICE_EMAIL_ENABLED=true`, and `example.com` recipients are skipped. The coordinator smoke-tests with a tutor whose login is a `+notice` alias of an inbox the coordinator reads.
 
 ## 6. Verify
 `npx tsc --noEmit && npx expo lint && npm test && npm run db:apply && npm run db:apply && npm run test:rls && npm run test:e2e && npx expo export -p web && npx expo-doctor && npx expo prebuild --clean --no-install --platform ios && npx expo prebuild --clean --no-install --platform android && rm -rf ios android && npx expo export --platform ios --output-dir /tmp/x-ios && npx expo export --platform android --output-dir /tmp/x-android && npm run check-secrets && bash scripts/check-secrets.sh --self-test`

@@ -1,3 +1,6 @@
+import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
+
+import type { ContactCategory } from './contact';
 import {
   avatarCleanupOnFailedSave,
   tutorQueryFilters,
@@ -678,4 +681,27 @@ export async function leaveFamily(): Promise<void> {
 export async function removeFamilyMember(userId: string): Promise<void> {
   const { error } = await getSupabase().rpc('remove_family_member', { p_user: userId });
   if (error) throw new Error(error.message);
+}
+
+export type ContactRequest = {
+  category: ContactCategory;
+  message: string;
+  replyEmail: string;
+  // Honeypot: empty unless a bot filled it.
+  website: string;
+  // Time since the form opened (not a clock time, so a wrong device clock is harmless).
+  elapsedMs: number;
+};
+
+// Sends the /contact form through the `contact` Edge Function. Returns null on
+// success, else an error code for contactErrorText.
+export async function sendContactMessage(input: ContactRequest): Promise<string | null> {
+  const { error } = await getSupabase().functions.invoke('contact', { body: input });
+  if (!error) return null;
+  if (error instanceof FunctionsFetchError) return 'network';
+  if (error instanceof FunctionsHttpError) {
+    const body = await (error.context as Response).json().catch(() => null);
+    return typeof body?.error === 'string' ? body.error : 'server';
+  }
+  return 'server';
 }

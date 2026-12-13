@@ -157,6 +157,7 @@ export default function RootLayout() {
               <Stack.Screen name="join" />
               <Stack.Screen name="become-tutor" />
               <Stack.Screen name="delete-account" />
+              <Stack.Screen name="contact" />
               <Stack.Screen name="admin" />
             </Stack>
           </FavoritesProvider>

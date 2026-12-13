@@ -11,7 +11,7 @@ A Hebrew, mobile-first marketplace that connects Israeli students and parents wi
 - After a confirmed lesson has ended, the student can rate the tutor once (1-5 and a short text). The tutor page shows reviews and the average.
 - Every tutor page has a share link (`/mifgash/tutor?id=...`) with a copy button.
 - New tutors stay pending until an admin approves them.
-- Hebrew privacy policy and terms of use at `/privacy` and `/terms` (linked from the login screen and the menu); set the contact email in `CONTACT_EMAIL` in `src/lib/config.ts`.
+- Hebrew privacy policy and terms of use at `/privacy` and `/terms` (linked from the login screen and the menu). Users reach the operator through the in-app contact form at `/contact`.
 
 All times are Israel time (Asia/Jerusalem), whatever the device's timezone.
 
@@ -96,6 +96,15 @@ Migration `0024_family_leave.sql` schedules it every 10 minutes with `pg_cron` +
 - Stop scheduled runs: `select cron.unschedule('send-tutor-notices');`
 - Gmail allows about 500 emails a day; a revoked app password makes every send fail (the card reason still shows).
 
+### Contact form
+
+`/contact` works signed in and signed out. The Edge Function `supabase/functions/contact` validates the message (rules in `contact.ts`, an exact copy of `src/lib/contact.ts` checked by `npm test`), drops honeypot hits and forms sent less than 3 seconds after opening, allows 5 messages an hour per salted IP hash, saves the message in `contact_messages` (migration 0027, service_role only; `user_id` is set when the caller sends a valid user token) and mails it as plain text through Gmail SMTP on port 465. A failed or unconfigured send still answers 200 and leaves `sent_at` null. Logs are fixed strings, never the message, IP or an address.
+
+Function secrets (same rules as above): `CONTACT_TO` (where messages go; never in the repo), `SMTP_USER`, `SMTP_PASS`, and optionally `IP_HASH_SALT` (without it the salt is derived from the service role key).
+
+- Deploy or redeploy: `supabase functions deploy contact --no-verify-jwt --project-ref splafkvueovbfavyllfd`.
+- Test the deployed function: `npm run test:contact` (sends 5 real `[בדיקה]` messages and deletes them afterwards, which also resets the rate limit; do not run it at the same time as the e2e contact test).
+
 ## Database
 
 Migrations live in `supabase/migrations/`. Apply new ones to the live project through the Supabase Management API:
@@ -171,4 +180,4 @@ These need Gilad's approval because they cost money:
 - **WhatsApp/SMS reminders** before lessons.
 - **In-app card payments:** payment stays outside the app (PayBox/Bit link).
 - **Receipts** for lessons.
-- **Custom SMTP:** configured in the Supabase project (Auth SMTP settings, or the Management API config/auth): Gmail SMTP smtp.gmail.com:465, sender mifgash.support@gmail.com, sender name "מפגש", email rate limit 100/hour. The Gmail app password lives only in the Supabase settings and in ~/.config/mifgash/gmail-app-password on the box, never in the repo. The Hebrew sign-in code templates (magic link, confirmation, invite) show the 6-digit code.
+- **Custom SMTP:** configured in the Supabase project (Auth SMTP settings, or the Management API config/auth): Gmail SMTP smtp.gmail.com:465, the sender is the Gmail SMTP account configured in the Auth SMTP settings (the same account as the functions' `SMTP_USER` secret), sender name "מפגש", email rate limit 100/hour. The Gmail app password lives only in the Supabase settings and in ~/.config/mifgash/gmail-app-password on the box, never in the repo. The Hebrew sign-in code templates (magic link, confirmation, invite) show the 6-digit code.
