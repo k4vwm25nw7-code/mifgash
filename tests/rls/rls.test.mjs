@@ -1260,7 +1260,7 @@ describe('reviews', () => {
     await fixtureBooking({
       tutorId: tutorDST.id,
       studentId: student.id,
-      startsAt: new Date(Date.now() - 48 * HOUR).toISOString(),
+      startsAt: new Date(Date.now() - 72 * HOUR).toISOString(),
       status: 'confirmed',
     });
     assert.ifError(
@@ -1277,7 +1277,7 @@ describe('reviews', () => {
     await fixtureBooking({
       tutorId: tutorDST.id,
       studentId: lone.id,
-      startsAt: new Date(Date.now() - 48 * HOUR).toISOString(),
+      startsAt: new Date(Date.now() - 96 * HOUR).toISOString(),
       status: 'confirmed',
     });
     assert.ifError(
