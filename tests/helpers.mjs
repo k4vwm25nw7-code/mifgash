@@ -28,6 +28,19 @@ export const TUTOR_PRIVATE = {
   accepts_cash: false,
 };
 
+// The auth verify limit (30 per 5 minutes per IP) is shared with every other run
+// on the same machine, so wait for the bucket to refill instead of failing.
+async function signInWithBackoff(admin, email, tries = 12) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await signInAs(admin, email);
+    } catch (error) {
+      if (error?.status !== 429 || attempt >= tries - 1) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 30_000));
+    }
+  }
+}
+
 // role: 'student' | 'tutor' | 'admin'. Tutors sign up through their own
 // client (so they start pending) and get no private data yet.
 export async function makeUser(role, tutorFields = {}) {
@@ -41,7 +54,7 @@ export async function makeUser(role, tutorFields = {}) {
     const { error: roleError } = await admin.from('profiles').update({ role: 'admin' }).eq('id', id);
     if (roleError) throw roleError;
   }
-  const { client, session } = await signInAs(admin, email);
+  const { client, session } = await signInWithBackoff(admin, email);
   if (role === 'tutor') {
     const { error: tutorError } = await client
       .from('tutors')
