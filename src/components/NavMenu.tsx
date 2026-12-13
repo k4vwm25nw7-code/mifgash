@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { navItems, type NavLink } from '@/lib/nav';
 
 import { BottomSheet } from './BottomSheet';
+import { LegalLinks } from './LegalPage';
 import { PressableScale } from './PressableScale';
 import { Skeleton, useShimmer } from './Skeleton';
 import { colors, fonts, radius, space, type } from './theme';
@@ -68,6 +69,7 @@ export function NavMenu() {
             </Pressable>
           ) : null}
         </View>
+        <LegalLinks onNavigate={() => setOpen(false)} />
       </BottomSheet>
     </>
   );
