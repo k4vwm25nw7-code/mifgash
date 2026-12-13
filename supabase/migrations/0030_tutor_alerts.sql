@@ -67,7 +67,7 @@ begin
     raise exception 'not authenticated' using errcode = '42501';
   end if;
   new.user_id := v_uid;
-  if (select count(*) from public.tutor_alerts a where a.user_id = v_uid) >= 5 then
+  if (select count(*) from public.tutor_alerts a where a.user_id = v_uid and a.active) >= 5 then
     raise exception 'alert limit' using errcode = '22023';
   end if;
   return new;

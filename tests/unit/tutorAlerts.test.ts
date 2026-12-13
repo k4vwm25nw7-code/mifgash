@@ -2,7 +2,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { browseQueryToAlertPayload, alertSummary, priceSummary } from '../../src/lib/tutorAlerts.ts';
+import {
+  browseQueryToAlertPayload,
+  alertSummary,
+  hasStorableAlertPayload,
+  priceSummary,
+} from '../../src/lib/tutorAlerts.ts';
 
 describe('browseQueryToAlertPayload', () => {
   it('copies browse filters and drops day', () => {
@@ -29,6 +34,13 @@ describe('browseQueryToAlertPayload', () => {
 
   it('omits empty picks', () => {
     assert.deepEqual(browseQueryToAlertPayload({ subjects: [], locality: 300 }), { locality: 300 });
+  });
+});
+
+describe('hasStorableAlertPayload', () => {
+  it('ignores day-only browse state', () => {
+    assert.equal(hasStorableAlertPayload({ day: '2026-12-15' }), false);
+    assert.equal(hasStorableAlertPayload({ domain: 'academic', day: '2026-12-15' }), true);
   });
 });
 

@@ -1,13 +1,5 @@
 // Hebrew RTL page for turning off a tutor alert by token. Import-free for tests.
 
-export function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
 export function unsubscribePage(): string {
   return `<!DOCTYPE html>
 <html lang="he" dir="rtl">

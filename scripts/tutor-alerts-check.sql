@@ -65,6 +65,17 @@ returns uuid
 language plpgsql
 as $$
 begin
+  if not exists (select 1 from auth.users where id = p_id) then
+    insert into auth.users (
+      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+      raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+    ) values (
+      '00000000-0000-0000-0000-000000000000', p_id, 'authenticated', 'authenticated',
+      'rollback-tutor-' || p_id::text || '@example.com',
+      extensions.crypt('x', extensions.gen_salt('bf')), now(),
+      '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()
+    );
+  end if;
   insert into public.tutors (
     id, display_name, bio, subjects, levels, regions, online, in_person, price_ils, status,
     min_notice_hours, cancel_window_hours, is_demo,
@@ -141,9 +152,12 @@ begin
   reset role;
 
   set local role anon;
-  if exists (select 1 from public.tutor_alerts) then
+  begin
+    perform 1 from public.tutor_alerts;
     raise exception 'anon can read tutor_alerts';
-  end if;
+  exception when insufficient_privilege then
+    null;
+  end;
   reset role;
 end;
 $$;
@@ -152,14 +166,18 @@ $$;
 do $$
 declare
   v_tutor uuid := gen_random_uuid();
+  v_student uuid := pg_temp.alert_user('m1');
   v_alert uuid;
   v_loc int;
 begin
   select id into v_loc from public.localities where population > 0 order by id limit 1;
-  perform pg_temp.make_tutor(v_tutor, array['מתמטיקה','גיטרה'], array['בגרויות','מתחילים'], true, true, 180, false, v_loc, 0);
+  perform pg_temp.make_tutor(v_tutor, array['מתמטיקה','גיטרה'], array['בגרויות','מתחילים'], true, true, 180, false, v_loc, 5);
 
-  insert into public.tutor_alerts (user_id, subjects) values (pg_temp.alert_user('m1'), array['פיזיקה']::text[])
+  perform pg_temp.as_user(v_student);
+  set local role authenticated;
+  insert into public.tutor_alerts (subjects) values (array['פיזיקה']::text[])
   returning id into v_alert;
+  reset role;
   if public.tutor_alert_matches(v_alert, v_tutor) then
     raise exception 'subject mismatch should not match';
   end if;
@@ -200,7 +218,7 @@ begin
   if public.tutor_alert_matches(v_alert, v_tutor) then
     raise exception 'online-only should not match offline tutor';
   end if;
-  update public.tutors set online = true, in_person = false where id = v_tutor;
+  update public.tutors set online = true, in_person = true where id = v_tutor;
 
   update public.tutor_alerts set mode = 'in_person', locality = v_loc where id = v_alert;
   if not public.tutor_alert_matches(v_alert, v_tutor) then
@@ -212,6 +230,8 @@ begin
   if not public.tutor_alert_matches(v_alert, v_tutor) then
     raise exception 'locality with no mode should match in_person coverage';
   end if;
+
+  delete from public.tutor_alerts where id = v_alert;
 end;
 $$;
 
@@ -226,18 +246,12 @@ declare
   v_inactive uuid;
   v_loc int;
   n int;
+  v_count int;
 begin
   select id into v_loc from public.localities order by id offset 1 limit 1;
-  perform pg_temp.make_tutor(v_self, array['מתמטיקה'], array['בגרויות'], true, false, 120);
-  perform pg_temp.make_tutor(v_demo, array['מתמטיקה'], array['בגרויות'], true, false, 120, true);
-  perform pg_temp.make_tutor(v_test, array['מתמטיקה'], array['בגרויות'], true, false, 120);
-
-  insert into public.tutor_alerts (user_id, subjects) values (v_student, array['מתמטיקה']::text[]) returning id into v_alert;
-  insert into public.tutor_alerts (user_id, subjects, active) values (v_student, array['מתמטיקה']::text[], false) returning id into v_inactive;
-  insert into public.tutor_alerts (user_id, subjects) values (v_test, array['מתמטיקה']::text[]);
-
-  n := public.tutor_alerts_enqueue_for_tutor(v_self);
-  if n <> 0 then raise exception 'self-tutor should not enqueue'; end if;
+  perform pg_temp.make_tutor(v_self, array['אנגלית'], array['פסיכומטרי'], true, false, 120);
+  perform pg_temp.make_tutor(v_demo, array['אנגלית'], array['פסיכומטרי'], true, false, 120, true);
+  perform pg_temp.make_tutor(v_test, array['אנגלית'], array['פסיכומטרי'], true, false, 120);
 
   n := public.tutor_alerts_enqueue_for_tutor(v_demo);
   if n <> 0 then raise exception 'demo tutor should not enqueue'; end if;
@@ -245,9 +259,26 @@ begin
   n := public.tutor_alerts_enqueue_for_tutor(v_test);
   if n <> 0 then raise exception 'test-pattern tutor should not enqueue'; end if;
 
-  update public.tutors set status = 'approved' where id = v_self;
+  perform pg_temp.as_user(v_self);
+  set local role authenticated;
+  insert into public.tutor_alerts (subjects) values (array['אנגלית']::text[]);
+  reset role;
   n := public.tutor_alerts_enqueue_for_tutor(v_self);
-  if n <> 1 then raise exception 'expected one outbox row, got %', n; end if;
+  if n <> 0 then raise exception 'self-tutor should not enqueue'; end if;
+
+  perform pg_temp.as_user(v_student);
+  set local role authenticated;
+  insert into public.tutor_alerts (subjects) values (array['אנגלית']::text[]) returning id into v_alert;
+  insert into public.tutor_alerts (subjects) values (array['אנגלית']::text[]) returning id into v_inactive;
+  perform pg_temp.as_user(v_test);
+  insert into public.tutor_alerts (subjects) values (array['אנגלית']::text[]);
+  reset role;
+  update public.tutor_alerts set active = false where id = v_inactive;
+
+  reset role;
+  update public.tutors set status = 'approved' where id = v_self;
+  select count(*) into v_count from public.tutor_alert_emails where tutor_id = v_self and alert_id = v_alert;
+  if v_count <> 1 then raise exception 'approval should queue one outbox row, got %', v_count; end if;
 
   n := public.tutor_alerts_enqueue_for_tutor(v_self);
   if n <> 0 then raise exception 'enqueue should dedupe'; end if;
@@ -267,7 +298,10 @@ declare
   v_count int;
 begin
   perform pg_temp.make_tutor(v_tutor, array['אנגלית'], array['בגרויות'], true, false, 100);
-  insert into public.tutor_alerts (user_id, subjects) values (v_student, array['אנגלית']::text[]) returning id into v_alert;
+  perform pg_temp.as_user(v_student);
+  set local role authenticated;
+  insert into public.tutor_alerts (subjects) values (array['אנגלית']::text[]) returning id into v_alert;
+  reset role;
 
   update public.tutors set status = 'approved' where id = v_tutor;
   select count(*) into v_count from public.tutor_alert_emails where tutor_id = v_tutor and alert_id = v_alert;

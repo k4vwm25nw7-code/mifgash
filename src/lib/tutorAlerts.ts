@@ -36,6 +36,10 @@ export function browseQueryToAlertPayload(q: TutorFilters & { day?: string }): T
   return payload;
 }
 
+export function hasStorableAlertPayload(q: TutorFilters & { day?: string }): boolean {
+  return Object.keys(browseQueryToAlertPayload(q)).length > 0;
+}
+
 const MODE_LABELS: Record<'online' | 'in_person', string> = {
   online: 'אונליין בלבד',
   in_person: 'פרונטלי בלבד',

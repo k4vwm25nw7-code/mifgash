@@ -43,6 +43,7 @@ import {
   ALERT_LIMIT_MESSAGE,
   ALERT_SAVED_MESSAGE,
   browseQueryToAlertPayload,
+  hasStorableAlertPayload,
 } from '@/lib/tutorAlerts';
 import {
   activeFilterCount,
@@ -306,6 +307,7 @@ export default function Browse() {
   const activeCount = activeFilterCount(query);
   const clearAll = () => setQuery(clearedQuery(query));
   const filtered = hasActiveFilters(query);
+  const storableAlert = hasStorableAlertPayload(query);
   const clearEverything = () => {
     if (query.locality !== undefined) void saveStudentLocality(null);
     setQuery({});
@@ -480,37 +482,37 @@ export default function Browse() {
           <AmbientBackground />
           <View style={styles.column}>
             {filtered ? (
-              <>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={styles.chipScroll}
-                  contentContainerStyle={styles.chipRow}
-                  directionalLockEnabled>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={clearEverything}
-                    hitSlop={slop(6)}
-                    style={styles.clearAll}>
-                    <Text style={styles.clearAllLabel}>ניקוי הכול</Text>
-                    <TouchSlop v={6} />
-                  </Pressable>
-                  {activeChips.map((a) => (
-                    <AppliedChip key={a.key} label={a.label} onRemove={a.clear} />
-                  ))}
-                </ScrollView>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.chipScroll}
+                contentContainerStyle={styles.chipRow}
+                directionalLockEnabled>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={saveAlert}
-                  disabled={alertBusy}
-                  style={[styles.alertLink, alertBusy && styles.alertLinkBusy]}>
-                  {alertBusy ? (
-                    <Text style={styles.alertLinkLabel}>שומרים…</Text>
-                  ) : (
-                    <Text style={styles.alertLinkLabel}>התראה על מורים חדשים</Text>
-                  )}
+                  onPress={clearEverything}
+                  hitSlop={slop(6)}
+                  style={styles.clearAll}>
+                  <Text style={styles.clearAllLabel}>ניקוי הכול</Text>
+                  <TouchSlop v={6} />
                 </Pressable>
-              </>
+                {activeChips.map((a) => (
+                  <AppliedChip key={a.key} label={a.label} onRemove={a.clear} />
+                ))}
+              </ScrollView>
+            ) : null}
+            {storableAlert ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={saveAlert}
+                disabled={alertBusy}
+                style={[styles.alertLink, alertBusy && styles.alertLinkBusy]}>
+                {alertBusy ? (
+                  <Text style={styles.alertLinkLabel}>שומרים…</Text>
+                ) : (
+                  <Text style={styles.alertLinkLabel}>התראה על מורים חדשים</Text>
+                )}
+              </Pressable>
             ) : null}
             {alertBanner ? <Banner tone={alertBanner.tone} message={alertBanner.message} /> : null}
             <View style={styles.results}>

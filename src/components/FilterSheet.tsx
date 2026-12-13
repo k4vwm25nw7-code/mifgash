@@ -24,6 +24,7 @@ import {
   type TutorFilters,
 } from '@/lib/domain';
 import { formatDayLabel, formatShortDay } from '@/lib/format';
+import { hasStorableAlertPayload } from '@/lib/tutorAlerts';
 
 import { BottomSheet } from './LazySheet';
 import { Button } from './Button';
@@ -353,6 +354,7 @@ export function FilterSheet({
   const { domain } = query;
   const counting = count === null && !failed;
   const anyFilter = hasActiveFilters(query);
+  const storableAlert = hasStorableAlertPayload(query);
 
   return (
     <BottomSheet
@@ -361,7 +363,7 @@ export function FilterSheet({
       title="סינון"
       footer={
         <View style={styles.footerCol}>
-          {anyFilter && onSaveAlert ? (
+          {storableAlert && onSaveAlert ? (
             <PressableScale
               accessibilityRole="button"
               onPress={onSaveAlert}
