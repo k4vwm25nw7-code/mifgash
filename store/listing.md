@@ -1,6 +1,6 @@
 # Store listing kit — Mifgash (מפגש)
 
-מסמך זה מבוסס על `README.md`, `app.json`, `src/app/index.tsx` וקוד האפליקציה בערך `1.0.0`. עמוד מדיניות פרטיות (`/privacy`) ותנאי שימוש (`/terms`) עשויים עדיין לא להיות זמינים בפריסה — הסעיפים הרלוונטיים מסומנים כ-placeholder.
+מסמך זה מבוסס על `README.md`, `app.json`, `src/app/index.tsx` וקוד האפליקציה בערך `1.0.0`. עמודי מדיניות פרטיות (`/privacy`) ותנאי שימוש (`/terms`) קיימים בפריסה — מומלץ לאמת שהכתובות בטבלת URLs נטענות לפני ההגשה.
 
 ---
 
@@ -20,9 +20,9 @@
 
 ## Short description (Google Play, ≤80 תווים)
 
-**חיפוש מורים לפי מקצוע ויישוב, הזמנת שיעורים ביומן, ללא פרסומות — תשלום בביט/פייבוקס מחוץ לאפליקציה.**
+**חיפוש מורים פרטיים לפי מקצוע ויישוב והזמנת שיעור ביומן. בלי פרסומות.**
 
-(79 תווים)
+(68 תווים)
 
 ---
 
@@ -68,7 +68,7 @@
 
 **מצאו מורה פרטי ללימודים או מוזיקה, סננו לפי יישוב ומחיר, והזמינו שיעור בזמן שמתאים לכם. מורים מנהלים יומן; תשלום בביט או PayBox — בלי פרסומות.**
 
-(169 תווים)
+(142 תווים)
 
 ---
 
@@ -95,8 +95,8 @@
 |-----|--------|
 | Support URL | `https://k4vwm25nw7-code.github.io/mifgash/` |
 | Marketing URL | `https://k4vwm25nw7-code.github.io/mifgash/` |
-| Privacy Policy URL | `https://k4vwm25nw7-code.github.io/mifgash/privacy` (placeholder — לפרסם עמוד לפני הגשה) |
-| Terms of Use URL | `https://k4vwm25nw7-code.github.io/mifgash/terms` (placeholder — לפרסם עמוד לפני הגשה) |
+| Privacy Policy URL | `https://k4vwm25nw7-code.github.io/mifgash/privacy` (verify: נטען לפני הגשה) |
+| Terms of Use URL | `https://k4vwm25nw7-code.github.io/mifgash/terms` (verify: נטען לפני הגשה) |
 
 ---
 
@@ -109,7 +109,7 @@
 | Cartoon or Fantasy Violence | None | |
 | Realistic Violence | None | |
 | Prolonged Graphic or Sadistic Violence | None | |
-| Profanity or Crude Humor | None | תוכן משתמש (ביקורות) עשוי theoretically לכלול שפה גסה — מודרציה אינה מובנית ב-app (verify אם נדרש Frequent/Mild) |
+| Profanity or Crude Humor | None | תוכן משתמש (ביקורות) עשוי לכלול שפה גסה — מודרציה אינה מובנית ב-app (verify אם נדרש Frequent/Mild) |
 | Mature/Suggestive Themes | None | |
 | Horror/Fear Themes | None | |
 | Medical/Treatment Information | None | |
@@ -151,11 +151,12 @@
 | תמונות | כן (מורים — תמונת פרופיל אופציונלית) | כן | לא | פונקציונליות / תוכן שמספק המשתמש |
 | טלפון, דוא״ל, וואטסאפ | כן (מורים מפרסמים בפרופיל; אופציונלי) | כן | לא | פונקציונליות / יצירת קשר |
 | תוכן משתמש אחר | כן (הערות הזמנה, ביקורות) | כן | לא | פונקציונליות |
-| מזהה מכשיר / Push Token | כן (רישום ל-push ב-native) | כן | לא | התראות (תזכורות — verify אם פעילות בשחרור) |
+| מזהה מכשיר / Push Token | כן (רישום ל-push ב-native) | כן | לא | התראות (תזכורות — verify אם פעילות בשחרור). **משותף עם ספק שירות:** Expo Push Service (למשלוח התראות) |
 
 - **Tracking:** לא (אין שימוש בנתונים למעקב פרסומי צד שלישי לפי הקוד הנוכחי — verify SDKs).
 - **נמכר לצדדים שלישיים:** לא.
 - **Data linked to you:** כן (חשבון Supabase Auth).
+- **מיקום (verify):** מורים שומרים בשרת יישוב בסיס ורדיוס נסיעה (נתונים ציבוריים בפרופיל). תלמידים שומרים יישוב חיפוש שנבחר **רק במכשיר** (AsyncStorage). אין GPS. **verify:** האם Apple/Google מסווגים יישוב מרשימה כמיקום משוער (Coarse Location) בטופס Data safety / App Privacy.
 - **לא נאסף:** מיקום מדויק GPS, נתוני בריאות, כספיים בתוך האפליקציה.
 
 ### Google Play Data safety (טיוטה)
@@ -167,9 +168,9 @@
 | תמונות | כן (מורים) | לא | כן | כנ״ל |
 | טלפון | כן (מורים, אופציונלי) | לא | כן | כנ״ל |
 | הודעות / ביקורות / הערות | כן | לא | כן | כנ״ל |
-| מזהה מכשיר (push) | כן | לא | כן | כנ״ל |
+| מזהה מכשיר (push) | כן | **כן** — Expo Push Service (משלוח התראות) | כן | כנ״ל |
 
-- **מיקום:** לא נאסף (רק בחירת יישוב).
+- **מיקום (verify):** מורים — יישוב בסיס ורדיוס נסיעה בשרת (ציבורי). תלמידים — יישוב חיפוש רק במכשיר. אין GPS. verify האם יש לסמן «מיקום משוער» ב-Data safety.
 - **מודעות:** האפליקציה לא מציגה מודעות.
 - **אבטחה:** הסתמכות על Supabase (TLS).
 
@@ -257,7 +258,7 @@
 node scripts/screenshots.mjs --url http://localhost:3000/mifgash/ --store [--out DIR]
 ```
 
-(דורש שרת סטטי מקומי עם הע export ו-13 מורי דמו בפרויקט — הסקריפט קורא read-only לדמו; fixtures לשאר.)
+(דורש שרת סטטי מקומי עם ה-export ו-13 מורי דמו בפרויקט — הסקריפט קורא read-only לדמו; fixtures לשאר.)
 
 ---
 
@@ -272,10 +273,10 @@ node scripts/screenshots.mjs --url http://localhost:3000/mifgash/ --store [--out
 - [x] טיוטת רישום חנות (`store/listing.md`)
 - [x] סקריפט צילומי חנות (`--store`)
 - [x] מודל עסקי ברור: ללא IAP, תשלום חיצוני, ללא מודעות
+- [x] עמודי **מדיניות פרטיות** ו-**תנאי שימוש** ב-`/privacy` ו-`/terms` (פרוסים ב-GitHub Pages — verify נטענים לפני הגשה)
 
 ### Free, todo
 
-- [ ] פרסום עמודי **מדיניות פרטיות** ו-**תנאי שימוש** ב-`/privacy` ו-`/terms` ב-GitHub Pages
 - [ ] **מחיקת חשבון in-app** (דרישת Apple — חובה לפני iOS)
 - [ ] חשבון ביקורת + מורה/תלמיד דמו ל-App Review (Gilad)
 - [ ] הוספת `mifgash://**` ל-Supabase auth redirect allow-list (אם עדיין לא בפרודקשן)
