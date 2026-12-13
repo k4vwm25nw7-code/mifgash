@@ -1564,11 +1564,13 @@ describe('parity', () => {
 });
 
 describe('admin', () => {
-  it('7m: admin cannot approve a tutor without a payment link', async () => {
-    const { error } = await adm.client.rpc('admin_set_tutor_status', { p_tutor_id: tutor2.id, p_status: 'approved' });
-    assert.equal(error?.code, '23514');
-    const { data } = await admin.from('tutors').select('status').eq('id', tutor2.id).single();
-    assert.equal(data.status, 'pending');
+  it('7m: a tutor can save a profile without a payment link and clear the link later', async () => {
+    const inserted = await tutor2.client.from('tutor_private').insert({ tutor_id: tutor2.id, payment_url: null });
+    assert.ifError(inserted.error);
+    const cleared = await tutor2.client.from('tutor_private').update({ payment_url: null }).eq('tutor_id', tutor2.id);
+    assert.ifError(cleared.error);
+    const { data } = await admin.from('tutor_private').select('payment_url').eq('tutor_id', tutor2.id).single();
+    assert.equal(data.payment_url, null);
   });
 
   it('7n: admin cannot approve a tutor without a lesson type', async () => {
@@ -1582,9 +1584,10 @@ describe('admin', () => {
   it('7j: payment_url must be https', async () => {
     const { error } = await tutor2.client
       .from('tutor_private')
-      .insert({ tutor_id: tutor2.id, ...PRIVATE, payment_url: 'http://payboxapp.com/x' });
+      .update({ payment_url: 'http://payboxapp.com/x' })
+      .eq('tutor_id', tutor2.id);
     assert.equal(error?.code, '23514');
-    const ok = await tutor2.client.from('tutor_private').insert({ tutor_id: tutor2.id, ...PRIVATE });
+    const ok = await tutor2.client.from('tutor_private').update({ ...PRIVATE }).eq('tutor_id', tutor2.id);
     assert.ifError(ok.error);
   });
 
@@ -1593,8 +1596,11 @@ describe('admin', () => {
       .from('lesson_types')
       .insert({ tutor_id: tutor2.id, name: 'שיעור', minutes: 60, price_ils: 100 });
     assert.ifError(ltError);
+    // The payment link is optional: clear it before approval.
+    assert.ifError((await tutor2.client.from('tutor_private').update({ payment_url: null }).eq('tutor_id', tutor2.id)).error);
     const { error } = await adm.client.rpc('admin_set_tutor_status', { p_tutor_id: tutor2.id, p_status: 'approved' });
     assert.ifError(error);
+    assert.ifError((await tutor2.client.from('tutor_private').update({ ...PRIVATE }).eq('tutor_id', tutor2.id)).error);
     const { data } = await anon.from('tutors').select('id').eq('id', tutor2.id);
     assert.equal(data.length, 1);
     const { count: adminCount } = await adm.client.from('bookings').select('id', { count: 'exact', head: true });

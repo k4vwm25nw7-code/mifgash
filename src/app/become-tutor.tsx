@@ -25,7 +25,7 @@ import {
   MUSIC_SUBJECTS,
   normalizeEmail,
   normalizeIsraeliPhone,
-  normalizePaymentUrl,
+  optionalPaymentUrl,
   pruneCoverageEdits,
   replaceGroup,
   SUBJECTS,
@@ -87,13 +87,13 @@ function validate(f: Form): string | null {
   return teachingModeError(f);
 }
 
-type Parsed = { payment_url: string } & TutorContact;
+type Parsed = { payment_url: string | null } & TutorContact;
 type FieldErrors = Partial<Record<'payment_url' | 'phone' | 'email' | 'whatsapp', string>>;
 
 // The values to save, or a message per invalid field. Contact fields are optional.
 function parseFields(f: Form): { values: Parsed } | { errors: FieldErrors } {
   const errors: FieldErrors = {};
-  const payment = normalizePaymentUrl(f.payment_url);
+  const payment = optionalPaymentUrl(f.payment_url);
   if ('error' in payment) errors.payment_url = payment.error;
   const phone = f.phone.trim() ? normalizeIsraeliPhone(f.phone) : null;
   if (phone && 'error' in phone) errors.phone = phone.error;
@@ -416,7 +416,7 @@ function TutorForm({ userId }: { userId: string }) {
           ? {
               ...f,
               ...coverage,
-              payment_url,
+              payment_url: payment_url ?? '',
               phone: contact.phone ? formatIsraeliPhone(contact.phone) : '',
               email: contact.email ?? '',
               whatsapp: contact.whatsapp && contact.whatsapp !== contact.phone ? formatIsraeliPhone(contact.whatsapp) : '',
@@ -573,7 +573,7 @@ function TutorForm({ userId }: { userId: string }) {
       <Enter index={4}>
         <Section title="פרטים פרטיים" hint="יוצגו רק לתלמיד/ה שבקשתו/ה אושרה על ידך.">
           <Field
-            label="קישור לתשלום"
+            label="קישור לתשלום (לא חובה)"
             value={form.payment_url}
             onChangeText={update('payment_url')}
             autoCapitalize="none"

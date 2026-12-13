@@ -501,6 +501,19 @@ export function normalizePaymentUrl(input: string): { url: string } | { error: s
   return allowed ? { url: parsed.href } : { error: 'יש להזין קישור PayBox או Bit' };
 }
 
+// The optional payment link: empty means no link (null).
+export function optionalPaymentUrl(input: string): { url: string | null } | { error: string } {
+  return input.trim() ? normalizePaymentUrl(input) : { url: null };
+}
+
+// The stored payment link to show a student, or null when there is none or it
+// is not an allow-listed https link.
+export function visiblePaymentUrl(stored: string | null | undefined): string | null {
+  if (!stored) return null;
+  const normalized = normalizePaymentUrl(stored);
+  return 'url' in normalized ? normalized.url : null;
+}
+
 // Contact and photo ---------------------------------------------------------
 
 export const EMAIL_MAX = 254;
