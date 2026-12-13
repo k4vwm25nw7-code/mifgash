@@ -14,6 +14,7 @@ import {
   type TutorSettings,
   type TutorStatus,
 } from './domain';
+import { invitePeekFromRpc, type InvitePeekRow } from './invitePeek';
 import { getSupabase } from './supabase';
 import { fetchAll } from './paging';
 
@@ -509,10 +510,35 @@ export async function listPendingTutors(): Promise<Tutor[]> {
   );
 }
 
+export async function listTutorReadiness(
+  tutorIds: string[],
+): Promise<Record<string, { lessonTypes: boolean; hours: boolean }>> {
+  if (tutorIds.length === 0) return {};
+  const db = getSupabase();
+  const [lessonTypeRows, ruleRows] = await Promise.all([
+    db.from('lesson_types').select('tutor_id').in('tutor_id', tutorIds).returns<{ tutor_id: string }[]>(),
+    db.from('availability_rules').select('tutor_id').in('tutor_id', tutorIds).returns<{ tutor_id: string }[]>(),
+  ]);
+  const withLessonTypes = new Set(check(lessonTypeRows).map((r) => r.tutor_id));
+  const withHours = new Set(check(ruleRows).map((r) => r.tutor_id));
+  const out: Record<string, { lessonTypes: boolean; hours: boolean }> = {};
+  for (const id of tutorIds) {
+    out[id] = { lessonTypes: withLessonTypes.has(id), hours: withHours.has(id) };
+  }
+  return out;
+}
+
 export async function adminSetTutorStatus(tutorId: string, status: TutorStatus): Promise<void> {
-  check(
-    await getSupabase().rpc('admin_set_tutor_status', { p_tutor_id: tutorId, p_status: status }),
-  );
+  const { error } = await getSupabase().rpc('admin_set_tutor_status', { p_tutor_id: tutorId, p_status: status });
+  if (error) {
+    if (error.code === '23514' && error.message.includes('lesson types')) {
+      throw new Error('tutor has no lesson types');
+    }
+    if (error.code === '23514' && error.message.includes('payment link')) {
+      throw new Error('tutor has no payment link');
+    }
+    throw new Error(error.message);
+  }
 }
 
 // Family -----------------------------------------------------------------------
@@ -533,13 +559,7 @@ export type FamilyMember = {
 // child its own profile, itself and the parents.
 export type Family = { me: FamilyMember | null; profiles: StudentProfile[]; members: FamilyMember[] };
 
-export type InvitePreview = {
-  kind: FamilyRole;
-  student_name: string | null;
-  inviter_name: string;
-  expires_at: string;
-  status: 'open' | 'expired' | 'used';
-};
+export type InvitePreview = InvitePeekRow;
 
 export async function getMyFamily(userId: string): Promise<Family> {
   const db = getSupabase();
@@ -590,8 +610,11 @@ export async function createInvite(input: {
   );
 }
 
-export async function peekInvite(token: string): Promise<InvitePreview> {
-  return check(await getSupabase().rpc('peek_family_invite', { p_token: token }).single<InvitePreview>());
+export async function peekInvite(token: string): Promise<InvitePreview | null> {
+  const { data, error } = await getSupabase()
+    .rpc('peek_family_invite', { p_token: token })
+    .maybeSingle<InvitePreview>();
+  return invitePeekFromRpc(data, error);
 }
 
 // Returns the joined family's id.
