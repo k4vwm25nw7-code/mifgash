@@ -51,7 +51,7 @@ import { modeLabel } from '@/components/TutorCard';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
 import { fetchLocalities, getCalendar, getLocality, getTutor, listReviews, type Calendar, type Review } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { coverageDetail, extraLocalityCount, tutorShareUrl, type Locality, type Tutor } from '@/lib/domain';
+import { cancelBeforeLessonPhrase, coverageDetail, extraLocalityCount, tutorShareUrl, type Locality, type Tutor } from '@/lib/domain';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 import { copyText } from '@/lib/share';
 
@@ -666,8 +666,8 @@ function TutorProfile({ id }: { id?: string }) {
                 }}
               />
               <Text style={ui.muted}>
-                {data.tutor.auto_confirm ? 'השיעור נקבע מיד עם ההזמנה.' : 'המורה מאשר/ת כל הזמנה.'} ביטול עד{' '}
-                {data.tutor.cancel_window_hours} שעות לפני השיעור. פרטי התשלום יוצגו לאחר אישור השיעור.
+                {data.tutor.auto_confirm ? 'השיעור נקבע מיד עם ההזמנה.' : 'המורה מאשר/ת כל הזמנה.'}{' '}
+                {cancelBeforeLessonPhrase(data.tutor.cancel_window_hours)}. פרטי התשלום יוצגו לאחר אישור השיעור.
               </Text>
             </>
           )}

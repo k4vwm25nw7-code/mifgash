@@ -19,6 +19,7 @@ import { useAuth } from '@/lib/auth';
 import { useFamily } from '@/lib/family';
 import { NOTE_MAX, validateBooking, type LessonType, type Tutor } from '@/lib/domain';
 import { formatDate, formatTimeRange } from '@/lib/format';
+import { cancelBeforeLessonPhrase } from '@/lib/domain';
 
 const browseAction = { title: 'לחיפוש מורים', onPress: () => router.push('/') };
 
@@ -269,8 +270,9 @@ function Book({
       <Enter index={1}>
         <Section title="מה קורה אחרי">
           <Text style={ui.muted}>
-            {tutor.auto_confirm ? 'השיעור ייקבע מיד.' : 'המורה יאשר/תאשר את ההזמנה.'} ביטול או העברה עד{' '}
-            {tutor.cancel_window_hours} שעות לפני השיעור. התשלום ישירות למורה ב-PayBox או Bit, אחרי האישור.
+            {tutor.auto_confirm ? 'השיעור ייקבע מיד.' : 'המורה יאשר/תאשר את ההזמנה.'}{' '}
+            {cancelBeforeLessonPhrase(tutor.cancel_window_hours, { reschedule: true })}. התשלום ישירות למורה ב-PayBox
+            או Bit, אחרי האישור.
           </Text>
         </Section>
       </Enter>
