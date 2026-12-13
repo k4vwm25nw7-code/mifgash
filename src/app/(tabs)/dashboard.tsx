@@ -194,6 +194,10 @@ function TutorDashboard({ userId }: { userId: string }) {
   const pending = bookings.filter((b) => b.status === 'pending' && Date.parse(b.starts_at) > now);
   const dayBookings = bookings.filter((b) => jerusalemDay(new Date(b.starts_at)) === selectedDay);
 
+  // Rows share one busy slot: a finished action clears it only if no newer
+  // action on another row has taken it since.
+  const releaseBusy = (id: string) => setBusyId((current) => (current === id ? null : current));
+
   async function respond(id: string, status: BookingStatus) {
     setBusyId(id);
     setError(null);
@@ -201,7 +205,7 @@ function TutorDashboard({ userId }: { userId: string }) {
       await setBookingStatus(id, status);
     } catch {
       setError('העדכון נכשל. נסו שוב.');
-      setBusyId(null);
+      releaseBusy(id);
       return;
     }
     // The status is saved; a failed reload only means the list is stale.
@@ -215,7 +219,7 @@ function TutorDashboard({ userId }: { userId: string }) {
     } catch {
       if (request === latest.current) setLoadError('העדכון נשמר, אבל רענון היומן נכשל.');
     } finally {
-      setBusyId(null);
+      releaseBusy(id);
     }
   }
 
@@ -226,7 +230,7 @@ function TutorDashboard({ userId }: { userId: string }) {
       await setBookingPaid(id, paidVia);
     } catch {
       setError('עדכון התשלום נכשל. נסו שוב.');
-      setBusyId(null);
+      releaseBusy(id);
       return;
     }
     const request = ++latest.current;
@@ -239,7 +243,7 @@ function TutorDashboard({ userId }: { userId: string }) {
     } catch {
       if (request === latest.current) setLoadError('התשלום נשמר, אבל רענון היומן נכשל.');
     } finally {
-      setBusyId(null);
+      releaseBusy(id);
     }
   }
 

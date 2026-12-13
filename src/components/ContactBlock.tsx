@@ -31,7 +31,7 @@ export function ContactBlock({ contact }: { contact: TutorContact }) {
             שלחו הודעה בוואטסאפ
           </Link>
         ) : (
-          <Text accessibilityRole="link" onPress={() => Linking.openURL(whatsappLink(whatsapp))} style={styles.button}>
+          <Text accessibilityRole="link" onPress={() => void Linking.openURL(whatsappLink(whatsapp)).catch(() => undefined)} style={styles.button}>
             שלחו הודעה בוואטסאפ
           </Text>
         )

@@ -100,7 +100,7 @@ function Contact({ booking, payment }: { booking: Booking; payment?: TutorPrivat
       {paymentUrl ? (
         <View style={styles.start}>
           <Text style={styles.panelTitle}>תשלום</Text>
-          <Button title="לתשלום ב-PayBox / Bit" onPress={() => Linking.openURL(paymentUrl)} />
+          <Button title="לתשלום ב-PayBox / Bit" onPress={() => void Linking.openURL(paymentUrl).catch(() => undefined)} />
         </View>
       ) : null}
       {tutor ? <ContactBlock contact={tutor} /> : null}
@@ -289,6 +289,10 @@ function StudentBookings() {
     );
   }
 
+  // Rows share one busy slot: a finished action clears it only if no newer
+  // action on another row has taken it since.
+  const releaseBusy = (id: string) => setBusyId((current) => (current === id ? null : current));
+
   async function cancel(id: string) {
     setBusyId(id);
     setError(null);
@@ -299,7 +303,7 @@ function StudentBookings() {
     } catch {
       setError('הביטול נכשל. ייתכן שעבר מועד הביטול.');
     } finally {
-      setBusyId(null);
+      releaseBusy(id);
     }
   }
 
@@ -316,7 +320,7 @@ function StudentBookings() {
     } catch {
       setError('לא הצלחנו לטעון את המועדים הפנויים');
     } finally {
-      setBusyId(null);
+      releaseBusy(booking.id);
     }
   }
 

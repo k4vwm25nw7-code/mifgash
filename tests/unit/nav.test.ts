@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { navItems, tabItems, type NavEntry, type TabEntry } from '../../src/lib/nav.ts';
+import { internalPath, navItems, tabItems, type NavEntry, type TabEntry } from '../../src/lib/nav.ts';
 
 const labels = (items: (NavEntry | TabEntry)[]) => items.map((i) => ('label' in i ? i.label : 'skeleton'));
 
@@ -76,5 +76,26 @@ describe('navItems', () => {
   it('gives skeleton rows unique keys', () => {
     const keys = navItems(loading).map((i) => i.key);
     assert.equal(new Set(keys).size, keys.length);
+  });
+});
+
+describe('internalPath', () => {
+  it('accepts paths inside the app', () => {
+    assert.equal(internalPath('/family'), '/family');
+    assert.equal(internalPath('/tutor?id=1'), '/tutor?id=1');
+  });
+
+  it('refuses other origins and missing values', () => {
+    assert.equal(internalPath(undefined), null);
+    assert.equal(internalPath(''), null);
+    assert.equal(internalPath('https://evil.example'), null);
+    assert.equal(internalPath('//evil.example'), null);
+    assert.equal(internalPath('/\\evil.example'), null);
+  });
+
+  it('uses the first value of a repeated param', () => {
+    assert.equal(internalPath(['/family', '//evil.example']), '/family');
+    assert.equal(internalPath(['//evil.example', '/family']), null);
+    assert.equal(internalPath([]), null);
   });
 });

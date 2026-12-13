@@ -46,7 +46,7 @@ import { PressableScale } from '@/components/PressableScale';
 import { ReviewList } from '@/components/ReviewList';
 import { SlotPicker } from '@/components/SlotPicker';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
-import { EmptyState } from '@/components/States';
+import { EmptyState, ErrorState } from '@/components/States';
 import { modeLabel } from '@/components/TutorCard';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
 import {
@@ -322,6 +322,8 @@ type Loaded = { tutor: Tutor; calendar: Calendar; reviews: Review[] };
 
 function TutorProfile({ id }: { id?: string }) {
   const [data, setData] = useState<Loaded | null | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [typeId, setTypeId] = useState<string | null>(null);
   const { role } = useAuth();
@@ -372,13 +374,27 @@ function TutorProfile({ id }: { id?: string }) {
       const [tutor, calendar, reviews] = await Promise.all([getTutor(id), getCalendar(id), listReviews(id)]);
       return tutor ? { tutor, calendar, reviews } : null;
     })().then(
-      (loaded) => active && setData(loaded),
-      () => active && setData(null),
+      (loaded) => {
+        if (!active) return;
+        setFailed(false);
+        setData(loaded);
+      },
+      () => {
+        if (!active) return;
+        setFailed(true);
+        setData(null);
+      },
     );
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, attempt]);
+
+  function retryLoad() {
+    setFailed(false);
+    setData(undefined);
+    setAttempt((n) => n + 1);
+  }
 
   async function removeReview(reviewId: string) {
     if (!id) return;
@@ -531,7 +547,11 @@ function TutorProfile({ id }: { id?: string }) {
           <NavMenu />
         </View>
         <View style={[ui.screen, { paddingTop: top + BAR_HEIGHT }]}>
-          <EmptyState title="המורה לא נמצא/ה." />
+          {failed ? (
+            <ErrorState message="לא הצלחנו לטעון את פרופיל המורה" onRetry={retryLoad} />
+          ) : (
+            <EmptyState title="המורה לא נמצא/ה." />
+          )}
         </View>
       </View>
     );

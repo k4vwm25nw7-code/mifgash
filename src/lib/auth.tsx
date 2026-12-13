@@ -78,8 +78,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Needs the session, so it runs before it is cleared.
     await unregisterPush();
     updateSession(null);
-    // Local scope clears this device's session even when offline.
-    await getSupabase().auth.signOut({ scope: 'local' });
+    // Local scope clears this device's session even when offline. The app has
+    // already dropped the session, so a failure here has nothing to show.
+    try {
+      await getSupabase().auth.signOut({ scope: 'local' });
+    } catch {}
   }, [updateSession]);
 
   const role = current?.role ?? null;

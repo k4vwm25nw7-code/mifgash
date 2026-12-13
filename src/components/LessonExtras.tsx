@@ -174,14 +174,14 @@ export function AddToCalendar({ booking, viewer }: { booking: Booking; viewer: V
         <CalendarLink
           href={icsDataUrl(ics)}
           download="mifgash-lesson.ics"
-          onPress={() => shareIcs(event, ics)}
+          onPress={() => void shareIcs(event, ics).catch(() => undefined)}
           style={styles.calendarLink}>
           הורדת קובץ יומן (.ics)
         </CalendarLink>
         <CalendarLink
           href={googleCalendarUrl(event)}
           external
-          onPress={() => Linking.openURL(googleCalendarUrl(event))}
+          onPress={() => void Linking.openURL(googleCalendarUrl(event)).catch(() => undefined)}
           style={styles.calendarLink}>
           Google Calendar
         </CalendarLink>
