@@ -60,7 +60,10 @@ export const POPULAR_SUBJECTS = [
   'שירה',
 ] as const satisfies readonly ((typeof SUBJECTS)[number] | (typeof MUSIC_SUBJECTS)[number])[];
 
-// Bagrut unit levels per academic subject (MOE tracks). Source: ../RESEARCH.md (Dec 2026).
+// Bagrut unit levels per academic subject, as offered by the Ministry of Education (checked Dec 2026):
+// pop.education.gov.il / meyda.education.gov.il curriculum and exam pages per subject, e.g. the English
+// 3/4/5-point handbooks (meyda .../english/Chativa-Elyona/Bagrut/updates/3pointsbooklet2025.pdf) and
+// meyda .../CSIT/CS_new_Matriculations.pdf (CS 3 or 5). Uncertain tracks are left out (conservative).
 export const BAGRUT_UNITS: Readonly<Record<(typeof SUBJECTS)[number], readonly number[]>> = {
   מתמטיקה: [3, 4, 5],
   אנגלית: [3, 4, 5],
@@ -103,14 +106,6 @@ export function parseBagrutUnitToken(token: string): { subject: string; units: n
   if (!Number.isInteger(units)) return null;
   if (!bagrutUnitOptions(subject).includes(units)) return null;
   return { subject, units };
-}
-
-export function validBagrutUnitTokens(): string[] {
-  const out: string[] = [];
-  for (const s of SUBJECTS) {
-    for (const u of BAGRUT_UNITS[s]) out.push(bagrutUnitToken(s, u));
-  }
-  return out;
 }
 
 export function pruneBagrutUnits(
