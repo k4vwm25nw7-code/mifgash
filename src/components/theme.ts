@@ -39,6 +39,11 @@ export const colors = {
   glowFade: 'rgba(252, 211, 136, 0)',
   violetGlow: 'rgba(139, 92, 246, 0.45)',
   violetGlowFade: 'rgba(139, 92, 246, 0)',
+  whatsapp: '#25D366',
+  whatsappOn: '#052E16',
+  whatsappHover: '#20BD5A',
+  primaryHover: '#5B21B6',
+  primaryTintHover: '#E4DCFC',
 };
 
 // Monogram avatar gradients (start, end), all within the brand family. White

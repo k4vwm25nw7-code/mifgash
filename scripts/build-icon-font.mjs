@@ -29,6 +29,8 @@ export const USED_ICON_NAMES = [
   'heart',
   'heart-outline',
   'home-outline',
+  'link-outline',
+  'logo-whatsapp',
   'location',
   'location-outline',
   'map-outline',
