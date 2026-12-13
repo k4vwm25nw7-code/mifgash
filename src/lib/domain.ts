@@ -849,6 +849,21 @@ export const PAID_VIA_LABEL: Record<PaidVia, string> = { bit: 'שולם ב-Bit',
 export function paidLabel(status: BookingStatus, paidVia: PaidVia | null): string | null {
   return status === 'confirmed' && paidVia ? PAID_VIA_LABEL[paidVia] : null;
 }
+
+export type TutorReadinessFlags = { lessonTypes: boolean; hours: boolean };
+
+// Hebrew labels for the admin pending-tutor readiness chips.
+export function tutorReadinessLabels(flags: TutorReadinessFlags): {
+  lessonTypes: string;
+  hours: string;
+  approveHint: string | null;
+} {
+  return {
+    lessonTypes: flags.lessonTypes ? 'סוגי שיעורים ✓' : 'חסרים סוגי שיעורים',
+    hours: flags.hours ? 'שעות פעילות ✓' : 'חסרות שעות פעילות',
+    approveHint: flags.lessonTypes ? null : 'לא ניתן לאשר עד שיוסף סוג שיעור',
+  };
+}
 export const REMINDER_HOURS = 24;
 
 type Lesson = { status: BookingStatus; starts_at: string; ends_at: string };

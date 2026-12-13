@@ -495,6 +495,24 @@ export async function listPendingTutors(): Promise<Tutor[]> {
   );
 }
 
+export async function listTutorReadiness(
+  tutorIds: string[],
+): Promise<Record<string, { lessonTypes: boolean; hours: boolean }>> {
+  if (tutorIds.length === 0) return {};
+  const db = getSupabase();
+  const [lessonTypeRows, ruleRows] = await Promise.all([
+    db.from('lesson_types').select('tutor_id').in('tutor_id', tutorIds).returns<{ tutor_id: string }[]>(),
+    db.from('availability_rules').select('tutor_id').in('tutor_id', tutorIds).returns<{ tutor_id: string }[]>(),
+  ]);
+  const withLessonTypes = new Set(check(lessonTypeRows).map((r) => r.tutor_id));
+  const withHours = new Set(check(ruleRows).map((r) => r.tutor_id));
+  const out: Record<string, { lessonTypes: boolean; hours: boolean }> = {};
+  for (const id of tutorIds) {
+    out[id] = { lessonTypes: withLessonTypes.has(id), hours: withHours.has(id) };
+  }
+  return out;
+}
+
 export async function adminSetTutorStatus(tutorId: string, status: TutorStatus): Promise<void> {
   const { error } = await getSupabase().rpc('admin_set_tutor_status', { p_tutor_id: tutorId, p_status: status });
   if (error) {
