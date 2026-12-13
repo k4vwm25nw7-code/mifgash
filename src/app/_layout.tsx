@@ -2,15 +2,89 @@ import { Heebo_400Regular } from '@expo-google-fonts/heebo/400Regular';
 import { Heebo_500Medium } from '@expo-google-fonts/heebo/500Medium';
 import { Heebo_700Bold } from '@expo-google-fonts/heebo/700Bold';
 import { FontDisplay, useFonts } from 'expo-font';
-import { router, Stack, usePathname } from 'expo-router';
+import { router, Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef } from 'react';
-import { Platform } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform, View } from 'react-native';
 
-import { colors } from '@/components/theme';
+import { ErrorState } from '@/components/States';
+import { colors, space } from '@/components/theme';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import {
+  attachChunkLoadRecovery,
+  chunkReloadAlreadyTried,
+  clearChunkReloadGuard,
+  isChunkLoadError,
+  recoverFromChunkError,
+  setChunkFailedHandler,
+} from '@/lib/chunkRecovery';
 import { FamilyProvider } from '@/lib/family';
 import { FavoritesProvider } from '@/lib/favoritesContext';
+
+const CHUNK_FAIL_MESSAGE = 'לא הצלחנו לטעון את הדף. רעננו את המסך.';
+const CHUNK_GUARD_CLEAR_MS = 10_000;
+
+function refreshAfterChunkFailure(): void {
+  clearChunkReloadGuard();
+  window.location.reload();
+}
+
+function ChunkLoadFailed({ onRefresh }: { onRefresh: () => void }) {
+  return (
+    <View
+      testID="chunk-load-failed"
+      style={{ flex: 1, backgroundColor: colors.background, padding: space.lg, justifyContent: 'center' }}>
+      <ErrorState message={CHUNK_FAIL_MESSAGE} retryTitle="רענון" onRetry={onRefresh} />
+    </View>
+  );
+}
+
+function WebChunkRecovery({ children }: { children: ReactNode }) {
+  const [chunkFailed, setChunkFailed] = useState(false);
+  const chunkFailedRef = useRef(false);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    setChunkFailedHandler(() => {
+      chunkFailedRef.current = true;
+      setChunkFailed(true);
+    });
+    const detach = attachChunkLoadRecovery();
+    // A transient 404 on the first chunk fetch sets the guard and reloads; if the
+    // second fetch succeeds we clear the guard after CHUNK_GUARD_CLEAR_MS. Fast
+    // persistent 404s fail again before this timer and show the refresh UI instead.
+    const guardTimer = window.setTimeout(() => {
+      if (!chunkFailedRef.current) clearChunkReloadGuard();
+    }, CHUNK_GUARD_CLEAR_MS);
+    return () => {
+      setChunkFailedHandler(null);
+      detach();
+      window.clearTimeout(guardTimer);
+    };
+  }, []);
+
+  if (chunkFailed) {
+    return <ChunkLoadFailed onRefresh={refreshAfterChunkFailure} />;
+  }
+  return children;
+}
+
+export function ErrorBoundary({ error }: ErrorBoundaryProps) {
+  if (Platform.OS !== 'web' || !isChunkLoadError(error)) throw error;
+
+  const tried = chunkReloadAlreadyTried();
+  useEffect(() => {
+    if (tried) return;
+    recoverFromChunkError();
+  }, [tried]);
+
+  if (!tried) return null;
+  return <ChunkLoadFailed onRefresh={refreshAfterChunkFailure} />;
+}
+
+export const unstable_settings = {
+  screenErrorBoundary: ErrorBoundary,
+};
 
 const LANDED_KEY = 'mifgash.landed';
 let landedThisRun = false;
@@ -60,31 +134,33 @@ export default function RootLayout() {
     },
   ]);
   return (
-    <AuthProvider>
-      <FamilyProvider>
-        <FavoritesProvider>
-          <StatusBar style="light" />
-          <TutorLanding />
-          {/* Every screen draws its own hero with the NavMenu. The main pages are
-            tabs; profiles, booking and the rest open above the tab bar. */}
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.background },
-              title: 'מפגש',
-            }}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="tutor" />
-            <Stack.Screen name="t" />
-            <Stack.Screen name="book" />
-            <Stack.Screen name="login" />
-            <Stack.Screen name="family" />
-            <Stack.Screen name="join" />
-            <Stack.Screen name="become-tutor" />
-            <Stack.Screen name="admin" />
-          </Stack>
-        </FavoritesProvider>
-      </FamilyProvider>
-    </AuthProvider>
+    <WebChunkRecovery>
+      <AuthProvider>
+        <FamilyProvider>
+          <FavoritesProvider>
+            <StatusBar style="light" />
+            <TutorLanding />
+            {/* Every screen draws its own hero with the NavMenu. The main pages are
+              tabs; profiles, booking and the rest open above the tab bar. */}
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.background },
+                title: 'מפגש',
+              }}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="tutor" />
+              <Stack.Screen name="t" />
+              <Stack.Screen name="book" />
+              <Stack.Screen name="login" />
+              <Stack.Screen name="family" />
+              <Stack.Screen name="join" />
+              <Stack.Screen name="become-tutor" />
+              <Stack.Screen name="admin" />
+            </Stack>
+          </FavoritesProvider>
+        </FamilyProvider>
+      </AuthProvider>
+    </WebChunkRecovery>
   );
 }
