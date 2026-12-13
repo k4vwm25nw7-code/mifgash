@@ -2,6 +2,7 @@ import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html
 import type { PropsWithChildren } from 'react';
 
 import { colors } from '@/components/theme';
+import { SUPABASE_URL } from '@/lib/config';
 
 // Web-only root document for every statically rendered page. Runs in Node.
 const BASE = process.env.EXPO_BASE_URL ?? '';
@@ -39,6 +40,7 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="twitter:title" content="מפגש – מורים פרטיים" />
         <meta name="twitter:description" content={DESCRIPTION} />
         <meta name="twitter:image" content={OG_IMAGE} />
+        <link rel="preconnect" href={SUPABASE_URL} crossOrigin="" />
         <link rel="manifest" href={`${BASE}/manifest.webmanifest`} />
         <link rel="apple-touch-icon" href={`${BASE}/apple-touch-icon.png`} />
         <title>מפגש – מורים פרטיים</title>
