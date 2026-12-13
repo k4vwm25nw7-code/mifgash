@@ -11,7 +11,7 @@ export const expand = { damping: 24, stiffness: 210, mass: 1, reduceMotion: syst
 
 export const sheet = { damping: 26, stiffness: 260, reduceMotion: system } satisfies WithSpringConfig;
 // Opening a sheet: short ease-out slide with no overshoot (the spring bounced past rest).
-export const sheetOpen = { duration: 200, easing: Easing.out(Easing.cubic), reduceMotion: system } satisfies WithTimingConfig;
+export const sheetOpen = { duration: 300, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: system } satisfies WithTimingConfig;
 export const SHEET_DISMISS_RATIO = 0.3;
 export const SHEET_DISMISS_VELOCITY = 900;
 

@@ -45,6 +45,7 @@ npm run build:web        # expo export -p web, then dist/index.html -> dist/404.
 npm run db:apply         # apply new supabase/migrations/*.sql via the Management API
 npm run seed             # idempotent: 13 approved demo tutors (9 academic, 4 music) with lesson types and weekly hours (no email sent)
 npm run check-secrets    # secret scan of the git index; also the pre-push hook
+npm run cleanup:test-users  # deletes test-e2e-*/test-<role>-* users left by killed runs (older than 15 min; --dry-run, --min-age-minutes N)
 bash scripts/check-secrets.sh --self-test
 node scripts/make-admin.mjs <email>
 node scripts/screenshots.mjs --url http://localhost:3000/mifgash/   # 13 PNGs (3 v1 names + 5 v2-* + v3-tutor-edit + v4-browse-music + v5-my-bookings + states-empty/-loading) to /workspace/apps/mifgash-screens/
