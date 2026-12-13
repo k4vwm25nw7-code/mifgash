@@ -71,7 +71,7 @@ const toProfile = () => router.push('/become-tutor');
 
 function Shell({ subtitle, children }: { subtitle?: string; children: ReactNode }) {
   return (
-    <ScreenShell title="לוח מורה" subtitle={subtitle}>
+    <ScreenShell title="לוח מורה" subtitle={subtitle} back={null}>
       {children}
     </ScreenShell>
   );

@@ -7,7 +7,7 @@ import { Chip } from '@/components/Chip';
 import { Enter } from '@/components/Enter';
 import { Field } from '@/components/Field';
 import { PressableScale } from '@/components/PressableScale';
-import { backTo, ScreenShell } from '@/components/ScreenShell';
+import { ScreenShell } from '@/components/ScreenShell';
 import { Banner, GroupLabel, Section } from '@/components/Section';
 import { Segmented } from '@/components/Segmented';
 import { SignInPrompt } from '@/components/SignInPrompt';
@@ -50,7 +50,7 @@ const MAX_PRICE_ILS = 2147483647;
 
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <ScreenShell title="זמינות ויומן" subtitle="כל השעות לפי שעון ישראל." back={backTo('/dashboard')}>
+    <ScreenShell title="זמינות ויומן" subtitle="כל השעות לפי שעון ישראל." back={null}>
       {children}
     </ScreenShell>
   );
