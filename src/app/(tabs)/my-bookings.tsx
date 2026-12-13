@@ -35,7 +35,7 @@ import {
   ACTIVE_STATUSES,
   canStudentCancel,
   jerusalemDay,
-  normalizePaymentUrl,
+  visiblePaymentUrl,
   REVIEW_MAX,
   reviewTargets,
   upcomingReminder,
@@ -91,8 +91,7 @@ async function fetchData(profileId: string | null): Promise<Data> {
 // null once the tutor is no longer listed.
 function Contact({ booking, payment }: { booking: Booking; payment?: TutorPrivate }) {
   // Stored links can bypass the form, so only render allow-listed hosts.
-  const normalized = payment ? normalizePaymentUrl(payment.payment_url) : null;
-  const paymentUrl = normalized && 'url' in normalized ? normalized.url : null;
+  const paymentUrl = visiblePaymentUrl(payment?.payment_url);
   const tutor = booking.tutors;
   if (!paymentUrl && !(tutor && (tutor.phone || tutor.email || tutor.whatsapp))) return null;
   return (

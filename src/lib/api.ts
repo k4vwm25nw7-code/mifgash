@@ -34,7 +34,7 @@ export type TutorInput = Omit<
 
 export type TutorPrivate = {
   tutor_id: string;
-  payment_url: string;
+  payment_url: string | null;
 };
 
 export type Booking = {

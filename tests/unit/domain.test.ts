@@ -35,6 +35,8 @@ import {
   normalizeEmail,
   normalizeIsraeliPhone,
   normalizePaymentUrl,
+  optionalPaymentUrl,
+  visiblePaymentUrl,
   pgArrayLiteral,
   slotCovered,
   toggleFilter,
@@ -354,6 +356,24 @@ describe('normalizePaymentUrl', () => {
     ]) {
       assert.ok('error' in normalizePaymentUrl(url), url);
     }
+  });
+});
+
+describe('optional payment link', () => {
+  it('treats an empty payment link as no link', () => {
+    assert.deepEqual(optionalPaymentUrl(''), { url: null });
+    assert.deepEqual(optionalPaymentUrl('   '), { url: null });
+  });
+  it('still validates a link that was entered', () => {
+    assert.deepEqual(optionalPaymentUrl('https://payboxapp.com/abc'), { url: 'https://payboxapp.com/abc' });
+    assert.ok('error' in optionalPaymentUrl('https://example.com/pay'));
+  });
+  it('shows the student nothing when the tutor has no payment link', () => {
+    assert.equal(visiblePaymentUrl(null), null);
+    assert.equal(visiblePaymentUrl(undefined), null);
+    assert.equal(visiblePaymentUrl(''), null);
+    assert.equal(visiblePaymentUrl('https://bit.co.il/pay/1'), 'https://bit.co.il/pay/1');
+    assert.equal(visiblePaymentUrl('http://bit.co.il/pay/1'), null);
   });
 });
 
