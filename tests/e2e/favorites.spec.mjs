@@ -1,0 +1,96 @@
+// Student favorites: heart on search, the מועדפים tab, rollback on failure,
+// and signed-out prompts. Uses a dedicated throwaway student (deleted below).
+import { expect, test } from '@playwright/test';
+
+import { adminClient, createUser, deleteUsers, failRequests, readState, sessionFor, signedInContext } from './lib.mjs';
+
+const tab = (page, name) => page.getByRole('tablist', { name: 'ניווט ראשי' }).getByRole('tab', { name, exact: true });
+const heartOnCard = (card, label = 'שמירה במועדפים') =>
+  card.locator('xpath=..').getByRole('button', { name: label, exact: true });
+const roleLoaded = (page) => page.waitForResponse((r) => r.url().includes('/rest/v1/profiles'));
+
+test.describe.configure({ mode: 'serial' });
+
+let admin;
+let stateFile;
+let student;
+let tutorName;
+let tutorId;
+
+test.beforeAll(async () => {
+  admin = adminClient();
+  stateFile = process.env.E2E_STATE_FILE;
+  student = await createUser(admin, readState(), stateFile);
+  student.session = await sessionFor(admin, student.email);
+  const runState = readState();
+  tutorId = runState.users.tutor.id;
+  tutorName = runState.tutorName;
+});
+
+test.afterAll(async () => {
+  await deleteUsers(admin, [student.id]);
+});
+
+test('hearts a tutor, lists them in מועדפים, unhearts to empty', async ({ browser }) => {
+  const context = await signedInContext(browser, student.session);
+  try {
+    const page = await context.newPage();
+    const loaded = roleLoaded(page);
+    await page.goto('');
+    await loaded;
+    await expect(page.getByText(/^נמצאו \d+ מורים$/)).toBeVisible();
+    const card = page.locator(`a[href*="tutor?id=${tutorId}"]`).first();
+    await card.scrollIntoViewIfNeeded();
+    await heartOnCard(card).click();
+    await expect(heartOnCard(card, 'הסרה ממועדפים')).toBeVisible();
+
+    await tab(page, 'מועדפים').click();
+    await expect(page).toHaveURL(/\/mifgash\/favorites$/);
+    await expect(page.getByText(tutorName)).toBeVisible();
+
+    await page.getByRole('button', { name: 'הסרה ממועדפים', exact: true }).click();
+    await expect(page.getByText('עוד לא שמרת מורים.')).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test('card tap still opens the tutor profile', async ({ browser }) => {
+  const context = await signedInContext(browser, student.session);
+  try {
+    const page = await context.newPage();
+    await page.goto('');
+    await roleLoaded(page);
+    const card = page.locator(`a[href*="tutor?id=${tutorId}"]`).first();
+    await card.scrollIntoViewIfNeeded();
+    await card.click();
+    await expect(page).toHaveURL(new RegExp(`/mifgash/tutor\\?id=${tutorId}`));
+    await expect(page.getByRole('heading', { name: tutorName })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test('signed-out מועדפים tab shows the sign-in prompt', async ({ page }) => {
+  await page.goto('favorites');
+  await expect(page.getByText('כדי לראות את המועדפים שלך יש להתחבר.')).toBeVisible();
+});
+
+test('a failed insert rolls back the heart', async ({ browser }) => {
+  const context = await signedInContext(browser, student.session);
+  try {
+    const page = await context.newPage();
+    await page.goto('');
+    await roleLoaded(page);
+    const card = page.locator(`a[href*="tutor?id=${tutorId}"]`).first();
+    await card.scrollIntoViewIfNeeded();
+    await failRequests(page, 'favorites');
+    const save = heartOnCard(card);
+    await save.click();
+    await expect(page.getByText('השמירה נכשלה, נסו שוב')).toBeVisible();
+    await expect(save).toHaveAttribute('aria-pressed', 'false');
+    await page.unrouteAll();
+  } finally {
+    await context.close();
+  }
+});

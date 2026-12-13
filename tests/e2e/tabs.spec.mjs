@@ -32,11 +32,16 @@ test('a student switches tabs from right to left', async ({ browser }) => {
     const loaded = roleLoaded(page);
     await page.goto('');
     await loaded;
-    await expectTabs(page, ['חיפוש', 'השיעורים שלי', 'פרופיל']);
+    await expectTabs(page, ['חיפוש', 'מועדפים', 'השיעורים שלי', 'פרופיל']);
     await expectSelected(page, 'חיפוש');
     const first = await tabBar(page).getByRole('tab').first().boundingBox();
     const last = await tabBar(page).getByRole('tab').last().boundingBox();
     expect(first.x).toBeGreaterThan(last.x);
+
+    await tab(page, 'מועדפים').click();
+    await expect(page).toHaveURL(/\/mifgash\/favorites$/);
+    await expectSelected(page, 'מועדפים');
+    await expect(page.getByRole('heading', { name: 'מועדפים' })).toBeVisible();
 
     await tab(page, 'השיעורים שלי').click();
     await expect(page).toHaveURL(/\/mifgash\/my-bookings$/);
@@ -125,7 +130,10 @@ test('a tutor gets the tutor tabs and lands on the dashboard', async ({ browser 
 
 test('signed out, the profile tab is the sign-in form', async ({ page }) => {
   await page.goto('');
-  await expectTabs(page, ['חיפוש', 'השיעורים שלי', 'פרופיל']);
+  await expectTabs(page, ['חיפוש', 'מועדפים', 'השיעורים שלי', 'פרופיל']);
+  await tab(page, 'מועדפים').click();
+  await expect(page).toHaveURL(/\/mifgash\/favorites$/);
+  await expect(page.getByText('כדי לראות את המועדפים שלך יש להתחבר.')).toBeVisible();
   await tab(page, 'פרופיל').click();
   await expect(page).toHaveURL(/\/mifgash\/profile$/);
   await expect(page.getByLabel('מייל')).toBeVisible();

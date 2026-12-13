@@ -10,7 +10,7 @@ const loading = { signedIn: true, role: null, roleLoading: true };
 const as = (role: 'student' | 'tutor' | 'admin' | null) => ({ signedIn: true, role, roleLoading: false });
 
 describe('tabItems', () => {
-  const studentTabs = ['חיפוש', 'השיעורים שלי', 'פרופיל'];
+  const studentTabs = ['חיפוש', 'מועדפים', 'השיעורים שלי', 'פרופיל'];
 
   it('shows the student tabs when signed out', () => {
     assert.deepEqual(labels(tabItems(signedOut)), studentTabs);
@@ -25,14 +25,14 @@ describe('tabItems', () => {
   });
 
   it('shows placeholders, not student tabs, while the role loads', () => {
-    assert.deepEqual(labels(tabItems(loading)), ['skeleton', 'skeleton', 'פרופיל']);
+    assert.deepEqual(labels(tabItems(loading)), ['skeleton', 'skeleton', 'skeleton', 'פרופיל']);
   });
 
   it('names real tab routes', () => {
     const names = [signedOut, loading, as('student'), as('tutor')].flatMap((v) =>
       tabItems(v).flatMap((t) => ('name' in t ? [t.name] : [])),
     );
-    assert.deepEqual([...new Set(names)].sort(), ['availability', 'dashboard', 'index', 'my-bookings', 'profile']);
+    assert.deepEqual([...new Set(names)].sort(), ['availability', 'dashboard', 'favorites', 'index', 'my-bookings', 'profile']);
   });
 
   it('gives every cell a unique key', () => {
