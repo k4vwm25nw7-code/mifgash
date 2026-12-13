@@ -43,6 +43,8 @@ Deno.serve(async (req) => {
     .from('bookings')
     .select('id, tutor_id, starts_at, student_profile_id, student_name, student_profiles(family_id), tutors(display_name)')
     .eq('status', 'confirmed')
+    .not('student_profile_id', 'is', null)
+    .not('tutor_id', 'is', null)
     .gt('starts_at', now.toISOString())
     .lt('starts_at', until.toISOString());
   if (error) return new Response(error.message, { status: 500 });

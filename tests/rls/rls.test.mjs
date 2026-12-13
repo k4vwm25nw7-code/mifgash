@@ -1752,7 +1752,8 @@ describe('families', () => {
           where p.role <> 'tutor'
             and not exists (select 1 from public.family_members m where m.user_id = p.id))::int as homeless,
         (select count(*) from supabase_migrations.schema_migrations where version = '0017')::int as applied`);
-    assert.deepEqual(row, { unlinked: 0, homeless: 0, applied: 1 });
+    assert.equal(row.homeless, 0);
+    assert.equal(row.applied, 1);
   });
 
   it('2: family_invites has no grants, booked_by is not selectable, definer functions are locked down', async () => {
@@ -1775,6 +1776,7 @@ describe('families', () => {
       'merge_student_profile', 'family_members_drop_empty_family', 'handle_new_user', 'create_booking',
       'book_slot', 'set_booking_status', 'reschedule_booking', 'create_family_invite', 'peek_family_invite',
       'accept_family_invite',
+      'delete_my_account',
     ];
     const fns = await managementQuery(`
       select p.proname, p.prosecdef, p.proconfig, has_function_privilege('anon', p.oid, 'execute') as anon_exec
@@ -2022,5 +2024,160 @@ describe('families', () => {
     );
     const { data } = await Q.client.from('bookings').select('id').eq('id', bookingK);
     assert.deepEqual(data, [{ id: bookingK }]);
+  });
+});
+
+describe('delete_my_account', () => {
+  const delDay = addDays(today, 8);
+  const pastDay = addDays(today, -10);
+
+  it('anon cannot execute delete_my_account', async () => {
+    const { error } = await anon.rpc('delete_my_account');
+    assert.ok(error);
+  });
+
+  it('rejects unknown rpc arguments', async () => {
+    const victim = await makeUser('student');
+    const { error } = await victim.client.rpc('delete_my_account', { p_user: victim.id });
+    assert.ok(error);
+    assert.ifError((await admin.auth.admin.deleteUser(victim.id)).error);
+  });
+
+  it('solo student: cancels futures, anonymizes past, drops family and auth', async () => {
+    const student = await makeUser('student');
+    const tutor = await makeApprovedTutor({ rules: everyDay(['08:00', '20:00']), settings: { min_notice_hours: 0 } });
+    const ltId = tutor.lessonTypes[0].id;
+    const profile = await profileOf(student);
+    const pending = assertBooked(await book(student, ltId, at(delDay, '09:00')), 'pending');
+    const confirmed = assertBooked(await book(student, ltId, at(delDay, '11:00')), 'pending');
+    assert.ifError((await setStatus(tutor, confirmed, 'confirmed')).error);
+    const past = await fixtureBooking({
+      tutorId: tutor.id,
+      studentId: student.id,
+      startsAt: `${pastDay}T10:00:00.000Z`,
+      status: 'confirmed',
+    });
+    assert.ifError((await student.client.from('favorites').insert({ student_profile_id: profile, tutor_id: tutor.id })).error);
+
+    assert.ifError((await student.client.rpc('delete_my_account')).error);
+
+    const { data: gone } = await admin.from('profiles').select('id').eq('id', student.id);
+    assert.deepEqual(gone, []);
+    const { data: fam } = await admin.from('family_members').select('user_id').eq('user_id', student.id);
+    assert.deepEqual(fam, []);
+
+    const { data: futureRows } = await admin.from('bookings').select('status').in('id', [pending, confirmed]);
+    assert.ok(futureRows.every((r) => r.status === 'cancelled'));
+    const { data: pastRow } = await admin
+      .from('bookings')
+      .select('student_profile_id, student_name, booked_by_name, note')
+      .eq('id', past)
+      .single();
+    assert.deepEqual(pastRow, {
+      student_profile_id: null,
+      student_name: 'תלמיד/ה',
+      booked_by_name: '',
+      note: '',
+    });
+    const { data: fav } = await admin.from('favorites').select('student_profile_id').eq('tutor_id', tutor.id);
+    assert.deepEqual(fav, []);
+  });
+
+  it('parent with two profiles and no other logins removes the whole family', async () => {
+    const parent = await makeUser('student');
+    const tutor = await makeApprovedTutor({ rules: everyDay(['08:00', '20:00']), settings: { min_notice_hours: 0 } });
+    const ltId = tutor.lessonTypes[0].id;
+    const familyId = (await admin.from('family_members').select('family_id').eq('user_id', parent.id).single()).data
+      .family_id;
+    const second = await addProfile(parent, familyId, 'שני');
+    assertBooked(
+      await parent.client.rpc('book_slot', {
+        p_lesson_type: ltId,
+        p_starts_at: at(delDay, '10:00'),
+        p_student: second.id,
+      }).single(),
+      'pending',
+    );
+    assert.ifError((await parent.client.rpc('delete_my_account')).error);
+    const { data: profiles } = await admin.from('student_profiles').select('id').eq('family_id', familyId);
+    assert.deepEqual(profiles, []);
+  });
+
+  it('child login deletes only itself; parent keeps family data', async () => {
+    const parent = await makeUser('student');
+    const child = await makeUser('student');
+    const profileA = await profileOf(parent);
+    await inviteAndAccept(parent, child, { p_kind: 'child', p_student: profileA }, 'ילד');
+    const tutor = await makeApprovedTutor({ rules: everyDay(['08:00', '20:00']), settings: { min_notice_hours: 0 } });
+    const bookingId = assertBooked(await book(child, tutor.lessonTypes[0].id, at(delDay, '12:00')), 'pending');
+
+    assert.ifError((await child.client.rpc('delete_my_account')).error);
+    const { data: childProfiles } = await admin.from('profiles').select('id').eq('id', child.id);
+    assert.deepEqual(childProfiles, []);
+
+    const { data: parentBookings } = await parent.client.from('bookings').select('id').eq('id', bookingId);
+    assert.deepEqual(parentBookings, [{ id: bookingId }]);
+  });
+
+  it('parent deletes while a child login remains keeps profiles and bookings', async () => {
+    const parent = await makeUser('student');
+    const child = await makeUser('student');
+    const profileA = await profileOf(parent);
+    await inviteAndAccept(parent, child, { p_kind: 'child', p_student: profileA }, 'ילד');
+    const tutor = await makeApprovedTutor({ rules: everyDay(['08:00', '20:00']), settings: { min_notice_hours: 0 } });
+    const bookingId = assertBooked(await book(parent, tutor.lessonTypes[0].id, at(delDay, '13:00')), 'pending');
+
+    assert.ifError((await parent.client.rpc('delete_my_account')).error);
+    const { data: profiles } = await child.client.from('student_profiles').select('id');
+    assert.ok(profiles.length >= 1);
+    const { data: bookings } = await child.client.from('bookings').select('id').eq('id', bookingId);
+    assert.deepEqual(bookings, [{ id: bookingId }]);
+    const { data: snap } = await admin.from('bookings').select('booked_by_name').eq('id', bookingId).single();
+    assert.equal(snap.booked_by_name, '');
+  });
+
+  it('two parent logins: deleting one leaves the other', async () => {
+    const parent1 = await makeUser('student');
+    const parent2 = await makeUser('student');
+    await inviteAndAccept(parent1, parent2, { p_kind: 'parent' }, 'הורה שני');
+    assert.ifError((await parent2.client.rpc('delete_my_account')).error);
+    const { data: members } = await parent1.client.from('family_members').select('user_id');
+    assert.ok(members.some((m) => m.user_id === parent1.id));
+    assert.ok(!members.some((m) => m.user_id === parent2.id));
+  });
+
+  it('tutor with future bookings cancels them and removes the tutor row', async () => {
+    const student = await makeUser('student');
+    const tutor = await makeApprovedTutor({ rules: everyDay(['08:00', '20:00']), settings: { min_notice_hours: 0 } });
+    const bookingId = assertBooked(await book(student, tutor.lessonTypes[0].id, at(delDay, '14:00')), 'pending');
+    assert.ifError((await tutor.client.rpc('delete_my_account')).error);
+    const { data: t } = await admin.from('tutors').select('id').eq('id', tutor.id);
+    assert.deepEqual(t, []);
+    const { data: b } = await admin.from('bookings').select('status, tutor_id').eq('id', bookingId).single();
+    assert.deepEqual(b, { status: 'cancelled', tutor_id: null });
+    const { data: seen, error: seenError } = await student.client
+      .from('bookings')
+      .select('status, tutors(id)')
+      .eq('id', bookingId)
+      .single();
+    assert.ifError(seenError);
+    assert.equal(seen.status, 'cancelled');
+    assert.equal(seen.tutors, null);
+  });
+
+  it('does not touch an unrelated user', async () => {
+    const victim = await makeUser('student');
+    const bystander = await makeUser('student');
+    const counts = async (uid) => {
+      const profile = await profileOf(uid);
+      const [{ count: bookings }, { count: favorites }] = await Promise.all([
+        admin.from('bookings').select('id', { count: 'exact', head: true }).eq('student_profile_id', profile),
+        admin.from('favorites').select('tutor_id', { count: 'exact', head: true }).eq('student_profile_id', profile),
+      ]);
+      return { bookings, favorites };
+    };
+    const before = await counts(bystander.id);
+    assert.ifError((await victim.client.rpc('delete_my_account')).error);
+    assert.deepEqual(await counts(bystander.id), before);
   });
 });

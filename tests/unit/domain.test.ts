@@ -52,6 +52,9 @@ import {
   whatsappLink,
   zonedToUtc,
   type SlotInput,
+  bookingStudentLabel,
+  deleteAccountConfirmOk,
+  showDeletedTutorLabel,
   hasActiveFilters,
   paidLabel,
   tutorReadinessLabels,
@@ -755,6 +758,30 @@ describe('paidLabel', () => {
     assert.equal(paidLabel('cancelled', 'paybox'), null);
     assert.equal(paidLabel('declined', 'bit'), null);
     assert.equal(paidLabel('pending', 'bit'), null);
+  });
+});
+
+describe('deleteAccountConfirmOk', () => {
+  it('matches only the exact word', () => {
+    assert.equal(deleteAccountConfirmOk('מחק'), true);
+    assert.equal(deleteAccountConfirmOk('מחק '), false);
+    assert.equal(deleteAccountConfirmOk('מחיקה'), false);
+    assert.equal(deleteAccountConfirmOk(''), false);
+  });
+});
+
+describe('bookingStudentLabel', () => {
+  it('keeps real names and falls back for anonymized rows', () => {
+    assert.equal(bookingStudentLabel('נועה'), 'נועה');
+    assert.equal(bookingStudentLabel(''), 'תלמיד/ה');
+    assert.equal(bookingStudentLabel('תלמיד/ה'), 'תלמיד/ה');
+  });
+});
+
+describe('showDeletedTutorLabel', () => {
+  it('is true only when tutor_id is null', () => {
+    assert.equal(showDeletedTutorLabel(null), true);
+    assert.equal(showDeletedTutorLabel('00000000-0000-4000-8000-000000000001'), false);
   });
 });
 
