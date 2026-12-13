@@ -10,6 +10,12 @@ async function shownCount(sheet) {
   return { button, count: label === 'הצגת מורה אחד' ? 1 : Number(label.match(/\d+/)[0]) };
 }
 
+// An existing tutor's study group starts open (groupStartsOpen), so open it only when collapsed.
+async function openStudyGroup(page) {
+  const study = page.getByRole('button', { name: /^לימודים/ });
+  if ((await study.getAttribute('aria-expanded')) !== 'true') await study.click();
+}
+
 const cards = (page) => page.locator('a[href*="tutor?id="]');
 
 test('h. tutor saves bagrut units on become-tutor and they persist', async ({ browser }) => {
@@ -18,7 +24,7 @@ test('h. tutor saves bagrut units on become-tutor and they persist', async ({ br
   try {
     const page = await context.newPage();
     await page.goto('become-tutor');
-    await page.getByRole('button', { name: /לימודים/ }).click();
+    await openStudyGroup(page);
     await page.getByRole('checkbox', { name: '4', exact: true }).click();
     await page.getByRole('checkbox', { name: '5', exact: true }).click();
     await page.getByRole('button', { name: 'שמירה' }).click();
@@ -33,7 +39,7 @@ test('h. tutor saves bagrut units on become-tutor and they persist', async ({ br
     expect(data.bagrut_units.sort()).toEqual(['מתמטיקה:4', 'מתמטיקה:5']);
 
     await page.reload();
-    await page.getByRole('button', { name: /לימודים/ }).click();
+    await openStudyGroup(page);
     await expect(page.getByRole('checkbox', { name: '4', exact: true })).toBeChecked();
     await expect(page.getByRole('checkbox', { name: '5', exact: true })).toBeChecked();
   } finally {
