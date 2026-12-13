@@ -138,6 +138,11 @@ test('signed out, the profile tab is the sign-in form', async ({ page }) => {
   await expect(page).toHaveURL(/\/mifgash\/profile$/);
   await expect(page.getByLabel('מייל')).toBeVisible();
   await expect(page.getByRole('button', { name: 'שליחת קוד התחברות' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'מלמד/ת? הצטרפות כמורה' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'התנתקות' })).toHaveCount(0);
+
+  // The join entry asks to sign in and then returns to the join form.
+  await page.getByRole('link', { name: 'מלמד/ת? הצטרפות כמורה' }).click();
+  await expect(page).toHaveURL(/\/mifgash\/become-tutor$/);
+  await page.getByRole('button', { name: 'להתחברות' }).click();
+  await expect(page).toHaveURL(/\/mifgash\/login\?next=%2Fbecome-tutor$/);
 });
