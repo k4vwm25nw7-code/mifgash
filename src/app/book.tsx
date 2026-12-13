@@ -24,11 +24,11 @@ import { cancelBeforeLessonPhrase } from '@/lib/domain';
 const browseAction = { title: 'לחיפוש מורים', onPress: () => router.push('/') };
 
 // Server error text -> Hebrew. The slot may have been taken since it was shown.
-function bookingError(message: string): string {
+function bookingError(message: string, moving: boolean): string {
   if (/not available|bookings_no_overlap/.test(message)) return 'המועד כבר לא פנוי. חזרו לבחור מועד אחר.';
   if (/choose a student/.test(message)) return 'יש לבחור בשביל מי השיעור.';
   if (/cancellation window/.test(message)) return 'עבר מועד הביטול, ולכן אי אפשר להעביר את השיעור.';
-  return 'ההזמנה נכשלה. נסו שוב.';
+  return moving ? 'ההעברה נכשלה. נסו שוב.' : 'ההזמנה נכשלה. נסו שוב.';
 }
 
 // The title depends on the query params, which the static HTML does not know,
@@ -227,7 +227,7 @@ function Book({
     try {
       setResult(rescheduleId ? await rescheduleBooking(rescheduleId, start) : await bookSlot(lessonType.id, start, note, family.selectedId ?? undefined));
     } catch (e) {
-      setError(bookingError(e instanceof Error ? e.message : ''));
+      setError(bookingError(e instanceof Error ? e.message : '', !!rescheduleId));
     } finally {
       setBusy(false);
     }

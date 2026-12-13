@@ -467,7 +467,7 @@ function TutorForm({ userId }: { userId: string }) {
           )}
         </>
       ) : (
-        <Banner tone="info" message="כל מורה נבדק ומאושר ידנית לפני שהפרופיל מוצג באתר." />
+        <Banner tone="info" message="כל מורה נבדק/ת ומאושר/ת ידנית לפני שהפרופיל מוצג באתר." />
       )}
       <Enter>
         <Section

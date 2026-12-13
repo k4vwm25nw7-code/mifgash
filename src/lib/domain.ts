@@ -48,7 +48,7 @@ export const MUSIC_SUBJECTS = [
   'תאוריה מוזיקלית',
 ] as const;
 
-// Shown first when no domain is chosen; the rest wait behind "הצגת הכל".
+// Shown first when no domain is chosen; the rest wait behind "הצגת הכול".
 export const POPULAR_SUBJECTS = [
   'מתמטיקה',
   'אנגלית',
@@ -379,7 +379,7 @@ export type TutorFilters = {
   maxPrice?: number;
 };
 
-// Whether the search has any filter at all, the locality included ("ניקוי הכל").
+// Whether the search has any filter at all, the locality included ("ניקוי הכול").
 export function hasActiveFilters(q: TutorFilters & { day?: string }): boolean {
   return [q.domain, q.locality, q.mode, q.maxPrice, q.day].some((v) => v !== undefined) ||
     !!q.levels?.length ||
@@ -979,6 +979,12 @@ export function sortTutors<T extends Pick<Tutor, 'id' | 'price_ils'>>(
 export function averageRating(ratings: readonly number[]): number | null {
   if (ratings.length === 0) return null;
   return Math.round((ratings.reduce((sum, r) => sum + r, 0) / ratings.length) * 10) / 10;
+}
+
+// A Hebrew count: `one` for exactly one, otherwise `many` with '#' replaced by n
+// ("ביקורת אחת", "3 ביקורות").
+export function countLabel(n: number, one: string, many: string): string {
+  return n === 1 ? one : many.replace('#', String(n));
 }
 
 // The public link to a tutor page; works on static hosting (query param, no dynamic segment).

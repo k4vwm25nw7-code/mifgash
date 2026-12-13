@@ -11,6 +11,7 @@ import {
   canStudentCancel,
   canTransition,
   computeSlots,
+  countLabel,
   coverCrop,
   DOMAINS,
   formatIsraeliPhone,
@@ -584,6 +585,15 @@ describe('averageRating', () => {
     assert.equal(averageRating([5]), 5);
     assert.equal(averageRating([5, 4, 4]), 4.3);
     assert.equal(averageRating([1, 2]), 1.5);
+  });
+});
+
+describe('countLabel', () => {
+  it('uses the singular phrase for exactly one', () => {
+    assert.equal(countLabel(1, 'ביקורת אחת', '# ביקורות'), 'ביקורת אחת');
+    assert.equal(countLabel(2, 'ביקורת אחת', '# ביקורות'), '2 ביקורות');
+    assert.equal(countLabel(0, 'נמצא מורה אחד', 'נמצאו # מורים'), 'נמצאו 0 מורים');
+    assert.equal(countLabel(11, 'נמצא מורה אחד', 'נמצאו # מורים'), 'נמצאו 11 מורים');
   });
 });
 

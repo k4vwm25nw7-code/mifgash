@@ -26,15 +26,14 @@ function situation(role: string | null, familyRole: string | null, memberCount: 
 const FAMILY_STAYS = 'המשפחה נשארת; שום דבר של המשפחה לא נמחק.';
 
 function bullets(s: Situation): { deleted: string[]; kept: string[] } {
-  const future =
-    'שיעורים עתידיים במצב ממתין או מאושר יבוטלו; המורה יראה אותם כ«בוטל».';
+  const future = (who: string) => `שיעורים עתידיים במצב ממתין או מאושר יבוטלו; ${who} אותם כ«בוטל».`;
   switch (s) {
     case 'tutor':
       return {
         deleted: [
           'פרופיל המורה, התמונה, סוגי השיעורים, היומן והקישור לתשלום.',
           'החשבון וההתחברות (מייל).',
-          future,
+          future('התלמידים יראו'),
         ],
         kept: ['שיעורים שהתקיימו נשארים ברשומות התלמידים, בלי שמכם.'],
       };
@@ -43,7 +42,7 @@ function bullets(s: Situation): { deleted: string[]; kept: string[] } {
         deleted: [
           'החשבון, המשפחה וכל פרופילי התלמידים שלה.',
           'מועדפים והזמנות למשפחה.',
-          future,
+          future('המורה יראה/תראה'),
         ],
         kept: [
           'רשומות שיעורים לעבר ביומן המורה — בלי שם תלמיד/ה אישי (מסומן כ«תלמיד/ה»).',

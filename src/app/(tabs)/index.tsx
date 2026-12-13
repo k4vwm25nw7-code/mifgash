@@ -37,6 +37,7 @@ import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/
 import { availableOn, fetchLocalities, listApprovedTutors, listTutorStats } from '@/lib/api';
 import {
   activeFilterCount,
+  countLabel,
   DOMAINS,
   hasActiveFilters,
   localityMatch,
@@ -425,7 +426,7 @@ export default function Browse() {
                 contentContainerStyle={styles.chipRow}
                 directionalLockEnabled>
                 <Pressable accessibilityRole="button" onPress={clearEverything} style={styles.clearAll}>
-                  <Text style={styles.clearAllLabel}>ניקוי הכל</Text>
+                  <Text style={styles.clearAllLabel}>ניקוי הכול</Text>
                 </Pressable>
                 {activeChips.map((a) => (
                   <AppliedChip key={a.key} label={a.label} onRemove={a.clear} />
@@ -461,7 +462,7 @@ export default function Browse() {
               ) : null}
               {tutors?.length ? (
                 <View style={styles.resultsMeta}>
-                  <Text style={ui.muted}>נמצאו {tutors.length} מורים</Text>
+                  <Text style={ui.muted}>{countLabel(tutors.length, 'נמצא מורה אחד', 'נמצאו # מורים')}</Text>
                   <Pressable accessibilityRole="button" accessibilityLabel={`מיון: ${SORT_LABELS[sort]}`} onPress={openSort}>
                     <Text style={styles.sortChip}>מיון: {SORT_LABELS[sort]}</Text>
                   </Pressable>

@@ -246,7 +246,7 @@ function WeeklyHours({ userId, calendar, run }: SectionProps) {
     const start = parseTimeOfDay(from);
     const end = parseTimeOfDay(to);
     if (start === null || end === null) {
-      setInvalid('שעה בפורמט HH:MM, ברבעי שעה, בין 06:00 ל-24:00');
+      setInvalid('שעה בפורמט שעות:דקות, ברבעי שעה, בין 06:00 ל-24:00');
       return;
     }
     if (start >= end) {
