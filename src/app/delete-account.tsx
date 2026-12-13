@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
@@ -9,7 +9,7 @@ import { Banner, Section } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { LoadingState } from '@/components/States';
 import { space, type, ui } from '@/components/theme';
-import { deleteMyAccount } from '@/lib/api';
+import { countUpcomingLessons, deleteMyAccount } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { finalConfirm } from '@/lib/confirm';
 import { deleteAccountConfirmOk } from '@/lib/domain';
@@ -22,6 +22,8 @@ function situation(role: string | null, familyRole: string | null, memberCount: 
   if (memberCount > 1) return familyRole === 'child' ? 'child' : 'shared_family';
   return 'solo_family';
 }
+
+const FAMILY_STAYS = 'המשפחה נשארת; שום דבר של המשפחה לא נמחק.';
 
 function bullets(s: Situation): { deleted: string[]; kept: string[] } {
   const future =
@@ -51,6 +53,7 @@ function bullets(s: Situation): { deleted: string[]; kept: string[] } {
       return {
         deleted: ['ההתחברות שלכם בלבד (מייל).', 'בהזמנות שהזמנתם — שם המזמין/ה יוסר מהשיעור.'],
         kept: [
+          FAMILY_STAYS,
           'פרופילי התלמידים, השיעורים העתידיים והמועדפים של המשפחה — נשארים לשאר ההתחברויות.',
         ],
       };
@@ -58,6 +61,7 @@ function bullets(s: Situation): { deleted: string[]; kept: string[] } {
       return {
         deleted: ['ההתחברות שלכם (מייל).'],
         kept: [
+          FAMILY_STAYS,
           'פרופיל התלמיד/ה, השיעורים והמועדפים — נשארים להורים ולשאר המשפחה.',
           'אין ביטול שיעורים עתידיים בשל מחיקת חשבון ילד/ה.',
         ],
@@ -90,6 +94,23 @@ export default function DeleteAccountScreen() {
     () => situation(role, family.role, memberCount),
   [role, family.role, memberCount]);
   const copy = useMemo(() => bullets(kind), [kind]);
+  const soloProfiles = kind === 'solo_family' ? family.profiles : [];
+  const idsKey = soloProfiles.map((p) => p.id).join(',');
+  // Tagged with the profile ids it counts, so a stale count never shows.
+  const [upcoming, setUpcoming] = useState<{ key: string; count: number } | null>(null);
+  useEffect(() => {
+    if (!idsKey) return;
+    let live = true;
+    countUpcomingLessons(idsKey.split(',')).then(
+      (count) => {
+        if (live) setUpcoming({ key: idsKey, count });
+      },
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [idsKey]);
 
   if (loading || roleLoading || (session && family.loading)) {
     return (
@@ -133,6 +154,14 @@ export default function DeleteAccountScreen() {
       <Section title="מה יימחק">
         <BulletList items={copy.deleted} />
       </Section>
+      {soloProfiles.length > 0 ? (
+        <Section title="פרופילי התלמידים שיימחקו">
+          <BulletList items={soloProfiles.map((p) => p.name)} />
+          {upcoming?.key === idsKey ? (
+            <Text style={styles.item}>{upcoming.count === 1 ? 'שיעור עתידי אחד יבוטל' : `${upcoming.count} שיעורים עתידיים יבוטלו`}</Text>
+          ) : null}
+        </Section>
+      ) : null}
       <Section title="מה יישאר">
         <BulletList items={copy.kept} />
       </Section>

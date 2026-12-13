@@ -51,6 +51,8 @@ export type Booking = {
   cancel_window_hours: number;
   // Set by the tutor once a confirmed lesson is paid; null means unpaid.
   paid_via: PaidVia | null;
+  // Why the server cancelled it; null for a cancel by the tutor or the family.
+  cancel_reason: 'student_account_deleted' | null;
   tutors:
     | ({ display_name: string; photo_url: string | null; online: boolean; in_person: boolean; regions: string[];
         base_locality: { name_he: string } | null } & TutorContact)
@@ -67,7 +69,7 @@ const TUTOR_COLUMNS =
   'phone, email, whatsapp, buffer_min, horizon_days, min_notice_hours, cancel_window_hours, auto_confirm, ' +
   'base_locality_id, radius_km, extra_locality_ids, excluded_locality_ids, coverage_locality_ids, at_home';
 const BOOKING_COLUMNS =
-  'id, student_profile_id, student_name, booked_by_name, tutor_id, lesson_type_id, starts_at, ends_at, note, status, created_at, cancel_window_hours, paid_via, ' +
+  'id, student_profile_id, student_name, booked_by_name, tutor_id, lesson_type_id, starts_at, ends_at, note, status, created_at, cancel_window_hours, paid_via, cancel_reason, ' +
   'tutors(display_name, photo_url, phone, email, whatsapp, online, in_person, regions, base_locality:localities(name_he)), ' +
   'lesson_types(name)';
 
@@ -182,6 +184,19 @@ export async function deleteMyAccount(userId: string, isTutor: boolean): Promise
   }
   const { error } = await getSupabase().rpc('delete_my_account');
   if (error) throw new Error(error.message);
+}
+
+// Pending or confirmed lessons of these profiles that have not started (RLS-readable).
+export async function countUpcomingLessons(profileIds: string[]): Promise<number> {
+  if (profileIds.length === 0) return 0;
+  const { count, error } = await getSupabase()
+    .from('bookings')
+    .select('id', { count: 'exact', head: true })
+    .in('student_profile_id', profileIds)
+    .in('status', ['pending', 'confirmed'])
+    .gt('starts_at', new Date().toISOString());
+  if (error) throw new Error(error.message);
+  return count ?? 0;
 }
 
 const PAGE_SIZE = 1000;
@@ -620,4 +635,16 @@ export async function peekInvite(token: string): Promise<InvitePreview | null> {
 // Returns the joined family's id.
 export async function acceptInvite(token: string, name: string): Promise<string> {
   return check<string>(await getSupabase().rpc('accept_family_invite', { p_token: token, p_name: name.trim() }));
+}
+
+// The caller moves to a family of its own (with its profile if it is a child).
+export async function leaveFamily(): Promise<void> {
+  const { error } = await getSupabase().rpc('leave_family');
+  if (error) throw new Error(error.message);
+}
+
+// Moves another login of the caller's family to a family of its own.
+export async function removeFamilyMember(userId: string): Promise<void> {
+  const { error } = await getSupabase().rpc('remove_family_member', { p_user: userId });
+  if (error) throw new Error(error.message);
 }

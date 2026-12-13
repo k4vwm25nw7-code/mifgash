@@ -920,6 +920,20 @@ export function bookingStudentLabel(name: string): string {
   return trimmed && trimmed !== ANONYMOUS_STUDENT_NAME ? trimmed : ANONYMOUS_STUDENT_NAME;
 }
 
+// Family leave/remove guards; `members` is what RLS shows the caller (a child
+// sees itself and the parents, so a second login is always visible). The
+// server refuses the family's only login with 'only member'.
+type FamilyLogin = { user_id: string; family_id: string };
+
+export function canLeaveFamily(members: readonly FamilyLogin[]): boolean {
+  return members.length > 1;
+}
+
+// Any member may remove another login of its own family.
+export function canRemoveMember(me: FamilyLogin, target: FamilyLogin, members: readonly FamilyLogin[]): boolean {
+  return target.user_id !== me.user_id && target.family_id === me.family_id && canLeaveFamily(members);
+}
+
 // Short profile links: the 16 bytes of the tutor's UUID as 22 base64url
 // characters, served by the static /t route.
 const B64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
