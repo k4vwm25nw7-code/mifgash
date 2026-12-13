@@ -5,10 +5,8 @@ import { Button } from '@/components/Button';
 import { Enter } from '@/components/Enter';
 import { BottomSheet } from '@/components/LazySheet';
 import { Banner } from '@/components/Section';
-import { SlotPicker } from '@/components/SlotPicker';
-import { LoadingState } from '@/components/States';
-import { Skeleton, useShimmer } from '@/components/Skeleton';
-import { colors, fonts, radius, space, type, ui } from '@/components/theme';
+import { SlotPicker, SlotsSkeleton } from '@/components/SlotPicker';
+import { colors, fonts, space, type, ui } from '@/components/theme';
 import { rescheduleBooking, type Booking, type BookingResult, type Calendar } from '@/lib/api';
 import { cancelBeforeLessonPhrase, jerusalemDay, mapBookingError, type Tutor } from '@/lib/domain';
 import { formatDayLabel, formatTimeRange } from '@/lib/format';
@@ -21,27 +19,6 @@ type Props = {
   calendar: Calendar | null;
   onMoved: (result: BookingResult, startsAt: string) => void;
 };
-
-function PickerSkeleton() {
-  const shimmer = useShimmer();
-  return (
-    <LoadingState label="טוענים מועדים פנויים">
-      <View style={styles.skeletonWrap}>
-        <View style={styles.skeletonStrip}>
-          {[0, 1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} shimmer={shimmer} style={styles.skeletonDay} />
-          ))}
-        </View>
-        <Skeleton shimmer={shimmer} style={styles.skeletonCaption} />
-        <View style={styles.skeletonGrid}>
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} shimmer={shimmer} style={styles.skeletonSlot} />
-          ))}
-        </View>
-      </View>
-    </LoadingState>
-  );
-}
 
 export function MoveLessonSheet({ open, onClose, booking, tutor, calendar, onMoved }: Props) {
   const [step, setStep] = useState<1 | 2>(1);
@@ -97,7 +74,7 @@ export function MoveLessonSheet({ open, onClose, booking, tutor, calendar, onMov
             }}
           />
         ) : (
-          <PickerSkeleton />
+          <SlotsSkeleton />
         )
       ) : picked && tutor && confirmEnd ? (
         <Enter>
@@ -129,10 +106,4 @@ export function MoveLessonSheet({ open, onClose, booking, tutor, calendar, onMov
 const styles = StyleSheet.create({
   confirm: { gap: space.md },
   confirmText: { ...type.body, fontWeight: fonts.medium, color: colors.text },
-  skeletonWrap: { gap: space.md },
-  skeletonStrip: { flexDirection: 'row', gap: space.sm },
-  skeletonDay: { width: 58, height: 60, borderRadius: radius.lg },
-  skeletonCaption: { width: 160, height: 12 },
-  skeletonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  skeletonSlot: { width: 76, height: 44, borderRadius: radius.pill },
 });

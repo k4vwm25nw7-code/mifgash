@@ -171,6 +171,7 @@ function ReviewForm({
 }
 
 type MoveLoad = { tutor: Tutor; calendar: Calendar };
+type SheetMount = { booking: Booking; open: boolean; session: number };
 type Tab = 'upcoming' | 'past';
 
 function Screen({ summary, children }: { summary?: ReactNode; children?: ReactNode }) {
@@ -232,9 +233,10 @@ function StudentBookings() {
   // Only the newest fetch (focus or reload) may update data or the load error.
   const latest = useRef(0);
   const moveRequest = useRef(0);
-  const [movingId, setMovingId] = useState<string | null>(null);
+  const sheetSession = useRef(0);
+  const [moving, setMoving] = useState<SheetMount | null>(null);
   const [moveLoad, setMoveLoad] = useState<MoveLoad | null>(null);
-  const [cancelId, setCancelId] = useState<string | null>(null);
+  const [cancel, setCancel] = useState<SheetMount | null>(null);
   const [tab, setTab] = useState<Tab>('upcoming');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const now = useNow();
@@ -256,9 +258,9 @@ function StudentBookings() {
     useCallback(() => {
       if (!familyReady) return;
       const request = ++latest.current;
-      setMovingId(null);
+      setMoving((m) => (m ? { ...m, open: false } : null));
       setMoveLoad(null);
-      setCancelId(null);
+      setCancel((c) => (c ? { ...c, open: false } : null));
       fetchData(profileId).then(
         (loaded) => {
           if (request !== latest.current) return;
@@ -306,14 +308,14 @@ function StudentBookings() {
     setSuccessBanner(null);
     setError(null);
     const request = ++moveRequest.current;
-    setMovingId(booking.id);
+    setMoving({ booking, open: true, session: ++sheetSession.current });
     setMoveLoad(null);
     const tutorId = booking.tutor_id;
     Promise.all([getTutor(tutorId), getCalendar(tutorId)])
       .then(([tutor, calendar]) => {
         if (request !== moveRequest.current) return;
         if (!tutor) {
-          setMovingId(null);
+          setMoving((m) => (m ? { ...m, open: false } : null));
           setMoveLoad(null);
           setError('לא הצלחנו לטעון את המועדים הפנויים');
           return;
@@ -322,7 +324,7 @@ function StudentBookings() {
       })
       .catch(() => {
         if (request !== moveRequest.current) return;
-        setMovingId(null);
+        setMoving((m) => (m ? { ...m, open: false } : null));
         setMoveLoad(null);
         setError('לא הצלחנו לטעון את המועדים הפנויים');
       });
@@ -342,7 +344,7 @@ function StudentBookings() {
         },
     );
     setExpandedId(null);
-    setMovingId(null);
+    setMoving((m) => (m ? { ...m, open: false } : null));
     setMoveLoad(null);
     setSuccessBanner(
       result.booking_status === 'confirmed'
@@ -361,7 +363,7 @@ function StudentBookings() {
         },
     );
     setExpandedId(null);
-    setCancelId(null);
+    setCancel((c) => (c ? { ...c, open: false } : null));
     setSuccessBanner('השיעור בוטל');
     void silentReload();
   }
@@ -394,11 +396,9 @@ function StudentBookings() {
     />
   );
 
-  const movingBooking = movingId && data ? data.bookings.find((b) => b.id === movingId) : undefined;
-  const cancelBooking = cancelId && data ? data.bookings.find((b) => b.id === cancelId) : undefined;
   const moveMinutes =
-    movingBooking && moveLoad
-      ? moveLoad.calendar.lessonTypes.find((t) => t.id === movingBooking.lesson_type_id)?.minutes ?? 60
+    moving && moveLoad
+      ? moveLoad.calendar.lessonTypes.find((t) => t.id === moving.booking.lesson_type_id)?.minutes ?? 60
       : 60;
 
   if (!data || !now) {
@@ -449,7 +449,7 @@ function StudentBookings() {
             variant="destructive"
             onPress={() => {
               setSuccessBanner(null);
-              setCancelId(b.id);
+              setCancel({ booking: b, open: true, session: ++sheetSession.current });
             }}
             disabled={!changeable}
           />
@@ -527,7 +527,11 @@ function StudentBookings() {
         onChange={setTab}
       />
       {loadErrorState}
-      {successBanner ? <Banner tone="success" message={successBanner} /> : null}
+      {successBanner ? (
+        <Enter>
+          <Banner tone="success" message={successBanner} />
+        </Enter>
+      ) : null}
       {error ? <Text style={ui.error}>{error}</Text> : null}
       {list.length === 0 ? (
         tab === 'upcoming' ? (
@@ -551,26 +555,28 @@ function StudentBookings() {
           </Enter>
         ))}
       </View>
-      {movingBooking ? (
+      {moving ? (
         <MoveLessonSheet
-          open={!!movingId}
+          key={moving.session}
+          open={moving.open}
           onClose={() => {
-            setMovingId(null);
+            setMoving((m) => (m ? { ...m, open: false } : null));
             setMoveLoad(null);
           }}
-          booking={movingBooking}
+          booking={moving.booking}
           tutor={moveLoad?.tutor ?? null}
           calendar={moveLoad?.calendar ?? null}
-          onMoved={(result, startsAt) => onMoved(movingBooking, result, startsAt, moveMinutes)}
+          onMoved={(result, startsAt) => onMoved(moving.booking, result, startsAt, moveMinutes)}
         />
       ) : null}
-      {cancelBooking ? (
+      {cancel ? (
         <ConfirmCancelSheet
-          open={!!cancelId}
-          onClose={() => setCancelId(null)}
-          booking={cancelBooking}
-          partyName={cancelBooking.tutors?.display_name ?? 'המורה'}
-          onCancelled={() => onCancelled(cancelBooking.id)}
+          key={cancel.session}
+          open={cancel.open}
+          onClose={() => setCancel((c) => (c ? { ...c, open: false } : null))}
+          booking={cancel.booking}
+          partyName={cancel.booking.tutors?.display_name ?? 'המורה'}
+          onCancelled={() => onCancelled(cancel.booking.id)}
         />
       ) : null}
     </Screen>
