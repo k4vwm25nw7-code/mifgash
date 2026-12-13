@@ -64,7 +64,7 @@ test('i. an admin approves the pending tutor', async ({ browser }) => {
   try {
     const page = await context.newPage();
     await page.goto('admin');
-    const card = page.locator(`a[href*="tutor?id=${musician.id}"]`);
+    const card = page.locator(`a[href*="tutor?id=${musician.id}"]`).first();
     await expect(card).toBeVisible();
     // The innermost block holding this tutor's card and its decision buttons.
     const entry = page

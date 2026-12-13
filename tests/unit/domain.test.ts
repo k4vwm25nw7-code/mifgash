@@ -54,6 +54,7 @@ import {
   type SlotInput,
   hasActiveFilters,
   paidLabel,
+  tutorReadinessLabels,
 } from '../../src/lib/domain.ts';
 
 describe('constants', () => {
@@ -718,6 +719,31 @@ describe('short tutor links', () => {
   });
   it('builds the short URL under the base path', () => {
     assert.equal(shortTutorUrl('https://x.github.io', '/mifgash', ids[0]), `https://x.github.io/mifgash/t?id=${'A'.repeat(22)}`);
+  });
+});
+
+describe('tutorReadinessLabels', () => {
+  it('covers all four readiness combinations', () => {
+    assert.deepEqual(tutorReadinessLabels({ lessonTypes: true, hours: true }), {
+      lessonTypes: 'סוגי שיעורים ✓',
+      hours: 'שעות פעילות ✓',
+      approveHint: null,
+    });
+    assert.deepEqual(tutorReadinessLabels({ lessonTypes: true, hours: false }), {
+      lessonTypes: 'סוגי שיעורים ✓',
+      hours: 'חסרות שעות פעילות',
+      approveHint: null,
+    });
+    assert.deepEqual(tutorReadinessLabels({ lessonTypes: false, hours: true }), {
+      lessonTypes: 'חסרים סוגי שיעורים',
+      hours: 'שעות פעילות ✓',
+      approveHint: 'לא ניתן לאשר עד שיוסף סוג שיעור',
+    });
+    assert.deepEqual(tutorReadinessLabels({ lessonTypes: false, hours: false }), {
+      lessonTypes: 'חסרים סוגי שיעורים',
+      hours: 'חסרות שעות פעילות',
+      approveHint: 'לא ניתן לאשר עד שיוסף סוג שיעור',
+    });
   });
 });
 

@@ -1,19 +1,31 @@
+import { Link } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { BookingCard, BookingCardSkeleton } from '@/components/BookingCard';
 import { Button } from '@/components/Button';
 import { Enter } from '@/components/Enter';
+import { PressableScale } from '@/components/PressableScale';
 import { ScreenShell } from '@/components/ScreenShell';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
 import { colors, fonts, radius, shadow, space, type } from '@/components/theme';
-import { adminSetTutorStatus, listBookings, listPendingTutors, type Booking } from '@/lib/api';
+import {
+  adminSetTutorStatus,
+  listBookings,
+  listPendingTutors,
+  listTutorReadiness,
+  type Booking,
+} from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import type { Tutor, TutorStatus } from '@/lib/domain';
+import { tutorReadinessLabels, type Tutor, type TutorReadinessFlags, type TutorStatus } from '@/lib/domain';
 
-const fetchAdminData = () => Promise.all([listPendingTutors(), listBookings({})]);
+async function fetchAdminData() {
+  const [tutors, bookings] = await Promise.all([listPendingTutors(), listBookings({})]);
+  const readiness = await listTutorReadiness(tutors.map((t) => t.id));
+  return { tutors, bookings, readiness };
+}
 
 const SUBTITLE = 'אישור מורים חדשים וכל ההזמנות';
 
@@ -57,6 +69,17 @@ export default function Admin() {
   return <AdminPanel key={sessionVersion} />;
 }
 
+function ReadinessChip({ ok, label }: { ok: boolean; label: string }) {
+  const tint = ok ? colors.successTint : colors.dangerTint;
+  const tone = ok ? colors.success : colors.danger;
+  return (
+    <View style={[styles.chip, { backgroundColor: tint }]}>
+      <View style={[styles.chipDot, { backgroundColor: tone }]} />
+      <Text style={[styles.chipLabel, { color: tone }]}>{label}</Text>
+    </View>
+  );
+}
+
 function SectionTitle({ title, count }: { title: string; count?: number }) {
   return (
     <View style={styles.sectionTitle}>
@@ -82,14 +105,16 @@ const APPROVAL_ERRORS: Record<string, string> = {
 function AdminPanel() {
   const [pending, setPending] = useState<Tutor[] | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [readiness, setReadiness] = useState<Record<string, TutorReadinessFlags>>({});
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const mounted = useRef(true);
 
-  const apply = ([tutors, all]: [Tutor[], Booking[]]) => {
+  const apply = (data: Awaited<ReturnType<typeof fetchAdminData>>) => {
     if (!mounted.current) return;
-    setPending(tutors);
-    setBookings(all);
+    setPending(data.tutors);
+    setBookings(data.bookings);
+    setReadiness(data.readiness);
   };
 
   useEffect(() => {
@@ -131,11 +156,24 @@ function AdminPanel() {
           {pending.length === 0 ? (
             <EmptyState title="אין מורים ממתינים." hint="מורים חדשים שנרשמים יופיעו כאן לאישור." />
           ) : null}
-          {pending.map((t, i) => (
+          {pending.map((t, i) => {
+            const flags = readiness[t.id] ?? { lessonTypes: false, hours: false };
+            const labels = tutorReadinessLabels(flags);
+            return (
             <Enter key={t.id} index={i}>
               <View style={styles.pending}>
                 {/* Pending tutors cannot be saved. */}
                 <TutorCard tutor={t} favorite={false} />
+                <View style={styles.readiness}>
+                  <ReadinessChip ok={flags.lessonTypes} label={labels.lessonTypes} />
+                  <ReadinessChip ok={flags.hours} label={labels.hours} />
+                </View>
+                {labels.approveHint ? <Text style={styles.approveHint}>{labels.approveHint}</Text> : null}
+                <Link href={{ pathname: '/tutor', params: { id: t.id } }} asChild>
+                  <PressableScale accessibilityRole="link">
+                    <Text style={styles.profileLink}>צפייה בפרופיל</Text>
+                  </PressableScale>
+                </Link>
                 <View style={styles.decision}>
                   <View style={styles.flex}>
                     <Button title="אישור" onPress={() => decide(t.id, 'approved')} busy={busyId === t.id} block />
@@ -152,7 +190,8 @@ function AdminPanel() {
                 </View>
               </View>
             </Enter>
-          ))}
+            );
+          })}
           <SectionTitle title="כל ההזמנות" count={bookings.length} />
           {bookings.length === 0 ? <EmptyState title="אין עדיין הזמנות." /> : null}
           <View style={styles.list}>
@@ -189,6 +228,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     boxShadow: shadow.card,
   },
+  readiness: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 24,
+    paddingHorizontal: 10,
+    borderRadius: radius.pill,
+  },
+  chipDot: { width: 6, height: 6, borderRadius: 3 },
+  chipLabel: { ...type.caption, fontSize: 13, lineHeight: 18, fontWeight: fonts.medium },
+  approveHint: { ...type.small, color: colors.muted },
+  profileLink: { ...type.caption, fontSize: 13, fontWeight: fonts.medium, color: colors.primary },
   decision: { flexDirection: 'row', gap: space.sm },
   flex: { flex: 1 },
 });
