@@ -3023,3 +3023,30 @@ describe('test tutors hidden from the live site (migration 0034)', () => {
     assert.equal(self.data.length, 1);
   });
 });
+
+describe('signed-in throwaway test logins see test tutors (migration 0036)', () => {
+  const LIVE = 'https://k4vwm25nw7-code.github.io';
+  const asStudent = async (origin) => {
+    const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      ...(origin ? { global: { headers: { Origin: origin } } } : {}),
+    });
+    const { error } = await client.auth.setSession({
+      access_token: studentA.session.access_token,
+      refresh_token: studentA.session.refresh_token,
+    });
+    assert.ifError(error);
+    return client;
+  };
+
+  it('a test student reads an approved test tutor from the live origin and with no origin', async () => {
+    for (const origin of [LIVE, null]) {
+      const client = await asStudent(origin);
+      const row = await client.from('tutors').select('id').eq('id', tutor1.id);
+      assert.equal(row.data.length, 1);
+      const stats = await client.rpc('tutor_stats');
+      assert.ifError(stats.error);
+      assert.ok(stats.data.some((r) => r.tutor_id === tutor1.id));
+    }
+  });
+});
