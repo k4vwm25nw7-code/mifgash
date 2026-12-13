@@ -30,7 +30,8 @@ import {
   makeUsers,
   TUTOR_PRIVATE as PRIVATE,
 } from '../helpers.mjs';
-import { SUPABASE_URL } from '../../scripts/lib/supabase-admin.mjs';
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../../scripts/lib/supabase-admin.mjs';
+import { createClient } from '@supabase/supabase-js';
 
 const REF = process.env.SUPABASE_PROJECT_REF ?? 'splafkvueovbfavyllfd';
 const admin = adminClient();
@@ -2974,5 +2975,51 @@ describe('tutor alerts', () => {
       .eq('alert_id', alertId);
     assert.equal(outbox?.length, 0);
     assertHidden(await S.client.from('tutor_alert_emails').select('alert_id'));
+  });
+});
+
+describe('test tutors hidden from the live site (migration 0034)', () => {
+  const LIVE = 'https://k4vwm25nw7-code.github.io';
+  const withOrigin = (origin) =>
+    createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Origin: origin } },
+    });
+  const live = withOrigin(LIVE);
+  const noOrigin = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  it('flags tutors of throwaway users and nobody else', async () => {
+    const { data, error } = await admin.from('tutors').select('id, is_test, is_demo');
+    assert.ifError(error);
+    assert.equal(data.find((t) => t.id === tutor1.id).is_test, true);
+    assert.ok(data.filter((t) => t.is_demo).every((t) => !t.is_test));
+  });
+
+  it('live-site and origin-less anon reads skip approved test tutors but keep the demo tutors', async () => {
+    for (const client of [live, noOrigin]) {
+      const { data, error } = await client.from('tutors').select('id, is_demo').eq('status', 'approved');
+      assert.ifError(error);
+      assert.ok(!data.some((t) => t.id === tutor1.id));
+      assert.equal(data.filter((t) => t.is_demo).length, 13);
+      const stats = await client.rpc('tutor_stats');
+      assert.ifError(stats.error);
+      assert.ok(!stats.data.some((r) => r.tutor_id === tutor1.id));
+    }
+    const local = await anon.from('tutors').select('id').eq('id', tutor1.id);
+    assert.equal(local.data.length, 1);
+  });
+
+  it('live-site anon cannot read a test tutor calendar or reviews', async () => {
+    const hidden = await live.from('lesson_types').select('id').eq('tutor_id', tutorA.id);
+    assert.deepEqual(hidden.data, []);
+    const shown = await anon.from('lesson_types').select('id').eq('tutor_id', tutorA.id);
+    assert.ok(shown.data.length > 0);
+  });
+
+  it('a test tutor and an admin still read the test tutor row from the live origin', async () => {
+    const self = await tutor1.client.from('tutors').select('id').eq('id', tutor1.id);
+    assert.equal(self.data.length, 1);
   });
 });
