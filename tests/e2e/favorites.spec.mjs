@@ -56,6 +56,60 @@ test('hearts a tutor, lists them in מועדפים, unhearts to empty', async ({
   }
 });
 
+test('tutor profile bottom favorites button syncs with header and מועדפים', async ({ browser }) => {
+  const context = await signedInContext(browser, student.session);
+  try {
+    const page = await context.newPage();
+    await page.goto(`tutor?id=${tutorId}`);
+    await roleLoaded(page);
+    await expect(page.getByRole('heading', { name: tutorName })).toBeVisible();
+
+    const profileFav = page.getByTestId('tutor-favorite-button').getByRole('button', {
+      name: 'שמירה במועדפים',
+      exact: true,
+    });
+    await profileFav.scrollIntoViewIfNeeded();
+    await profileFav.click();
+    await expect(profileFav).toHaveAttribute('aria-pressed', 'true');
+    await expect(profileFav).toHaveAttribute('aria-label', 'הסרה ממועדפים');
+
+    await expect(page.getByRole('button', { name: 'הסרה ממועדפים', exact: true })).toHaveCount(2);
+    const headerFav = page.getByRole('button', { name: 'הסרה ממועדפים', exact: true }).nth(1);
+    await expect(headerFav).toHaveAttribute('aria-pressed', 'true');
+
+    await tab(page, 'מועדפים').click();
+    await expect(page).toHaveURL(/\/mifgash\/favorites$/);
+    await expect(page.getByText(tutorName)).toBeVisible();
+
+    await page.goto(`tutor?id=${tutorId}`);
+    await roleLoaded(page);
+    const remove = page.getByTestId('tutor-favorite-button').getByRole('button', {
+      name: 'הסרה ממועדפים',
+      exact: true,
+    });
+    await remove.scrollIntoViewIfNeeded();
+    await remove.click();
+    await expect(remove).toHaveAttribute('aria-pressed', 'false');
+
+    await tab(page, 'מועדפים').click();
+    await expect(page.getByText('עוד לא שמרת מורים.')).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test('signed-out tutor profile favorites button opens the profile tab', async ({ page }) => {
+  await page.goto(`tutor?id=${tutorId}`);
+  const profileFav = page.getByTestId('tutor-favorite-button').getByRole('button', {
+    name: 'שמירה במועדפים',
+    exact: true,
+  });
+  await profileFav.scrollIntoViewIfNeeded();
+  await profileFav.click();
+  await expect(page).toHaveURL(/\/mifgash\/profile$/);
+  await expect(page.getByRole('button', { name: 'שליחת קוד התחברות' })).toBeVisible();
+});
+
 test('card tap still opens the tutor profile', async ({ browser }) => {
   const context = await signedInContext(browser, student.session);
   try {

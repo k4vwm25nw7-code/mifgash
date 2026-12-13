@@ -1,6 +1,6 @@
 import * as Linking from 'expo-linking';
 import { type ExternalPathString, Link } from 'expo-router';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatIsraeliPhone, whatsappLink, type TutorContact } from '@/lib/domain';
@@ -13,7 +13,7 @@ function WhatsAppButton({ href, onOpen }: { href: string; onOpen: () => void }) 
   const [pressed, setPressed] = useState(false);
   const highlighted = hovered || pressed;
   const content = (
-    <View style={styles.waRow}>
+    <View style={styles.waRow} {...(Platform.OS === 'web' ? { dir: 'rtl' as const } : {})}>
       <Icon name="logo-whatsapp" size={22} color={colors.whatsappOn} />
       <Text style={styles.waLabel}>שלחו הודעה בוואטסאפ</Text>
     </View>
@@ -49,7 +49,7 @@ function WhatsAppButton({ href, onOpen }: { href: string; onOpen: () => void }) 
 
 // The tutor's public contact details; only the ones given, nothing when none.
 // Real links, so the browser offers call/mail/open-in-new-tab and long-press.
-export function ContactBlock({ contact, beforeWhatsApp }: { contact: TutorContact; beforeWhatsApp?: ReactNode }) {
+export function ContactBlock({ contact }: { contact: TutorContact }) {
   const { phone, email, whatsapp } = contact;
   if (!phone && !email && !whatsapp) return null;
   const waHref = whatsapp ? whatsappLink(whatsapp) : '';
@@ -67,7 +67,6 @@ export function ContactBlock({ contact, beforeWhatsApp }: { contact: TutorContac
           {`מייל: ⁦${email}⁩`}
         </Link>
       ) : null}
-      {beforeWhatsApp}
       {whatsapp ? (
         <WhatsAppButton href={waHref} onOpen={() => void Linking.openURL(waHref).catch(() => undefined)} />
       ) : null}
@@ -90,6 +89,12 @@ const styles = StyleSheet.create({
   },
   waButton: { backgroundColor: colors.whatsapp },
   waButtonActive: { backgroundColor: colors.whatsappHover },
-  waRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  waRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    alignSelf: 'stretch',
+  },
   waLabel: { ...type.body, fontWeight: fonts.bold, color: colors.whatsappOn },
 });

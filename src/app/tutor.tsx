@@ -32,11 +32,7 @@ import {
   type Rect,
 } from '@/components/expand';
 import { FavoriteButton } from '@/components/FavoriteButton';
-import {
-  FavoriteAvatarBadge,
-  FavoriteContactButton,
-  FavoriteHeroPill,
-} from '@/components/FavoriteProfileOptions';
+import { TutorFavoriteButton } from '@/components/TutorFavoriteButton';
 import { Glass } from '@/components/Glass';
 import {
   COLLAPSE_DISTANCE,
@@ -76,6 +72,7 @@ const HERO_AVATAR = 104;
 const HERO_NAME_HEIGHT = 34; // lineHeight of type.title
 const BAR_HEIGHT = 56;
 const CTA_BAR = 56 + space.md * 2;
+const SCROLL_BOTTOM_PAD = CTA_BAR + space.xxl + space.lg;
 const webScrollHide = { scrollbarWidth: 'none' };
 
 function estimateHeroDest(topInset: number, width: number, nameWidth: number): { avatar: Rect; name: Rect } {
@@ -295,19 +292,11 @@ function CtaSkeleton({ shimmer, bottomInset }: { shimmer: SharedValue<number>; b
   );
 }
 
-function parseFavOpt(raw?: string): 1 | 2 | 3 | null {
-  if (raw === '1') return 1;
-  if (raw === '2') return 2;
-  if (raw === '3') return 3;
-  return null;
-}
-
 export default function TutorProfileScreen() {
-  const { id, favopt } = useLocalSearchParams<{ id?: string; favopt?: string }>();
+  const { id } = useLocalSearchParams<{ id?: string }>();
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
-  const favOpt = Platform.OS === 'web' ? parseFavOpt(favopt) : null;
-  return <TutorProfile key={`${userId ?? ''}:${id ?? ''}`} id={id} favOpt={favOpt} />;
+  return <TutorProfile key={`${userId ?? ''}:${id ?? ''}`} id={id} />;
 }
 
 function BookingHint() {
@@ -383,7 +372,7 @@ function CopyLink({ tutorId }: { tutorId: string }) {
 
 type Loaded = { tutor: Tutor; calendar: Calendar; reviews: Review[] };
 
-function TutorProfile({ id, favOpt }: { id?: string; favOpt?: 1 | 2 | 3 | null }) {
+function TutorProfile({ id }: { id?: string }) {
   const [data, setData] = useState<Loaded | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -632,12 +621,6 @@ function TutorProfile({ id, favOpt }: { id?: string; favOpt?: 1 | 2 | 3 | null }
   const lessonType = calendar?.lessonTypes.find((t) => t.id === typeId) ?? calendar?.lessonTypes[0];
   const canBook = data ? data.tutor.status === 'approved' && !!lessonType : false;
   const priceLabel = data && data.tutor.price_ils !== null ? `₪${data.tutor.price_ils}` : null;
-  const favContact =
-    data && favOpt === 2 && data.tutor.status === 'approved' ? (
-      <FavoriteContactButton tutorId={data.tutor.id} />
-    ) : null;
-  const hasPublicContact = data ? !!(data.tutor.phone || data.tutor.email || data.tutor.whatsapp) : false;
-
   return (
     <View style={styles.screen}>
       <PageTitle title={displayName || 'פרופיל מורה'} />
@@ -646,7 +629,7 @@ function TutorProfile({ id, favOpt }: { id?: string; favOpt?: 1 | 2 | 3 | null }
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         style={Platform.OS === 'web' ? (webScrollHide as object) : undefined}
-        contentContainerStyle={{ paddingBottom: bottom + CTA_BAR + space.xxl }}>
+        contentContainerStyle={{ paddingBottom: bottom + SCROLL_BOTTOM_PAD }}>
         <View style={[styles.hero, { height: HERO_HEIGHT + top }]}>
           <Animated.View style={[styles.stage, stageStyle]} />
           {heroTutor ? (
@@ -659,13 +642,10 @@ function TutorProfile({ id, favOpt }: { id?: string; favOpt?: 1 | 2 | 3 | null }
                 ref={avatarRef}
                 onLayout={onHeroPieceLayout}
                 collapsable={false}
-                style={[styles.heroAvatarSlot, favOpt === 3 && styles.heroAvatarBadgeHost]}>
+                style={styles.heroAvatarSlot}>
                 <Animated.View style={[styles.heroFlightAvatar, avatarFlight]}>
                   <Avatar name={heroTutor.display_name} uri={heroTutor.photo_url} seed={heroTutor.id} size={HERO_AVATAR} />
                 </Animated.View>
-                {favOpt === 3 && heroTutor.status === 'approved' ? (
-                  <FavoriteAvatarBadge tutorId={heroTutor.id} />
-                ) : null}
               </View>
               <Animated.View style={heroTitleStyle}>
                 <View
@@ -696,9 +676,6 @@ function TutorProfile({ id, favOpt }: { id?: string; favOpt?: 1 | 2 | 3 | null }
         </View>
 
         <Animated.View style={[styles.body, bodyFade]}>
-          {favOpt === 1 && heroTutor?.status === 'approved' ? (
-            <FavoriteHeroPill tutorId={heroTutor.id} style={styles.bodyFavPill} />
-          ) : null}
           {loading ? <ProfileBodySkeleton shimmer={shimmer} /> : null}
           {data ? (
             <Animated.View style={[styles.loadedBody, loadedFade]} pointerEvents={loading ? 'none' : 'auto'}>
@@ -712,8 +689,7 @@ function TutorProfile({ id, favOpt }: { id?: string; favOpt?: 1 | 2 | 3 | null }
               ) : null}
               <ProfileDetails tutor={data.tutor} />
               <View style={styles.contactGroup}>
-                {favContact && !hasPublicContact ? favContact : null}
-                <ContactBlock contact={data.tutor} beforeWhatsApp={hasPublicContact ? favContact : undefined} />
+                <ContactBlock contact={data.tutor} />
                 <CopyLink tutorId={data.tutor.id} />
               </View>
               {data.tutor.status !== 'approved' ? (
@@ -721,6 +697,7 @@ function TutorProfile({ id, favOpt }: { id?: string; favOpt?: 1 | 2 | 3 | null }
               ) : null}
               {reviewError ? <Text style={ui.error}>{reviewError}</Text> : null}
               <ReviewList reviews={data.reviews} onDelete={role === 'admin' ? removeReview : undefined} />
+              {data.tutor.status === 'approved' ? <TutorFavoriteButton tutorId={data.tutor.id} /> : null}
             </Animated.View>
           ) : null}
         </Animated.View>
@@ -812,12 +789,7 @@ const styles = StyleSheet.create({
   hero: { overflow: 'hidden', backgroundColor: colors.background },
   stage: { ...StyleSheet.absoluteFill, backgroundColor: colors.brandDeep, backgroundImage: heroGradient },
   heroInner: { alignItems: 'center', paddingHorizontal: space.lg, gap: space.sm, transformOrigin: 'center top' },
-  bodyFavPill: {
-    alignItems: 'center',
-    paddingHorizontal: space.lg,
-  },
   heroAvatarSlot: { width: HERO_AVATAR, height: HERO_AVATAR },
-  heroAvatarBadgeHost: { overflow: 'visible' },
   heroFlightAvatar: { transformOrigin: 'center center' },
   heroNameWrap: { alignSelf: 'center', maxWidth: '100%' },
   heroName: { ...type.title, color: colors.onPrimary, textAlign: 'center' },
@@ -887,7 +859,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   copyButtonHover: { backgroundColor: colors.primaryTintHover },
-  copyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  copyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    alignSelf: 'stretch',
+  },
   copyLabel: { ...type.body, color: colors.primary, fontWeight: fonts.bold },
   copyLabelError: { color: colors.danger },
   copyLive: { position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' },

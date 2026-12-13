@@ -9,7 +9,7 @@ import { haptic } from './PressableScale';
 
 const ERROR_MS = 2800;
 
-// Shared press/toggle state for FavoriteButton and tutor-profile proposal variants.
+// Shared press/toggle state for FavoriteButton and TutorFavoriteButton.
 export function useFavoriteToggle(tutorId: string) {
   const { canFavorite, isFavorite, toggle, ready, idsLoadFailed, reload, signedIn } = useFavorites();
   const saved = isFavorite(tutorId);
