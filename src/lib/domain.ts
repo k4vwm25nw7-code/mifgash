@@ -319,7 +319,7 @@ export function formatKm(km: number): string {
 
 // In-person tutors need a base locality (replaces the old "at least one region" rule).
 export function teachingModeError(m: { online: boolean; in_person: boolean; base_locality_id: number | null }): string | null {
-  if (!m.online && !m.in_person) return 'יש לבחור שיעורים פרונטליים או אונליין';
+  if (!m.online && !m.in_person) return 'יש לבחור לפחות אחד: פרונטלי או אונליין';
   if (m.in_person && m.base_locality_id == null) return 'לשיעורים פרונטליים יש לבחור יישוב בסיס';
   return null;
 }
@@ -1093,7 +1093,7 @@ export function tutorMonthStats(
   };
 }
 
-export const DELETED_TUTOR_LABEL = 'מורה שהסיר את חשבונו';
+export const DELETED_TUTOR_LABEL = 'החשבון של המורה נמחק';
 // Stored by the database for unnamed or anonymized students; shown as 'ללא שם'.
 export const ANONYMOUS_STUDENT_NAME = 'תלמיד/ה';
 export const ANONYMOUS_STUDENT_LABEL = 'ללא שם';
@@ -1113,12 +1113,16 @@ export function deleteAccountConfirmOk(text: string): boolean {
   return text === 'מחק';
 }
 
-// Display label; 'ללא שם' when the name is missing or the stored anonymous placeholder.
-export function bookingStudentLabel(name: string): string {
+// The booking's student name for use inside a sentence; '' when the name is
+// missing or the stored anonymous placeholder (drop the "עם ..." part then).
+export function bookingStudentName(name: string): string {
   const trimmed = name.trim();
-  return !trimmed || trimmed === ANONYMOUS_STUDENT_NAME || trimmed === ANONYMOUS_STUDENT_LABEL
-    ? ANONYMOUS_STUDENT_LABEL
-    : trimmed;
+  return trimmed === ANONYMOUS_STUDENT_NAME || trimmed === ANONYMOUS_STUDENT_LABEL ? '' : trimmed;
+}
+
+// Standalone display label; 'ללא שם' when the name is missing or the stored anonymous placeholder.
+export function bookingStudentLabel(name: string): string {
+  return bookingStudentName(name) || ANONYMOUS_STUDENT_LABEL;
 }
 
 // Family leave/remove guards; `members` is what RLS shows the caller (a child

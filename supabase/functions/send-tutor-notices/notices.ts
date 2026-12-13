@@ -73,16 +73,16 @@ export function buildCancelEmail({
   const name = trimmed === 'תלמיד/ה' || trimmed === 'ללא שם' ? '' : trimmed;
   const reasonLine =
     cancelReason === 'student_account_deleted'
-      ? `${when} בוטל, כי החשבון של צד התלמיד נמחק ממפגש.`
+      ? `${when} בוטל, כי החשבון שהזמין אותו נמחק ממפגש.`
       : name
-        ? `${when} בוטל על ידי ${name} במפגש.`
-        : `${when} בוטל על ידי צד התלמיד במפגש.`;
+        ? `${when} בוטל על ידי ${name}.`
+        : `${when} בוטל בבקשה מצד מי שהזמין.`;
   const reasonHtml =
     cancelReason === 'student_account_deleted'
-      ? `${whenHtml} בוטל, כי החשבון של צד התלמיד נמחק ממפגש.`
+      ? `${whenHtml} בוטל, כי החשבון שהזמין אותו נמחק ממפגש.`
       : name
-        ? `${whenHtml} בוטל על ידי ${escapeHtml(name)} במפגש.`
-        : `${whenHtml} בוטל על ידי צד התלמיד במפגש.`;
+        ? `${whenHtml} בוטל על ידי ${escapeHtml(name)}.`
+        : `${whenHtml} בוטל בבקשה מצד מי שהזמין.`;
   const greeting = tutorName ? `שלום ${tutorName},` : 'שלום,';
   const greetingHtml = tutorName ? `שלום ${escapeHtml(tutorName)},` : 'שלום,';
   const plain = [
@@ -141,11 +141,13 @@ export function buildNewTutorAlertEmail({
   const subjectLine = subjects.length ? subjects.join(', ') : 'מקצועות שונים';
   const priceLine = `החל מ-₪${priceIls} לשיעור`;
   const profileUrl = `${PUBLIC_APP_BASE}/tutor?id=${encodeURIComponent(tutorId)}`;
-  const subject = name ? `הצטרפות חדשה למפגש: ${name}` : 'הצטרפות חדשה למפגש';
+  const subject = name ? `פרופיל מורה חדש במפגש: ${name}` : 'פרופיל מורה חדש במפגש';
   const plain = [
     'שלום,',
     '',
-    name ? `הצטרפות חדשה למפגש שמתאימה לסינון ששמרת: ${name} (${subjectLine}).` : `הצטרפות חדשה למפגש שמתאימה לסינון ששמרת (${subjectLine}).`,
+    name
+      ? `פרופיל מורה חדש שמתאים לסינון ששמרת: ${name} (${subjectLine}).`
+      : `פרופיל מורה חדש שמתאים לסינון ששמרת (${subjectLine}).`,
     priceLine,
     '',
     `פרופיל המורה: ${profileUrl}`,
@@ -162,8 +164,8 @@ export function buildNewTutorAlertEmail({
     pRtl('שלום,'),
     pRtl(
       name
-        ? `הצטרפות חדשה למפגש שמתאימה לסינון ששמרת: <strong>${escapeHtml(name)}</strong> (${escapeHtml(subjectLine)}).`
-        : `הצטרפות חדשה למפגש שמתאימה לסינון ששמרת (${escapeHtml(subjectLine)}).`,
+        ? `פרופיל מורה חדש שמתאים לסינון ששמרת: <strong>${escapeHtml(name)}</strong> (${escapeHtml(subjectLine)}).`
+        : `פרופיל מורה חדש שמתאים לסינון ששמרת (${escapeHtml(subjectLine)}).`,
     ),
     pRtl(priceHtml),
     pCenter(`<a href="${escapeHtml(profileUrl)}" style="${btn}">לפרופיל המורה</a>`),

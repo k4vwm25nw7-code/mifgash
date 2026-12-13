@@ -33,7 +33,7 @@ import { useAuth } from '@/lib/auth';
 import {
   ACTIVE_STATUSES,
   addDays,
-  bookingStudentLabel,
+  bookingStudentName,
   canTransition,
   jerusalemDay,
   lessonHistory,
@@ -475,7 +475,7 @@ function TutorDashboard({ userId }: { userId: string }) {
           open={cancel.open}
           onClose={() => setCancel((c) => (c ? { ...c, open: false } : null))}
           booking={cancel.booking}
-          partyName={bookingStudentLabel(cancel.booking.student_name)}
+          partyName={bookingStudentName(cancel.booking.student_name)}
           onCancelled={() => onCancelled(cancel.booking.id)}
         />
       ) : null}

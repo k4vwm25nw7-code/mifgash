@@ -180,7 +180,7 @@ test('b. a student with a lesson invites its parent as the student; the parent s
 
   const kidPage = await (await contextFor(browser, kid)).newPage();
   await kidPage.goto('family');
-  const url = await inviteLink(kidPage, 'אני התלמיד: הזמנת ההורה שלי');
+  const url = await inviteLink(kidPage, 'הזמנת ההורים שלי');
 
   const parentPage = await (await contextFor(browser, kidParent)).newPage();
   await accept(parentPage, url, 'הורה של קובי');

@@ -51,7 +51,7 @@ describe('memberDisplay', () => {
 
 describe('inviteTitle', () => {
   it('names the inviter when known', () => {
-    assert.equal(inviteTitle('אמא'), 'הזמנה מאמא להצטרף למשפחה');
+    assert.equal(inviteTitle('אמא'), 'הזמנה מאת אמא להצטרף למשפחה');
   });
 
   it('uses a sentence without a name when the inviter is unnamed', () => {

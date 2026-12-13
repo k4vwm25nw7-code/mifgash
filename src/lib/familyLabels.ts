@@ -24,5 +24,5 @@ export function memberDisplay(member: Member, profiles: readonly Profile[]): { t
 
 export function inviteTitle(inviterName: string | null | undefined): string {
   const name = inviterName?.trim();
-  return name ? `הזמנה מ${name} להצטרף למשפחה` : 'הוזמנת להצטרף למשפחה';
+  return name ? `הזמנה מאת ${name} להצטרף למשפחה` : 'הוזמנת להצטרף למשפחה';
 }

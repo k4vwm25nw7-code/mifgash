@@ -82,7 +82,10 @@ export function reminderText(
   forStudent?: string,
 ): { title: string; body: string } {
   const time = israelTime(startsAt);
-  const lesson = forStudent ? `שיעור של ${forStudent} עם ${withName}` : `שיעור עם ${withName}`;
+  // An empty name drops its part: "שיעור מחר ..." rather than a placeholder mid-sentence.
+  const lesson = ['שיעור', forStudent ? `של ${forStudent}` : '', withName ? `עם ${withName}` : '']
+    .filter(Boolean)
+    .join(' ');
   if (kind === 'day') {
     return { title: 'תזכורת: שיעור מחר', body: `${lesson} מחר בשעה ${time}` };
   }
@@ -94,7 +97,9 @@ export type Recipient = { userId: string; withName: string; forStudent?: string 
 // The tutor, every parent of the booking's family and the child logins of the
 // booking's profile; never a sibling's login.
 export function recipientsFor(booking: ReminderBooking, members: FamilyMember[]): Recipient[] {
-  const studentName = !booking.student_name || (booking.student_name === 'תלמיד/ה' || booking.student_name === 'ללא שם') ? 'ללא שם' : booking.student_name;
+  // '' for an unnamed student (stored placeholder): the text then omits the name.
+  const trimmed = booking.student_name?.trim() ?? '';
+  const studentName = trimmed === 'תלמיד/ה' || trimmed === 'ללא שם' ? '' : trimmed;
   const recipients: Recipient[] = [{ userId: booking.tutor_id, withName: studentName }];
   for (const m of members) {
     if (m.family_id !== booking.family_id) continue;

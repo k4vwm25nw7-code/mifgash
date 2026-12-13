@@ -23,7 +23,7 @@ import {
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { finalConfirm } from '@/lib/confirm';
-import { canLeaveFamily, canRemoveMember, studentDisplayName } from '@/lib/domain';
+import { ANONYMOUS_STUDENT_LABEL, canLeaveFamily, canRemoveMember, studentDisplayName } from '@/lib/domain';
 import { useFamily } from '@/lib/family';
 import { memberDisplay } from '@/lib/familyLabels';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
@@ -212,10 +212,13 @@ function MyName({ me, onChanged }: { me: FamilyMember; onChanged: () => Promise<
 }
 
 function ProfileRow({ profile, onChanged }: { profile: StudentProfile; onChanged: () => Promise<void> }) {
-  const [name, setName] = useState(studentDisplayName(profile.name));
+  // An unnamed profile starts empty (placeholder "שם"), not with the 'ללא שם' label.
+  const shown = studentDisplayName(profile.name);
+  const initial = shown === ANONYMOUS_STUDENT_LABEL ? '' : shown.trim();
+  const [name, setName] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const changed = name.trim() !== studentDisplayName(profile.name);
+  const changed = name.trim() !== initial;
   async function save() {
     if (!name.trim()) {
       setError('יש להזין שם');
@@ -235,7 +238,14 @@ function ProfileRow({ profile, onChanged }: { profile: StudentProfile; onChanged
   return (
     <View style={styles.row}>
       <View style={styles.flex}>
-        <Field label="שם התלמיד" value={name} onChangeText={setName} maxLength={NAME_MAX} error={error ?? undefined} />
+        <Field
+          label="שם התלמיד"
+          value={name}
+          onChangeText={setName}
+          maxLength={NAME_MAX}
+          placeholder="שם"
+          error={error ?? undefined}
+        />
       </View>
       {changed ? <Button title="שמירה" variant="secondary" onPress={save} busy={busy} /> : null}
     </View>
@@ -321,7 +331,7 @@ function Invites({ family, me }: { family: Family; me: FamilyMember }) {
 
   function inviteChild() {
     if (childFor === NEW_STUDENT && !newName.trim()) {
-      setError('יש להזין את שם הילד');
+      setError('יש להזין שם');
       return;
     }
     void invite(
@@ -344,7 +354,7 @@ function Invites({ family, me }: { family: Family; me: FamilyMember }) {
   return (
     <Section title="הזמנה למשפחה" hint="שולחים קישור. הקישור בתוקף 7 ימים ולשימוש אחד.">
       {parentInvite('parent', 'הזמנת הורה', {})}
-      {solo ? parentInvite('my-parent', 'אני התלמיד: הזמנת ההורה שלי', {
+      {solo ? parentInvite('my-parent', 'הזמנת ההורים שלי', {
         inviterIsChild: true,
         studentProfileId: family.profiles[0].id,
       }) : null}
