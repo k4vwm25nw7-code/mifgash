@@ -1,0 +1,148 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+
+import { Button } from '@/components/Button';
+import { Chip } from '@/components/Chip';
+import { Field } from '@/components/Field';
+import { crossfade, ENTER_RISE, sheetOpen } from '@/components/motion';
+import { backToBrowse, ScreenShell } from '@/components/ScreenShell';
+import { Banner, GroupLabel, Section } from '@/components/Section';
+import { SuccessBurst } from '@/components/SuccessBurst';
+import { space, ui } from '@/components/theme';
+import { sendContactMessage } from '@/lib/api';
+import {
+  CONTACT_CATEGORIES,
+  contactErrorText,
+  MESSAGE_MAX,
+  messageLength,
+  validateContact,
+  type ContactCategory,
+} from '@/lib/contact';
+
+const INTRO =
+  'אפשר לכתוב לנו שאלה, לדווח על בעיה או לספר לנו על מורה. לא צריך להירשם או למסור פרטים אישיים, והמייל לתשובה לא חובה. אם התחברת, הפנייה מקושרת לחשבון שלך.';
+
+// Fades and rises in over 300 ms, ease-out with no overshoot.
+function Reveal({ children }: { children: ReactNode }) {
+  const reduce = useReducedMotion();
+  const progress = useSharedValue(0);
+  useEffect(() => {
+    progress.value = withTiming(1, reduce ? crossfade : sheetOpen);
+  }, [reduce, progress]);
+  const style = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ translateY: reduce ? 0 : (1 - progress.value) * ENTER_RISE }],
+  }));
+  return <Animated.View style={style}>{children}</Animated.View>;
+}
+
+export default function Contact() {
+  const [category, setCategory] = useState<ContactCategory>(CONTACT_CATEGORIES[0]);
+  const [message, setMessage] = useState('');
+  const [replyEmail, setReplyEmail] = useState('');
+  const [website, setWebsite] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+  // Set after mount (not during the static render).
+  const openedAt = useRef(0);
+  useEffect(() => {
+    openedAt.current = Date.now();
+  }, []);
+
+  async function submit() {
+    const checked = validateContact({ category, message, replyEmail });
+    if (!checked.ok) {
+      setError(checked.error);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const code = await sendContactMessage({
+      ...checked.value,
+      website,
+      elapsedMs: Date.now() - openedAt.current,
+    });
+    setBusy(false);
+    if (code) setError(code);
+    else setSent(true);
+  }
+
+  const messageError = error === 'message_short' || error === 'message_long' ? contactErrorText(error) : undefined;
+  const emailError = error === 'email' ? contactErrorText(error) : undefined;
+  const otherError = error && !messageError && !emailError ? contactErrorText(error) : null;
+
+  return (
+    <ScreenShell title="צור/י קשר" subtitle="שאלה, בעיה או רעיון? נשמח לשמוע.">
+      {sent ? (
+        <Reveal>
+          <Section>
+            <SuccessBurst celebrate={false} />
+            <Text role="status" style={styles.done}>
+              הפנייה נשלחה, תודה!
+            </Text>
+            <Button title={backToBrowse.label} variant="secondary" onPress={backToBrowse.onPress} block />
+          </Section>
+        </Reveal>
+      ) : (
+        <Section>
+          <Text style={ui.text}>{INTRO}</Text>
+          <View style={styles.group}>
+            <GroupLabel>נושא הפנייה</GroupLabel>
+            <View style={ui.row}>
+              {CONTACT_CATEGORIES.map((c) => (
+                <Chip key={c} label={c} selected={c === category} onPress={() => setCategory(c)} />
+              ))}
+            </View>
+          </View>
+          <Field
+            label="ההודעה"
+            multiline
+            value={message}
+            onChangeText={(v) => {
+              setMessage(v);
+              if (messageError) setError(null);
+            }}
+            placeholder="במה אפשר לעזור?"
+            hint={`${messageLength(message)}/${MESSAGE_MAX}`}
+            error={messageError}
+          />
+          <Field
+            label="מייל לתשובה (לא חובה)"
+            value={replyEmail}
+            onChangeText={(v) => {
+              setReplyEmail(v);
+              if (emailError) setError(null);
+            }}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            autoCorrect={false}
+            error={emailError}
+          />
+          {/* Honeypot: invisible and unreachable for people, filled by bots. */}
+          <View
+            style={styles.honeypot}
+            aria-hidden
+            importantForAccessibility="no-hide-descendants"
+            accessibilityElementsHidden>
+            <TextInput value={website} onChangeText={setWebsite} tabIndex={-1} autoComplete="off" />
+          </View>
+          {otherError ? (
+            <Reveal>
+              <Banner tone="danger" message={otherError} />
+            </Reveal>
+          ) : null}
+          <Button title="שליחה" onPress={submit} busy={busy} block />
+        </Section>
+      )}
+    </ScreenShell>
+  );
+}
+
+const styles = StyleSheet.create({
+  group: { gap: space.sm },
+  done: { ...ui.heading, textAlign: 'center' },
+  honeypot: { position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden', pointerEvents: 'none' },
+});

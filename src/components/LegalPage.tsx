@@ -1,8 +1,6 @@
 import { Link } from 'expo-router';
 import { StyleSheet, Text } from 'react-native';
 
-import { CONTACT_EMAIL } from '@/lib/config';
-
 import { ScreenShell } from './ScreenShell';
 import { Section } from './Section';
 import { space, ui } from './theme';
@@ -11,14 +9,13 @@ export type LegalSection = { title: string; paragraphs: string[] };
 
 export const LEGAL_UPDATED = 'עודכן לאחרונה: 13 בדצמבר 2026';
 
-// How to reach the operator: a mailto link once CONTACT_EMAIL is set.
+// How to reach the operator: the in-app contact form.
 export function ContactLine({ lead }: { lead: string }) {
-  if (!CONTACT_EMAIL) return <Text style={ui.text}>{`${lead} דרך מנהל האפליקציה.`}</Text>;
   return (
     <Text style={ui.text}>
-      {`${lead} במייל `}
-      <Link href={`mailto:${CONTACT_EMAIL}`} style={ui.link}>
-        {`⁦${CONTACT_EMAIL}⁩`}
+      {`${lead} דרך `}
+      <Link href="/contact" style={ui.link}>
+        צור/י קשר
       </Link>
       .
     </Text>
@@ -49,7 +46,8 @@ export function LegalPage({ title, sections, contactLead }: {
   );
 }
 
-// Footer links to both pages, on the login screen and in the menu.
+// Footer links to both pages and the contact form, on the login screen,
+// the profile and in the menu.
 export function LegalLinks({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <Text style={[ui.muted, styles.links]}>
@@ -59,6 +57,10 @@ export function LegalLinks({ onNavigate }: { onNavigate?: () => void }) {
       {'  ·  '}
       <Link href="/terms" onPress={onNavigate} style={styles.link}>
         תנאי שימוש
+      </Link>
+      {'  ·  '}
+      <Link href="/contact" onPress={onNavigate} style={styles.link}>
+        צור/י קשר
       </Link>
     </Text>
   );

@@ -1,0 +1,121 @@
+/// <reference types="node" />
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+
+import {
+  CONTACT_CATEGORIES,
+  contactBody,
+  contactErrorText,
+  contactSubject,
+  MESSAGE_MAX,
+  MESSAGE_MIN,
+  messageLength,
+  validateContact,
+  type ContactErrorCode,
+} from '../../src/lib/contact.ts';
+
+const ok = { category: 'שאלה', message: 'שלום, יש לי שאלה', replyEmail: '' };
+
+describe('validateContact: message', () => {
+  it('counts after trimming: 9 fails, 10 and 2000 pass, 2001 fails', () => {
+    assert.deepEqual(validateContact({ ...ok, message: `  ${'א'.repeat(9)}  ` }), { ok: false, error: 'message_short' });
+    const ten = validateContact({ ...ok, message: `  ${'א'.repeat(10)}\n` });
+    assert.equal(ten.ok, true);
+    assert.equal(ten.ok && ten.value.message, 'א'.repeat(10));
+    assert.equal(validateContact({ ...ok, message: 'א'.repeat(MESSAGE_MAX) }).ok, true);
+    assert.deepEqual(validateContact({ ...ok, message: 'א'.repeat(MESSAGE_MAX + 1) }), {
+      ok: false,
+      error: 'message_long',
+    });
+    assert.equal(MESSAGE_MIN, 10);
+  });
+
+  it('counts code points like char_length; a missing message is short', () => {
+    assert.equal(messageLength(' 😀😀 '), 2);
+    assert.deepEqual(validateContact({ category: 'שאלה' }), { ok: false, error: 'message_short' });
+  });
+});
+
+describe('validateContact: category', () => {
+  it('accepts only the 4 categories', () => {
+    assert.deepEqual([...CONTACT_CATEGORIES], ['שאלה', 'בעיה טכנית', 'מורה', 'אחר']);
+    for (const category of CONTACT_CATEGORIES) assert.equal(validateContact({ ...ok, category }).ok, true, category);
+    for (const category of ['', 'spam', undefined, 3, 'שאלה ']) {
+      assert.deepEqual(validateContact({ ...ok, category }), { ok: false, error: 'category' }, String(category));
+    }
+  });
+});
+
+describe('validateContact: reply email', () => {
+  it('accepts empty and a plain address (trimmed)', () => {
+    assert.equal(validateContact({ ...ok, replyEmail: '' }).ok, true);
+    assert.equal(validateContact({ ...ok, replyEmail: undefined }).ok, true);
+    const r = validateContact({ ...ok, replyEmail: ' a@b.co ' });
+    assert.equal(r.ok && r.value.replyEmail, 'a@b.co');
+  });
+
+  it('rejects header injection, a second @, spaces, non-strings and over 254 chars', () => {
+    for (const replyEmail of [
+      'a@b.co\r\nBcc: x@y.co',
+      'a@b.co\nx',
+      'a\u0000@b.co',
+      'a@b@c.co',
+      'a b@c.co',
+      'nobody',
+      'a@b',
+      `${'a'.repeat(250)}@b.co`,
+      42,
+    ]) {
+      assert.deepEqual(validateContact({ ...ok, replyEmail }), { ok: false, error: 'email' }, JSON.stringify(replyEmail));
+    }
+    assert.equal(`${'a'.repeat(249)}@b.co`.length, 254);
+    assert.equal(validateContact({ ...ok, replyEmail: `${'a'.repeat(249)}@b.co` }).ok, true);
+  });
+});
+
+describe('mail text', () => {
+  it('subject names the category', () => {
+    assert.equal(contactSubject('בעיה טכנית'), 'פנייה חדשה במפגש: בעיה טכנית');
+  });
+
+  it('body is plain text with the category, reply address, sign-in flag and the message as is', () => {
+    const body = contactBody({ category: 'מורה', message: '<b>שלום</b> & תודה', replyEmail: 'a@b.co', signedIn: true });
+    assert.equal(body, 'קטגוריה: מורה\nמייל לתשובה: a@b.co\nנשלח ממשתמש/ת מחובר/ת: כן\n\n<b>שלום</b> & תודה');
+    const anon = contactBody({ category: 'אחר', message: 'הודעה ארוכה מספיק', replyEmail: '', signedIn: false });
+    assert.match(anon, /מייל לתשובה: לא נמסר/);
+    assert.match(anon, /מחובר\/ת: לא/);
+  });
+});
+
+describe('contactErrorText', () => {
+  it('has Hebrew text for every code and falls back to the server text', () => {
+    const codes: ContactErrorCode[] = [
+      'message_short',
+      'message_long',
+      'category',
+      'email',
+      'too_fast',
+      'rate_limited',
+      'too_large',
+      'bad_request',
+      'forbidden',
+      'network',
+      'server',
+    ];
+    for (const code of codes) assert.match(contactErrorText(code), /[֐-׿]/, code);
+    assert.equal(new Set(codes.map(contactErrorText)).size, codes.length);
+    assert.equal(contactErrorText('method_not_allowed'), contactErrorText('server'));
+    assert.equal(contactErrorText('toString'), contactErrorText('server'));
+  });
+});
+
+describe('function copy', () => {
+  it('supabase/functions/contact/contact.ts is identical to src/lib/contact.ts', () => {
+    const root = new URL('../../', import.meta.url);
+    assert.equal(
+      readFileSync(new URL('supabase/functions/contact/contact.ts', root), 'utf8'),
+      readFileSync(new URL('src/lib/contact.ts', root), 'utf8'),
+    );
+  });
+});
