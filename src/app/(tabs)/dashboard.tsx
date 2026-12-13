@@ -163,8 +163,7 @@ function TutorDashboard({ userId }: { userId: string }) {
     );
   }, [userId]);
 
-  // Refetch on every focus, e.g. after rescheduling on /book; an open slot
-  // picker closes because its booking may have moved.
+  // Refetch on every focus; an open sheet closes because its booking may have moved.
   useFocusEffect(
     useCallback(() => {
       load();
