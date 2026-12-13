@@ -1,3 +1,4 @@
+import { Link } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -12,6 +13,8 @@ import { colors, fonts, space, type, ui } from '@/components/theme';
 import {
   addStudent,
   createInvite,
+  leaveFamily,
+  removeFamilyMember,
   renameStudent,
   setMyName,
   type Family,
@@ -19,6 +22,8 @@ import {
   type StudentProfile,
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { finalConfirm } from '@/lib/confirm';
+import { canLeaveFamily, canRemoveMember } from '@/lib/domain';
 import { useFamily } from '@/lib/family';
 import { memberDisplay } from '@/lib/familyLabels';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
@@ -93,22 +98,92 @@ function FamilyDetails({ family, me, onChanged }: { family: Family; me: FamilyMe
         )}
         {isParent ? <AddStudent familyId={me.family_id} onChanged={onChanged} /> : null}
       </Section>
-      <Section title="בני המשפחה">
-        {family.members.map((m) => {
-          const { title, subtitle } = memberDisplay(m, family.profiles);
-          return (
-            <View key={m.user_id} style={styles.member}>
+      <Members family={family} me={me} onChanged={onChanged} />
+      <Invites family={family} me={me} />
+      <LeaveFamily family={family} onChanged={onChanged} />
+    </Screen>
+  );
+}
+
+const MOVE_EXPLAINED =
+  'ההתחברות עוברת למשפחה חדשה משלה ולא תהיה לה עוד גישה למשפחה הזאת. ילד/ה לוקח/ת איתו/ה את הפרופיל, השיעורים והמועדפים.';
+
+function Members({ family, me, onChanged }: { family: Family; me: FamilyMember; onChanged: () => Promise<void> }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  async function remove(member: FamilyMember, title: string) {
+    if (!(await finalConfirm(`להסיר את ${title} מהמשפחה?`, MOVE_EXPLAINED))) return;
+    setBusy(member.user_id);
+    setError(null);
+    try {
+      await removeFamilyMember(member.user_id);
+      await onChanged();
+    } catch {
+      setError('ההסרה נכשלה. נסו שוב.');
+    } finally {
+      setBusy(null);
+    }
+  }
+  return (
+    <Section title="בני המשפחה">
+      {family.members.map((m) => {
+        const { title, subtitle } = memberDisplay(m, family.profiles);
+        return (
+          <View key={m.user_id} style={styles.memberRow}>
+            <View style={styles.member}>
               <Text style={styles.memberName} numberOfLines={1}>
                 {title}
                 {m.user_id === me.user_id ? ' (את/ה)' : ''}
               </Text>
               {subtitle ? <Text style={ui.muted}>{subtitle}</Text> : null}
             </View>
-          );
-        })}
+            {canRemoveMember(me, m, family.members) ? (
+              <Button
+                title="הסרה"
+                variant="ghost"
+                onPress={() => void remove(m, title)}
+                busy={busy === m.user_id}
+                disabled={busy !== null && busy !== m.user_id}
+              />
+            ) : null}
+          </View>
+        );
+      })}
+      {error ? <Banner tone="danger" message={error} /> : null}
+    </Section>
+  );
+}
+
+function LeaveFamily({ family, onChanged }: { family: Family; onChanged: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!canLeaveFamily(family.members)) {
+    return (
+      <Section title="יציאה מהמשפחה" hint="את/ה ההתחברות היחידה במשפחה, ולכן אי אפשר לצאת ממנה.">
+        <Link href="/delete-account" style={ui.link}>
+          אפשר למחוק את החשבון
+        </Link>
       </Section>
-      <Invites family={family} me={me} />
-    </Screen>
+    );
+  }
+  async function leave() {
+    if (!(await finalConfirm('לצאת מהמשפחה?', MOVE_EXPLAINED))) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await leaveFamily();
+      await onChanged();
+    } catch {
+      setError('היציאה נכשלה. נסו שוב.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Section title="יציאה מהמשפחה" hint={MOVE_EXPLAINED}>
+      {error ? <Banner tone="danger" message={error} /> : null}
+      <Button title="יציאה מהמשפחה" variant="destructive" onPress={() => void leave()} busy={busy} block />
+    </Section>
   );
 }
 
@@ -324,7 +399,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   add: { gap: space.sm, alignItems: 'flex-start' },
-  member: { gap: 2, paddingVertical: space.xs },
+  memberRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  member: { flex: 1, gap: 2, paddingVertical: space.xs },
   memberName: { ...type.body, fontWeight: fonts.medium, color: colors.text },
   picker: { gap: space.sm },
   pickerLabel: { ...type.label, color: colors.text },

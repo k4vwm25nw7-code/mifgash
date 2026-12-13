@@ -84,6 +84,18 @@ Migration `0016_reminder_cron.sql` schedules it every 30 minutes with `pg_cron` 
 - Check the last runs (expect 200): `select status_code, created from net._http_response order by created desc limit 5;`
 - Stop scheduled runs: `select cron.unschedule('send-lesson-reminders');`
 
+### Tutor cancellation emails
+
+When the last login of a family deletes its account, `delete_my_account` cancels the family's upcoming lessons with `bookings.cancel_reason = 'student_account_deleted'` (the tutor's lesson card shows "בוטל: התלמיד/ה מחק/ה את החשבון") and queues one row per lesson in the outbox `tutor_cancel_emails` (service_role only). The Edge Function `supabase/functions/send-tutor-notices` claims unclaimed rows, emails the tutor's login address through Gmail SMTP on port 465 (Supabase Edge blocks 25 and 587), and marks `sent_at`. A failed send is not retried. Addresses at `example.com` and empty addresses are skipped. The pure text and address rules in `notices.ts` are covered by `npm test`.
+
+Function secrets (set with `supabase secrets set NAME=... --project-ref splafkvueovbfavyllfd`, values never in the repo, a shell history or a log): `CRON_SECRET` (the same one the reminder sender uses), `NOTICE_EMAIL_ENABLED=true` (anything else makes the function return 204 and send nothing), `SMTP_USER` (the sending Gmail address) and `SMTP_PASS` (a Gmail app password). `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are injected by Supabase.
+
+Migration `0024_family_leave.sql` schedules it every 10 minutes with `pg_cron` + `pg_net`, reading `cron_secret` from Vault like the reminder job.
+
+- Deploy or redeploy: `supabase functions deploy send-tutor-notices --no-verify-jwt --project-ref splafkvueovbfavyllfd`.
+- Stop scheduled runs: `select cron.unschedule('send-tutor-notices');`
+- Gmail allows about 500 emails a day; a revoked app password makes every send fail (the card reason still shows).
+
 ## Database
 
 Migrations live in `supabase/migrations/`. Apply new ones to the live project through the Supabase Management API:

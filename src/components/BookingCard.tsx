@@ -34,6 +34,10 @@ export const STATUS_COLOR: Record<BookingStatus, string> = {
   cancelled: colors.muted,
 };
 
+const CANCEL_REASON_LABEL: Record<NonNullable<Booking['cancel_reason']>, string> = {
+  student_account_deleted: 'בוטל: התלמיד/ה מחק/ה את החשבון',
+};
+
 const STATUS_TINT: Record<BookingStatus, string> = {
   pending: colors.warningTint,
   confirmed: colors.successTint,
@@ -117,6 +121,9 @@ export function BookingCard({ booking, showTutor = true, hint, expanded = false,
             <StatusChip status={booking.status} />
             <PaidLabel status={booking.status} paidVia={booking.paid_via} />
           </View>
+          {booking.cancel_reason ? (
+            <Text style={styles.reason}>{CANCEL_REASON_LABEL[booking.cancel_reason]}</Text>
+          ) : null}
         </View>
         {onToggle ? <Chevron open={expanded} /> : null}
       </View>
@@ -232,6 +239,7 @@ const styles = StyleSheet.create({
     borderColor: colors.muted,
     marginHorizontal: space.xs,
   },
+  reason: { ...type.small, color: colors.muted, alignSelf: 'stretch' },
   note: { ...type.small, color: colors.muted },
   footer: {
     flexDirection: 'row',

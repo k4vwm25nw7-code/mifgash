@@ -19,7 +19,7 @@ function assertOk({ error }, what) {
 }
 
 let admin;
-let tutor, parent, child, kid, kidParent;
+let tutor, parent, child, kid, kidParent, secondParent;
 let lessonTypeId;
 const contexts = [];
 
@@ -75,6 +75,7 @@ test.beforeAll(async () => {
   child = await createUser(admin, state, file);
   kid = await createUser(admin, state, file);
   kidParent = await createUser(admin, state, file);
+  secondParent = await createUser(admin, state, file);
 
   assertOk(
     await admin.from('tutors').insert({
@@ -194,4 +195,60 @@ test('b. a student with a lesson invites its parent as the student; the parent s
   await expect(switcher).toBeVisible();
   await switcher.getByRole('checkbox', { name: 'קובי' }).click();
   await expect(parentPage.getByText('השיעור של קובי')).toBeVisible();
+});
+
+test('d. a child leaves and takes נועה and her lesson along', async ({ browser }) => {
+  const { family_id: oldFamily, student_profile_id: noaId } = await memberOf(child.id);
+  const childPage = await (await contextFor(browser, child)).newPage();
+  await childPage.goto('family');
+  await expect(childPage.getByRole('button', { name: 'הסרה' })).toHaveCount(1);
+  childPage.once('dialog', (dialog) => dialog.accept());
+  await childPage.getByRole('button', { name: 'יציאה מהמשפחה' }).click();
+  await expect(childPage.getByText('אפשר למחוק את החשבון')).toBeVisible();
+  await expect(childPage.getByRole('button', { name: 'יציאה מהמשפחה' })).toHaveCount(0);
+
+  const after = await memberOf(child.id);
+  expect(after.family_id).not.toBe(oldFamily);
+  expect({ role: after.role, student_profile_id: after.student_profile_id }).toEqual({
+    role: 'parent',
+    student_profile_id: null,
+  });
+  expect(await profilesOf(after.family_id)).toEqual([{ id: noaId, name: 'נועה' }]);
+  expect((await profilesOf(oldFamily)).some((p) => p.id === noaId)).toBe(false);
+
+  await childPage.goto('my-bookings');
+  await expect(childPage.getByText('שיעור של נועה')).toBeVisible();
+  const parentPage = await (await contextFor(browser, parent)).newPage();
+  await parentPage.goto('my-bookings');
+  await expect(parentPage.getByText('שיעור של האח')).toBeVisible();
+  await expect(parentPage.getByText('שיעור של נועה')).toHaveCount(0);
+});
+
+test('e. a parent removes another parent, who lands in a family of its own', async ({ browser }) => {
+  const { family_id: familyId } = await memberOf(kidParent.id);
+  const { client } = await signInAs(admin, kidParent.email);
+  const invite = await client.rpc('create_family_invite', { p_kind: 'parent' });
+  assertOk(invite, 'create_family_invite');
+  const { client: secondClient } = await signInAs(admin, secondParent.email);
+  assertOk(
+    await secondClient.rpc('accept_family_invite', { p_token: invite.data, p_name: 'הורה שני' }),
+    'accept_family_invite',
+  );
+
+  const page = await (await contextFor(browser, kidParent)).newPage();
+  await page.goto('family');
+  const row = page
+    .locator('div')
+    .filter({ hasText: 'הורה שני', has: page.getByRole('button', { name: 'הסרה' }) })
+    .last();
+  page.once('dialog', (dialog) => dialog.accept());
+  await row.getByRole('button', { name: 'הסרה' }).click();
+  await expect(page.getByText('הורה שני')).toHaveCount(0);
+
+  const removed = await memberOf(secondParent.id);
+  expect(removed.family_id).not.toBe(familyId);
+  expect(removed.role).toBe('parent');
+  const fresh = await profilesOf(removed.family_id);
+  expect(fresh.map((p) => p.name)).toEqual(['תלמיד/ה']);
+  expect((await memberOf(kid.id)).family_id).toBe(familyId);
 });

@@ -2181,3 +2181,271 @@ describe('delete_my_account', () => {
     assert.deepEqual(await counts(bystander.id), before);
   });
 });
+
+describe('family leave', () => {
+  // Every case makes its own family; leaveTutor's calendar takes the lessons.
+  let leaveTutor;
+  const LD = addDays(today, 9);
+  const lt = () => leaveTutor.lessonTypes[0].id;
+  const bookFor = (user, startsAt, student) =>
+    user.client
+      .rpc('book_slot', { p_lesson_type: lt(), p_starts_at: startsAt, p_note: '', p_student: student })
+      .single();
+  const memberOf = async (user) => {
+    const { data, error } = await admin.from('family_members').select('*').eq('user_id', user.id).single();
+    assert.ifError(error);
+    return data;
+  };
+  const profilesIn = async (familyId) => {
+    const { data, error } = await admin.from('student_profiles').select('id, name').eq('family_id', familyId);
+    assert.ifError(error);
+    return data;
+  };
+  const sha256 = (token) => `\\x${createHash('sha256').update(token).digest('hex')}`;
+  const inviteExists = async (token) => {
+    const { data, error } = await admin.from('family_invites').select('id').eq('token_hash', sha256(token));
+    assert.ifError(error);
+    return data.length === 1;
+  };
+  const leave = (user) => user.client.rpc('leave_family');
+  const remove = (user, target) => user.client.rpc('remove_family_member', { p_user: target.id });
+  const named = async (user, name) =>
+    assert.ifError((await user.client.from('family_members').update({ name }).eq('user_id', user.id)).error);
+
+  before(async () => {
+    leaveTutor = await makeApprovedTutor({
+      rules: everyDay(['08:00', '20:00']),
+      settings: { min_notice_hours: 0, cancel_window_hours: 0 },
+    });
+  });
+
+  it('schema: the RPCs are locked down and the outbox has RLS and no client grants', async () => {
+    const fns = await managementQuery(`
+      select p.proname, p.prosecdef, p.proconfig,
+             has_function_privilege('anon', p.oid, 'execute') as anon_exec,
+             has_function_privilege('authenticated', p.oid, 'execute') as auth_exec
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.proname in ('leave_family', 'remove_family_member', 'detach_member')`);
+    assert.equal(fns.length, 3);
+    for (const f of fns) {
+      assert.equal(f.prosecdef, true, `${f.proname} is not security definer`);
+      assert.ok((f.proconfig ?? []).includes('search_path=""'), `${f.proname} search_path`);
+      assert.equal(f.anon_exec, false, `${f.proname} executable by anon`);
+      assert.equal(f.auth_exec, f.proname !== 'detach_member', `${f.proname} authenticated execute`);
+    }
+    const [table] = await managementQuery(
+      "select rowsecurity from pg_tables where schemaname = 'public' and tablename = 'tutor_cancel_emails'",
+    );
+    assert.equal(table.rowsecurity, true);
+    const grants = await managementQuery(`
+      select grantee, privilege_type from information_schema.role_table_grants
+      where table_schema = 'public' and table_name = 'tutor_cancel_emails' and grantee in ('anon', 'authenticated')
+      union all
+      select grantee, privilege_type from information_schema.column_privileges
+      where table_schema = 'public' and table_name = 'tutor_cancel_emails' and grantee in ('anon', 'authenticated')`);
+    assert.deepEqual(grants, []);
+    for (const [fn, args] of [['leave_family', {}], ['remove_family_member', { p_user: studentA.id }]]) {
+      assert.ok((await anon.rpc(fn, args)).error, `anon may call ${fn}`);
+    }
+    const detach = await studentA.client.rpc('detach_member', {
+      p_user: studentA.id,
+      p_family: (await memberOf(studentA)).family_id,
+      p_actor: studentA.id,
+    });
+    assert.ok(detach.error, 'authenticated may call detach_member');
+  });
+
+  it('the only login cannot leave or remove itself', async () => {
+    const solo = await makeUser('student');
+    const was = await memberOf(solo);
+    for (const result of [await leave(solo), await remove(solo, solo)]) {
+      assert.equal(result.error?.code, '22023');
+      assert.match(result.error?.message ?? '', /only member/);
+    }
+    assert.deepEqual(await memberOf(solo), was);
+  });
+
+  it('a parent leaves: own family and profile, no access to the old one; the child is promoted and keeps everything', async () => {
+    const [P, C] = await makeUsers([['student'], ['student']]);
+    const oldFamily = (await memberOf(P)).family_id;
+    const profileA = await profileOf(P);
+    await named(P, 'אמא');
+    assert.ifError((await P.client.from('student_profiles').update({ name: 'נועה' }).eq('id', profileA)).error);
+    await inviteAndAccept(P, C, { p_kind: 'child', p_student: profileA }, 'נועה');
+    const booking = assertBooked(await bookFor(P, at(LD, '08:00'), profileA), 'pending');
+    assert.ifError((await C.client.from('favorites').insert({ student_profile_id: profileA, tutor_id: leaveTutor.id })).error);
+    const { data: byLeaver } = await P.client.rpc('create_family_invite', { p_kind: 'parent' });
+    const { data: byOther } = await C.client.rpc('create_family_invite', { p_kind: 'parent' });
+
+    assert.ifError((await leave(P)).error);
+
+    const p = await memberOf(P);
+    assert.notEqual(p.family_id, oldFamily);
+    assert.deepEqual({ role: p.role, student_profile_id: p.student_profile_id, name: p.name }, {
+      role: 'parent',
+      student_profile_id: null,
+      name: 'אמא',
+    });
+    assert.deepEqual((await profilesIn(p.family_id)).map((x) => x.name), ['תלמיד/ה']);
+    assertHidden(await P.client.from('student_profiles').select('id').eq('family_id', oldFamily));
+    assertHidden(await P.client.from('family_members').select('user_id').eq('family_id', oldFamily));
+    assertHidden(await P.client.from('bookings').select('id').eq('id', booking));
+    assertHidden(await P.client.from('favorites').select('tutor_id').eq('student_profile_id', profileA));
+    assert.equal((await P.client.rpc('can_access_student', { p_student: profileA })).data, false);
+
+    const c = await memberOf(C);
+    assert.deepEqual({ family_id: c.family_id, role: c.role }, { family_id: oldFamily, role: 'parent' });
+    assert.deepEqual((await C.client.from('bookings').select('id').eq('id', booking)).data, [{ id: booking }]);
+    assert.equal((await C.client.from('favorites').select('tutor_id').eq('student_profile_id', profileA)).data.length, 1);
+    assert.deepEqual(await profilesIn(oldFamily), [{ id: profileA, name: 'נועה' }]);
+
+    const { data: snap } = await admin.from('bookings').select('booked_by, booked_by_name').eq('id', booking).single();
+    assert.deepEqual(snap, { booked_by: null, booked_by_name: '' });
+    assert.equal(await inviteExists(byLeaver), false, 'the leaver’s unused invite is deleted');
+    assert.equal(await inviteExists(byOther), true, 'other invites stay');
+  });
+
+  it('a removed child keeps its profile, bookings and favorites; the parent loses them', async () => {
+    const [P, C] = await makeUsers([['student'], ['student']]);
+    const familyId = (await memberOf(P)).family_id;
+    const profileA = await profileOf(P);
+    await named(P, 'אבא');
+    await inviteAndAccept(P, C, { p_kind: 'child', p_new_student_name: 'יואב' }, 'יואב');
+    const profileB = (await memberOf(C)).student_profile_id;
+    const booking = assertBooked(await bookFor(P, at(LD, '10:00'), profileB), 'pending');
+    const own = assertBooked(await bookFor(C, at(LD, '12:00'), profileB), 'pending');
+    assert.ifError((await C.client.from('favorites').insert({ student_profile_id: profileB, tutor_id: leaveTutor.id })).error);
+    const { data: forB } = await P.client.rpc('create_family_invite', { p_kind: 'child', p_student: profileB });
+    const { data: parentInvite } = await P.client.rpc('create_family_invite', { p_kind: 'parent' });
+
+    assert.ifError((await remove(P, C)).error);
+
+    const c = await memberOf(C);
+    assert.notEqual(c.family_id, familyId);
+    assert.deepEqual({ role: c.role, student_profile_id: c.student_profile_id }, { role: 'parent', student_profile_id: null });
+    assert.deepEqual(await profilesIn(c.family_id), [{ id: profileB, name: 'יואב' }]);
+    const { data: seen } = await C.client.from('bookings').select('id').in('id', [booking, own]);
+    assert.equal(seen.length, 2);
+    assert.equal((await C.client.from('favorites').select('tutor_id').eq('student_profile_id', profileB)).data.length, 1);
+
+    assertHidden(await P.client.from('student_profiles').select('id').eq('id', profileB));
+    assertHidden(await P.client.from('bookings').select('id').in('id', [booking, own]));
+    assertHidden(await P.client.from('favorites').select('tutor_id').eq('student_profile_id', profileB));
+    assertHidden(await P.client.from('family_members').select('user_id').eq('user_id', C.id));
+    assert.deepEqual((await profilesIn(familyId)).map((x) => x.id), [profileA]);
+
+    const { data: snaps } = await admin.from('bookings').select('id, booked_by, booked_by_name').in('id', [booking, own]);
+    const byId = Object.fromEntries(snaps.map((s) => [s.id, s]));
+    assert.deepEqual({ booked_by: byId[booking].booked_by, booked_by_name: byId[booking].booked_by_name }, {
+      booked_by: null,
+      booked_by_name: '',
+    });
+    assert.equal(byId[own].booked_by, C.id, 'the child’s own booking keeps its booker');
+    assert.equal(await inviteExists(forB), false, 'invites for the moved profile are deleted');
+    assert.equal(await inviteExists(parentInvite), true);
+  });
+
+  it('a child whose profile another login shares leaves with a fresh profile', async () => {
+    const [P, C1, C2] = await makeUsers([['student'], ['student'], ['student']]);
+    const familyId = (await memberOf(P)).family_id;
+    const profileA = await profileOf(P);
+    await inviteAndAccept(P, C1, { p_kind: 'child', p_student: profileA }, 'א');
+    await inviteAndAccept(P, C2, { p_kind: 'child', p_student: profileA }, 'א');
+
+    assert.ifError((await leave(C1)).error);
+
+    const c1 = await memberOf(C1);
+    assert.notEqual(c1.family_id, familyId);
+    const fresh = await profilesIn(c1.family_id);
+    assert.equal(fresh.length, 1);
+    assert.notEqual(fresh[0].id, profileA);
+    assert.equal(fresh[0].name, 'תלמיד/ה');
+    assert.deepEqual((await profilesIn(familyId)).map((x) => x.id), [profileA]);
+    const c2 = await memberOf(C2);
+    assert.deepEqual({ family_id: c2.family_id, student_profile_id: c2.student_profile_id }, {
+      family_id: familyId,
+      student_profile_id: profileA,
+    });
+  });
+
+  it('any member removes a login of its own family only; a child may remove the parent and is promoted', async () => {
+    const [P, C, X] = await makeUsers([['student'], ['student'], ['student']]);
+    const familyId = (await memberOf(P)).family_id;
+    const profileA = await profileOf(P);
+    await inviteAndAccept(P, C, { p_kind: 'child', p_student: profileA }, 'ילד');
+
+    for (const result of [await remove(P, X), await remove(C, X), await remove(X, P)]) {
+      assert.equal(result.error?.code, 'P0002');
+    }
+    assert.equal((await memberOf(P)).family_id, familyId);
+    assert.notEqual((await memberOf(X)).family_id, familyId);
+
+    assert.ifError((await remove(C, P)).error);
+    assert.notEqual((await memberOf(P)).family_id, familyId);
+    const c = await memberOf(C);
+    assert.deepEqual({ family_id: c.family_id, role: c.role }, { family_id: familyId, role: 'parent' });
+    assert.deepEqual((await profilesIn(familyId)).map((x) => x.id), [profileA]);
+  });
+
+  it('the last two logins leave concurrently: exactly one succeeds', async () => {
+    const [P, Q] = await makeUsers([['student'], ['student']]);
+    const familyId = (await memberOf(P)).family_id;
+    await inviteAndAccept(P, Q, { p_kind: 'parent' }, 'הורה');
+
+    const results = await Promise.all([leave(P), leave(Q)]);
+    const failed = results.filter((r) => r.error);
+    assert.equal(failed.length, 1, 'exactly one leave succeeds');
+    assert.ok(['22023', '40001'].includes(failed[0].error.code), failed[0].error.message);
+    const families = new Set([(await memberOf(P)).family_id, (await memberOf(Q)).family_id]);
+    assert.equal(families.size, 2);
+    assert.ok(families.has(familyId), 'one login stays in the old family');
+    assert.ok((await profilesIn(familyId)).length >= 1);
+  });
+
+  it('delete_my_account: the last parent promotes the child logins', async () => {
+    const [P, C] = await makeUsers([['student'], ['student']]);
+    const familyId = (await memberOf(P)).family_id;
+    await inviteAndAccept(P, C, { p_kind: 'child', p_student: await profileOf(P) }, 'ילד');
+    assert.ifError((await P.client.rpc('delete_my_account')).error);
+    const c = await memberOf(C);
+    assert.deepEqual({ family_id: c.family_id, role: c.role, student_profile_id: c.student_profile_id }, {
+      family_id: familyId,
+      role: 'parent',
+      student_profile_id: null,
+    });
+  });
+
+  it('delete_my_account by the last login sets cancel_reason and queues one tutor email per lesson', async () => {
+    const S = await makeUser('student');
+    const pending = assertBooked(await bookFor(S, at(LD, '14:00'), await profileOf(S)), 'pending');
+    const confirmed = assertBooked(await bookFor(S, at(LD, '16:00'), await profileOf(S)), 'pending');
+    assert.ifError((await setStatus(leaveTutor, confirmed, 'confirmed')).error);
+
+    assert.ifError((await S.client.rpc('delete_my_account')).error);
+
+    const { data: seen, error } = await leaveTutor.client
+      .from('bookings')
+      .select('id, status, cancel_reason')
+      .in('id', [pending, confirmed]);
+    assert.ifError(error);
+    assert.equal(seen.length, 2);
+    for (const b of seen) assert.deepEqual({ status: b.status, cancel_reason: b.cancel_reason }, {
+      status: 'cancelled',
+      cancel_reason: 'student_account_deleted',
+    });
+    const { data: outbox } = await admin.from('tutor_cancel_emails').select('booking_id').in('booking_id', [pending, confirmed]);
+    assert.equal(outbox.length, 2);
+    assertHidden(await anon.from('tutor_cancel_emails').select('booking_id'));
+    assertHidden(await leaveTutor.client.from('tutor_cancel_emails').select('booking_id'));
+  });
+
+  it('a tutor cancelling a lesson leaves no cancel_reason and queues no email', async () => {
+    const S = await makeUser('student');
+    const booking = assertBooked(await bookFor(S, at(LD, '18:00'), await profileOf(S)), 'pending');
+    assert.ifError((await setStatus(leaveTutor, booking, 'cancelled')).error);
+    const { data } = await S.client.from('bookings').select('cancel_reason').eq('id', booking).single();
+    assert.equal(data.cancel_reason, null);
+    const { data: outbox } = await admin.from('tutor_cancel_emails').select('booking_id').eq('booking_id', booking);
+    assert.deepEqual(outbox, []);
+  });
+});

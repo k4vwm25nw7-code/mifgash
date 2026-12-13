@@ -1,0 +1,52 @@
+/// <reference types="node" />
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { buildCancelEmail, deliverable } from '../../supabase/functions/send-tutor-notices/notices.ts';
+
+// 2026-12-15 15:30 UTC is Tuesday 17:30 in Jerusalem (UTC+2 in winter).
+const WINTER = '2026-12-15T15:30:00.000Z';
+// 2026-07-01 06:00 UTC is 09:00 in Jerusalem (UTC+3 in summer).
+const SUMMER = '2026-07-01T06:00:00.000Z';
+
+describe('buildCancelEmail', () => {
+  it('names the tutor, the lesson, the Israel date and the LTR-isolated time', () => {
+    const { subject, text } = buildCancelEmail({ tutorName: 'דנה', startsAt: WINTER, lessonName: 'שיעור פרטי' });
+    assert.match(subject, /בוטל/);
+    assert.ok(subject.includes('⁦17:30⁩'), subject);
+    assert.ok(text.startsWith('שלום דנה,'), text);
+    assert.ok(text.includes('"שיעור פרטי"'), text);
+    assert.ok(text.includes('⁦17:30⁩'), text);
+    assert.ok(text.includes('15'), text);
+    assert.ok(text.includes('דצמבר'), text);
+    assert.ok(text.includes('שלישי'), text);
+    assert.match(text, /התלמיד\/ה מחק\/ה את החשבון/);
+  });
+
+  it('uses summer time in Jerusalem', () => {
+    const { text } = buildCancelEmail({ tutorName: 'דנה', startsAt: SUMMER, lessonName: '' });
+    assert.ok(text.includes('⁦09:00⁩'), text);
+    assert.ok(text.includes('יולי'), text);
+  });
+
+  it('works without a tutor or lesson name and never mentions a student name', () => {
+    const { subject, text } = buildCancelEmail({ tutorName: '', startsAt: WINTER, lessonName: '' });
+    assert.ok(text.startsWith('שלום,'), text);
+    assert.ok(!text.includes('""'), text);
+    for (const part of [subject, text]) assert.ok(!part.includes('undefined'), part);
+    const named = buildCancelEmail({ tutorName: 'דנה', startsAt: WINTER, lessonName: 'גיטרה' });
+    assert.equal(Object.keys(named).sort().join(','), 'subject,text');
+  });
+});
+
+describe('deliverable', () => {
+  it('accepts a real address', () => {
+    assert.equal(deliverable('mifgash.support+notice@gmail.com'), true);
+  });
+
+  it('rejects empty, missing and example.com addresses', () => {
+    for (const email of ['', '   ', null, undefined, 'no-at-sign', 'test-e2e-1@example.com', 'X@EXAMPLE.COM ']) {
+      assert.equal(deliverable(email), false, String(email));
+    }
+  });
+});
