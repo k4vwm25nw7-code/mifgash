@@ -69,7 +69,7 @@ test('the last login sees its profile names and the lesson count', async ({ brow
     await expect(page.getByText('פרופילי התלמידים שיימחקו')).toBeVisible();
     await expect(page.getByText('• מיכל', { exact: true })).toBeVisible();
     await expect(page.getByText('• דן', { exact: true })).toBeVisible();
-    await expect(page.getByText('1 שיעורים עתידיים יבוטלו')).toBeVisible();
+    await expect(page.getByText('שיעור עתידי אחד יבוטל')).toBeVisible();
     await expect(page.getByText(/המשפחה נשארת/)).toHaveCount(0);
   } finally {
     await context.close();

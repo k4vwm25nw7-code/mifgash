@@ -158,7 +158,7 @@ export default function DeleteAccountScreen() {
         <Section title="פרופילי התלמידים שיימחקו">
           <BulletList items={soloProfiles.map((p) => p.name)} />
           {upcoming?.key === idsKey ? (
-            <Text style={styles.item}>{`${upcoming.count} שיעורים עתידיים יבוטלו`}</Text>
+            <Text style={styles.item}>{upcoming.count === 1 ? 'שיעור עתידי אחד יבוטל' : `${upcoming.count} שיעורים עתידיים יבוטלו`}</Text>
           ) : null}
         </Section>
       ) : null}
