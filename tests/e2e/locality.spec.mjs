@@ -37,9 +37,12 @@ test('k. a student picks their locality: in-range tutors, online tutors labelled
   // Without a locality every approved tutor is listed.
   await expect(card(page, 'שירה פרץ (דמו)')).toHaveCount(1);
 
-  await pickRamatGan(page, page.getByRole('button', { name: 'בחר/י יישוב', exact: true }), 'היישוב שלי');
-  const row = page.getByRole('button', { name: 'היישוב שלי: רמת גן. החלפה', exact: true });
-  await expect(row).toBeVisible();
+  await page.getByRole('search').click();
+  let sheet = page.getByRole('dialog', { name: 'סינון' });
+  await pickRamatGan(page, sheet.getByRole('button', { name: 'בחר/י יישוב', exact: true }), 'היישוב שלי');
+  await sheet.getByText(/^הצגת (\d+ מורים|מורה אחד)$/).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole('button', { name: 'הסרת הסינון רמת גן' })).toBeVisible();
   await expect(page.getByRole('search')).toHaveAccessibleName(/^חיפוש: [^,]+, רמת גן, /);
 
   // Based in רמת גן (10 km): travels here, distance under a km.
@@ -61,13 +64,13 @@ test('k. a student picks their locality: in-range tutors, online tutors labelled
 
   // Remembered across visits.
   await page.reload();
-  await expect(row).toBeVisible();
+  await expect(page.getByRole('button', { name: 'הסרת הסינון רמת גן' })).toBeVisible();
   await expect(card(page, 'גל עדן (דמו)')).toHaveCount(1);
   await expect(card(page, 'שירה פרץ (דמו)')).toHaveCount(0);
 
   // The filter sheet shows the same locality; clearing it lists everyone again.
   await page.getByRole('search').click();
-  const sheet = page.getByRole('dialog', { name: 'סינון' });
+  sheet = page.getByRole('dialog', { name: 'סינון' });
   await expect(sheet.getByRole('button', { name: 'היישוב שלי: רמת גן. החלפה', exact: true })).toBeVisible();
   await sheet.getByRole('button', { name: 'ניקוי היישוב' }).click();
   await expect(sheet.getByRole('button', { name: 'בחר/י יישוב', exact: true })).toBeVisible();
@@ -75,7 +78,8 @@ test('k. a student picks their locality: in-range tutors, online tutors labelled
   await expect(sheet).toBeHidden();
   await expect(card(page, 'שירה פרץ (דמו)')).toHaveCount(1);
   await page.reload();
-  await expect(page.getByRole('button', { name: 'בחר/י יישוב', exact: true })).toBeVisible();
+  await page.getByRole('search').click();
+  await expect(page.getByRole('dialog', { name: 'סינון' }).getByRole('button', { name: 'בחר/י יישוב', exact: true })).toBeVisible();
 });
 
 test('l. a tutor sets a base locality and radius and sees how many localities they reach', async ({ browser }) => {

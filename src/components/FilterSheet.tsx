@@ -6,6 +6,8 @@ import Animated from 'react-native-reanimated';
 import {
   addDays,
   DOMAINS,
+  activeFilterCount,
+  hasActiveFilters,
   keepFilter,
   LEVELS,
   levelsOf,
@@ -80,11 +82,7 @@ export function withDomain(q: BrowseQuery, domain: Domain | undefined): BrowseQu
   };
 }
 
-// One per filtered dimension, however many subjects or levels are picked. The
-// locality is a remembered setting with its own row, so it is not counted.
-export function activeFilterCount(q: BrowseQuery): number {
-  return [q.domain, q.subjects, q.levels, q.mode, q.day, q.maxPrice].filter((v) => v !== undefined).length;
-}
+export { activeFilterCount };
 
 // Clearing the filters keeps the remembered locality.
 export const clearedQuery = (q: BrowseQuery): BrowseQuery => (q.locality === undefined ? {} : { locality: q.locality });
@@ -313,6 +311,7 @@ type Props = {
   locality: Locality | null;
   onPickLocality: (locality: Locality) => void;
   onClearLocality: () => void;
+  onClearAll: () => void;
 };
 
 function resultsLabel(count: number | null, failed: boolean): string {
@@ -333,6 +332,7 @@ export function FilterSheet({
   locality,
   onPickLocality,
   onClearLocality,
+  onClearAll,
 }: Props) {
   // Each opening starts at the first useful step: the domain until one is chosen.
   const firstSection = (): SectionId => (query.domain ? 'subject' : 'domain');
@@ -351,7 +351,7 @@ export function FilterSheet({
     onChange((prev) => ({ ...prev, [key]: toggleFilter(prev[key], v) }));
   const { domain } = query;
   const counting = count === null && !failed;
-  const applied = activeFilterCount(query);
+  const anyFilter = hasActiveFilters(query);
 
   return (
     <BottomSheet
@@ -360,7 +360,7 @@ export function FilterSheet({
       title="סינון"
       footer={
         <View style={styles.footer}>
-          <Button title="ניקוי" variant="ghost" onPress={() => onChange(clearedQuery)} disabled={applied === 0} />
+          <Button title="ניקוי" variant="ghost" onPress={onClearAll} disabled={!anyFilter} />
           <PressableScale accessibilityRole="button" onPress={onClose} style={styles.show}>
             {counting ? <ActivityIndicator size="small" color={colors.onPrimary} /> : null}
             <Text style={styles.showLabel}>{resultsLabel(count, failed)}</Text>

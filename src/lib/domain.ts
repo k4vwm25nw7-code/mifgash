@@ -386,6 +386,11 @@ export function hasActiveFilters(q: TutorFilters & { day?: string }): boolean {
     !!q.subjects?.length;
 }
 
+// One per filtered dimension (locality counts once; each subjects/levels array counts once).
+export function activeFilterCount(q: TutorFilters & { day?: string }): number {
+  return [q.locality, q.domain, q.subjects, q.levels, q.mode, q.day, q.maxPrice].filter((v) => v !== undefined).length;
+}
+
 // A PostgREST filter: `column=operator.value` in the query string, or the
 // conditions inside `or=(...)` (PostgREST logic-tree syntax).
 // `ov` is array overlap, so a tutor who teaches both domains matches either.

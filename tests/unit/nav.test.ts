@@ -44,8 +44,8 @@ describe('tabItems', () => {
 });
 
 describe('navItems', () => {
-  it('offers only becoming a tutor when signed out', () => {
-    assert.deepEqual(labels(navItems(signedOut)), ['הצטרפות כמורה']);
+  it('shows no menu rows when signed out', () => {
+    assert.deepEqual(labels(navItems(signedOut)), []);
   });
 
   it('shows skeleton rows instead of student items while the role loads', () => {
@@ -53,9 +53,9 @@ describe('navItems', () => {
     assert.deepEqual(labels(items), ['skeleton', 'skeleton']);
   });
 
-  it('shows becoming a tutor to students and a failed lookup', () => {
-    assert.deepEqual(labels(navItems(as('student'))), ['הצטרפות כמורה']);
-    assert.deepEqual(labels(navItems(as(null))), ['הצטרפות כמורה']);
+  it('shows no student menu rows besides family on the profile tab', () => {
+    assert.deepEqual(labels(navItems(as('student'))), []);
+    assert.deepEqual(labels(navItems(as(null))), []);
   });
 
   it('gives tutors search and their lessons, which are not tabs for them', () => {
@@ -63,7 +63,7 @@ describe('navItems', () => {
   });
 
   it('shows the admin page for admins', () => {
-    assert.deepEqual(labels(navItems(as('admin'))), ['ניהול', 'הצטרפות כמורה']);
+    assert.deepEqual(labels(navItems(as('admin'))), ['ניהול']);
   });
 
   it('never repeats a tab in the menu', () => {

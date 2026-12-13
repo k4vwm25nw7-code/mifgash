@@ -41,9 +41,9 @@ export function tabItems({ signedIn, role, roleLoading }: Viewer): TabEntry[] {
 
 const link = (href: Href, label: string): NavLink => ({ key: label, href, label });
 
-// Less-used destinations that are not tabs for this viewer.
+// Less-used destinations that are not tabs for this viewer. Tutor signup is on the profile tab.
 export function navItems({ signedIn, role, roleLoading }: Viewer): NavEntry[] {
-  if (!signedIn) return [link('/become-tutor', 'הצטרפות כמורה')];
+  if (!signedIn) return [];
   // Until the role is known no row may claim the viewer is a student.
   if (roleLoading) return [{ key: 'role-1', skeleton: true }, { key: 'role-2', skeleton: true }];
   if (role === 'tutor') {
@@ -53,5 +53,5 @@ export function navItems({ signedIn, role, roleLoading }: Viewer): NavEntry[] {
       link('/become-tutor', 'פרופיל המורה שלי'),
     ];
   }
-  return [...(role === 'admin' ? [link('/admin', 'ניהול')] : []), link('/become-tutor', 'הצטרפות כמורה')];
+  return role === 'admin' ? [link('/admin', 'ניהול')] : [];
 }
