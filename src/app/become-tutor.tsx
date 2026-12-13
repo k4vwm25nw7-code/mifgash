@@ -187,7 +187,6 @@ function PhotoPicker({ userId, name, photoUrl, onChange, draft, onDraftChange }:
           {uri ? <Button title="הסרה" variant="ghost" onPress={remove} disabled={busy} /> : null}
         </View>
       </View>
-      <Text style={ui.muted}>JPEG, PNG או WebP. התמונה נחתכת לריבוע ומוצגת לכולם.</Text>
       {error ? <Banner tone="danger" message={error} /> : null}
     </View>
   );
