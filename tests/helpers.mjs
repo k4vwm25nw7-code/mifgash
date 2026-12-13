@@ -106,3 +106,16 @@ export async function makeApprovedTutor({
   }
   return { ...tutor, lessonTypes: types.data };
 }
+
+// inviter creates a family invite (args: create_family_invite parameters) and
+// accepter accepts it under `name`. Returns the token and the joined family id.
+export async function inviteAndAccept(inviter, accepter, args, name = '') {
+  const { data: token, error } = await inviter.client.rpc('create_family_invite', args);
+  if (error) throw new Error(`create_family_invite: ${error.message}`);
+  const { data: familyId, error: acceptError } = await accepter.client.rpc('accept_family_invite', {
+    p_token: token,
+    p_name: name,
+  });
+  if (acceptError) throw new Error(`accept_family_invite: ${acceptError.message}`);
+  return { token, familyId };
+}
