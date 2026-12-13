@@ -46,7 +46,7 @@ const DOMAIN_TILES: { value: Domain; icon: IconName; hint: string }[] = [
 
 const DOMAIN_ICON_SIZE = 22;
 const MODE_OPTIONS = [
-  { value: 'all', label: 'הכל' },
+  { value: 'all', label: 'הכול' },
   { value: 'online', label: 'אונליין' },
   { value: 'in_person', label: 'פרונטלי' },
 ] as const;
@@ -71,7 +71,7 @@ export const modeFilterLabel = (mode: BrowseQuery['mode']) => MODE_OPTIONS.find(
 export const priceLabel = (maxPrice: number | undefined) =>
   maxPrice === undefined ? 'ללא הגבלה' : `עד ₪${maxPrice}`;
 
-// Subjects and levels outside the new domain are dropped, the rest stay ("הכל" is no domain).
+// Subjects and levels outside the new domain are dropped, the rest stay ("הכול" is no domain).
 export function withDomain(q: BrowseQuery, domain: Domain | undefined): BrowseQuery {
   return {
     ...q,
@@ -153,7 +153,7 @@ function ChipWrap({
   );
 }
 
-// Two big tiles for the domains, then a quieter "הכל" row.
+// Two big tiles for the domains, then a quieter "הכול" row.
 function DomainChoice({ value, onChange }: { value: Domain | undefined; onChange: (v: Domain | undefined) => void }) {
   const allSelected = value === undefined;
   return (
@@ -193,7 +193,7 @@ function DomainChoice({ value, onChange }: { value: Domain | undefined; onChange
           onChange(undefined);
         }}
         style={[styles.domainAll, allSelected && styles.domainTileSelected]}>
-        <Text style={[styles.domainAllLabel, allSelected && styles.domainLabelSelected]}>הכל</Text>
+        <Text style={[styles.domainAllLabel, allSelected && styles.domainLabelSelected]}>הכול</Text>
       </PressableScale>
     </View>
   );
@@ -225,7 +225,7 @@ function SubjectPicker({
         accessibilityRole="button"
         onPress={() => setShowAll(true)}
         style={({ pressed }) => [styles.more, pressed && styles.sectionHeaderPressed]}>
-        <Text style={styles.moreLabel}>הצגת הכל ({SUBJECTS.length + MUSIC_SUBJECTS.length})</Text>
+        <Text style={styles.moreLabel}>הצגת הכול ({SUBJECTS.length + MUSIC_SUBJECTS.length})</Text>
       </Pressable>
     </View>
   );
@@ -375,7 +375,7 @@ export function FilterSheet({
       <View style={styles.sections}>
         <Section
           title="תחום"
-          value={domain ? DOMAINS[domain] : 'הכל'}
+          value={domain ? DOMAINS[domain] : 'הכול'}
           active={!!domain}
           open={section === 'domain'}
           onToggle={toggle('domain')}>
@@ -392,7 +392,7 @@ export function FilterSheet({
         </Section>
         <Section
           title={domain === 'music' ? 'כלי נגינה' : domain === 'academic' ? 'מקצוע' : 'מקצוע או כלי'}
-          value={query.subjects ? pickSummary(query.subjects) : 'הכל'}
+          value={query.subjects ? pickSummary(query.subjects) : 'הכול'}
           active={!!query.subjects}
           open={section === 'subject'}
           onToggle={toggle('subject')}>
@@ -400,7 +400,7 @@ export function FilterSheet({
         </Section>
         <Section
           title={domain === 'music' ? 'רמה' : domain === 'academic' ? 'שלב' : 'שלב או רמה'}
-          value={query.levels ? pickSummary(query.levels) : 'הכל'}
+          value={query.levels ? pickSummary(query.levels) : 'הכול'}
           active={!!query.levels}
           open={section === 'level'}
           onToggle={toggle('level')}>

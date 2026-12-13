@@ -169,7 +169,7 @@ export function AddToCalendar({ booking, viewer }: { booking: Booking; viewer: V
   const ics = buildIcs(event, new Date());
   return (
     <View style={styles.calendar}>
-      <Text style={ui.muted}>הוסף ליומן</Text>
+      <Text style={ui.muted}>הוספה ליומן</Text>
       <View style={ui.row}>
         <CalendarLink
           href={icsDataUrl(ics)}

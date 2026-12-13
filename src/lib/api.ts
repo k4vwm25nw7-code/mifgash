@@ -487,18 +487,24 @@ export async function deleteReview(id: string): Promise<void> {
   check(await getSupabase().from('reviews').delete().eq('id', id));
 }
 
-// Public aggregates of every approved tutor for the search sort. Pages like
+let tutorStatsRequest: Promise<TutorStats[]> | null = null;
+
+// Public aggregates of every approved tutor for the search sort. They do not
+// depend on the search query, so they load once per session like
+// fetchLocalities; a failed load is retried on the next call. Pages like
 // getBusy; tutor_id gives a stable order.
-export async function listTutorStats(signal: AbortSignal): Promise<TutorStats[]> {
-  return fetchAll<TutorStats>(async (offset, wantCount) => {
-    signal.throwIfAborted();
+export function listTutorStats(): Promise<TutorStats[]> {
+  tutorStatsRequest ??= fetchAll<TutorStats>(async (offset, wantCount) => {
     const res = await getSupabase()
       .rpc('tutor_stats', {}, wantCount ? { count: 'exact' } : undefined)
       .order('tutor_id', { ascending: true })
-      .range(offset, offset + PAGE_SIZE - 1)
-      .abortSignal(signal);
+      .range(offset, offset + PAGE_SIZE - 1);
     return { rows: check<TutorStats[]>(res), total: wantCount ? (res.count ?? null) : null };
+  }).catch((e: unknown) => {
+    tutorStatsRequest = null;
+    throw e;
   });
+  return tutorStatsRequest;
 }
 
 // Favorites ----------------------------------------------------------------------

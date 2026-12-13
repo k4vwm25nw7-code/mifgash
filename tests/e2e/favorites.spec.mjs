@@ -115,7 +115,7 @@ test('a failed insert rolls back the heart', async ({ browser }) => {
     await failRequests(page, 'favorites');
     const save = heartOnCard(card);
     await save.click();
-    await expect(page.getByText('השמירה נכשלה, נסו שוב')).toBeVisible();
+    await expect(page.getByText('העדכון נכשל, נסו שוב')).toBeVisible();
     await expect(save).toHaveAttribute('aria-pressed', 'false');
     await page.unrouteAll();
   } finally {

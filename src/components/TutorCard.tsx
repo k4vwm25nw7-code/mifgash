@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { useRef, type ComponentRef } from 'react';
+import { memo, useRef, type ComponentRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -52,7 +52,8 @@ function tutorRatingLine(stats: TutorStats | undefined): string | null {
   return `★ ${avg} (${stats.review_count})`;
 }
 
-export function TutorCard({ tutor, index = 0, match, favorite = true, stats }: CardProps) {
+// Memoized: the search list re-renders on hero collapse and sheet changes.
+export const TutorCard = memo(function TutorCard({ tutor, index = 0, match, favorite = true, stats }: CardProps) {
   const avatarRef = useRef<ComponentRef<typeof View>>(null);
   const nameRef = useRef<ComponentRef<typeof Text>>(null);
   const entering = useEnter(index);
@@ -106,7 +107,7 @@ export function TutorCard({ tutor, index = 0, match, favorite = true, stats }: C
       </View>
     </Animated.View>
   );
-}
+});
 
 // Same footprint as TutorCard, so nothing jumps when results arrive.
 export function TutorCardSkeleton() {

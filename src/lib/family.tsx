@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { getMyFamily, type Family, type FamilyRole, type StudentProfile } from './api';
 import { useAuth } from './auth';
@@ -17,6 +17,9 @@ type FamilyState = {
 };
 
 const FamilyContext = createContext<FamilyState | null>(null);
+
+// One shared empty list, so consumers' dependencies stay stable without a family.
+const NO_PROFILES: StudentProfile[] = [];
 
 // Results carry the user they were loaded for, so another account's family
 // never shows after switching users.
@@ -54,26 +57,20 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
 
   const current = userId && loaded?.userId === userId ? loaded : null;
   const family = current?.family ?? null;
-  const profiles = family?.profiles ?? [];
+  const profiles = family?.profiles ?? NO_PROFILES;
   const chosen = selected?.userId === userId ? selected.id : null;
   const selectedId =
     profiles.find((p) => p.id === chosen)?.id ?? family?.me?.student_profile_id ?? profiles[0]?.id ?? null;
 
-  return (
-    <FamilyContext.Provider
-      value={{
-        loading: !!userId && !current,
-        failed: !!current && !current.family,
-        family,
-        role: family?.me?.role ?? null,
-        profiles,
-        selectedId,
-        select,
-        refresh,
-      }}>
-      {children}
-    </FamilyContext.Provider>
+  const loading = !!userId && !current;
+  const failed = !!current && !current.family;
+  const role = family?.me?.role ?? null;
+  const value = useMemo<FamilyState>(
+    () => ({ loading, failed, family, role, profiles, selectedId, select, refresh }),
+    [loading, failed, family, role, profiles, selectedId, select, refresh],
   );
+
+  return <FamilyContext.Provider value={value}>{children}</FamilyContext.Provider>;
 }
 
 export function useFamily(): FamilyState {

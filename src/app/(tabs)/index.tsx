@@ -37,6 +37,7 @@ import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/
 import { availableOn, fetchLocalities, listApprovedTutors, listTutorStats } from '@/lib/api';
 import {
   activeFilterCount,
+  countLabel,
   DOMAINS,
   hasActiveFilters,
   localityMatch,
@@ -52,8 +53,8 @@ import {
 import { loadStudentLocality, saveStudentLocality } from '@/lib/studentLocality';
 import { useToday } from '@/lib/useToday';
 
-const logo = require('@/assets/images/logo.png');
-const handshake = require('@/assets/images/hq-shaded.png');
+const logo = require('@/assets/images/logo.webp');
+const handshake = require('@/assets/images/hq-shaded.webp');
 
 // Bar, a two-line headline at 390px and the pill; the sheet-shaped body overlaps the hero bottom.
 const HERO_HEIGHT = 290;
@@ -238,7 +239,7 @@ export default function Browse() {
       const tutorsP = query.day
         ? availableOn(query.day, signal).then((ids) => listApprovedTutors(query, signal, ids))
         : listApprovedTutors(query, signal);
-      Promise.all([tutorsP, listTutorStats(signal)])
+      Promise.all([tutorsP, listTutorStats()])
         .then(([list, stats]) => {
           if (!signal.aborted) {
             setResult({
@@ -284,16 +285,20 @@ export default function Browse() {
   const openSheet = () => setSheetOpen(true);
   const openSort = () => setSortOpen(true);
   const statsMap = current?.stats;
+  // Each tutor's locality match is computed once here and handed to its card,
+  // so the memoized cards keep their props across unrelated re-renders.
   const sorted = useMemo(() => {
     if (!tutors) return null;
+    const rows = tutors.map((tutor) => ({
+      id: tutor.id,
+      price_ils: tutor.price_ils,
+      tutor,
+      match: studentLocality ? localityMatch(tutor, studentLocality, byId) : null,
+    }));
     const distanceKm = studentLocality
-      ? (t: Tutor) => {
-          const m = localityMatch(t, studentLocality, byId);
-          if (!m || m.kind === 'online') return null;
-          return m.km;
-        }
+      ? ({ match }: (typeof rows)[number]) => (!match || match.kind === 'online' ? null : match.km)
       : undefined;
-    return sortTutors(tutors, sort, statsMap ?? new Map(), new Date(), distanceKm);
+    return sortTutors(rows, sort, statsMap ?? new Map(), new Date(), distanceKm);
   }, [tutors, sort, statsMap, studentLocality, byId]);
 
   const activeChips: { key: string; label: string; clear: () => void }[] = [];
@@ -421,7 +426,7 @@ export default function Browse() {
                 contentContainerStyle={styles.chipRow}
                 directionalLockEnabled>
                 <Pressable accessibilityRole="button" onPress={clearEverything} style={styles.clearAll}>
-                  <Text style={styles.clearAllLabel}>ניקוי הכל</Text>
+                  <Text style={styles.clearAllLabel}>ניקוי הכול</Text>
                 </Pressable>
                 {activeChips.map((a) => (
                   <AppliedChip key={a.key} label={a.label} onRemove={a.clear} />
@@ -457,20 +462,14 @@ export default function Browse() {
               ) : null}
               {tutors?.length ? (
                 <View style={styles.resultsMeta}>
-                  <Text style={ui.muted}>נמצאו {tutors.length} מורים</Text>
+                  <Text style={ui.muted}>{countLabel(tutors.length, 'נמצא מורה אחד', 'נמצאו # מורים')}</Text>
                   <Pressable accessibilityRole="button" accessibilityLabel={`מיון: ${SORT_LABELS[sort]}`} onPress={openSort}>
                     <Text style={styles.sortChip}>מיון: {SORT_LABELS[sort]}</Text>
                   </Pressable>
                 </View>
               ) : null}
-              {sorted?.map((t, i) => (
-                <TutorCard
-                  key={t.id}
-                  tutor={t}
-                  index={i}
-                  match={studentLocality ? localityMatch(t, studentLocality, byId) : null}
-                  stats={statsMap?.get(t.id)}
-                />
+              {sorted?.map(({ tutor, match }, i) => (
+                <TutorCard key={tutor.id} tutor={tutor} index={i} match={match} stats={statsMap?.get(tutor.id)} />
               ))}
             </View>
           </View>

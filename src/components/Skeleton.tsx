@@ -14,15 +14,15 @@ import { shimmer as shimmerTiming } from './motion';
 import { colors, radius } from './theme';
 
 // One clock per group of placeholders so their highlights move together.
-// With reduce motion the blocks stay still.
-export function useShimmer(): SharedValue<number> {
+// With reduce motion, or while `active` is false, the clock stands still.
+export function useShimmer(active = true): SharedValue<number> {
   const reduce = useReducedMotion();
   const clock = useSharedValue(0);
   useEffect(() => {
-    if (reduce) return;
+    if (reduce || !active) return;
     clock.value = withRepeat(withTiming(1, shimmerTiming), -1, false);
     return () => cancelAnimation(clock);
-  }, [reduce, clock]);
+  }, [reduce, active, clock]);
   return clock;
 }
 

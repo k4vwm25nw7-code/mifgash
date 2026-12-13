@@ -100,13 +100,13 @@ function TabSkeleton({ shimmer }: { shimmer: ReturnType<typeof useShimmer> }) {
 // Row order follows the layout direction, so the first tab is on the right.
 export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const { session, loading, role, roleLoading } = useAuth();
-  const shimmer = useShimmer();
   const focused = state.routes[state.index];
   const hideOnKeyboard = descriptors[focused.key]?.options.tabBarHideOnKeyboard ?? false;
   const keyboardOpen = useKeyboardOpen(hideOnKeyboard);
   // While the session is restored the role is unknown as well.
   const items = tabItems({ signedIn: !!session, role, roleLoading: loading || roleLoading });
   const busy = items.some((item) => 'skeleton' in item);
+  const shimmer = useShimmer(busy);
 
   if (keyboardOpen) return null;
 

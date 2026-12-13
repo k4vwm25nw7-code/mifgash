@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { Review } from '@/lib/api';
 import { finalConfirm } from '@/lib/confirm';
-import { averageRating, reviewerName, TIME_ZONE } from '@/lib/domain';
+import { averageRating, countLabel, reviewerName, TIME_ZONE } from '@/lib/domain';
 
 import { Button } from './Button';
 import { EmptyState } from './States';
@@ -27,7 +27,7 @@ export function ReviewList({ reviews, onDelete }: { reviews: Review[]; onDelete?
         <EmptyState title="עדיין אין ביקורות." />
       ) : (
         <Text style={styles.average}>
-          ★ {average} · {reviews.length} ביקורות
+          ★ {average} · {countLabel(reviews.length, 'ביקורת אחת', '# ביקורות')}
         </Text>
       )}
       {reviews.map((r) => (

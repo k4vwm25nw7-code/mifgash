@@ -89,7 +89,7 @@ export function FavoriteButton({ tutorId, tone = 'surface', style }: Props) {
       </Pressable>
       {error ? (
         <View role="alert" style={styles.toast}>
-          <Text style={styles.toastText}>השמירה נכשלה, נסו שוב</Text>
+          <Text style={styles.toastText}>העדכון נכשל, נסו שוב</Text>
         </View>
       ) : null}
     </View>
