@@ -91,10 +91,12 @@ export function LessonReminder({
   const who = viewer === 'student' && booking.tutors ? ` עם ${booking.tutors.display_name}` : '';
   const what = booking.lesson_types ? ` · ${booking.lesson_types.name}` : '';
   const when = started ? 'השיעור מתקיים עכשיו' : `שיעור ${relativeDay(booking.starts_at, now)}`;
+  const time = formatTimeRange(booking.starts_at, booking.ends_at);
+  const detail = `${who}${what}`.replace(/^ · | /, '') || 'שיעור מאושר';
   return (
     <PressableScale
       accessibilityRole={onPress ? 'button' : undefined}
-      aria-label="תזכורת לשיעור"
+      aria-label={`תזכורת: ${when}, ${time}, ${detail}`}
       onPress={onPress}
       disabled={!onPress}
       style={styles.reminder}>
@@ -104,11 +106,9 @@ export function LessonReminder({
       <View style={styles.reminderText}>
         <Text style={styles.reminderLabel}>תזכורת</Text>
         <Text style={styles.reminderWhen}>
-          {when} · {formatTimeRange(booking.starts_at, booking.ends_at)}
+          {when} · {time}
         </Text>
-        <Text style={styles.reminderLabel}>
-          {`${who}${what}`.replace(/^ · | /, '') || 'שיעור מאושר'}
-        </Text>
+        <Text style={styles.reminderLabel}>{detail}</Text>
       </View>
     </PressableScale>
   );
