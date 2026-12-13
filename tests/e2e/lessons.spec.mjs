@@ -168,7 +168,8 @@ test('short profile link opens the tutor page', async ({ browser }) => {
 test('student sees the tutor payment panel on a confirmed lesson', async () => {
   const page = await studentContext.newPage();
   await page.goto('my-bookings');
-  await expect(page.getByRole('heading', { name: 'תשלום' })).toBeVisible();
+  await page.getByRole('button', { name: /שיעור מאושר/ }).first().click();
+  await expect(page.getByText('תשלום', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'לקישור התשלום של המורה' })).toBeVisible();
 });
 
