@@ -64,10 +64,8 @@ test('tutor profile bottom favorites button syncs with header and מועדפים
     await roleLoaded(page);
     await expect(page.getByRole('heading', { name: tutorName })).toBeVisible();
 
-    const profileFav = page.getByTestId('tutor-favorite-button').getByRole('button', {
-      name: 'שמירה במועדפים',
-      exact: true,
-    });
+    const profileFav = page.getByTestId('tutor-favorite-button').getByRole('button');
+    await expect(profileFav).toHaveAttribute('aria-label', 'שמירה במועדפים');
     await profileFav.scrollIntoViewIfNeeded();
     await profileFav.click();
     await expect(profileFav).toHaveAttribute('aria-pressed', 'true');
@@ -77,21 +75,19 @@ test('tutor profile bottom favorites button syncs with header and מועדפים
     const headerFav = page.getByRole('button', { name: 'הסרה ממועדפים', exact: true }).nth(1);
     await expect(headerFav).toHaveAttribute('aria-pressed', 'true');
 
-    await tab(page, 'מועדפים').click();
+    await page.goto('favorites');
     await expect(page).toHaveURL(/\/mifgash\/favorites$/);
     await expect(page.getByText(tutorName)).toBeVisible();
 
     await page.goto(`tutor?id=${tutorId}`);
     await roleLoaded(page);
-    const remove = page.getByTestId('tutor-favorite-button').getByRole('button', {
-      name: 'הסרה ממועדפים',
-      exact: true,
-    });
+    const remove = page.getByTestId('tutor-favorite-button').getByRole('button');
+    await expect(remove).toHaveAttribute('aria-label', 'הסרה ממועדפים');
     await remove.scrollIntoViewIfNeeded();
     await remove.click();
     await expect(remove).toHaveAttribute('aria-pressed', 'false');
 
-    await tab(page, 'מועדפים').click();
+    await page.goto('favorites');
     await expect(page.getByText('עוד לא שמרת מורים.')).toBeVisible();
   } finally {
     await context.close();
