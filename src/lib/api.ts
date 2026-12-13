@@ -431,6 +431,38 @@ export async function addReview(input: {
   );
 }
 
+// Favorites ----------------------------------------------------------------------
+
+// RLS returns only the caller's rows.
+export async function listFavoriteIds(): Promise<string[]> {
+  const rows = check(await getSupabase().from('favorites').select('tutor_id').returns<{ tutor_id: string }[]>());
+  return rows.map((r) => r.tutor_id);
+}
+
+// Saved tutors, newest first. The inner join with the status filter drops
+// tutors that are no longer approved, also for admins and the tutor itself.
+export async function listFavoriteTutors(): Promise<Tutor[]> {
+  const rows = check(
+    await getSupabase()
+      .from('favorites')
+      .select(`created_at, tutors!inner(${TUTOR_COLUMNS})`)
+      .eq('tutors.status', 'approved')
+      .order('created_at', { ascending: false })
+      .returns<{ created_at: string; tutors: Tutor }[]>(),
+  );
+  return rows.map((r) => r.tutors);
+}
+
+// Saving twice is not an error: a duplicate (23505) means it is already saved.
+export async function addFavorite(userId: string, tutorId: string): Promise<void> {
+  const { error } = await getSupabase().from('favorites').insert({ student_id: userId, tutor_id: tutorId });
+  if (error && error.code !== '23505') throw new Error(error.message);
+}
+
+export async function removeFavorite(userId: string, tutorId: string): Promise<void> {
+  check(await getSupabase().from('favorites').delete().eq('student_id', userId).eq('tutor_id', tutorId));
+}
+
 export async function listPendingTutors(): Promise<Tutor[]> {
   return check(
     await getSupabase()
