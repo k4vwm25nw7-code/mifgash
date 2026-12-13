@@ -16,7 +16,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { crossfade, sheet, SHEET_DISMISS_RATIO, SHEET_DISMISS_VELOCITY } from './motion';
+import { crossfade, sheet, sheetOpen, SHEET_DISMISS_RATIO, SHEET_DISMISS_VELOCITY } from './motion';
 import { colors, fonts, radius, shadow, space, type } from './theme';
 
 type Props = {
@@ -33,7 +33,7 @@ function sheetAnimateOpen(reduce: boolean, offset: SharedValue<number>, fade: Sh
     offset.value = 0;
     fade.value = withTiming(1, crossfade);
   } else {
-    offset.value = withSpring(0, sheet);
+    offset.value = withTiming(0, sheetOpen);
   }
 }
 
