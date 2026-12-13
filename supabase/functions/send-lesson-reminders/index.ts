@@ -8,6 +8,7 @@ import {
   chunk,
   MAX_LOOKAHEAD_HOURS,
   selectDue,
+  type FamilyMember,
   type PushMessage,
   type ReminderBooking,
 } from './reminders.ts';
@@ -40,7 +41,7 @@ Deno.serve(async (req) => {
 
   const { data: rows, error } = await db
     .from('bookings')
-    .select('id, student_id, tutor_id, starts_at, profiles!bookings_student_id_fkey(full_name), tutors(display_name)')
+    .select('id, tutor_id, starts_at, student_profile_id, student_name, student_profiles(family_id), tutors(display_name)')
     .eq('status', 'confirmed')
     .gt('starts_at', now.toISOString())
     .lt('starts_at', until.toISOString());
@@ -48,11 +49,12 @@ Deno.serve(async (req) => {
 
   const bookings: ReminderBooking[] = (rows ?? []).map((r) => ({
     id: r.id,
-    student_id: r.student_id,
     tutor_id: r.tutor_id,
     starts_at: r.starts_at,
+    student_profile_id: r.student_profile_id,
     // deno-lint-ignore no-explicit-any
-    student_name: (r.profiles as any)?.full_name ?? '',
+    family_id: (r.student_profiles as any)?.family_id ?? '',
+    student_name: r.student_name,
     // deno-lint-ignore no-explicit-any
     tutor_name: (r.tutors as any)?.display_name ?? '',
   }));
@@ -67,7 +69,16 @@ Deno.serve(async (req) => {
   const due = selectDue(bookings, sent ?? [], now);
   if (due.length === 0) return Response.json({ sent: 0 });
 
-  const userIds = [...new Set(due.flatMap(({ booking }) => [booking.student_id, booking.tutor_id]))];
+  const { data: memberRows, error: memberError } = await db
+    .from('family_members')
+    .select('user_id, family_id, role, student_profile_id')
+    .in('family_id', [...new Set(due.map(({ booking }) => booking.family_id))]);
+  if (memberError) return new Response(memberError.message, { status: 500 });
+  const members: FamilyMember[] = memberRows ?? [];
+
+  const userIds = [
+    ...new Set([...due.map(({ booking }) => booking.tutor_id), ...members.map((m) => m.user_id)]),
+  ];
   const { data: tokens, error: tokenError } = await db
     .from('push_tokens')
     .select('token, user_id')
@@ -87,7 +98,7 @@ Deno.serve(async (req) => {
   const claimedKeys = new Set((claimed ?? []).map((c) => c.booking_id + ':' + c.kind));
   const toSend = due.filter(({ booking, kind }) => claimedKeys.has(booking.id + ':' + kind));
 
-  const messages = buildMessages(toSend, tokensByUser);
+  const messages = buildMessages(toSend, members, tokensByUser);
   const stale: string[] = [];
   for (const part of chunk(messages)) {
     const tickets = await sendChunk(part);
