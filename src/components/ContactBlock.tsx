@@ -1,5 +1,6 @@
 import * as Linking from 'expo-linking';
 import { type ExternalPathString, Link } from 'expo-router';
+import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatIsraeliPhone, whatsappLink, type TutorContact } from '@/lib/domain';
@@ -8,6 +9,9 @@ import { Icon } from './Icon';
 import { colors, fonts, radius, space, type, ui } from './theme';
 
 function WhatsAppButton({ href, onOpen }: { href: string; onOpen: () => void }) {
+  const [hovered, setHovered] = useState(false);
+  const [pressed, setPressed] = useState(false);
+  const highlighted = hovered || pressed;
   const content = (
     <View style={styles.waRow}>
       <Icon name="logo-whatsapp" size={22} color={colors.whatsappOn} />
@@ -21,7 +25,14 @@ function WhatsAppButton({ href, onOpen }: { href: string; onOpen: () => void }) 
         target="_blank"
         rel="noopener noreferrer"
         accessibilityRole="link"
-        style={[styles.actionButton, styles.waButton]}>
+        style={[styles.actionButton, styles.waButton, highlighted && styles.waButtonActive]}
+        onPointerEnter={() => setHovered(true)}
+        onPointerLeave={() => {
+          setHovered(false);
+          setPressed(false);
+        }}
+        onPressIn={() => setPressed(true)}
+        onPressOut={() => setPressed(false)}>
         {content}
       </Link>
     );
@@ -77,7 +88,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   waButton: { backgroundColor: colors.whatsapp },
-  waButtonActive: { opacity: 0.88 },
+  waButtonActive: { backgroundColor: '#20BD5A' },
   waRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
   waLabel: { ...type.body, fontWeight: fonts.bold, color: colors.whatsappOn },
 });

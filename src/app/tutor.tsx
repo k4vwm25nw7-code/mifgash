@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Dimensions, Platform, StyleSheet, Text, View } from 'react-native';
+import { Dimensions, Platform, StyleSheet, Text, View, type PressableProps } from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -305,11 +305,36 @@ function BookingHint() {
   return null;
 }
 
+const COPY_FEEDBACK_MS = 2500;
+
+function useWebHover(): [boolean, Pick<PressableProps, 'onHoverIn' | 'onHoverOut'>] {
+  const [hover, setHover] = useState(false);
+  if (Platform.OS !== 'web') return [false, {}];
+  return [hover, { onHoverIn: () => setHover(true), onHoverOut: () => setHover(false) }];
+}
+
 function CopyLink({ tutorId }: { tutorId: string }) {
   const origin = usePublicOrigin() ?? '';
   const [copied, setCopied] = useState<boolean | null>(null);
+  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [hovered, hoverHandlers] = useWebHover();
+
+  function clearResetTimer() {
+    if (resetTimer.current != null) {
+      clearTimeout(resetTimer.current);
+      resetTimer.current = null;
+    }
+  }
+
+  useEffect(() => () => clearResetTimer(), []);
+
   async function copy() {
+    clearResetTimer();
     setCopied(await copyText(tutorShareUrl(origin, publicBase(), tutorId)));
+    resetTimer.current = setTimeout(() => {
+      resetTimer.current = null;
+      setCopied(null);
+    }, COPY_FEEDBACK_MS);
   }
   const label =
     copied === true ? 'הקישור הועתק' : copied === false ? 'ההעתקה נכשלה' : 'העתקת קישור לעמוד';
@@ -319,7 +344,8 @@ function CopyLink({ tutorId }: { tutorId: string }) {
         accessibilityRole="button"
         accessibilityLabel="העתקת קישור לעמוד"
         onPress={copy}
-        style={styles.copyButton}>
+        {...hoverHandlers}
+        style={[styles.copyButton, hovered && styles.copyButtonHover]}>
         <View style={styles.copyRow}>
           {copied === true ? (
             <Icon name="checkmark" size={20} color={colors.primary} />
@@ -352,6 +378,7 @@ function TutorProfile({ id }: { id?: string }) {
   const [typeId, setTypeId] = useState<string | null>(null);
   const { role } = useAuth();
   const [reviewError, setReviewError] = useState<string | null>(null);
+  const [ctaHovered, ctaHoverHandlers] = useWebHover();
 
   const [expandOrigin] = useState(() => {
     if (!id) return null;
@@ -698,7 +725,11 @@ function TutorProfile({ id }: { id?: string }) {
       {!loading && canBook && priceLabel ? (
         <View style={[styles.cta, { paddingBottom: bottom + space.md }]}>
           <Glass tone="light" style={StyleSheet.absoluteFill} />
-          <PressableScale accessibilityRole="button" onPress={() => setBookingOpen(true)} style={styles.ctaButton}>
+          <PressableScale
+            accessibilityRole="button"
+            onPress={() => setBookingOpen(true)}
+            {...ctaHoverHandlers}
+            style={[styles.ctaButton, ctaHovered && styles.ctaButtonHover]}>
             <View>
               <Text style={styles.ctaTitle}>הזמנת שיעור</Text>
               <Text style={styles.ctaSub}>בחירת סוג שיעור ומועד</Text>
@@ -825,6 +856,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  copyButtonHover: { backgroundColor: '#E4DCFC' },
   copyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
   copyLabel: { ...type.body, color: colors.primary, fontWeight: fonts.bold },
   copyLabelError: { color: colors.danger },
@@ -878,6 +910,7 @@ const styles = StyleSheet.create({
     width: '100%',
     boxShadow: shadow.lifted,
   },
+  ctaButtonHover: { backgroundColor: '#5B21B6' },
   ctaTitle: { ...type.heading, color: colors.onPrimary },
   ctaSub: { ...type.caption, color: colors.onBrandMuted },
   ctaPriceCol: { alignItems: 'flex-end' },
