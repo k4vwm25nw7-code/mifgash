@@ -11,6 +11,7 @@ A Hebrew, mobile-first marketplace that connects Israeli students and parents wi
 - After a confirmed lesson has ended, the student can rate the tutor once (1-5 and a short text). The tutor page shows reviews and the average.
 - Every tutor page has a share link (`/mifgash/tutor?id=...`) with a copy button.
 - New tutors stay pending until an admin approves them.
+- Hebrew privacy policy and terms of use at `/privacy` and `/terms` (linked from the login screen and the menu); set the contact email in `CONTACT_EMAIL` in `src/lib/config.ts`.
 
 All times are Israel time (Asia/Jerusalem), whatever the device's timezone.
 
@@ -75,13 +76,13 @@ EAS profiles (`eas.json`, run with `npx eas-cli@latest build --profile <name>`):
 
 After sign-in the native app asks for notification permission and stores this device's Expo push token through the `register_push_token` RPC (table `push_tokens`); sign-out deletes it. Web does nothing. Without an EAS project id, permission or a token (simulators) registration silently does nothing.
 
-The lesson reminder sender `supabase/functions/send-lesson-reminders` is in the repo but **disabled**: not deployed, not scheduled, and it returns 403 without the `x-cron-secret` header matching `CRON_SECRET` and 204 unless `PUSH_SENDER_ENABLED=true`. Once enabled it pushes the student and the tutor of each confirmed booking starting in 23-25 hours ("tomorrow") or in 0-2 hours, once per kind (`lesson_reminders_sent`), through the free Expo push service, and deletes tokens Expo reports as `DeviceNotRegistered`. The pure rules in `reminders.ts` are covered by `npm test`.
+The lesson reminder sender `supabase/functions/send-lesson-reminders` is **deployed and enabled** on project `splafkvueovbfavyllfd` (`--no-verify-jwt`, secrets `CRON_SECRET` and `PUSH_SENDER_ENABLED=true` set as Supabase secrets, never in the repo). It returns 403 without the `x-cron-secret` header matching `CRON_SECRET` and 204 unless `PUSH_SENDER_ENABLED=true`. It pushes the student and the tutor of each confirmed booking starting in 23-25 hours ("tomorrow") or in 0-2 hours, once per kind (`lesson_reminders_sent`), through the free Expo push service, and deletes tokens Expo reports as `DeviceNotRegistered`. The pure rules in `reminders.ts` are covered by `npm test`.
 
-To turn it on later (Supabase free tier):
+Migration `0016_reminder_cron.sql` schedules it every 30 minutes with `pg_cron` + `pg_net`; the job reads the secret `cron_secret` from Vault at run time (it must equal the function's `CRON_SECRET`; the Vault row is created by hand, never in a migration).
 
-1. `supabase functions deploy send-lesson-reminders --no-verify-jwt --project-ref splafkvueovbfavyllfd`
-2. `supabase secrets set CRON_SECRET=<random> PUSH_SENDER_ENABLED=true` (`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided by the platform).
-3. Schedule it hourly with `pg_cron` + `pg_net` (a `cron.schedule` job that `net.http_post`s the function URL with the `x-cron-secret` header), keeping the secret in Vault rather than in a migration.
+- Redeploy after changing the function: `supabase functions deploy send-lesson-reminders --no-verify-jwt --remote=splafkvueovbfavyllfd`.
+- Check the last runs (expect 200): `select status_code, created from net._http_response order by created desc limit 5;`
+- Stop scheduled runs: `select cron.unschedule('send-lesson-reminders');`
 
 ## Database
 
