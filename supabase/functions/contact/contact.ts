@@ -12,6 +12,8 @@ export const MESSAGE_MAX = 2000;
 export const MIN_FILL_MS = 3000;
 const EMAIL_MAX = 254;
 
+const RLM = '\u200F';
+
 export type ContactValidationError = 'message_short' | 'message_long' | 'category' | 'email';
 export type ContactErrorCode =
   | ContactValidationError
@@ -62,15 +64,61 @@ export function contactSubject(category: ContactCategory): string {
   return `פנייה חדשה במפגש: ${category}`;
 }
 
+function rlmPlainText(text: string): string {
+  return text.split('\n').map((line) => RLM + line).join('\n');
+}
+
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function wrapRtlEmailHtml(inner: string): string {
+  return `<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head><meta charset="utf-8"></head>
+<body dir="rtl" style="margin:0;padding:0">
+<table role="presentation" width="100%" dir="rtl" style="direction:rtl;text-align:right;border-collapse:collapse">
+<tr><td dir="rtl" style="direction:rtl;text-align:right;padding:16px;font-family:Arial,Helvetica,sans-serif;line-height:1.5;color:#111">
+${inner}
+</td></tr>
+</table>
+</body>
+</html>`;
+}
+
 // Plain text only: the message is never interpreted as HTML.
 export function contactBody({ category, message, replyEmail, signedIn }: ContactValue & { signedIn: boolean }): string {
-  return [
+  const plain = [
     `קטגוריה: ${category}`,
     `מייל לתשובה: ${replyEmail || 'לא נמסר'}`,
     `נשלח ממשתמש/ת מחובר/ת: ${signedIn ? 'כן' : 'לא'}`,
     '',
     message,
   ].join('\n');
+  return rlmPlainText(plain);
+}
+
+export function contactBodyHtml({
+  category,
+  message,
+  replyEmail,
+  signedIn,
+}: ContactValue & { signedIn: boolean }): string {
+  const replyLabel = replyEmail
+    ? `מייל לתשובה: <bdi dir="ltr">${escapeHtml(replyEmail)}</bdi>`
+    : `מייל לתשובה: לא נמסר`;
+  const messageHtml = escapeHtml(message).replace(/\n/g, '<br>');
+  const inner = [
+    `<p dir="rtl" style="direction:rtl;text-align:right">קטגוריה: ${escapeHtml(category)}</p>`,
+    `<p dir="rtl" style="direction:rtl;text-align:right">${replyLabel}</p>`,
+    `<p dir="rtl" style="direction:rtl;text-align:right">נשלח ממשתמש/ת מחובר/ת: ${signedIn ? 'כן' : 'לא'}</p>`,
+    `<p dir="rtl" style="direction:rtl;text-align:right">${messageHtml}</p>`,
+  ].join('\n');
+  return wrapRtlEmailHtml(inner);
 }
 
 const ERROR_TEXT: Record<ContactErrorCode, string> = {

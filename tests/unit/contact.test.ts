@@ -6,6 +6,7 @@ import { describe, it } from 'node:test';
 import {
   CONTACT_CATEGORIES,
   contactBody,
+  contactBodyHtml,
   contactErrorText,
   contactSubject,
   MESSAGE_MAX,
@@ -14,6 +15,20 @@ import {
   validateContact,
   type ContactErrorCode,
 } from '../../src/lib/contact.ts';
+
+const RLM = '\u200F';
+
+function assertRlmLines(text: string) {
+  for (const line of text.split('\n')) {
+    assert.equal(line.charCodeAt(0), 0x200f, `line missing RLM: ${JSON.stringify(line)}`);
+  }
+}
+
+function assertRtlTableInBody(html: string) {
+  assert.ok(html.includes('dir="rtl"'), html);
+  assert.ok(html.includes('text-align:right'), html);
+  assert.ok(html.includes('<table role="presentation"'), html);
+}
 
 const ok = { category: 'שאלה', message: 'שלום, יש לי שאלה', replyEmail: '' };
 
@@ -81,10 +96,33 @@ describe('mail text', () => {
 
   it('body is plain text with the category, reply address, sign-in flag and the message as is', () => {
     const body = contactBody({ category: 'מורה', message: '<b>שלום</b> & תודה', replyEmail: 'a@b.co', signedIn: true });
-    assert.equal(body, 'קטגוריה: מורה\nמייל לתשובה: a@b.co\nנשלח ממשתמש/ת מחובר/ת: כן\n\n<b>שלום</b> & תודה');
+    assert.equal(
+      body,
+      [
+        `${RLM}קטגוריה: מורה`,
+        `${RLM}מייל לתשובה: a@b.co`,
+        `${RLM}נשלח ממשתמש/ת מחובר/ת: כן`,
+        RLM,
+        `${RLM}<b>שלום</b> & תודה`,
+      ].join('\n'),
+    );
+    assertRlmLines(body);
     const anon = contactBody({ category: 'אחר', message: 'הודעה ארוכה מספיק', replyEmail: '', signedIn: false });
     assert.match(anon, /מייל לתשובה: לא נמסר/);
     assert.match(anon, /מחובר\/ת: לא/);
+    assertRlmLines(anon);
+  });
+
+  it('html body escapes markup and wraps RTL table', () => {
+    const html = contactBodyHtml({
+      category: 'מורה',
+      message: 'שורה א\nשורה ב',
+      replyEmail: 'a@b.co',
+      signedIn: true,
+    });
+    assertRtlTableInBody(html);
+    assert.ok(html.includes('שורה א<br>שורה ב'), html);
+    assert.ok(html.includes('<bdi dir="ltr">a@b.co</bdi>'), html);
   });
 });
 
