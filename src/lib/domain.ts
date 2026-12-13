@@ -850,6 +850,11 @@ export function tutorMonthStats(
 export const DELETED_TUTOR_LABEL = 'מורה שהסיר את חשבונו';
 export const ANONYMOUS_STUDENT_NAME = 'תלמיד/ה';
 
+/** Deleted tutor (nullable FK); hidden/unlisted tutors keep tutor_id and must not show this. */
+export function showDeletedTutorLabel(tutorId: string | null): boolean {
+  return tutorId == null;
+}
+
 export function deleteAccountConfirmOk(text: string): boolean {
   return text === 'מחק';
 }

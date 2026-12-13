@@ -85,6 +85,11 @@ begin
       from public.student_profiles sp
       where sp.family_id = v_family;
 
+      perform 1
+      from public.student_profiles sp
+      where sp.family_id = v_family
+      for update;
+
       update public.bookings b
       set status = 'cancelled'
       where b.student_profile_id = any (v_profiles)

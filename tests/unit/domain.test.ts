@@ -54,6 +54,7 @@ import {
   type SlotInput,
   bookingStudentLabel,
   deleteAccountConfirmOk,
+  showDeletedTutorLabel,
   hasActiveFilters,
   paidLabel,
 } from '../../src/lib/domain.ts';
@@ -744,6 +745,13 @@ describe('bookingStudentLabel', () => {
     assert.equal(bookingStudentLabel('נועה'), 'נועה');
     assert.equal(bookingStudentLabel(''), 'תלמיד/ה');
     assert.equal(bookingStudentLabel('תלמיד/ה'), 'תלמיד/ה');
+  });
+});
+
+describe('showDeletedTutorLabel', () => {
+  it('is true only when tutor_id is null', () => {
+    assert.equal(showDeletedTutorLabel(null), true);
+    assert.equal(showDeletedTutorLabel('00000000-0000-4000-8000-000000000001'), false);
   });
 });
 

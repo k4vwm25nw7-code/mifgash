@@ -6,6 +6,7 @@ import type { Booking } from '@/lib/api';
 import {
   bookingStudentLabel,
   DELETED_TUTOR_LABEL,
+  showDeletedTutorLabel,
   jerusalemDay,
   weekdayOf,
   WEEKDAYS,
@@ -92,6 +93,7 @@ type Props = {
 export function BookingCard({ booking, showTutor = true, hint, expanded = false, onToggle, persistent, children }: Props) {
   const inactive = booking.status === 'cancelled' || booking.status === 'declined';
   const tutor = showTutor ? booking.tutors : null;
+  const deletedTutor = showTutor && showDeletedTutorLabel(booking.tutor_id);
   const summary = (
     <>
       <View style={styles.top}>
@@ -123,7 +125,7 @@ export function BookingCard({ booking, showTutor = true, hint, expanded = false,
           {booking.note}
         </Text>
       ) : null}
-      {tutor || (showTutor && !tutor) || hint ? (
+      {tutor || deletedTutor || hint ? (
         <View style={styles.footer}>
           {tutor ? (
             <View style={styles.tutor}>
@@ -132,7 +134,7 @@ export function BookingCard({ booking, showTutor = true, hint, expanded = false,
                 {tutor.display_name}
               </Text>
             </View>
-          ) : showTutor ? (
+          ) : deletedTutor ? (
             <Text style={styles.tutorName} numberOfLines={1}>
               {DELETED_TUTOR_LABEL}
             </Text>
