@@ -533,7 +533,24 @@ function buildFixtures(demos, demoCalendar, { tutor }, learnerProfile, studentPr
       [demo.id]: { lesson_types: demoCalendar.lessonTypes, availability_rules: demoCalendar.rules, time_off: [] },
       [tutor.id]: { lesson_types: lessonTypes, availability_rules: rules, time_off: timeOff },
     },
-    reviews: REVIEWS.map((r, i) => ({ id: fixtureId(500 + i), ...r, created_at: new Date(now - (i + 1) * 9 * 86_400_000).toISOString() })),
+    reviews: REVIEWS.map((r, i) => ({
+      id: fixtureId(500 + i),
+      tutor_id: demo.id,
+      rating: r.rating,
+      body: r.body,
+      student_first_name: ['דנה', 'יוסי', 'מיה'][i],
+      created_at: new Date(now - (i + 1) * 9 * 86_400_000).toISOString(),
+      updated_at: i === 1 ? new Date(now - 2 * 86_400_000).toISOString() : null,
+    })),
+    tutorStats: demos.map((d, i) => ({
+      tutor_id: d.id,
+      review_count: i === 0 ? 12 : i < 4 ? REVIEWS.length : 0,
+      rating_avg: i === 0 ? 4.8 : i < 4 ? 4.67 : null,
+      completed_lessons: i === 0 ? 24 : i * 2,
+      students: i === 0 ? 8 : Math.min(i, 5),
+      next_free_at: i === 0 ? (bookable[0]?.toISOString() ?? null) : null,
+    })),
+    myReviews: [],
     bookings,
     studentBookings,
     busy,
@@ -753,6 +770,8 @@ async function serveFixtures(cdp, demos, fx, users) {
       }
       if (pathname === '/rest/v1/rpc/tutors_available_on') rows = fx.availableOnSearchDay;
       if (pathname === '/rest/v1/rpc/my_reviewed_tutors') rows = [];
+      if (pathname === '/rest/v1/rpc/my_reviews') rows = fx.myReviews;
+      if (pathname === '/rest/v1/rpc/tutor_stats') rows = fx.tutorStats.slice(offset, offset + Number(params.get('limit') ?? 1000));
       // peekInvite asks for a single object.
       if (pathname === '/rest/v1/rpc/peek_family_invite') rows = fx.invite;
     }
@@ -874,7 +893,7 @@ try {
       file: '01-browse',
       opts: {
         path: '',
-        waitFor: [`נמצאו ${demos.length} מורים`, 'כל המקצועות', 'מתי שנוח', demos[0].display_name],
+        waitFor: [`נמצאו ${demos.length} מורים`, '★ 4.8 (12)', 'כל המקצועות', 'מתי שנוח', demos[0].display_name],
       },
     },
     {
@@ -1032,6 +1051,16 @@ try {
     path: 'favorites',
     session: student.session,
     waitFor: ['המורים ששמרת', ...fx.favorites.map((f) => f.tutors.display_name)],
+  });
+  await shoot(cdp, 'v8-sort-sheet', {
+    path: '',
+    session: student.session,
+    waitFor: ['מיון: מומלצים', 'מומלצים', 'מחיר: זול ליקר'],
+    before: () => tap(cdp, 'מיון'),
+  });
+  await shoot(cdp, 'v8-reviews', {
+    path: `tutor?id=${demo.id}`,
+    waitFor: [demo.display_name, 'ביקורות', '★', 'דנה', 'נערך'],
   });
   await shoot(cdp, 'v7-favorites-search', {
     path: '',

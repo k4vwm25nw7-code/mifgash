@@ -209,6 +209,65 @@ test('d. several subjects or several levels show the union of their tutors', asy
   await expect(throwaways.filter({ hasText: name('כימיה') })).toHaveCount(0);
 });
 
+test('f. sort sheet: default chip, price order and nearest only with a locality', async ({ page }) => {
+  const state = readState();
+  const admin = adminClient();
+  const cheap = `מורה זול ${state.run}-SORT`;
+  const mid = `מורה אמצע ${state.run}-SORT`;
+  const dear = `מורה יקר ${state.run}-SORT`;
+  for (const [name, price] of [
+    [cheap, 80],
+    [mid, 120],
+    [dear, 200],
+  ]) {
+    const tutor = await createUser(admin, state, process.env.E2E_STATE_FILE);
+    assertOk(
+      await admin.from('tutors').insert({
+        id: tutor.id,
+        display_name: name,
+        bio: 'מיון',
+        subjects: ['מתמטיקה'],
+        levels: ['בגרויות'],
+        regions: ['מרכז'],
+        online: true,
+        in_person: false,
+        price_ils: price,
+      }),
+      'tutor row',
+    );
+    assertOk(
+      await admin.from('tutor_private').insert({ tutor_id: tutor.id, payment_url: 'https://payboxapp.com/e2e-sort' }),
+      'tutor private',
+    );
+    assertOk(await admin.from('tutors').update({ status: 'approved' }).eq('id', tutor.id), 'approve');
+  }
+
+  await page.goto('');
+  await expect(cards(page).first()).toBeVisible();
+  await expect(page.getByText('מיון: מומלצים')).toBeVisible();
+
+  await page.getByRole('button', { name: 'מיון', exact: true }).click();
+  const sortSheet = page.getByRole('dialog', { name: 'מיון' });
+  await expect(sortSheet).toBeVisible();
+  await expect(sortSheet.getByRole('radio', { name: 'הכי קרוב', exact: true })).toHaveCount(0);
+  await sortSheet.getByRole('radio', { name: 'מחיר: זול ליקר', exact: true }).click();
+  await expect(sortSheet).toBeHidden();
+  await expect(page.getByText('מיון: מחיר: זול ליקר')).toBeVisible();
+
+  const throwaway = cards(page).filter({ hasText: `${state.run}-SORT` });
+  await expect(throwaway).toHaveCount(3);
+  const prices = await throwaway.evaluateAll((nodes) =>
+    nodes.map((card) => {
+      const m = card.textContent?.match(/₪(\d+)/);
+      return m ? Number(m[1]) : null;
+    }),
+  );
+  assert.deepEqual(
+    prices,
+    [...prices].sort((a, b) => (a ?? 0) - (b ?? 0)),
+  );
+});
+
 test('e. a tutor profile links to phone, mail and WhatsApp', async ({ page }) => {
   const { data, error } = await anonClient()
     .from('tutors')

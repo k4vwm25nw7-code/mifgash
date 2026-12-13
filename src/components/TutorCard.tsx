@@ -3,7 +3,7 @@ import { useRef, type ComponentRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { distanceLabel, type LocalityMatch, type Tutor } from '@/lib/domain';
+import { distanceLabel, type LocalityMatch, type Tutor, type TutorStats } from '@/lib/domain';
 
 import { Avatar } from './Avatar';
 import { Badge } from './Badge';
@@ -11,7 +11,7 @@ import { FavoriteButton } from './FavoriteButton';
 import { rectOf, setExpandOrigin } from './expand';
 import { PressableScale } from './PressableScale';
 import { Skeleton, useShimmer } from './Skeleton';
-import { colors, radius, shadow, space, type } from './theme';
+import { colors, fonts, radius, shadow, space, type } from './theme';
 import { useEnter } from './useEnter';
 
 export function modeLabel(t: Pick<Tutor, 'online' | 'in_person'>): string {
@@ -38,9 +38,21 @@ function cardBadges(tutor: Tutor, match: LocalityMatch | null | undefined): { mo
   return { mode, place: regionsLabel(tutor.regions.filter((r) => r !== mode)) };
 }
 
-type CardProps = { tutor: Tutor; index?: number; match?: LocalityMatch | null; favorite?: boolean };
+type CardProps = {
+  tutor: Tutor;
+  index?: number;
+  match?: LocalityMatch | null;
+  favorite?: boolean;
+  stats?: TutorStats;
+};
 
-export function TutorCard({ tutor, index = 0, match, favorite = true }: CardProps) {
+function tutorRatingLine(stats: TutorStats | undefined): string | null {
+  if (!stats || stats.review_count < 1 || stats.rating_avg === null) return null;
+  const avg = Math.round(stats.rating_avg * 10) / 10;
+  return `★ ${avg} (${stats.review_count})`;
+}
+
+export function TutorCard({ tutor, index = 0, match, favorite = true, stats }: CardProps) {
   const avatarRef = useRef<ComponentRef<typeof View>>(null);
   const nameRef = useRef<ComponentRef<typeof Text>>(null);
   const entering = useEnter(index);
@@ -55,6 +67,7 @@ export function TutorCard({ tutor, index = 0, match, favorite = true }: CardProp
   }
 
   const priced = tutor.price_ils !== null;
+  const ratingLine = tutorRatingLine(stats);
 
   return (
     <Animated.View style={entering}>
@@ -71,6 +84,7 @@ export function TutorCard({ tutor, index = 0, match, favorite = true }: CardProp
               <Text style={styles.subjects} numberOfLines={1}>
                 {tutor.subjects.join(' · ')}
               </Text>
+              {ratingLine ? <Text style={styles.rating}>{ratingLine}</Text> : null}
               <View style={styles.badges}>
                 <Badge label={mode} tone="brand" clip={false} />
                 {place ? <Badge label={place} clip={false} /> : null}
@@ -130,6 +144,7 @@ const styles = StyleSheet.create({
   body: { flex: 1, gap: 3, alignItems: 'flex-start' },
   name: { ...type.heading, color: colors.text },
   subjects: { ...type.small, color: colors.muted, alignSelf: 'stretch' },
+  rating: { ...type.small, fontWeight: fonts.medium, color: colors.text },
   badges: { flexDirection: 'row', flexWrap: 'nowrap', gap: 6, marginTop: space.xs, alignSelf: 'flex-start', maxWidth: '100%' },
   // Heart on top, price below when present; same column on every card.
   sideCol: { alignItems: 'center', minWidth: 64, alignSelf: 'flex-end', gap: 2 },
