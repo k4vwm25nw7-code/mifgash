@@ -159,6 +159,10 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- Server-side writers (service role, cron, migrations) are not public requests.
+  if coalesce((select auth.role()), 'service_role') = 'service_role' then
+    return new;
+  end if;
   if exists (select 1 from public.tutors t where t.id = new.tutor_id and t.is_test)
      and not public.test_tutors_visible() then
     raise exception 'slot not available: tutor is not approved' using errcode = '22023';
