@@ -10,6 +10,8 @@ export const PRESS_SCALE = 0.97;
 export const expand = { damping: 24, stiffness: 210, mass: 1, reduceMotion: system } satisfies WithSpringConfig;
 
 export const sheet = { damping: 26, stiffness: 260, reduceMotion: system } satisfies WithSpringConfig;
+// Opening a sheet: short ease-out slide with no overshoot (the spring bounced past rest).
+export const sheetOpen = { duration: 200, easing: Easing.out(Easing.cubic), reduceMotion: system } satisfies WithTimingConfig;
 export const SHEET_DISMISS_RATIO = 0.3;
 export const SHEET_DISMISS_VELOCITY = 900;
 
