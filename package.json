@@ -54,6 +54,7 @@
     "test:rls": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'tests/rls/*.test.mjs'",
     "test:e2e": "npm run build:web && playwright test",
     "check-secrets": "bash scripts/check-secrets.sh",
+    "cleanup:test-users": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/cleanup-test-users.mjs",
     "db:apply": "bash scripts/db-apply.sh",
     "seed": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-demo.mjs",
     "prepare": "git config core.hooksPath .githooks"
