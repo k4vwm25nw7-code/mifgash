@@ -204,7 +204,7 @@ export function coverageSummary(
   extraCount: number,
 ): string | null {
   if (!base || radiusKm == null) return null;
-  let text = `מגיע/ה עד ${radiusKm} ק״מ מ${base.name_he}`;
+  let text = `הגעה עד ${radiusKm} ק״מ מ${base.name_he}`;
   if (extraCount === 1) text += ' ועוד יישוב אחד';
   else if (extraCount > 1) text += ` ועוד ${extraCount} יישובים`;
   return text;
@@ -319,7 +319,7 @@ export function formatKm(km: number): string {
 
 // In-person tutors need a base locality (replaces the old "at least one region" rule).
 export function teachingModeError(m: { online: boolean; in_person: boolean; base_locality_id: number | null }): string | null {
-  if (!m.online && !m.in_person) return 'יש לבחור שיעורים פרונטליים ו/או אונליין';
+  if (!m.online && !m.in_person) return 'יש לבחור שיעורים פרונטליים או אונליין';
   if (m.in_person && m.base_locality_id == null) return 'לשיעורים פרונטליים יש לבחור יישוב בסיס';
   return null;
 }
@@ -896,12 +896,15 @@ export function reviewTargets(
   return out;
 }
 
-const DEFAULT_REVIEWER = 'תלמיד/ה';
+const DEFAULT_REVIEWER = 'ללא שם';
 
 // The reviewer as shown: the first word of the name snapshot, else 'תלמיד/ה'
 // (the server stores the same, see review_first_name).
 export function reviewerName(name: string | null | undefined): string {
-  return name?.trim().split(/\s+/)[0] || DEFAULT_REVIEWER;
+  const first = name?.trim().split(/\s+/)[0];
+  const full = name?.trim();
+  if (!first || full === 'תלמיד/ה' || full === DEFAULT_REVIEWER) return DEFAULT_REVIEWER;
+  return first;
 }
 
 // Search sort ---------------------------------------------------------------------
@@ -1091,7 +1094,15 @@ export function tutorMonthStats(
 }
 
 export const DELETED_TUTOR_LABEL = 'מורה שהסיר את חשבונו';
+// Stored by the database for unnamed or anonymized students; shown as 'ללא שם'.
 export const ANONYMOUS_STUDENT_NAME = 'תלמיד/ה';
+export const ANONYMOUS_STUDENT_LABEL = 'ללא שם';
+
+// A student profile or member name as shown; the stored placeholder becomes a neutral label.
+export function studentDisplayName(name: string): string {
+  const trimmed = name.trim();
+  return trimmed === ANONYMOUS_STUDENT_NAME || trimmed === ANONYMOUS_STUDENT_LABEL ? ANONYMOUS_STUDENT_LABEL : name;
+}
 
 /** Deleted tutor (nullable FK); hidden/unlisted tutors keep tutor_id and must not show this. */
 export function showDeletedTutorLabel(tutorId: string | null): boolean {
@@ -1102,9 +1113,12 @@ export function deleteAccountConfirmOk(text: string): boolean {
   return text === 'מחק';
 }
 
+// Display label; 'ללא שם' when the name is missing or the stored anonymous placeholder.
 export function bookingStudentLabel(name: string): string {
   const trimmed = name.trim();
-  return trimmed && trimmed !== ANONYMOUS_STUDENT_NAME ? trimmed : ANONYMOUS_STUDENT_NAME;
+  return !trimmed || trimmed === ANONYMOUS_STUDENT_NAME || trimmed === ANONYMOUS_STUDENT_LABEL
+    ? ANONYMOUS_STUDENT_LABEL
+    : trimmed;
 }
 
 // Family leave/remove guards; `members` is what RLS shows the caller (a child

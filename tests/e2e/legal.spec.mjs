@@ -14,7 +14,7 @@ test('privacy and terms open as direct URLs', async ({ page }) => {
 test('privacy links to the contact form instead of an email address', async ({ page }) => {
   await page.goto('privacy');
   await expect(page.getByRole('heading', { name: 'יצירת קשר', exact: true })).toBeVisible();
-  const contact = page.getByRole('link', { name: 'צור/י קשר', exact: true }).first();
+  const contact = page.getByRole('link', { name: 'יצירת קשר', exact: true }).first();
   await expect(contact).toHaveAttribute('href', /\/mifgash\/contact$/);
   await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
 });
@@ -25,7 +25,7 @@ test('the login page links to both legal pages', async ({ page }) => {
   const privacy = page.getByRole('link', { name: 'מדיניות פרטיות', exact: true });
   await expect(privacy).toHaveAttribute('href', /\/mifgash\/privacy$/);
   await expect(page.getByRole('link', { name: 'תנאי שימוש', exact: true })).toHaveAttribute('href', /\/mifgash\/terms$/);
-  await expect(page.getByRole('link', { name: 'צור/י קשר', exact: true })).toHaveAttribute('href', /\/mifgash\/contact$/);
+  await expect(page.getByRole('link', { name: 'יצירת קשר', exact: true })).toHaveAttribute('href', /\/mifgash\/contact$/);
   await privacy.click();
   await expect(page).toHaveURL(/\/mifgash\/privacy$/);
   await expect(page.getByRole('heading', { name: 'מדיניות פרטיות', exact: true })).toBeVisible();

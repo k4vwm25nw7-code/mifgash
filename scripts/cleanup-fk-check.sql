@@ -195,7 +195,7 @@ begin
   if not exists (
     select 1 from public.reviews r
     where r.id = v_review and r.tutor_id = v_tutor
-      and r.student_profile_id is null and r.student_id is null and r.student_first_name = 'תלמיד/ה'
+      and r.student_profile_id is null and r.student_id is null and r.student_first_name = 'ללא שם'
   ) then
     raise exception '(d) review was not kept anonymized';
   end if;

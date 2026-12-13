@@ -9,14 +9,14 @@ export function BecomeTutorCard() {
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel="מלמד/ת? הצטרפות כמורה"
+      accessibilityLabel="מלמדים? הצטרפות כמורה"
       onPress={() => router.push('/become-tutor')}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
       <View style={styles.icon}>
         <Icon name="school-outline" size={22} color={colors.primary} />
       </View>
       <View style={styles.text}>
-        <Text style={styles.title}>מלמד/ת? הצטרפות כמורה</Text>
+        <Text style={styles.title}>מלמדים? הצטרפות כמורה</Text>
       </View>
       <Icon name="chevron-back" size={18} color={colors.muted} />
     </Pressable>

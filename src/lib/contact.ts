@@ -95,7 +95,7 @@ export function contactBody({ category, message, replyEmail, signedIn }: Contact
   const plain = [
     `קטגוריה: ${category}`,
     `מייל לתשובה: ${replyEmail || 'לא נמסר'}`,
-    `נשלח ממשתמש/ת מחובר/ת: ${signedIn ? 'כן' : 'לא'}`,
+    `נשלח מחשבון מחובר: ${signedIn ? 'כן' : 'לא'}`,
     '',
     message,
   ].join('\n');
@@ -115,7 +115,7 @@ export function contactBodyHtml({
   const inner = [
     `<p dir="rtl" style="direction:rtl;text-align:right">קטגוריה: ${escapeHtml(category)}</p>`,
     `<p dir="rtl" style="direction:rtl;text-align:right">${replyLabel}</p>`,
-    `<p dir="rtl" style="direction:rtl;text-align:right">נשלח ממשתמש/ת מחובר/ת: ${signedIn ? 'כן' : 'לא'}</p>`,
+    `<p dir="rtl" style="direction:rtl;text-align:right">נשלח מחשבון מחובר: ${signedIn ? 'כן' : 'לא'}</p>`,
     `<p dir="rtl" style="direction:rtl;text-align:right">${messageHtml}</p>`,
   ].join('\n');
   return wrapRtlEmailHtml(inner);

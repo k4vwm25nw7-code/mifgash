@@ -202,7 +202,7 @@ begin
   reset role;
   if not exists (
     select 1 from public.reviews
-    where tutor_id = v_tutor and student_profile_id = v_legacy_profile and student_first_name = 'תלמיד/ה'
+    where tutor_id = v_tutor and student_profile_id = v_legacy_profile and student_first_name = 'ללא שם'
   ) then
     raise exception 'legacy insert: trigger did not fill student_profile_id and student_first_name';
   end if;
@@ -252,7 +252,7 @@ begin
   -- Deleting the profile keeps its review, anonymized ---------------------------
   delete from public.student_profiles where id = v_profile;
   select student_profile_id, student_first_name into r from public.reviews where id = v_id;
-  if r.student_profile_id is not null or r.student_first_name <> 'תלמיד/ה' then
+  if r.student_profile_id is not null or r.student_first_name <> 'ללא שם' then
     raise exception 'deleting a profile should anonymize its review';
   end if;
 

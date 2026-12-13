@@ -43,14 +43,14 @@ test('h2. an approval the server refuses shows its reason', async ({ browser }) 
       route.fulfill({
         status: 400,
         contentType: 'application/json',
-        body: JSON.stringify({ code: '23514', message: 'tutor has no payment link or contact details' }),
+        body: JSON.stringify({ code: '23514', message: 'tutor has no lesson types' }),
       }),
     );
     await page.goto('admin');
     const card = page.locator('a[href*="tutor?id=' + musician.id + '"]').first();
     await expect(card).toBeVisible();
     await page.getByRole('button', { name: 'אישור', exact: true }).first().click();
-    await expect(page.getByText('אי אפשר לאשר מורה בלי קישור תשלום', { exact: false })).toBeVisible();
+    await expect(page.getByText('אי אפשר לאשר מורה בלי סוג שיעור', { exact: false })).toBeVisible();
     expect((await musicianRow(musician.id)).status).toBe('pending');
   } finally {
     await context.close();

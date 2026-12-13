@@ -12,6 +12,7 @@ import { ui } from '@/components/theme';
 import { acceptInvite, peekInvite, type InvitePreview } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useFamily } from '@/lib/family';
+import { studentDisplayName } from '@/lib/domain';
 import { inviteTitle } from '@/lib/familyLabels';
 
 const browseAction = { title: 'מציאת מורה', onPress: () => router.push('/') };
@@ -23,13 +24,13 @@ function joinError(message: string): string {
   if (/already used/.test(message)) return 'כבר השתמשו בהזמנה הזו. בקשו קישור חדש.';
   if (/already a member/.test(message)) return 'כבר נמצאים במשפחה הזו.';
   if (/other members/.test(message)) return 'אי אפשר להצטרף: למשפחה הנוכחית שלך יש עוד בני משפחה.';
-  if (/cannot join as a child/.test(message)) return 'אי אפשר להצטרף כתלמיד/ה: בחשבון שלך יש שיעורים של כמה תלמידים.';
+  if (/cannot join as a child/.test(message)) return 'אי אפשר להצטרף כתלמיד: בחשבון שלך יש שיעורים של כמה תלמידים.';
   return 'ההצטרפות נכשלה. נסו שוב.';
 }
 
 function Screen({ children }: { children: ReactNode }) {
   return (
-    <ScreenShell title="הצטרפות למשפחה" subtitle="הזמנה מבן/בת משפחה">
+    <ScreenShell title="הצטרפות למשפחה" subtitle="הזמנה מהמשפחה">
       {children}
     </ScreenShell>
   );
@@ -116,7 +117,7 @@ function Join({ token }: { token: string }) {
       <Screen>
         <EmptyState
           title={preview.status === 'expired' ? 'פג תוקף ההזמנה.' : 'כבר השתמשו בהזמנה הזו.'}
-          hint="בקשו מבן/בת המשפחה קישור חדש."
+          hint="בקשו מהמשפחה קישור חדש."
           action={browseAction}
         />
       </Screen>
@@ -128,8 +129,8 @@ function Join({ token }: { token: string }) {
     preview.kind === 'parent'
       ? 'כהורה'
       : preview.student_name
-        ? `כתלמיד/ה (${preview.student_name})`
-        : 'כתלמיד/ה';
+        ? `בתור התלמיד (${studentDisplayName(preview.student_name)})`
+        : 'בתור התלמיד';
 
   async function accept() {
     setBusy(true);
@@ -151,7 +152,7 @@ function Join({ token }: { token: string }) {
         {preview.kind === 'parent' ? (
           <Text style={ui.muted}>הורה רואה ומנהל את השיעורים של כל התלמידים במשפחה.</Text>
         ) : (
-          <Text style={ui.muted}>תלמיד/ה רואה רק את השיעורים שלו/ה.</Text>
+          <Text style={ui.muted}>חשבון של תלמיד רואה רק את השיעורים של אותו תלמיד.</Text>
         )}
         <Field label="השם שלך" value={myName} onChangeText={setName} maxLength={60} />
         <Button title="הצטרפות למשפחה" onPress={accept} busy={busy} block />

@@ -237,7 +237,7 @@ test('tutor reaches add-to-calendar from the week view', async () => {
   const googleHref = await google.getAttribute('href');
   expect(icsHref).toMatch(/^data:text\/calendar/);
   expect(googleHref).toMatch(/^https:\/\/calendar\.google\.com\//);
-  expect(decodeURIComponent(googleHref)).toContain('תלמיד/ה');
+  expect(decodeURIComponent(googleHref)).toContain('ללא שם');
   expect(decodeURIComponent(googleHref)).not.toContain(lessons.student.email);
 
   const downloadPromise = page.waitForEvent('download');
@@ -248,7 +248,7 @@ test('tutor reaches add-to-calendar from the week view', async () => {
   const body = (await readFile(await download.path(), 'utf8')).replace(/\r\n[ \t]/g, '');
   expect(body).toContain('BEGIN:VCALENDAR');
   expect(body).toContain('שיעור בדיקת שיעורים');
-  expect(body).toContain('תלמיד/ה');
+  expect(body).toContain('ללא שם');
   // The tutor cannot read the student's profile: no student contact in the event.
   expect(body).not.toContain(lessons.student.email);
   expect(body).not.toContain(lessons.student.id);

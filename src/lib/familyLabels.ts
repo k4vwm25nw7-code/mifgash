@@ -6,7 +6,10 @@ type Member = { name: string; role: 'parent' | 'child'; student_profile_id: stri
 type Profile = { id: string; name: string };
 
 const PARENT = 'הורה';
-const STUDENT = 'תלמיד/ה';
+const STUDENT = 'תלמיד';
+
+// 'תלמיד/ה' is the stored placeholder for an unnamed student profile.
+const shown = (name: string) => (['תלמיד/ה', 'ללא שם'].includes(name.trim()) ? 'ללא שם' : name);
 
 // The member's display name and the muted role line under it. An unnamed
 // member is shown by role (or a child by its student profile name), and the
@@ -15,11 +18,11 @@ export function memberDisplay(member: Member, profiles: readonly Profile[]): { t
   const name = member.name.trim();
   if (member.role === 'parent') return name ? { title: name, subtitle: PARENT } : { title: PARENT, subtitle: null };
   const profile = profiles.find((p) => p.id === member.student_profile_id);
-  if (name) return { title: name, subtitle: profile ? `${STUDENT}: ${profile.name}` : STUDENT };
-  return profile ? { title: profile.name, subtitle: STUDENT } : { title: STUDENT, subtitle: null };
+  if (name) return { title: name, subtitle: profile ? `${STUDENT}: ${shown(profile.name)}` : STUDENT };
+  return profile ? { title: shown(profile.name), subtitle: STUDENT } : { title: STUDENT, subtitle: null };
 }
 
 export function inviteTitle(inviterName: string | null | undefined): string {
   const name = inviterName?.trim();
-  return name ? `${name} מזמין/ה אותך למשפחה` : 'הוזמנת להצטרף למשפחה';
+  return name ? `הזמנה מ${name} להצטרף למשפחה` : 'הוזמנת להצטרף למשפחה';
 }

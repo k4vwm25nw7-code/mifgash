@@ -215,7 +215,7 @@ begin
       and b.tutor_id = v_tutor
       and b.lesson_type_id = v_lt
       and b.status = 'cancelled'
-      and b.student_name = 'תלמיד/ה'
+      and b.student_name = 'ללא שם'
       and b.booked_by_name = ''
       and b.note = ''
   ) then

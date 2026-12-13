@@ -16,7 +16,7 @@ test.afterAll(async () => {
 
 test('a signed-out visitor sends a message', async ({ page }) => {
   await page.goto('contact');
-  await expect(page.getByRole('heading', { name: 'צור/י קשר', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'יצירת קשר', exact: true })).toBeVisible();
   const opened = Date.now();
   await page.getByRole('checkbox', { name: 'בעיה טכנית' }).click();
   await expect(page.getByRole('checkbox', { name: 'בעיה טכנית' })).toBeChecked();

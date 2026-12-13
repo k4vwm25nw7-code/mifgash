@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { StudentProfile } from '@/lib/api';
+import { studentDisplayName } from '@/lib/domain';
 
 import { Chip } from './Chip';
 import { colors, space, type, ui } from './theme';
@@ -23,7 +24,7 @@ export function StudentSwitcher({
       <Text style={styles.label}>{label}</Text>
       <View style={ui.row}>
         {profiles.map((p) => (
-          <Chip key={p.id} label={p.name} selected={p.id === selectedId} onPress={() => onSelect(p.id)} />
+          <Chip key={p.id} label={studentDisplayName(p.name)} selected={p.id === selectedId} onPress={() => onSelect(p.id)} />
         ))}
       </View>
     </View>

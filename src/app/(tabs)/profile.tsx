@@ -153,7 +153,7 @@ export default function Profile() {
             <Icon name="person" size={22} color={colors.primary} />
           </View>
           <View style={styles.accountText}>
-            <Text style={ui.muted}>מחובר/ת כ-</Text>
+            <Text style={ui.muted}>החשבון:</Text>
             <Text style={[styles.email, styles.emailBreak]}>{session.user.email}</Text>
           </View>
         </View>

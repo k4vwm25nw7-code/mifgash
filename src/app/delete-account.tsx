@@ -12,7 +12,7 @@ import { space, type, ui } from '@/components/theme';
 import { countUpcomingLessons, deleteMyAccount } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { finalConfirm } from '@/lib/confirm';
-import { deleteAccountConfirmOk } from '@/lib/domain';
+import { deleteAccountConfirmOk, studentDisplayName } from '@/lib/domain';
 import { useFamily } from '@/lib/family';
 
 type Situation = 'tutor' | 'solo_family' | 'shared_family' | 'child';
@@ -42,15 +42,15 @@ function bullets(s: Situation): { deleted: string[]; kept: string[] } {
         deleted: [
           'החשבון, המשפחה וכל פרופילי התלמידים שלה.',
           'מועדפים והזמנות למשפחה.',
-          future('המורה יראה/תראה'),
+          future('יופיעו אצל המורה'),
         ],
         kept: [
-          'רשומות שיעורים לעבר ביומן המורה — בלי שם תלמיד/ה אישי (מסומן כ«תלמיד/ה»).',
+          'רשומות שיעורים לעבר ביומן המורה — בלי שם אישי של התלמיד (מסומן כ«ללא שם»).',
         ],
       };
     case 'shared_family':
       return {
-        deleted: ['ההתחברות שלכם בלבד (מייל).', 'בהזמנות שהזמנתם — שם המזמין/ה יוסר מהשיעור.'],
+        deleted: ['ההתחברות שלכם בלבד (מייל).', 'בהזמנות שהזמנתם — השם שמופיע בהזמנה יוסר מהשיעור.'],
         kept: [
           FAMILY_STAYS,
           'פרופילי התלמידים, השיעורים העתידיים והמועדפים של המשפחה — נשארים לשאר ההתחברויות.',
@@ -61,8 +61,8 @@ function bullets(s: Situation): { deleted: string[]; kept: string[] } {
         deleted: ['ההתחברות שלכם (מייל).'],
         kept: [
           FAMILY_STAYS,
-          'פרופיל התלמיד/ה, השיעורים והמועדפים — נשארים להורים ולשאר המשפחה.',
-          'אין ביטול שיעורים עתידיים בשל מחיקת חשבון ילד/ה.',
+          'פרופיל התלמיד, השיעורים והמועדפים — נשארים להורים ולשאר המשפחה.',
+          'אין ביטול שיעורים עתידיים בשל מחיקת חשבון של ילד.',
         ],
       };
   }
@@ -155,7 +155,7 @@ export default function DeleteAccountScreen() {
       </Section>
       {soloProfiles.length > 0 ? (
         <Section title="פרופילי התלמידים שיימחקו">
-          <BulletList items={soloProfiles.map((p) => p.name)} />
+          <BulletList items={soloProfiles.map((p) => studentDisplayName(p.name))} />
           {upcoming?.key === idsKey ? (
             <Text style={styles.item}>{upcoming.count === 1 ? 'שיעור עתידי אחד יבוטל' : `${upcoming.count} שיעורים עתידיים יבוטלו`}</Text>
           ) : null}

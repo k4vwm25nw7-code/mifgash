@@ -101,7 +101,7 @@ describe('mail text', () => {
       [
         `${RLM}קטגוריה: מורה`,
         `${RLM}מייל לתשובה: a@b.co`,
-        `${RLM}נשלח ממשתמש/ת מחובר/ת: כן`,
+        `${RLM}נשלח מחשבון מחובר: כן`,
         RLM,
         `${RLM}<b>שלום</b> & תודה`,
       ].join('\n'),
@@ -109,7 +109,7 @@ describe('mail text', () => {
     assertRlmLines(body);
     const anon = contactBody({ category: 'אחר', message: 'הודעה ארוכה מספיק', replyEmail: '', signedIn: false });
     assert.match(anon, /מייל לתשובה: לא נמסר/);
-    assert.match(anon, /מחובר\/ת: לא/);
+    assert.match(anon, /מחשבון מחובר: לא/);
     assertRlmLines(anon);
   });
 

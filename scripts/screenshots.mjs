@@ -1204,13 +1204,13 @@ try {
   await shoot(cdp, 'v6-family', {
     path: 'family',
     session: parent.session,
-    waitFor: ['המשפחה', 'התלמידים במשפחה', 'בני המשפחה', 'אבי כהן', 'תלמיד/ה: נועה', 'הזמנת ילד/ה'],
+    waitFor: ['המשפחה', 'התלמידים במשפחה', 'בני המשפחה', 'אבי כהן', 'תלמיד: נועה', 'הזמנת ילד'],
     fullHeight: true,
   });
   await shoot(cdp, 'v6-join', {
     path: 'join?token=screenshot',
     session: student.session,
-    waitFor: [`${FAMILY_PARENT_NAME} מזמין/ה אותך למשפחה`, 'כתלמיד/ה (נועה)', 'הצטרפות למשפחה'],
+    waitFor: [`הזמנה מ${FAMILY_PARENT_NAME} להצטרף למשפחה`, 'בתור התלמיד (נועה)', 'הצטרפות למשפחה'],
   });
   // The tutor's pending lessons: whom each is with, and the parent who booked it.
   await shoot(cdp, 'v6-family-dashboard', {

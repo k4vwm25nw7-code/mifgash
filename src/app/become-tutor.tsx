@@ -274,7 +274,7 @@ function Shell({ status, footer, children }: {
   return (
     <ScreenShell
       title={status === undefined ? undefined : status ? 'פרופיל המורה שלי' : 'הצטרפות כמורה'}
-      subtitle={status ? 'הפרטים שתלמידים רואים בחיפוש ובפרופיל' : 'מלמד/ת? מצטרפים בכמה דקות'}
+      subtitle={status ? 'הפרטים שתלמידים רואים בחיפוש ובפרופיל' : 'מלמדים? ההצטרפות לוקחת כמה דקות'}
       footer={footer}>
       {children}
     </ScreenShell>
@@ -466,7 +466,7 @@ function TutorForm({ userId }: { userId: string }) {
           )}
         </>
       ) : (
-        <Banner tone="info" message="כל מורה נבדק/ת ומאושר/ת ידנית לפני שהפרופיל מוצג באתר." />
+        <Banner tone="info" message="כל פרופיל מורה נבדק ומאושר ידנית לפני שהוא מוצג באתר." />
       )}
       <Enter>
         <Section
@@ -571,7 +571,7 @@ function TutorForm({ userId }: { userId: string }) {
         </Section>
       </Enter>
       <Enter index={4}>
-        <Section title="פרטים פרטיים" hint="יוצגו רק לתלמיד/ה שבקשתו/ה אושרה על ידך.">
+        <Section title="פרטים פרטיים" hint="יוצגו רק לתלמידים שבקשתם אושרה על ידך.">
           <Field
             label="קישור לתשלום (לא חובה)"
             value={form.payment_url}

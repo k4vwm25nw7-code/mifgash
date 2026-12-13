@@ -59,7 +59,7 @@ test('a. the student locality search keeps focus while typing, and the filter sh
   await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
   const filter = page.getByRole('dialog', { name: 'סינון' });
   await expect(filter).toBeVisible();
-  await filter.getByRole('button', { name: 'בחר/י יישוב', exact: true }).click();
+  await filter.getByRole('button', { name: 'בחירת יישוב', exact: true }).click();
   const picker = page.getByRole('dialog', { name: 'היישוב שלי' });
   await expect(picker).toBeVisible();
 

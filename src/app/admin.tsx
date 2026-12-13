@@ -98,8 +98,7 @@ function SectionTitle({ title, count }: { title: string; count?: number }) {
 // Why an approval was refused, by the message adminSetTutorStatus throws.
 const APPROVAL_ERRORS: Record<string, string> = {
   'tutor has no lesson types':
-    'אי אפשר לאשר מורה בלי סוג שיעור. המורה צריך/ה להוסיף סוג שיעור ומחיר בעמוד הזמינות.',
-  'tutor has no payment link': 'אי אפשר לאשר מורה בלי קישור תשלום. צריך להוסיף קישור לתשלום בפרופיל המורה.',
+    'אי אפשר לאשר מורה בלי סוג שיעור. צריך להוסיף סוג שיעור ומחיר בעמוד הזמינות של המורה.',
 };
 
 function AdminPanel() {
