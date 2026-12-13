@@ -192,15 +192,10 @@ function NextLessonSkeleton() {
   );
 }
 
-// "השיעור הבא" with its day, time and tutor; tapping opens its card.
+// "השיעור הבא" with its day, time and tutor; tapping opens its card. Nothing
+// without one: the list below shows the empty state.
 function NextLesson({ next, onPress }: { next: Booking | undefined; onPress: () => void }) {
-  if (!next) {
-    return (
-      <View style={styles.next}>
-        <Text style={styles.nextWhen}>אין שיעורים קרובים</Text>
-      </View>
-    );
-  }
+  if (!next) return null;
   const when = formatDayLabel(jerusalemDay(new Date(next.starts_at)));
   return (
     <PressableScale accessibilityRole="button" onPress={onPress} style={styles.next}>
