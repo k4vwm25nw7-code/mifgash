@@ -1596,8 +1596,11 @@ describe('admin', () => {
       .from('lesson_types')
       .insert({ tutor_id: tutor2.id, name: 'שיעור', minutes: 60, price_ils: 100 });
     assert.ifError(ltError);
+    // The payment link is optional: clear it before approval.
+    assert.ifError((await tutor2.client.from('tutor_private').update({ payment_url: null }).eq('tutor_id', tutor2.id)).error);
     const { error } = await adm.client.rpc('admin_set_tutor_status', { p_tutor_id: tutor2.id, p_status: 'approved' });
     assert.ifError(error);
+    assert.ifError((await tutor2.client.from('tutor_private').update({ ...PRIVATE }).eq('tutor_id', tutor2.id)).error);
     const { data } = await anon.from('tutors').select('id').eq('id', tutor2.id);
     assert.equal(data.length, 1);
     const { count: adminCount } = await adm.client.from('bookings').select('id', { count: 'exact', head: true });
