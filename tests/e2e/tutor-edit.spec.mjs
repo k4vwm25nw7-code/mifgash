@@ -120,6 +120,36 @@ test('a failed dashboard load offers a retry and the profile form', async ({ bro
   }
 });
 
+test('numeric fields on availability accept only digits and block invalid saves', async ({ browser }) => {
+  const { tutor } = readState().users;
+  const context = await signedInContext(browser, tutor.session);
+  try {
+    const page = await context.newPage();
+    await page.goto('availability');
+    await expect(page.getByText('הוספת סוג שיעור')).toBeVisible();
+
+    const price = page.getByLabel('מחיר (₪)', { exact: true });
+    await price.fill('אבג12ט3');
+    await expect(price).toHaveValue('123');
+
+    const buffer = page.getByLabel('הפסקה בין שיעורים (דקות)', { exact: true });
+    await buffer.fill('x5y');
+    await expect(buffer).toHaveValue('5');
+
+    await page.getByLabel('כמה ימים מראש אפשר להזמין', { exact: true }).fill('');
+    await page.getByRole('button', { name: 'שמירת הכללים' }).click();
+    await expect(page.getByText('יש להזין מספרים שלמים')).toBeVisible();
+
+    await page.getByLabel('שם', { exact: true }).fill('שיעור בדיקה');
+    await price.fill('');
+    // Weekly hours, lesson types, then days off each have an "הוספה" button.
+    await page.getByRole('button', { name: 'הוספה', exact: true }).nth(1).click();
+    await expect(page.getByText('יש להזין מחיר בשקלים, במספר שלם')).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
 test('the tutor adds a day off with the date inputs', async ({ browser }) => {
   const { tutor } = readState().users;
   const context = await signedInContext(browser, tutor.session);

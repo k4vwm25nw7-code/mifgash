@@ -737,6 +737,11 @@ export function parseDay(input: string): string | null {
   return addDays(day, 0) === day ? day : null;
 }
 
+// ASCII digits only; for numeric text fields (typing and paste).
+export function digitsOnly(text: string): string {
+  return text.replace(/\D/g, '');
+}
+
 export function validateSettings(s: TutorSettings): string | null {
   for (const key of Object.keys(SETTINGS_LIMITS) as NumericSetting[]) {
     const { min, max, label } = SETTINGS_LIMITS[key];
