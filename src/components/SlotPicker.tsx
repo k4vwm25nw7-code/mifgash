@@ -3,24 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { getBusy } from '@/lib/api';
-import {
-  addDays,
-  busyWindow,
-  computeSlots,
-  groupSlotsByPeriod,
-  jerusalemDay,
-  SLOT_PERIOD_LABEL,
-  slotCovered,
-  weekdayOf,
-  WEEKDAYS,
-  type SlotPeriod,
-  type AvailabilityRule,
-  type BusyRange,
-  type LessonType,
-  type TimeOff,
-  type TimeWindow,
-  type TutorSettings,
-} from '@/lib/domain';
+import { addDays, busyWindow, computeSlots, groupSlotsByPeriod, jerusalemDay, SLOT_PERIOD_LABEL, slotCovered, weekdayOf, WEEKDAYS, type SlotPeriod, type AvailabilityRule, type BusyRange, type LessonType, type TimeOff, type TimeWindow, type TutorSettings, slotCountLabel } from '@/lib/domain';
 import { formatDayLabel, formatShortDay, formatTime } from '@/lib/format';
 import { useNow } from '@/lib/useNow';
 
@@ -139,7 +122,7 @@ export function SlotPicker({ tutorId, settings, lessonType, rules, timeOff, excl
     const saved = expandedByDay[day.day];
     if (saved) return saved;
     const first = slotGroups[0]?.period;
-    return first ? new Set([first]) : new Set();
+    return new Set<SlotPeriod>(first ? [first] : []);
   }, [day, expandedByDay, slotGroups]);
 
   if (failed) return <ErrorState message="לא הצלחנו לטעון את המועדים הפנויים" />;
@@ -150,7 +133,7 @@ export function SlotPicker({ tutorId, settings, lessonType, rules, timeOff, excl
     if (!day) return;
     setExpandedByDay((prev) => {
       const current = prev[day.day] ?? expanded;
-      const next = new Set(current);
+      const next = new Set<SlotPeriod>(current);
       if (next.has(period)) next.delete(period);
       else next.add(period);
       return { ...prev, [day.day]: next };
@@ -193,11 +176,11 @@ export function SlotPicker({ tutorId, settings, lessonType, rules, timeOff, excl
               <PressableScale
                 accessibilityRole="button"
                 accessibilityState={{ expanded: open }}
-                accessibilityLabel={`${SLOT_PERIOD_LABEL[period]} · ${slots.length} מועדים`}
+                accessibilityLabel={`${SLOT_PERIOD_LABEL[period]} · ${slotCountLabel(slots.length)}`}
                 onPress={() => togglePeriod(period)}
                 style={styles.groupHeader}>
                 <Text style={styles.groupTitle}>
-                  {SLOT_PERIOD_LABEL[period]} · {slots.length} מועדים
+                  {SLOT_PERIOD_LABEL[period]} · {slotCountLabel(slots.length)}
                 </Text>
               </PressableScale>
               {open ? (

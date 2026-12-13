@@ -722,7 +722,12 @@ export const SLOT_PERIOD_LABEL: Record<SlotPeriod, string> = {
 export function cancelBeforeLessonPhrase(hours: number, opts?: { reschedule?: boolean }): string {
   if (hours === 0) return 'אפשר לבטל עד תחילת השיעור';
   const prefix = opts?.reschedule ? 'ביטול או העברה עד' : 'ביטול עד';
-  return `${prefix} ${hours} שעות לפני השיעור`;
+  return hours === 1 ? `${prefix} שעה לפני השיעור` : `${prefix} ${hours} שעות לפני השיעור`;
+}
+
+/** "מועד אחד" / "12 מועדים". */
+export function slotCountLabel(count: number): string {
+  return count === 1 ? 'מועד אחד' : `${count} מועדים`;
 }
 
 // A real calendar date "YYYY-MM-DD"; else null.

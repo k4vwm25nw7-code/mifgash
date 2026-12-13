@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { cancelBeforeLessonPhrase, groupSlotsByPeriod, zonedToUtc } from '../../src/lib/domain.ts';
+import { cancelBeforeLessonPhrase, groupSlotsByPeriod, slotCountLabel, zonedToUtc } from '../../src/lib/domain.ts';
 
 const DAY = '2025-06-15';
 
@@ -37,5 +37,13 @@ describe('cancelBeforeLessonPhrase', () => {
   it('keeps hour-based copy otherwise', () => {
     assert.equal(cancelBeforeLessonPhrase(24), 'ביטול עד 24 שעות לפני השיעור');
     assert.equal(cancelBeforeLessonPhrase(24, { reschedule: true }), 'ביטול או העברה עד 24 שעות לפני השיעור');
+    assert.equal(cancelBeforeLessonPhrase(1), 'ביטול עד שעה לפני השיעור');
+  });
+});
+
+describe('slotCountLabel', () => {
+  it('uses the singular for one slot', () => {
+    assert.equal(slotCountLabel(1), 'מועד אחד');
+    assert.equal(slotCountLabel(12), '12 מועדים');
   });
 });
