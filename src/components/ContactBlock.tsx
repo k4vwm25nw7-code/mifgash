@@ -26,7 +26,7 @@ function WhatsAppButton({ href, onOpen }: { href: string; onOpen: () => void }) 
         rel="noopener noreferrer"
         accessibilityRole="link"
         {...({ dir: 'rtl' } as const)}
-        style={[styles.actionButton, styles.waButtonWeb, highlighted && styles.waButtonActive]}
+        style={[styles.actionButton, styles.waButton, styles.waButtonWeb, highlighted && styles.waButtonActive]}
         onPointerEnter={() => setHovered(true)}
         onPointerLeave={() => {
           setHovered(false);
