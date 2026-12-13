@@ -52,6 +52,8 @@ import {
   whatsappLink,
   zonedToUtc,
   type SlotInput,
+  bookingStudentLabel,
+  deleteAccountConfirmOk,
   hasActiveFilters,
   paidLabel,
 } from '../../src/lib/domain.ts';
@@ -725,6 +727,23 @@ describe('paidLabel', () => {
     assert.equal(paidLabel('cancelled', 'paybox'), null);
     assert.equal(paidLabel('declined', 'bit'), null);
     assert.equal(paidLabel('pending', 'bit'), null);
+  });
+});
+
+describe('deleteAccountConfirmOk', () => {
+  it('matches only the exact word', () => {
+    assert.equal(deleteAccountConfirmOk('מחק'), true);
+    assert.equal(deleteAccountConfirmOk('מחק '), false);
+    assert.equal(deleteAccountConfirmOk('מחיקה'), false);
+    assert.equal(deleteAccountConfirmOk(''), false);
+  });
+});
+
+describe('bookingStudentLabel', () => {
+  it('keeps real names and falls back for anonymized rows', () => {
+    assert.equal(bookingStudentLabel('נועה'), 'נועה');
+    assert.equal(bookingStudentLabel(''), 'תלמיד/ה');
+    assert.equal(bookingStudentLabel('תלמיד/ה'), 'תלמיד/ה');
   });
 });
 
