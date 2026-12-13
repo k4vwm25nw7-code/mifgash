@@ -68,19 +68,21 @@ export function buildCancelEmail({
   const lesson = lessonName ? `השיעור "${lessonName}"` : 'השיעור';
   const when = `${lesson} ב${date} בשעה ${time}`;
   const whenHtml = `${lessonName ? `השיעור &quot;${escapeHtml(lessonName)}&quot;` : 'השיעור'} ב${escapeHtml(date)} בשעה ${timeHtml}`;
-  const name = studentName.trim();
+  // 'תלמיד/ה' is the stored anonymous placeholder.
+  const trimmed = studentName.trim();
+  const name = trimmed === 'תלמיד/ה' ? '' : trimmed;
   const reasonLine =
     cancelReason === 'student_account_deleted'
-      ? `${when} בוטל, כי התלמיד/ה מחק/ה את החשבון במפגש.`
+      ? `${when} בוטל, כי החשבון של צד התלמיד נמחק ממפגש.`
       : name
-        ? `${when} בוטל. ${name} ביטל/ה את השיעור במפגש.`
-        : `${when} בוטל. התלמיד/ה ביטל/ה את השיעור במפגש.`;
+        ? `${when} בוטל. בוטל על ידי ${name} במפגש.`
+        : `${when} בוטל על ידי צד התלמיד במפגש.`;
   const reasonHtml =
     cancelReason === 'student_account_deleted'
-      ? `${whenHtml} בוטל, כי התלמיד/ה מחק/ה את החשבון במפגש.`
+      ? `${whenHtml} בוטל, כי החשבון של צד התלמיד נמחק ממפגש.`
       : name
-        ? `${whenHtml} בוטל. ${escapeHtml(name)} ביטל/ה את השיעור במפגש.`
-        : `${whenHtml} בוטל. התלמיד/ה ביטל/ה את השיעור במפגש.`;
+        ? `${whenHtml} בוטל. בוטל על ידי ${escapeHtml(name)} במפגש.`
+        : `${whenHtml} בוטל על ידי צד התלמיד במפגש.`;
   const greeting = tutorName ? `שלום ${tutorName},` : 'שלום,';
   const greetingHtml = tutorName ? `שלום ${escapeHtml(tutorName)},` : 'שלום,';
   const plain = [
@@ -135,15 +137,15 @@ export function buildNewTutorAlertEmail({
   priceIls: number;
   unsubscribeUrl: string;
 }): { subject: string; text: string; html: string } {
-  const name = tutorName.trim() || 'מורה חדש/ה';
+  const name = tutorName.trim();
   const subjectLine = subjects.length ? subjects.join(', ') : 'מקצועות שונים';
   const priceLine = `החל מ-₪${priceIls} לשיעור`;
   const profileUrl = `${PUBLIC_APP_BASE}/tutor?id=${encodeURIComponent(tutorId)}`;
-  const subject = `מורה חדש/ה במפגש: ${name}`;
+  const subject = name ? `מורה חדש במפגש: ${name}` : 'מורה חדש במפגש';
   const plain = [
     'שלום,',
     '',
-    `מורה חדש/ה שמתאים/ה לסינון ששמרת: ${name} (${subjectLine}).`,
+    `נוסף מורה חדש שמתאים לסינון ששמרת: ${name} (${subjectLine}).`,
     priceLine,
     '',
     `פרופיל המורה: ${profileUrl}`,
@@ -159,7 +161,7 @@ export function buildNewTutorAlertEmail({
   const inner = [
     pRtl('שלום,'),
     pRtl(
-      `מורה חדש/ה שמתאים/ה לסינון ששמרת: <strong>${escapeHtml(name)}</strong> (${escapeHtml(subjectLine)}).`,
+      `נוסף מורה חדש שמתאים לסינון ששמרת: <strong>${escapeHtml(name)}</strong> (${escapeHtml(subjectLine)}).`,
     ),
     pRtl(priceHtml),
     pCenter(`<a href="${escapeHtml(profileUrl)}" style="${btn}">לפרופיל המורה</a>`),

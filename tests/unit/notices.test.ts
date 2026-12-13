@@ -48,7 +48,7 @@ describe('buildCancelEmail', () => {
     assert.ok(text.includes('15'), text);
     assert.ok(text.includes('דצמבר'), text);
     assert.ok(text.includes('שלישי'), text);
-    assert.match(text, /התלמיד\/ה מחק\/ה את החשבון/);
+    assert.match(text, /כי החשבון של צד התלמיד נמחק ממפגש/);
     assert.ok(!text.includes('יובל'), text);
     assertRtlTableInBody(html);
     assert.ok(html.includes('<bdi dir="ltr">17:30</bdi>'), html);
@@ -68,7 +68,7 @@ describe('buildCancelEmail', () => {
     assert.ok(text.includes('יובל'), text);
     assert.ok(text.includes('"שיעור פרטי"'), text);
     assert.ok(text.includes('⁦17:30⁩'), text);
-    assert.ok(!text.includes('מחק/ה את החשבון'), text);
+    assert.ok(!text.includes('נמחק ממפגש'), text);
     assertRtlTableInBody(html);
   });
 

@@ -35,7 +35,7 @@ export function LocalityFilter({ selectedId, locality, onPick, onClear }: Props)
   };
 
   const name = locality?.name_he ?? null;
-  const label = chosen ? `היישוב שלי: ${name ?? ''}`.trim() : 'בחר/י יישוב';
+  const label = chosen ? `היישוב שלי: ${name ?? ''}`.trim() : 'בחירת יישוב';
 
   return (
     <View style={styles.wrap}>
@@ -61,7 +61,7 @@ export function LocalityFilter({ selectedId, locality, onPick, onClear }: Props)
               </Text>
             ) : (
               <>
-                <Text style={[styles.title, styles.name]}>בחר/י יישוב</Text>
+                <Text style={[styles.title, styles.name]}>בחירת יישוב</Text>
                 <Text style={styles.hint} numberOfLines={1}>
                   מורים שמגיעים אליך, וגם אונליין
                 </Text>

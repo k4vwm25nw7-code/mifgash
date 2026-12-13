@@ -589,7 +589,7 @@ function TutorProfile({ id }: { id?: string }) {
   if (data === null) {
     return (
       <View style={styles.screen}>
-        <PageTitle title="המורה לא נמצא/ה" />
+        <PageTitle title="המורה לא נמצא" />
         <View style={[styles.topBar, { paddingTop: top, height: top + BAR_HEIGHT }]}>
           <PressableScale
             accessibilityRole="button"
@@ -604,7 +604,7 @@ function TutorProfile({ id }: { id?: string }) {
           {failed ? (
             <ErrorState message="לא הצלחנו לטעון את פרופיל המורה" onRetry={retryLoad} />
           ) : (
-            <EmptyState title="המורה לא נמצא/ה." />
+            <EmptyState title="לא מצאנו את המורה." />
           )}
         </View>
       </View>
@@ -747,7 +747,7 @@ function TutorProfile({ id }: { id?: string }) {
       {data ? (
         <BottomSheet open={bookingOpen} onClose={() => setBookingOpen(false)} title="בחירת מועד" tall>
           {!lessonType ? (
-            <EmptyState title="המורה עדיין לא הגדיר/ה סוגי שיעורים." />
+            <EmptyState title="עדיין לא הוגדרו סוגי שיעורים אצל המורה." />
           ) : (
             <>
               <View style={ui.row}>

@@ -120,22 +120,22 @@ test('a. a parent adds נועה, invites a child login, and the child joins', as
   await saveName.click();
   // Disabled again once the saved name is loaded back.
   await expect(saveName).toBeDisabled();
-  await parentPage.getByLabel('הוספת תלמיד/ה').fill('נועה');
+  await parentPage.getByLabel('הוספת תלמיד').fill('נועה');
   await parentPage.getByRole('button', { name: 'הוספה' }).click();
-  await expect(parentPage.getByLabel('שם התלמיד/ה')).toHaveCount(2);
+  await expect(parentPage.getByLabel('שם התלמיד')).toHaveCount(2);
 
-  await parentPage.getByRole('button', { name: 'הזמנת ילד/ה' }).click();
+  await parentPage.getByRole('button', { name: 'הזמנת ילד' }).click();
   await parentPage.getByRole('checkbox', { name: 'נועה' }).click();
-  const url = await inviteLink(parentPage, 'יצירת קישור לילד/ה');
+  const url = await inviteLink(parentPage, 'יצירת קישור לילד');
   if (await parentPage.getByText('הקישור הועתק').isVisible()) {
     expect(await parentPage.evaluate(() => navigator.clipboard.readText())).toBe(url);
   }
 
   const childPage = await (await contextFor(browser, child)).newPage();
   await accept(childPage, url, 'נועה');
-  await expect(childPage.getByText('תלמיד/ה: נועה')).toBeVisible();
-  await expect(childPage.getByLabel('הוספת תלמיד/ה')).toHaveCount(0);
-  await expect(childPage.getByRole('button', { name: 'הזמנת ילד/ה' })).toHaveCount(0);
+  await expect(childPage.getByText('תלמיד: נועה')).toBeVisible();
+  await expect(childPage.getByLabel('הוספת תלמיד')).toHaveCount(0);
+  await expect(childPage.getByRole('button', { name: 'הזמנת ילד' })).toHaveCount(0);
 });
 
 test('c. a child sees only its own lessons, without a switcher; the tutor sees for whom and through whom', async ({ browser }) => {
@@ -180,7 +180,7 @@ test('b. a student with a lesson invites its parent as the student; the parent s
 
   const kidPage = await (await contextFor(browser, kid)).newPage();
   await kidPage.goto('family');
-  const url = await inviteLink(kidPage, 'אני תלמיד/ה: הזמנת ההורה שלי');
+  const url = await inviteLink(kidPage, 'אני התלמיד: הזמנת ההורה שלי');
 
   const parentPage = await (await contextFor(browser, kidParent)).newPage();
   await accept(parentPage, url, 'הורה של קובי');

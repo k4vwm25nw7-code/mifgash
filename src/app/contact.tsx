@@ -80,7 +80,7 @@ export default function Contact() {
   const otherError = error && !messageError && !emailError ? contactErrorText(error) : null;
 
   return (
-    <ScreenShell title="צור/י קשר" subtitle="שאלה, בעיה או רעיון? נשמח לשמוע.">
+    <ScreenShell title="יצירת קשר" subtitle="שאלה, בעיה או רעיון? נשמח לשמוע.">
       {sent ? (
         <Reveal>
           <Section>

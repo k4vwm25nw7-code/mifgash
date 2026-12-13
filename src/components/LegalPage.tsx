@@ -15,7 +15,7 @@ export function ContactLine({ lead }: { lead: string }) {
     <Text style={ui.text}>
       {`${lead} דרך `}
       <Link href="/contact" style={ui.link}>
-        צור/י קשר
+        יצירת קשר
       </Link>
       .
     </Text>
@@ -63,7 +63,7 @@ export function LegalLinks({ onNavigate }: { onNavigate?: () => void }) {
       </Link>
       {'  ·  '}
       <Link href="/contact" onPress={onNavigate} style={linkStyle}>
-        צור/י קשר
+        יצירת קשר
       </Link>
     </Text>
   );

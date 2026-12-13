@@ -52,7 +52,7 @@ test('a student switches tabs from right to left', async ({ browser }) => {
     await expect(page).toHaveURL(/\/mifgash\/profile$/);
     await expectSelected(page, 'פרופיל');
     await expect(page.getByText(student.email)).toBeVisible();
-    await expect(page.getByRole('link', { name: 'מלמד/ת? הצטרפות כמורה' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'מלמדים? הצטרפות כמורה' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'התנתקות' })).toBeVisible();
 
     await tab(page, 'חיפוש').click();
@@ -80,7 +80,7 @@ test('screens above the tabs hide the bar, and back returns to the tab', async (
     await expectSelected(page, 'חיפוש');
 
     await tab(page, 'פרופיל').click();
-    await page.getByRole('link', { name: 'מלמד/ת? הצטרפות כמורה' }).click();
+    await page.getByRole('link', { name: 'מלמדים? הצטרפות כמורה' }).click();
     await expect(page).toHaveURL(/\/mifgash\/become-tutor$/);
     await expect(tabBar(page)).toBeHidden();
     await page.goBack();
@@ -141,7 +141,7 @@ test('signed out, the profile tab is the sign-in form', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'התנתקות' })).toHaveCount(0);
 
   // The join entry asks to sign in and then returns to the join form.
-  await page.getByRole('link', { name: 'מלמד/ת? הצטרפות כמורה' }).click();
+  await page.getByRole('link', { name: 'מלמדים? הצטרפות כמורה' }).click();
   await expect(page).toHaveURL(/\/mifgash\/become-tutor$/);
   await page.getByRole('button', { name: 'להתחברות' }).click();
   await expect(page).toHaveURL(/\/mifgash\/login\?next=%2Fbecome-tutor$/);

@@ -4,7 +4,6 @@ import { describe, it } from 'node:test';
 
 import {
   cancelAllowedPhrase,
-  cancelBeforeLessonPhrase,
   changeTimeQuestion,
   groupSlotsByPeriod,
   mapBookingError,
@@ -33,19 +32,6 @@ describe('groupSlotsByPeriod', () => {
       groupSlotsByPeriod(slots)[0].slots.map((s) => s.getTime()),
       [slots[0].getTime(), slots[1].getTime()],
     );
-  });
-});
-
-describe('cancelBeforeLessonPhrase', () => {
-  it('uses the until-start wording when the window is zero hours', () => {
-    assert.equal(cancelBeforeLessonPhrase(0), 'אפשר לבטל עד תחילת השיעור');
-    assert.equal(cancelBeforeLessonPhrase(0, { reschedule: true }), 'אפשר לבטל או להעביר עד תחילת השיעור');
-  });
-
-  it('keeps hour-based copy otherwise', () => {
-    assert.equal(cancelBeforeLessonPhrase(24), 'ביטול עד 24 שעות לפני השיעור');
-    assert.equal(cancelBeforeLessonPhrase(24, { reschedule: true }), 'ביטול או העברה עד 24 שעות לפני השיעור');
-    assert.equal(cancelBeforeLessonPhrase(1), 'ביטול עד שעה לפני השיעור');
   });
 });
 

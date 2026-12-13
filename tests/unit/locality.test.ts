@@ -134,9 +134,9 @@ describe('coveredLocalities', () => {
 
 describe('coverageSummary', () => {
   it('formats Hebrew radius line and extras count', () => {
-    assert.equal(coverageSummary(ramatGan, 15, 0), 'מגיע/ה עד 15 ק״מ מרמת גן');
-    assert.equal(coverageSummary(ramatGan, 15, 3), 'מגיע/ה עד 15 ק״מ מרמת גן ועוד 3 יישובים');
-    assert.equal(coverageSummary(ramatGan, 15, 1), 'מגיע/ה עד 15 ק״מ מרמת גן ועוד יישוב אחד');
+    assert.equal(coverageSummary(ramatGan, 15, 0), 'הגעה עד 15 ק״מ מרמת גן');
+    assert.equal(coverageSummary(ramatGan, 15, 3), 'הגעה עד 15 ק״מ מרמת גן ועוד 3 יישובים');
+    assert.equal(coverageSummary(ramatGan, 15, 1), 'הגעה עד 15 ק״מ מרמת גן ועוד יישוב אחד');
     assert.equal(coverageSummary(null, 15, 0), null);
   });
 });
@@ -158,7 +158,7 @@ describe('coverageDetail', () => {
   it('shows the travel line under "הגעה" when there is a base locality', () => {
     assert.deepEqual(coverageDetail(ramatGan, 15, 1, ['מרכז']), {
       label: 'הגעה',
-      value: 'מגיע/ה עד 15 ק״מ מרמת גן ועוד יישוב אחד',
+      value: 'הגעה עד 15 ק״מ מרמת גן ועוד יישוב אחד',
     });
   });
   it('falls back to the legacy regions under "אזורים" without a base or radius', () => {

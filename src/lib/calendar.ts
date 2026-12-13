@@ -146,7 +146,7 @@ function lessonLocation(tutor: LessonEventInput['tutor']): string {
 export function lessonEvent(input: LessonEventInput): CalendarEvent {
   const { tutor, viewer } = input;
   const what = input.lessonType ?? 'שיעור';
-  const withWhom = viewer === 'student' ? (tutor?.display_name ?? 'המורה') : 'תלמיד/ה';
+  const withWhom = viewer === 'student' ? (tutor?.display_name ?? 'המורה') : 'תלמיד אנונימי';
   const lines = [`${what} עם ${withWhom}`];
   if (viewer === 'student' && tutor) {
     if (tutor.phone) lines.push(`טלפון: ${tutor.phone}`);

@@ -23,7 +23,7 @@ import {
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { finalConfirm } from '@/lib/confirm';
-import { canLeaveFamily, canRemoveMember } from '@/lib/domain';
+import { canLeaveFamily, canRemoveMember, studentDisplayName } from '@/lib/domain';
 import { useFamily } from '@/lib/family';
 import { memberDisplay } from '@/lib/familyLabels';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
@@ -86,13 +86,13 @@ function FamilyDetails({ family, me, onChanged }: { family: Family; me: FamilyMe
   return (
     <Screen>
       <MyName me={me} onChanged={onChanged} />
-      <Section title={isParent ? 'התלמידים במשפחה' : 'התלמיד/ה'}>
+      <Section title={isParent ? 'התלמידים במשפחה' : 'פרופיל התלמיד'}>
         {family.profiles.map((p) =>
           isParent ? (
             <ProfileRow key={p.id} profile={p} onChanged={onChanged} />
           ) : (
             <Text key={p.id} style={ui.text}>
-              {p.name}
+              {studentDisplayName(p.name)}
             </Text>
           ),
         )}
@@ -106,7 +106,7 @@ function FamilyDetails({ family, me, onChanged }: { family: Family; me: FamilyMe
 }
 
 const MOVE_EXPLAINED =
-  'ההתחברות עוברת למשפחה חדשה משלה ולא תהיה לה עוד גישה למשפחה הזאת. ילד/ה לוקח/ת איתו/ה את הפרופיל, השיעורים והמועדפים.';
+  'ההתחברות עוברת למשפחה חדשה משלה ולא תהיה לה עוד גישה למשפחה הזאת. החשבון של הילד לוקח איתו את הפרופיל, השיעורים והמועדפים.';
 
 function Members({ family, me, onChanged }: { family: Family; me: FamilyMember; onChanged: () => Promise<void> }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -133,7 +133,7 @@ function Members({ family, me, onChanged }: { family: Family; me: FamilyMember; 
             <View style={styles.member}>
               <Text style={styles.memberName} numberOfLines={1}>
                 {title}
-                {m.user_id === me.user_id ? ' (את/ה)' : ''}
+                {m.user_id === me.user_id ? ' (אני)' : ''}
               </Text>
               {subtitle ? <Text style={ui.muted}>{subtitle}</Text> : null}
             </View>
@@ -159,7 +159,7 @@ function LeaveFamily({ family, onChanged }: { family: Family; onChanged: () => P
   const [error, setError] = useState<string | null>(null);
   if (!canLeaveFamily(family.members)) {
     return (
-      <Section title="יציאה מהמשפחה" hint="את/ה ההתחברות היחידה במשפחה, ולכן אי אפשר לצאת ממנה.">
+      <Section title="יציאה מהמשפחה" hint="זה החשבון היחיד במשפחה, ולכן אי אפשר לצאת ממנה.">
         <Link href="/delete-account" style={ui.link}>
           אפשר למחוק את החשבון
         </Link>
@@ -212,10 +212,10 @@ function MyName({ me, onChanged }: { me: FamilyMember; onChanged: () => Promise<
 }
 
 function ProfileRow({ profile, onChanged }: { profile: StudentProfile; onChanged: () => Promise<void> }) {
-  const [name, setName] = useState(profile.name);
+  const [name, setName] = useState(studentDisplayName(profile.name));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const changed = name.trim() !== profile.name;
+  const changed = name.trim() !== studentDisplayName(profile.name);
   async function save() {
     if (!name.trim()) {
       setError('יש להזין שם');
@@ -235,7 +235,7 @@ function ProfileRow({ profile, onChanged }: { profile: StudentProfile; onChanged
   return (
     <View style={styles.row}>
       <View style={styles.flex}>
-        <Field label="שם התלמיד/ה" value={name} onChangeText={setName} maxLength={NAME_MAX} error={error ?? undefined} />
+        <Field label="שם התלמיד" value={name} onChangeText={setName} maxLength={NAME_MAX} error={error ?? undefined} />
       </View>
       {changed ? <Button title="שמירה" variant="secondary" onPress={save} busy={busy} /> : null}
     </View>
@@ -266,11 +266,11 @@ function AddStudent({ familyId, onChanged }: { familyId: string; onChanged: () =
   return (
     <View style={styles.add}>
       <Field
-        label="הוספת תלמיד/ה"
+        label="הוספת תלמיד"
         value={name}
         onChangeText={setName}
         maxLength={NAME_MAX}
-        placeholder="שם התלמיד/ה"
+        placeholder="שם התלמיד"
         error={error ?? undefined}
       />
       <Button title="הוספה" variant="secondary" onPress={add} busy={busy} />
@@ -321,7 +321,7 @@ function Invites({ family, me }: { family: Family; me: FamilyMember }) {
 
   function inviteChild() {
     if (childFor === NEW_STUDENT && !newName.trim()) {
-      setError('יש להזין את שם הילד/ה');
+      setError('יש להזין את שם הילד');
       return;
     }
     void invite(
@@ -344,13 +344,13 @@ function Invites({ family, me }: { family: Family; me: FamilyMember }) {
   return (
     <Section title="הזמנה למשפחה" hint="שולחים קישור. הקישור בתוקף 7 ימים ולשימוש אחד.">
       {parentInvite('parent', 'הזמנת הורה', {})}
-      {solo ? parentInvite('my-parent', 'אני תלמיד/ה: הזמנת ההורה שלי', {
+      {solo ? parentInvite('my-parent', 'אני התלמיד: הזמנת ההורה שלי', {
         inviterIsChild: true,
         studentProfileId: family.profiles[0].id,
       }) : null}
       {isParent ? (
         <Button
-          title={choosingChild ? 'סגירה' : 'הזמנת ילד/ה'}
+          title={choosingChild ? 'סגירה' : 'הזמנת ילד'}
           variant="secondary"
           onPress={() => setChoosingChild((open) => !open)}
           disabled={busy !== null}
@@ -362,14 +362,14 @@ function Invites({ family, me }: { family: Family; me: FamilyMember }) {
           <Text style={styles.pickerLabel}>הקישור בשביל</Text>
           <View style={ui.row}>
             {family.profiles.map((p) => (
-              <Chip key={p.id} label={p.name} selected={childFor === p.id} onPress={() => setChildFor(p.id)} />
+              <Chip key={p.id} label={studentDisplayName(p.name)} selected={childFor === p.id} onPress={() => setChildFor(p.id)} />
             ))}
-            <Chip label="תלמיד/ה חדש/ה" selected={childFor === NEW_STUDENT} onPress={() => setChildFor(NEW_STUDENT)} />
+            <Chip label="תלמיד חדש" selected={childFor === NEW_STUDENT} onPress={() => setChildFor(NEW_STUDENT)} />
           </View>
           {childFor === NEW_STUDENT ? (
-            <Field label="שם הילד/ה" value={newName} onChangeText={setNewName} maxLength={NAME_MAX} />
+            <Field label="שם הילד" value={newName} onChangeText={setNewName} maxLength={NAME_MAX} />
           ) : null}
-          <Button title="יצירת קישור לילד/ה" onPress={inviteChild} busy={busy === 'child'} block />
+          <Button title="יצירת קישור לילד" onPress={inviteChild} busy={busy === 'child'} block />
         </View>
       ) : null}
       {error ? <Banner tone="danger" message={error} /> : null}

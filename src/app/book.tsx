@@ -172,7 +172,7 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
   if (tutor.status !== 'approved') {
     return (
       <Shell>
-        <EmptyState title="המורה עדיין לא אושר/ה ולא ניתן להזמין אצלו/ה." action={browseAction} />
+        <EmptyState title="הפרופיל של המורה עדיין לא אושר, ולכן אי אפשר להזמין שיעור אצל המורה." action={browseAction} />
       </Shell>
     );
   }

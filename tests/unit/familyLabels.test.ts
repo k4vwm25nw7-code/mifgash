@@ -19,7 +19,7 @@ describe('memberDisplay', () => {
   it('shows a named child with its student profile in the role line', () => {
     assert.deepEqual(memberDisplay({ name: 'נועי', role: 'child', student_profile_id: 'p1' }, profiles), {
       title: 'נועי',
-      subtitle: 'תלמיד/ה: נועה',
+      subtitle: 'תלמיד: נועה',
     });
   });
 
@@ -37,13 +37,13 @@ describe('memberDisplay', () => {
   it("falls back to an unnamed child's student profile name", () => {
     assert.deepEqual(memberDisplay({ name: '', role: 'child', student_profile_id: 'p2' }, profiles), {
       title: 'איתי',
-      subtitle: 'תלמיד/ה',
+      subtitle: 'תלמיד',
     });
   });
 
   it('falls back to the role for an unnamed child whose profile is not visible', () => {
     assert.deepEqual(memberDisplay({ name: '', role: 'child', student_profile_id: 'p9' }, profiles), {
-      title: 'תלמיד/ה',
+      title: 'תלמיד',
       subtitle: null,
     });
   });
@@ -51,7 +51,7 @@ describe('memberDisplay', () => {
 
 describe('inviteTitle', () => {
   it('names the inviter when known', () => {
-    assert.equal(inviteTitle('אמא'), 'אמא מזמין/ה אותך למשפחה');
+    assert.equal(inviteTitle('אמא'), 'הזמנה מאמא להצטרף למשפחה');
   });
 
   it('uses a sentence without a name when the inviter is unnamed', () => {

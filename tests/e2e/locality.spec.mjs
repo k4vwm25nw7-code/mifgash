@@ -39,7 +39,7 @@ test('k. a student picks their locality: in-range tutors, online tutors labelled
 
   await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
   let sheet = page.getByRole('dialog', { name: 'סינון' });
-  await pickRamatGan(page, sheet.getByRole('button', { name: 'בחר/י יישוב', exact: true }), 'היישוב שלי');
+  await pickRamatGan(page, sheet.getByRole('button', { name: 'בחירת יישוב', exact: true }), 'היישוב שלי');
   await sheet.getByText(/^הצגת (\d+ מורים|מורה אחד)$/).click();
   await expect(sheet).toBeHidden();
   await expect(page.getByRole('button', { name: 'הסרת הסינון רמת גן' })).toBeVisible();
@@ -73,13 +73,13 @@ test('k. a student picks their locality: in-range tutors, online tutors labelled
   sheet = page.getByRole('dialog', { name: 'סינון' });
   await expect(sheet.getByRole('button', { name: 'היישוב שלי: רמת גן. החלפה', exact: true })).toBeVisible();
   await sheet.getByRole('button', { name: 'ניקוי היישוב' }).click();
-  await expect(sheet.getByRole('button', { name: 'בחר/י יישוב', exact: true })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'בחירת יישוב', exact: true })).toBeVisible();
   await sheet.getByText(/^הצגת (\d+ מורים|מורה אחד)$/).click();
   await expect(sheet).toBeHidden();
   await expect(card(page, 'שירה פרץ (דמו)')).toHaveCount(1);
   await page.reload();
   await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
-  await expect(page.getByRole('dialog', { name: 'סינון' }).getByRole('button', { name: 'בחר/י יישוב', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'סינון' }).getByRole('button', { name: 'בחירת יישוב', exact: true })).toBeVisible();
 });
 
 test('l. a tutor sets a base locality and radius and sees how many localities they reach', async ({ browser }) => {
