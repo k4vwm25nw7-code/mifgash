@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 
 import { LegalLinks } from '@/components/LegalPage';
@@ -7,17 +7,13 @@ import { ScreenShell } from '@/components/ScreenShell';
 import { Banner } from '@/components/Section';
 import { EmptyState, LoadingState } from '@/components/States';
 import { useAuth } from '@/lib/auth';
+import { internalPath } from '@/lib/nav';
 import { useMagicLinkCallback } from '@/lib/useMagicLinkCallback';
-
-// Only paths inside the app, never another origin.
-function internalPath(next: string | undefined): Href | null {
-  return next && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') ? (next as Href) : null;
-}
 
 // The magic link's landing page (`emailRedirectTo`); the form also lives in the profile tab.
 export default function Login() {
   const { session, loading } = useAuth();
-  const { next } = useLocalSearchParams<{ next?: string }>();
+  const { next } = useLocalSearchParams<{ next?: string | string[] }>();
   const callbackError = useMagicLinkCallback();
 
   const target = internalPath(next);

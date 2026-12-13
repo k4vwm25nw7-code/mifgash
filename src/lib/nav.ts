@@ -55,3 +55,10 @@ export function navItems({ signedIn, role, roleLoading }: Viewer): NavEntry[] {
   }
   return role === 'admin' ? [link('/admin', 'ניהול')] : [];
 }
+
+// The `/login?next=` target: only paths inside the app, never another origin.
+// A repeated query param arrives as an array; its first value is used.
+export function internalPath(next: string | string[] | undefined): Href | null {
+  const path = Array.isArray(next) ? next[0] : next;
+  return path && path.startsWith('/') && !path.startsWith('//') && !path.includes('\\') ? (path as Href) : null;
+}
