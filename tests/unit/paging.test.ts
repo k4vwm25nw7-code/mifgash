@@ -1,22 +1,7 @@
-/// <reference types="node" />
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-// Same logic as fetchAll in src/lib/api.ts (not imported: api pulls Supabase).
-async function fetchAll<T>(
-  fetchPage: (offset: number, wantCount: boolean) => Promise<{ rows: T[]; total: number | null }>,
-): Promise<T[]> {
-  const all: T[] = [];
-  let total: number | null = null;
-  for (;;) {
-    const { rows, total: pageTotal } = await fetchPage(all.length, total === null);
-    if (total === null && pageTotal !== null) total = pageTotal;
-    if (rows.length === 0) break;
-    all.push(...rows);
-    if (total !== null && all.length >= total) break;
-  }
-  return all;
-}
+import { fetchAll } from '../../src/lib/paging.ts';
 
 const PAGE = 1000;
 

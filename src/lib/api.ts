@@ -15,6 +15,7 @@ import {
   type TutorStatus,
 } from './domain';
 import { getSupabase } from './supabase';
+import { fetchAll } from './paging';
 
 export type Role = 'student' | 'tutor' | 'admin';
 
@@ -169,21 +170,6 @@ export async function removeAvatar(userId: string): Promise<void> {
 
 const PAGE_SIZE = 1000;
 
-/** Pages a list; exact row count on the first request when the server provides it. */
-export async function fetchAll<T>(
-  fetchPage: (offset: number, wantCount: boolean) => Promise<{ rows: T[]; total: number | null }>,
-): Promise<T[]> {
-  const all: T[] = [];
-  let total: number | null = null;
-  for (;;) {
-    const { rows, total: pageTotal } = await fetchPage(all.length, total === null);
-    if (total === null && pageTotal !== null) total = pageTotal;
-    if (rows.length === 0) break;
-    all.push(...rows);
-    if (total !== null && all.length >= total) break;
-  }
-  return all;
-}
 
 const LOCALITY_COLUMNS = 'id, name_he, district, population, lat, lng';
 let localitiesRequest: Promise<Locality[]> | null = null;
