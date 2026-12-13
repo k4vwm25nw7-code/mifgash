@@ -809,8 +809,8 @@ describe('deleteAccountConfirmOk', () => {
 describe('bookingStudentLabel', () => {
   it('keeps real names and falls back for anonymized rows', () => {
     assert.equal(bookingStudentLabel('נועה'), 'נועה');
-    assert.equal(bookingStudentLabel(''), 'תלמיד אנונימי');
-    assert.equal(bookingStudentLabel('תלמיד/ה'), 'תלמיד אנונימי');
+    assert.equal(bookingStudentLabel(''), 'ללא שם');
+    assert.equal(bookingStudentLabel('תלמיד/ה'), 'ללא שם');
   });
 });
 
@@ -954,8 +954,8 @@ describe('sortTutors', () => {
 describe('reviewerName', () => {
   it('uses the first word or the default', () => {
     assert.equal(reviewerName('נועה כהן'), 'נועה');
-    assert.equal(reviewerName('  '), 'תלמיד אנונימי');
-    assert.equal(reviewerName(null), 'תלמיד אנונימי');
+    assert.equal(reviewerName('  '), 'ללא שם');
+    assert.equal(reviewerName(null), 'ללא שם');
   });
 });
 

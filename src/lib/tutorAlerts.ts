@@ -64,5 +64,5 @@ export function alertSummary(alert: TutorAlertRow, localityName?: string | null)
 }
 
 export const ALERT_LIMIT_MESSAGE = 'אפשר לשמור עד חמש התראות.';
-export const ALERT_SAVED_MESSAGE = 'התראה נשמרה. נשלח מייל כשיתאים מורה חדש.';
+export const ALERT_SAVED_MESSAGE = 'התראה נשמרה. נשלח מייל על כל הצטרפות חדשה שמתאימה.';
 export const ALERT_ERROR_MESSAGE = 'לא ניתן לשמור את ההתראה. נסו שוב.';

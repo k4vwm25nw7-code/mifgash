@@ -94,7 +94,7 @@ export type Recipient = { userId: string; withName: string; forStudent?: string 
 // The tutor, every parent of the booking's family and the child logins of the
 // booking's profile; never a sibling's login.
 export function recipientsFor(booking: ReminderBooking, members: FamilyMember[]): Recipient[] {
-  const studentName = !booking.student_name || booking.student_name === 'תלמיד/ה' ? 'תלמיד אנונימי' : booking.student_name;
+  const studentName = !booking.student_name || (booking.student_name === 'תלמיד/ה' || booking.student_name === 'ללא שם') ? 'ללא שם' : booking.student_name;
   const recipients: Recipient[] = [{ userId: booking.tutor_id, withName: studentName }];
   for (const m of members) {
     if (m.family_id !== booking.family_id) continue;

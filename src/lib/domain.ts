@@ -896,13 +896,15 @@ export function reviewTargets(
   return out;
 }
 
-const DEFAULT_REVIEWER = 'תלמיד אנונימי';
+const DEFAULT_REVIEWER = 'ללא שם';
 
 // The reviewer as shown: the first word of the name snapshot, else 'תלמיד/ה'
 // (the server stores the same, see review_first_name).
 export function reviewerName(name: string | null | undefined): string {
   const first = name?.trim().split(/\s+/)[0];
-  return !first || first === 'תלמיד/ה' ? DEFAULT_REVIEWER : first;
+  const full = name?.trim();
+  if (!first || full === 'תלמיד/ה' || full === DEFAULT_REVIEWER) return DEFAULT_REVIEWER;
+  return first;
 }
 
 // Search sort ---------------------------------------------------------------------
@@ -1092,13 +1094,14 @@ export function tutorMonthStats(
 }
 
 export const DELETED_TUTOR_LABEL = 'מורה שהסיר את חשבונו';
-// Stored by the database for unnamed or anonymized students; shown as 'תלמיד אנונימי'.
+// Stored by the database for unnamed or anonymized students; shown as 'ללא שם'.
 export const ANONYMOUS_STUDENT_NAME = 'תלמיד/ה';
-export const ANONYMOUS_STUDENT_LABEL = 'תלמיד אנונימי';
+export const ANONYMOUS_STUDENT_LABEL = 'ללא שם';
 
 // A student profile or member name as shown; the stored placeholder becomes a neutral label.
 export function studentDisplayName(name: string): string {
-  return name.trim() === ANONYMOUS_STUDENT_NAME ? ANONYMOUS_STUDENT_LABEL : name;
+  const trimmed = name.trim();
+  return trimmed === ANONYMOUS_STUDENT_NAME || trimmed === ANONYMOUS_STUDENT_LABEL ? ANONYMOUS_STUDENT_LABEL : name;
 }
 
 /** Deleted tutor (nullable FK); hidden/unlisted tutors keep tutor_id and must not show this. */
@@ -1110,10 +1113,12 @@ export function deleteAccountConfirmOk(text: string): boolean {
   return text === 'מחק';
 }
 
-// Display label; 'תלמיד אנונימי' when the name is missing or the stored anonymous placeholder.
+// Display label; 'ללא שם' when the name is missing or the stored anonymous placeholder.
 export function bookingStudentLabel(name: string): string {
   const trimmed = name.trim();
-  return !trimmed || trimmed === ANONYMOUS_STUDENT_NAME ? ANONYMOUS_STUDENT_LABEL : trimmed;
+  return !trimmed || trimmed === ANONYMOUS_STUDENT_NAME || trimmed === ANONYMOUS_STUDENT_LABEL
+    ? ANONYMOUS_STUDENT_LABEL
+    : trimmed;
 }
 
 // Family leave/remove guards; `members` is what RLS shows the caller (a child

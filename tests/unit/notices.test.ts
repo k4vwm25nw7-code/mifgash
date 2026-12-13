@@ -119,7 +119,7 @@ describe('buildNewTutorAlertEmail', () => {
       priceIls: 150,
       unsubscribeUrl: 'https://example.test/u?token=ab&c=1',
     });
-    assert.match(subject, /מורה חדש/);
+    assert.match(subject, /הצטרפות חדשה/);
     assertRlmLines(text);
     assert.ok(text.includes('דנה <script>'));
     assert.ok(text.includes('החל מ-₪150 לשיעור'));

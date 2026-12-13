@@ -70,7 +70,7 @@ export function buildCancelEmail({
   const whenHtml = `${lessonName ? `השיעור &quot;${escapeHtml(lessonName)}&quot;` : 'השיעור'} ב${escapeHtml(date)} בשעה ${timeHtml}`;
   // 'תלמיד/ה' is the stored anonymous placeholder.
   const trimmed = studentName.trim();
-  const name = trimmed === 'תלמיד/ה' ? '' : trimmed;
+  const name = trimmed === 'תלמיד/ה' || trimmed === 'ללא שם' ? '' : trimmed;
   const reasonLine =
     cancelReason === 'student_account_deleted'
       ? `${when} בוטל, כי החשבון של צד התלמיד נמחק ממפגש.`
@@ -141,11 +141,11 @@ export function buildNewTutorAlertEmail({
   const subjectLine = subjects.length ? subjects.join(', ') : 'מקצועות שונים';
   const priceLine = `החל מ-₪${priceIls} לשיעור`;
   const profileUrl = `${PUBLIC_APP_BASE}/tutor?id=${encodeURIComponent(tutorId)}`;
-  const subject = name ? `מורה חדש במפגש: ${name}` : 'מורה חדש במפגש';
+  const subject = name ? `הצטרפות חדשה למפגש: ${name}` : 'הצטרפות חדשה למפגש';
   const plain = [
     'שלום,',
     '',
-    name ? `נוסף מורה חדש שמתאים לסינון ששמרת: ${name} (${subjectLine}).` : `נוסף מורה חדש שמתאים לסינון ששמרת (${subjectLine}).`,
+    name ? `הצטרפות חדשה למפגש שמתאימה לסינון ששמרת: ${name} (${subjectLine}).` : `הצטרפות חדשה למפגש שמתאימה לסינון ששמרת (${subjectLine}).`,
     priceLine,
     '',
     `פרופיל המורה: ${profileUrl}`,
@@ -162,8 +162,8 @@ export function buildNewTutorAlertEmail({
     pRtl('שלום,'),
     pRtl(
       name
-        ? `נוסף מורה חדש שמתאים לסינון ששמרת: <strong>${escapeHtml(name)}</strong> (${escapeHtml(subjectLine)}).`
-        : `נוסף מורה חדש שמתאים לסינון ששמרת (${escapeHtml(subjectLine)}).`,
+        ? `הצטרפות חדשה למפגש שמתאימה לסינון ששמרת: <strong>${escapeHtml(name)}</strong> (${escapeHtml(subjectLine)}).`
+        : `הצטרפות חדשה למפגש שמתאימה לסינון ששמרת (${escapeHtml(subjectLine)}).`,
     ),
     pRtl(priceHtml),
     pCenter(`<a href="${escapeHtml(profileUrl)}" style="${btn}">לפרופיל המורה</a>`),

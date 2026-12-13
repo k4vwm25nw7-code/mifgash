@@ -250,6 +250,6 @@ test('e. a parent removes another parent, who lands in a family of its own', asy
   expect(removed.family_id).not.toBe(familyId);
   expect(removed.role).toBe('parent');
   const fresh = await profilesOf(removed.family_id);
-  expect(fresh.map((p) => p.name)).toEqual(['תלמיד/ה']);
+  expect(fresh.map((p) => p.name)).toEqual(['ללא שם']);
   expect((await memberOf(kid.id)).family_id).toBe(familyId);
 });

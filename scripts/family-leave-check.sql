@@ -153,7 +153,7 @@ begin
 
   select * into v_member from public.family_members m where m.user_id = v_parent;
   if v_member.family_id = v_family or v_member.role <> 'parent'
-     or (select count(*) from public.student_profiles sp where sp.family_id = v_member.family_id and sp.name = 'תלמיד/ה') <> 1 then
+     or (select count(*) from public.student_profiles sp where sp.family_id = v_member.family_id and sp.name = 'ללא שם') <> 1 then
     raise exception 'leaver is not the parent of a new family with a fresh profile';
   end if;
   select * into v_member from public.family_members m where m.user_id = v_child;

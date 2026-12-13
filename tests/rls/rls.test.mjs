@@ -1179,7 +1179,7 @@ describe('reviews', () => {
   it('legacy insert fills student_profile_id and student_first_name', async () => {
     const student = await makeUser('student');
     const profile = await profileOf(student);
-    await admin.from('student_profiles').update({ name: 'תלמיד/ה' }).eq('id', profile);
+    await admin.from('student_profiles').update({ name: 'ללא שם' }).eq('id', profile);
     await fixtureBooking({
       tutorId: tutorDST.id,
       studentId: student.id,
@@ -1204,7 +1204,7 @@ describe('reviews', () => {
       .single();
     assert.ifError(error);
     assert.equal(data.student_profile_id, profile);
-    assert.equal(data.student_first_name, 'תלמיד/ה');
+    assert.equal(data.student_first_name, 'ללא שם');
   });
 
   it('tutor_stats returns only approved tutors and the expected columns', async () => {
@@ -1295,7 +1295,7 @@ describe('reviews', () => {
     assert.ifError(error);
     assert.equal(row.student_profile_id, null);
     assert.equal(row.student_id, null);
-    assert.equal(row.student_first_name, 'תלמיד/ה');
+    assert.equal(row.student_first_name, 'ללא שם');
   });
 
   it('delete_my_account nulls student_id when another family login remains', async () => {
@@ -2444,7 +2444,7 @@ describe('delete_my_account', () => {
       .single();
     assert.deepEqual(pastRow, {
       student_profile_id: null,
-      student_name: 'תלמיד/ה',
+      student_name: 'ללא שם',
       booked_by_name: '',
       note: '',
     });
@@ -2655,7 +2655,7 @@ describe('family leave', () => {
       student_profile_id: null,
       name: 'אמא',
     });
-    assert.deepEqual((await profilesIn(p.family_id)).map((x) => x.name), ['תלמיד/ה']);
+    assert.deepEqual((await profilesIn(p.family_id)).map((x) => x.name), ['ללא שם']);
     assertHidden(await P.client.from('student_profiles').select('id').eq('family_id', oldFamily));
     assertHidden(await P.client.from('family_members').select('user_id').eq('family_id', oldFamily));
     assertHidden(await P.client.from('bookings').select('id').eq('id', booking));
@@ -2728,7 +2728,7 @@ describe('family leave', () => {
     const fresh = await profilesIn(c1.family_id);
     assert.equal(fresh.length, 1);
     assert.notEqual(fresh[0].id, profileA);
-    assert.equal(fresh[0].name, 'תלמיד/ה');
+    assert.equal(fresh[0].name, 'ללא שם');
     assert.deepEqual((await profilesIn(familyId)).map((x) => x.id), [profileA]);
     const c2 = await memberOf(C2);
     assert.deepEqual({ family_id: c2.family_id, student_profile_id: c2.student_profile_id }, {

@@ -9,7 +9,7 @@ const PARENT = 'הורה';
 const STUDENT = 'תלמיד';
 
 // 'תלמיד/ה' is the stored placeholder for an unnamed student profile.
-const shown = (name: string) => (name.trim() === 'תלמיד/ה' ? 'תלמיד אנונימי' : name);
+const shown = (name: string) => (['תלמיד/ה', 'ללא שם'].includes(name.trim()) ? 'ללא שם' : name);
 
 // The member's display name and the muted role line under it. An unnamed
 // member is shown by role (or a child by its student profile name), and the
