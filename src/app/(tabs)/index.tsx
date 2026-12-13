@@ -564,6 +564,8 @@ const styles = StyleSheet.create({
     aspectRatio: 960 / 724,
     // Tight contact shadow only; the depth inside the hands is baked into the PNG.
     filter: 'drop-shadow(0 2px 2px rgba(8, 5, 30, 0.40))',
+    // Nudge the art left and up, away from the headline, without changing the layout.
+    transform: [{ translateX: -12 }, { translateY: -8 }],
   },
   pillRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   pill: {
