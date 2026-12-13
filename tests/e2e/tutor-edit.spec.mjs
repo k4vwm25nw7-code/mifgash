@@ -69,7 +69,7 @@ test('g. tutor uploads a photo and saves contacts; both show publicly', async ({
   }
 });
 
-test('the menu shows placeholders, not student items, until the role is known', async ({ browser }) => {
+test('the menu and tabs show placeholders, not student items, until the role is known', async ({ browser }) => {
   const { tutor } = readState().users;
   const context = await signedInContext(browser, tutor.session);
   try {
@@ -80,17 +80,23 @@ test('the menu shows placeholders, not student items, until the role is known', 
       await held;
       await route.continue();
     });
-    await page.goto('');
+    // Not search: a tutor landing there is sent on to the dashboard.
+    await page.goto('my-bookings');
+    const tabs = page.getByRole('tablist', { name: 'ניווט ראשי' });
+    await expect(tabs).toHaveAttribute('aria-busy', 'true');
+    await expect(tabs.getByRole('tab')).toHaveCount(1);
+    await expect(tabs.getByRole('tab', { name: 'פרופיל' })).toBeVisible();
     await page.getByRole('button', { name: 'תפריט' }).click();
     const menu = page.getByRole('dialog', { name: 'תפריט' });
     await expect(menu.getByRole('progressbar', { name: 'טוענים את התפריט' })).toBeVisible();
-    await expect(menu.getByText('השיעורים שלי')).toBeVisible();
     await expect(menu.getByText('הצטרפות כמורה')).toHaveCount(0);
     release();
-    await expect(menu.getByText('הפרופיל שלי')).toBeVisible();
-    await expect(menu.getByText('לוח מורה')).toBeVisible();
+    await expect(menu.getByText('פרופיל המורה שלי')).toBeVisible();
+    await expect(menu.getByText('חיפוש מורים')).toBeVisible();
+    await expect(menu.getByText('השיעורים שלי')).toBeVisible();
     await expect(menu.getByRole('progressbar')).toHaveCount(0);
     await expect(menu.getByText('הצטרפות כמורה')).toHaveCount(0);
+    await expect(menu.getByText('לוח מורה')).toHaveCount(0);
   } finally {
     await context.close();
   }

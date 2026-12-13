@@ -1,49 +1,80 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { navItems, type NavEntry } from '../../src/lib/nav.ts';
+import { navItems, tabItems, type NavEntry, type TabEntry } from '../../src/lib/nav.ts';
 
-const labels = (items: NavEntry[]) => items.map((i) => ('label' in i ? i.label : 'skeleton'));
+const labels = (items: (NavEntry | TabEntry)[]) => items.map((i) => ('label' in i ? i.label : 'skeleton'));
+
+const signedOut = { signedIn: false, role: null, roleLoading: false };
+const loading = { signedIn: true, role: null, roleLoading: true };
+const as = (role: 'student' | 'tutor' | 'admin' | null) => ({ signedIn: true, role, roleLoading: false });
+
+describe('tabItems', () => {
+  const studentTabs = ['חיפוש', 'השיעורים שלי', 'פרופיל'];
+
+  it('shows the student tabs when signed out', () => {
+    assert.deepEqual(labels(tabItems(signedOut)), studentTabs);
+  });
+
+  it('shows the student tabs for students, admins and a failed lookup', () => {
+    for (const role of ['student', 'admin', null] as const) assert.deepEqual(labels(tabItems(as(role))), studentTabs);
+  });
+
+  it('shows the tutor tabs for tutors', () => {
+    assert.deepEqual(labels(tabItems(as('tutor'))), ['לוח מורה', 'זמינות', 'פרופיל']);
+  });
+
+  it('shows placeholders, not student tabs, while the role loads', () => {
+    assert.deepEqual(labels(tabItems(loading)), ['skeleton', 'skeleton', 'פרופיל']);
+  });
+
+  it('names real tab routes', () => {
+    const names = [signedOut, loading, as('student'), as('tutor')].flatMap((v) =>
+      tabItems(v).flatMap((t) => ('name' in t ? [t.name] : [])),
+    );
+    assert.deepEqual([...new Set(names)].sort(), ['availability', 'dashboard', 'index', 'my-bookings', 'profile']);
+  });
+
+  it('gives every cell a unique key', () => {
+    for (const v of [signedOut, loading, as('student'), as('tutor')]) {
+      const keys = tabItems(v).map((t) => t.key);
+      assert.equal(new Set(keys).size, keys.length);
+    }
+  });
+});
 
 describe('navItems', () => {
-  it('shows browse and sign-in when signed out', () => {
-    assert.deepEqual(labels(navItems({ signedIn: false, role: null, roleLoading: false })), ['מורים', 'התחברות']);
+  it('offers only becoming a tutor when signed out', () => {
+    assert.deepEqual(labels(navItems(signedOut)), ['הצטרפות כמורה']);
   });
 
   it('shows skeleton rows instead of student items while the role loads', () => {
-    const items = navItems({ signedIn: true, role: null, roleLoading: true });
-    assert.deepEqual(labels(items), ['מורים', 'השיעורים שלי', 'skeleton', 'skeleton']);
-    assert.ok(!labels(items).includes('הצטרפות כמורה'));
+    const items = navItems(loading);
+    assert.deepEqual(labels(items), ['skeleton', 'skeleton']);
   });
 
-  it('shows student items once the role is known', () => {
-    assert.deepEqual(labels(navItems({ signedIn: true, role: 'student', roleLoading: false })), [
-      'מורים',
-      'השיעורים שלי',
-      'הצטרפות כמורה',
-    ]);
+  it('shows becoming a tutor to students and a failed lookup', () => {
+    assert.deepEqual(labels(navItems(as('student'))), ['הצטרפות כמורה']);
+    assert.deepEqual(labels(navItems(as(null))), ['הצטרפות כמורה']);
   });
 
-  it('shows tutor items for tutors', () => {
-    assert.deepEqual(labels(navItems({ signedIn: true, role: 'tutor', roleLoading: false })), [
-      'מורים',
-      'השיעורים שלי',
-      'לוח מורה',
-      'זמינות',
-      'הפרופיל שלי',
-    ]);
+  it('gives tutors search and their lessons, which are not tabs for them', () => {
+    assert.deepEqual(labels(navItems(as('tutor'))), ['חיפוש מורים', 'השיעורים שלי', 'פרופיל המורה שלי']);
   });
 
   it('shows the admin page for admins', () => {
-    assert.ok(labels(navItems({ signedIn: true, role: 'admin', roleLoading: false })).includes('ניהול'));
+    assert.deepEqual(labels(navItems(as('admin'))), ['ניהול', 'הצטרפות כמורה']);
   });
 
-  it('falls back to student items when the lookup failed', () => {
-    assert.ok(labels(navItems({ signedIn: true, role: null, roleLoading: false })).includes('הצטרפות כמורה'));
+  it('never repeats a tab in the menu', () => {
+    for (const v of [signedOut, as('student'), as('tutor'), as('admin')]) {
+      const tabs = labels(tabItems(v));
+      assert.ok(labels(navItems(v)).every((l) => !tabs.includes(l)));
+    }
   });
 
   it('gives skeleton rows unique keys', () => {
-    const keys = navItems({ signedIn: true, role: null, roleLoading: true }).map((i) => i.key);
+    const keys = navItems(loading).map((i) => i.key);
     assert.equal(new Set(keys).size, keys.length);
   });
 });
