@@ -1119,7 +1119,6 @@ describe('reviews', () => {
 
   it('upsert_review snapshots the first name; a parent and child share one review per profile', async () => {
     const parent = await makeUser('student');
-    const profile = await profileOf(parent);
     const { data: fam } = await admin.from('family_members').select('family_id').eq('user_id', parent.id).single();
     const childProfile = await addProfile(parent, fam.family_id, 'נועה כהן');
     const child = await makeUser('student');
