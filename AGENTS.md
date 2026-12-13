@@ -55,6 +55,7 @@ node scripts/screenshots.mjs --url http://localhost:3000/mifgash/   # 25 PNGs (3
 node scripts/screenshots.mjs --url http://localhost:3000/mifgash/ --store [--out DIR]   # 5 store-size PNGs each in ios-6.7/ (1290x2796) and android-phone/ (1080x1920)
 npm run check:store-assets   # icon 1024 RGB, adaptive layers 1024, splash present
 node scripts/build-icon-font.mjs   # subset MifgashIcons.ttf + glyph map in Icon.tsx (needs fonttools/pyftsubset)
+node scripts/make-bg-tile.mjs      # regenerate assets/images/bg/w1.webp, the contour tile behind the home list (needs Google Chrome)
 ```
 
 Run lint and typecheck before declaring any task done.
