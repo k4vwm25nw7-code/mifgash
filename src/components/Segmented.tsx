@@ -37,6 +37,7 @@ function Segment<T extends string>({
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
+      aria-checked={selected}
       onPress={() => {
         if (selected) return;
         haptic();

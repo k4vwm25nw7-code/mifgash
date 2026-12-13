@@ -6,6 +6,12 @@ import { colors } from '@/components/theme';
 // Web-only root document for every statically rendered page. Runs in Node.
 const BASE = process.env.EXPO_BASE_URL ?? '';
 
+const DESCRIPTION =
+  'מפגש מחברת תלמידים והורים למורים פרטיים בכל הארץ: מחפשים לפי מקצוע, יישוב ומחיר, ושולחים בקשה לשיעור בכמה הקשות.';
+const SITE_URL = 'https://k4vwm25nw7-code.github.io/mifgash/';
+const OG_IMAGE = `${SITE_URL}og-image.png`;
+const OG_IMAGE_ALT = 'מפגש – מורים פרטיים בישראל';
+
 export default function Root({ children }: PropsWithChildren) {
   const { bodyAttributes, bodyNodes, htmlAttributes, headNodes } = useServerDocumentContext();
   return (
@@ -18,6 +24,21 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-title" content="מפגש" />
+        <meta name="description" content={DESCRIPTION} />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="מפגש" />
+        <meta property="og:title" content="מפגש – מורים פרטיים" />
+        <meta property="og:description" content={DESCRIPTION} />
+        <meta property="og:url" content={SITE_URL} />
+        <meta property="og:image" content={OG_IMAGE} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content={OG_IMAGE_ALT} />
+        <meta property="og:locale" content="he_IL" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content="מפגש – מורים פרטיים" />
+        <meta name="twitter:description" content={DESCRIPTION} />
+        <meta name="twitter:image" content={OG_IMAGE} />
         <link rel="manifest" href={`${BASE}/manifest.webmanifest`} />
         <link rel="apple-touch-icon" href={`${BASE}/apple-touch-icon.png`} />
         <title>מפגש – מורים פרטיים</title>

@@ -36,14 +36,19 @@ export function Avatar({ name, uri, size, seed = name }: Props) {
   const frame = { width: size, height: size, borderRadius: size / 2 };
   if (uri && failed !== uri) {
     return (
-      <View style={[styles.frame, frame]}>
+      <View
+        style={[styles.frame, frame]}
+        accessibilityRole="image"
+        accessibilityLabel={name}
+        importantForAccessibility="yes">
         <Image
           source={{ uri }}
-          alt={name}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           transition={150}
           onError={() => setFailed(uri)}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
         />
       </View>
     );
