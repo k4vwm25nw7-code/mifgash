@@ -124,6 +124,21 @@ async function profileOf(user) {
   return data.id;
 }
 
+// A parent adds a profile; the id is read back as service_role because RETURNING
+// cannot see a row the same statement inserted (my_student_ids is STABLE).
+async function addProfile(parent, familyId, name) {
+  const { error } = await parent.client.from('student_profiles').insert({ family_id: familyId, name });
+  assert.ifError(error);
+  const { data, error: readError } = await admin
+    .from('student_profiles')
+    .select('id')
+    .eq('family_id', familyId)
+    .eq('name', name)
+    .single();
+  assert.ifError(readError);
+  return data;
+}
+
 // Inserts a booking fixture as service_role (bypasses the RPC rules; past rows allowed).
 async function fixtureBooking({ tutorId, studentId, startsAt, minutes = 60, status }) {
   const endsAt = new Date(Date.parse(startsAt) + minutes * 60_000).toISOString();
@@ -1030,12 +1045,7 @@ describe('favorites', () => {
       .eq('user_id', parent.id)
       .single();
     assert.ifError(famErr);
-    const { data: child, error } = await parent.client
-      .from('student_profiles')
-      .insert({ family_id: fam.family_id, name: 'שני' })
-      .select('id')
-      .single();
-    assert.ifError(error);
+    const child = await addProfile(parent, fam.family_id, 'שני');
     assert.ifError((await insert(parent, row(own, tutorA.id))).error);
     assert.ifError((await insert(parent, row(child.id, tutorB.id))).error);
     const { data } = await selectOwn(parent);
@@ -1048,12 +1058,7 @@ describe('favorites', () => {
     const parent = await makeUser('student');
     const parentProfile = await profileOf(parent);
     const { data: fam } = await admin.from('family_members').select('family_id').eq('user_id', parent.id).single();
-    const { data: childProfile, error } = await parent.client
-      .from('student_profiles')
-      .insert({ family_id: fam.family_id, name: 'ילד' })
-      .select('id')
-      .single();
-    assert.ifError(error);
+    const childProfile = await addProfile(parent, fam.family_id, 'ילד');
     const child = await makeUser('student');
     await inviteAndAccept(parent, child, { p_kind: 'child', p_student: childProfile.id }, 'ילד');
     assert.ifError((await insert(child, row(childProfile.id, tutorA.id))).error);
@@ -1103,12 +1108,7 @@ describe('favorites', () => {
     const parent = await makeUser('student');
     const from = await profileOf(parent);
     const { data: fam } = await admin.from('family_members').select('family_id').eq('user_id', parent.id).single();
-    const { data: into, error } = await parent.client
-      .from('student_profiles')
-      .insert({ family_id: fam.family_id, name: 'מיזוג' })
-      .select('id')
-      .single();
-    assert.ifError(error);
+    const into = await addProfile(parent, fam.family_id, 'מיזוג');
     assert.ifError((await insert(parent, row(from, tutor1.id))).error);
     assert.ifError((await insert(parent, row(into.id, tutor1.id))).error);
     const [{ is_empty: emptyFrom }] = await managementQuery(
