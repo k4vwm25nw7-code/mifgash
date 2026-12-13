@@ -860,7 +860,7 @@ export function expandTutorId(input: string): string | null {
     const n = (B64URL.indexOf(value[i]) << 6) | B64URL.indexOf(value[i + 1]);
     hex += n.toString(16).padStart(3, '0');
   }
-  // The last two of the 132 bits are padding and must be zero.
+  // The last 4 of the 132 bits (the 33rd hex digit) are padding and must be zero.
   if (hex[32] !== '0') return null;
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
 }
