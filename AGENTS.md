@@ -48,6 +48,8 @@ npm run check-secrets    # secret scan of the git index; also the pre-push hook
 bash scripts/check-secrets.sh --self-test
 node scripts/make-admin.mjs <email>
 node scripts/screenshots.mjs --url http://localhost:3000/mifgash/   # 13 PNGs (3 v1 names + 5 v2-* + v3-tutor-edit + v4-browse-music + v5-my-bookings + states-empty/-loading) to /workspace/apps/mifgash-screens/
+node scripts/screenshots.mjs --url http://localhost:3000/mifgash/ --store [--out DIR]   # 5 store-size PNGs each in ios-6.7/ (1290x2796) and android-phone/ (1080x1920)
+npm run check:store-assets   # icon 1024 RGB, adaptive layers 1024, splash present
 ```
 
 Run lint and typecheck before declaring any task done.
