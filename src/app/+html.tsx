@@ -42,7 +42,7 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="twitter:image" content={OG_IMAGE} />
         <link rel="preconnect" href={SUPABASE_URL} crossOrigin="" />
         <link rel="manifest" href={`${BASE}/manifest.webmanifest`} />
-        <link rel="apple-touch-icon" href={`${BASE}/apple-touch-icon.png`} />
+        <link rel="apple-touch-icon" sizes="180x180" href={`${BASE}/apple-touch-icon-book.png`} />
         <title>מפגש – מורים פרטיים</title>
         <ScrollViewStyleReset />
         {headNodes}
