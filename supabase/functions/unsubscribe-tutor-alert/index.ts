@@ -1,10 +1,10 @@
 // Disables one tutor alert by unsubscribe_token (GET, no JWT). Same neutral
-// Hebrew page for a missing or unknown token.
+// Hebrew plain-text body for a missing or unknown token.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-import { unsubscribePage } from './unsubscribe.ts';
+import { unsubscribeBody } from './unsubscribe.ts';
 
-const HTML_HEADERS = { 'Content-Type': 'text/html; charset=utf-8' };
+const TEXT_HEADERS = { 'Content-Type': 'text/plain; charset=utf-8' };
 
 Deno.serve(async (req) => {
   if (req.method !== 'GET') return new Response(null, { status: 405 });
@@ -16,5 +16,5 @@ Deno.serve(async (req) => {
     });
     await db.from('tutor_alerts').update({ active: false }).eq('unsubscribe_token', token).eq('active', true);
   }
-  return new Response(unsubscribePage(), { status: 200, headers: HTML_HEADERS });
+  return new Response(unsubscribeBody(), { status: 200, headers: TEXT_HEADERS });
 });

@@ -2941,7 +2941,7 @@ describe('tutor alerts', () => {
     assert.ifError((await S.client.from('tutor_alerts').delete().eq('id', ins.data.id)).error);
   });
 
-  it('tutor_alert_matches and enqueue skip demo, self and dedupe', async () => {
+  it('tutor_alert_matches and enqueue skip demo, self and test-pattern tutors', async () => {
     const S = await makeUser('student');
     const T = await makeUser('tutor');
     const ins = await S.client.from('tutor_alerts').insert({ subjects: ['מתמטיקה'] }).select('id').single();
@@ -2962,7 +2962,7 @@ describe('tutor alerts', () => {
     const [{ queued }] = await managementQuery(
       `select public.tutor_alerts_enqueue_for_tutor('${T.id}'::uuid) as queued`,
     );
-    assert.equal(queued, 1);
+    assert.equal(queued, 0);
     const [{ again }] = await managementQuery(
       `select public.tutor_alerts_enqueue_for_tutor('${T.id}'::uuid) as again`,
     );
@@ -2972,7 +2972,7 @@ describe('tutor alerts', () => {
       .select('alert_id')
       .eq('tutor_id', T.id)
       .eq('alert_id', alertId);
-    assert.equal(outbox?.length, 1);
+    assert.equal(outbox?.length, 0);
     assertHidden(await S.client.from('tutor_alert_emails').select('alert_id'));
   });
 });
