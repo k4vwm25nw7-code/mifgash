@@ -41,6 +41,21 @@ test('d. a student requests a lesson from the booking sheet', async () => {
   await page.getByRole('button', { name: /הזמנת שיעור/ }).click();
   const sheet = page.getByRole('dialog', { name: 'בחירת מועד' });
   await expect(sheet).toBeVisible();
+  const periodHeader = /^(בוקר|צהריים|ערב) · (\d+ מועדים|מועד אחד)$/;
+  const headers = sheet.getByRole('button', { name: periodHeader });
+  const groupCount = await headers.count();
+  for (let i = 0; i < groupCount; i++) {
+    await expect(headers.nth(i)).toHaveAttribute('aria-expanded', 'true');
+  }
+  if (groupCount > 0) {
+    const firstHeader = headers.first();
+    const slotTime = /^\d{1,2}:\d{2}$/;
+    const slotsBefore = await sheet.getByRole('button', { name: slotTime }).count();
+    await firstHeader.click();
+    await expect(firstHeader).toHaveAttribute('aria-expanded', 'false');
+    expect(await sheet.getByRole('button', { name: slotTime }).count()).toBeLessThan(slotsBefore);
+    await firstHeader.click();
+  }
   await clickFirstSlotButton(sheet);
   await expect(page).toHaveURL(/\/book\?/);
   await page.getByRole('button', { name: 'הזמנת השיעור' }).click();
@@ -81,7 +96,17 @@ test('f. the student sees it approved, cancels it and sees it cancelled', async 
   await expect(card).toBeVisible();
   await card.click();
   await page.getByRole('button', { name: 'ביטול השיעור' }).click();
+  const cancelSheet = page.getByRole('dialog', { name: 'לבטל את השיעור?' });
+  await expect(cancelSheet).toBeVisible();
+  expect(await bookingStatus()).toEqual(['confirmed']);
+  await cancelSheet.getByRole('button', { name: 'חזרה' }).click();
+  await expect(cancelSheet).toHaveCount(0);
+  expect(await bookingStatus()).toEqual(['confirmed']);
+  await page.getByRole('button', { name: 'ביטול השיעור' }).click();
+  await expect(page.getByRole('dialog', { name: 'לבטל את השיעור?' })).toBeVisible();
+  await page.getByRole('button', { name: 'כן, לבטל' }).click();
   await expect.poll(bookingStatus).toEqual(['cancelled']);
+  await expect(page.getByText('השיעור בוטל')).toHaveCount(1);
   await page.getByRole('radio', { name: /^עברו/ }).click();
   await expect(page.getByText('בוטל', { exact: true })).toBeVisible();
   await expect(page.getByText(state.tutorName)).toBeVisible();

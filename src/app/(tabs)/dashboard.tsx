@@ -13,7 +13,8 @@ import { Banner, Section } from '@/components/Section';
 import { Segmented } from '@/components/Segmented';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
-import { SlotPicker } from '@/components/SlotPicker';
+import { ConfirmCancelSheet } from '@/components/ConfirmCancelSheet';
+import { MoveLessonSheet } from '@/components/MoveLessonSheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { WeekCalendar } from '@/components/WeekCalendar';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
@@ -25,12 +26,14 @@ import {
   setBookingPaid,
   setBookingStatus,
   type Booking,
+  type BookingResult,
   type Calendar,
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
   ACTIVE_STATUSES,
   addDays,
+  bookingStudentLabel,
   canTransition,
   jerusalemDay,
   lessonHistory,
@@ -42,7 +45,7 @@ import {
   type PaidVia,
   type Tutor,
 } from '@/lib/domain';
-import { formatDayLabel } from '@/lib/format';
+import { formatDayLabel, formatTime } from '@/lib/format';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 import { copyText, shareLink, type ShareResult } from '@/lib/share';
 import { useNow } from '@/lib/useNow';
@@ -122,16 +125,32 @@ function TutorDashboard({ userId }: { userId: string }) {
   // Fetch failures apart from failed actions.
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [successBanner, setSuccessBanner] = useState<string | null>(null);
   // Only the newest fetch may update data or the load error.
   const latest = useRef(0);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [movingId, setMovingId] = useState<string | null>(null);
+  const [cancelId, setCancelId] = useState<string | null>(null);
   const clock = useNow();
   const origin = usePublicOrigin();
+
+  const silentReload = useCallback(async () => {
+    const request = ++latest.current;
+    try {
+      const loaded = await fetchData(userId);
+      if (request === latest.current) {
+        setData(loaded);
+        setLoadError(null);
+      }
+    } catch {
+      if (request === latest.current) setLoadError('לא הצלחנו לרענן את היומן');
+    }
+  }, [userId]);
 
   const load = useCallback(() => {
     const request = ++latest.current;
     setMovingId(null);
+    setCancelId(null);
     fetchData(userId).then(
       (loaded) => {
         if (request !== latest.current) return;
@@ -280,32 +299,62 @@ function TutorDashboard({ userId }: { userId: string }) {
             />
           ) : null}
           {full && canTransition(b.status, 'cancelled') ? (
-            <Button title="ביטול" variant="destructive" onPress={() => respond(b.id, 'cancelled')} disabled={busyId === b.id} />
-          ) : null}
-          {movable && lessonType ? (
             <Button
-              title={movingId === b.id ? 'סגירה' : 'העברה'}
-              variant="secondary"
-              onPress={() => setMovingId(movingId === b.id ? null : b.id)}
+              title="ביטול"
+              variant="destructive"
+              onPress={() => {
+                setSuccessBanner(null);
+                setCancelId(b.id);
+              }}
+              disabled={busyId === b.id}
             />
           ) : null}
+          {movable && lessonType ? (
+            <Button title="העברה" variant="secondary" onPress={() => setMovingId(b.id)} />
+          ) : null}
         </View>
-        {movingId === b.id && lessonType ? (
-          <SlotPicker
-            tutorId={tutor.id}
-            settings={tutor}
-            lessonType={lessonType}
-            rules={calendar.rules}
-            timeOff={calendar.timeOff}
-            excludeStart={b.starts_at}
-            onSelect={(start) =>
-              router.push({ pathname: '/book', params: { start, reschedule: b.id } })
-            }
-          />
-        ) : null}
       </>
     );
   };
+
+  function onMoved(booking: Booking, result: BookingResult, startsAt: string) {
+    const minutes = calendar.lessonTypes.find((t) => t.id === booking.lesson_type_id)?.minutes ?? 60;
+    const endsAt = new Date(Date.parse(startsAt) + minutes * 60_000).toISOString();
+    setData((d) => {
+      if (!d?.tutor) return d;
+      return {
+        ...d,
+        bookings: d.bookings.map((row) =>
+          row.id === booking.id
+            ? { ...row, id: result.booking_id, starts_at: startsAt, ends_at: endsAt, status: result.booking_status }
+            : row,
+        ),
+      };
+    });
+    setMovingId(null);
+    setSuccessBanner(
+      result.booking_status === 'confirmed'
+        ? `השיעור הועבר ל${formatDayLabel(jerusalemDay(new Date(startsAt)))} · ${formatTime(startsAt)}`
+        : 'בקשת ההעברה נשלחה וממתינה לאישור המורה',
+    );
+    void silentReload();
+  }
+
+  function onCancelled(id: string) {
+    setData((d) => {
+      if (!d?.tutor) return d;
+      return {
+        ...d,
+        bookings: d.bookings.map((row) => (row.id === id ? { ...row, status: 'cancelled' } : row)),
+      };
+    });
+    setCancelId(null);
+    setSuccessBanner('השיעור בוטל');
+    void silentReload();
+  }
+
+  const movingBooking = movingId ? bookings.find((b) => b.id === movingId) : undefined;
+  const cancelBooking = cancelId ? bookings.find((b) => b.id === cancelId) : undefined;
 
   const step = view === 'week' ? 7 : 1;
 
@@ -330,6 +379,7 @@ function TutorDashboard({ userId }: { userId: string }) {
         />
       ) : null}
       {loadError ? <ErrorState message={loadError} onRetry={retry} /> : null}
+      {successBanner ? <Banner tone="success" message={successBanner} /> : null}
       {error ? <Banner tone="danger" message={error} /> : null}
 
       {pending.length > 0 ? (
@@ -402,6 +452,25 @@ function TutorDashboard({ userId }: { userId: string }) {
           ))}
         </View>
       )}
+      {movingBooking ? (
+        <MoveLessonSheet
+          open={!!movingId}
+          onClose={() => setMovingId(null)}
+          booking={movingBooking}
+          tutor={tutor}
+          calendar={calendar}
+          onMoved={(result, startsAt) => onMoved(movingBooking, result, startsAt)}
+        />
+      ) : null}
+      {cancelBooking ? (
+        <ConfirmCancelSheet
+          open={!!cancelId}
+          onClose={() => setCancelId(null)}
+          booking={cancelBooking}
+          partyName={bookingStudentLabel(cancelBooking.student_name)}
+          onCancelled={() => onCancelled(cancelBooking.id)}
+        />
+      ) : null}
     </Shell>
   );
 }

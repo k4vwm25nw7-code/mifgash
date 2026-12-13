@@ -7,6 +7,7 @@ import { addDays, busyWindow, computeSlots, groupSlotsByPeriod, jerusalemDay, SL
 import { formatDayLabel, formatShortDay, formatTime } from '@/lib/format';
 import { useNow } from '@/lib/useNow';
 
+import { Enter } from './Enter';
 import { PressableScale } from './PressableScale';
 import { slop, TouchSlop } from './TouchSlop';
 import { Skeleton, useShimmer } from './Skeleton';
@@ -123,8 +124,7 @@ export function SlotPicker({ tutorId, settings, lessonType, rules, timeOff, excl
     if (!day) return new Set<SlotPeriod>();
     const saved = expandedByDay[day.day];
     if (saved) return saved;
-    const first = slotGroups[0]?.period;
-    return new Set<SlotPeriod>(first ? [first] : []);
+    return new Set<SlotPeriod>(slotGroups.map((g) => g.period));
   }, [day, expandedByDay, slotGroups]);
 
   if (failed) {
@@ -149,7 +149,8 @@ export function SlotPicker({ tutorId, settings, lessonType, rules, timeOff, excl
   };
 
   return (
-    <View style={styles.wrap}>
+    <Enter>
+      <View style={styles.wrap}>
       <View style={styles.stripWrap}>
         <ScrollView
           horizontal
@@ -212,6 +213,7 @@ export function SlotPicker({ tutorId, settings, lessonType, rules, timeOff, excl
         })}
       </View>
     </View>
+    </Enter>
   );
 }
 

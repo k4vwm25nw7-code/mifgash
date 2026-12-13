@@ -14,36 +14,13 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { StudentSwitcher } from '@/components/StudentSwitcher';
 import { SuccessBurst } from '@/components/SuccessBurst';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
-import { bookSlot, getBooking, getLessonType, getTutor, rescheduleBooking, type BookingResult } from '@/lib/api';
+import { bookSlot, getLessonType, getTutor, type BookingResult } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useFamily } from '@/lib/family';
-import { NOTE_MAX, validateBooking, type LessonType, type Tutor } from '@/lib/domain';
+import { changeTimeQuestion, mapBookingError, NOTE_MAX, validateBooking, type LessonType, type Tutor } from '@/lib/domain';
 import { formatDate, formatTimeRange } from '@/lib/format';
-import { changeTimeQuestion } from '@/lib/domain';
 
 const browseAction = { title: 'לחיפוש מורים', onPress: () => router.push('/') };
-
-// Server error text -> Hebrew. The slot may have been taken since it was shown.
-function bookingError(message: string, moving: boolean): string {
-  if (/not available|bookings_no_overlap/.test(message)) return 'המועד כבר לא פנוי. חזרו לבחור מועד אחר.';
-  if (/choose a student/.test(message)) return 'יש לבחור בשביל מי השיעור.';
-  if (/cancellation window/.test(message)) return 'עבר מועד הביטול, ולכן אי אפשר להעביר את השיעור.';
-  return moving ? 'ההעברה נכשלה. נסו שוב.' : 'ההזמנה נכשלה. נסו שוב.';
-}
-
-// The title depends on the query params, which the static HTML does not know,
-// so it stays a placeholder until auth has loaded on the client.
-function Shell({ moving, footer, children }: { moving?: boolean; footer?: ReactNode; children: ReactNode }) {
-  return (
-    <ScreenShell
-      title={moving === undefined ? undefined : moving ? 'העברת השיעור' : 'אישור הזמנה'}
-      subtitle={moving === undefined ? undefined : moving ? 'בודקים את המועד החדש ומעבירים' : 'בדיקה אחרונה לפני ששולחים'}
-      back={backTo('/')}
-      footer={footer}>
-      {children}
-    </ScreenShell>
-  );
-}
 
 // Same footprint as the summary card.
 function SummarySkeleton() {
@@ -66,8 +43,20 @@ function SummarySkeleton() {
   );
 }
 
+function Shell({ footer, children }: { footer?: ReactNode; children: ReactNode }) {
+  return (
+    <ScreenShell
+      title="אישור הזמנה"
+      subtitle="בדיקה אחרונה לפני ששולחים"
+      back={backTo('/')}
+      footer={footer}>
+      {children}
+    </ScreenShell>
+  );
+}
+
 export default function BookScreen() {
-  const { type, start, reschedule } = useLocalSearchParams<{ type?: string; start?: string; reschedule?: string }>();
+  const { type, start } = useLocalSearchParams<{ type?: string; start?: string }>();
   const { session, role, roleLoading, loading } = useAuth();
   if (loading) {
     return (
@@ -76,33 +65,30 @@ export default function BookScreen() {
       </Shell>
     );
   }
-  const moving = !!reschedule;
   if (!session) {
     return (
-      <Shell moving={moving}>
+      <Shell>
         <SignInPrompt message="כדי להזמין שיעור יש להתחבר." />
       </Shell>
     );
   }
   if (roleLoading) {
     return (
-      <Shell moving={moving}>
+      <Shell>
         <SummarySkeleton />
       </Shell>
     );
   }
-  // Moving a lesson is allowed for its student, tutor or an admin (checked by the server).
-  if (!reschedule && role !== 'student') {
+  if (role !== 'student') {
     return (
-      <Shell moving={moving}>
+      <Shell>
         <EmptyState title="רק תלמידים יכולים להזמין שיעורים." action={browseAction} />
       </Shell>
     );
   }
-  // A new booking names its lesson type; a moved lesson keeps the one stored on the booking.
-  if (!(reschedule || type) || !start || Number.isNaN(Date.parse(start))) {
+  if (!type || !start || Number.isNaN(Date.parse(start))) {
     return (
-      <Shell moving={moving}>
+      <Shell>
         <EmptyState title="המועד לא נמצא." action={browseAction} />
       </Shell>
     );
@@ -110,36 +96,16 @@ export default function BookScreen() {
   // Keyed by user and slot so a draft never carries over to another account or slot.
   return (
     <Book
-      key={`${session.user.id}:${reschedule ? `move:${reschedule}` : type}:${start}`}
-      typeId={reschedule ? undefined : type}
-      rescheduleId={reschedule}
+      key={`${session.user.id}:${type}:${start}`}
+      typeId={type}
       start={new Date(start).toISOString()}
-      isTutor={role === 'tutor'}
     />
   );
 }
 
 type Loaded = { lessonType: LessonType; tutor: Tutor };
 
-// The lesson type a move would use: the one stored on the booking, which the
-// reschedule_booking RPC reads. null if the booking is not visible or has none.
-async function loadLessonType(typeId?: string, rescheduleId?: string): Promise<LessonType | null> {
-  if (!rescheduleId) return typeId ? getLessonType(typeId) : null;
-  const booking = await getBooking(rescheduleId);
-  return booking?.lesson_type_id ? getLessonType(booking.lesson_type_id) : null;
-}
-
-function Book({
-  typeId,
-  rescheduleId,
-  start,
-  isTutor,
-}: {
-  typeId?: string;
-  rescheduleId?: string;
-  start: string;
-  isTutor: boolean;
-}) {
+function Book({ typeId, start }: { typeId: string; start: string }) {
   const [data, setData] = useState<Loaded | null | undefined>(undefined);
   const [loadFailed, setLoadFailed] = useState(false);
   const [note, setNote] = useState('');
@@ -151,7 +117,7 @@ function Book({
   useEffect(() => {
     let active = true;
     (async () => {
-      const lessonType = await loadLessonType(typeId, rescheduleId);
+      const lessonType = await getLessonType(typeId);
       const tutor = lessonType ? await getTutor(lessonType.tutor_id) : null;
       return lessonType && tutor ? { lessonType, tutor } : null;
     })().then(
@@ -161,15 +127,12 @@ function Book({
     return () => {
       active = false;
     };
-  }, [typeId, rescheduleId]);
-
-  const moving = !!rescheduleId;
+  }, [typeId]);
 
   if (result) {
-    const backHref = rescheduleId && isTutor ? '/dashboard' : '/my-bookings';
     const confirmed = result.booking_status === 'confirmed';
     return (
-      <Shell moving={moving}>
+      <Shell>
         <Section>
           <SuccessBurst celebrate={confirmed} />
           <Text role="status" style={styles.successText}>
@@ -177,11 +140,7 @@ function Book({
               ? 'השיעור נקבע! פרטי התשלום ויצירת הקשר מחכים בעמוד השיעורים.'
               : 'ההזמנה נשלחה וממתינה לאישור המורה.'}
           </Text>
-          <Button
-            title={backHref === '/dashboard' ? 'ללוח המורה' : 'לשיעורים שלי'}
-            onPress={() => router.push(backHref)}
-            block
-          />
+          <Button title="לשיעורים שלי" onPress={() => router.push('/my-bookings')} block />
         </Section>
       </Shell>
     );
@@ -189,7 +148,7 @@ function Book({
 
   if (loadFailed) {
     return (
-      <Shell moving={moving}>
+      <Shell>
         <ErrorState message="לא הצלחנו לטעון את פרטי השיעור. נסו שוב מאוחר יותר." />
         <Button title={browseAction.title} variant="secondary" onPress={browseAction.onPress} />
       </Shell>
@@ -197,14 +156,14 @@ function Book({
   }
   if (data === undefined) {
     return (
-      <Shell moving={moving}>
+      <Shell>
         <SummarySkeleton />
       </Shell>
     );
   }
   if (data === null) {
     return (
-      <Shell moving={moving}>
+      <Shell>
         <EmptyState title="סוג השיעור לא נמצא." action={browseAction} />
       </Shell>
     );
@@ -212,7 +171,7 @@ function Book({
   const { lessonType, tutor } = data;
   if (tutor.status !== 'approved') {
     return (
-      <Shell moving={moving}>
+      <Shell>
         <EmptyState title="המורה עדיין לא אושר/ה ולא ניתן להזמין אצלו/ה." action={browseAction} />
       </Shell>
     );
@@ -225,9 +184,9 @@ function Book({
     if (invalid) return;
     setBusy(true);
     try {
-      setResult(rescheduleId ? await rescheduleBooking(rescheduleId, start) : await bookSlot(lessonType.id, start, note, family.selectedId ?? undefined));
+      setResult(await bookSlot(lessonType.id, start, note, family.selectedId ?? undefined));
     } catch (e) {
-      setError(bookingError(e instanceof Error ? e.message : '', !!rescheduleId));
+      setError(mapBookingError(e instanceof Error ? e.message : '', false));
     } finally {
       setBusy(false);
     }
@@ -235,7 +194,6 @@ function Book({
 
   return (
     <Shell
-      moving={moving}
       footer={
         <View style={styles.footer}>
           <View>
@@ -243,7 +201,7 @@ function Book({
             <Text style={styles.footerPrice}>₪{lessonType.price_ils}</Text>
           </View>
           <View style={styles.flex}>
-            <Button title={rescheduleId ? 'העברה למועד הזה' : 'הזמנת השיעור'} onPress={submit} busy={busy} block />
+            <Button title="הזמנת השיעור" onPress={submit} busy={busy} block />
           </View>
         </View>
       }>
@@ -275,27 +233,25 @@ function Book({
           </Text>
         </Section>
       </Enter>
-      {rescheduleId ? null : (
-        <Enter index={2}>
-          <Section>
-            <StudentSwitcher
-              label="השיעור בשביל"
-              profiles={family.profiles}
-              selectedId={family.selectedId}
-              onSelect={family.select}
-            />
-            <Field
-              label="הודעה למורה (לא חובה)"
-              value={note}
-              onChangeText={setNote}
-              multiline
-              maxLength={NOTE_MAX}
-              placeholder="נושא השיעור, כיתה, מה חשוב לך"
-              hint={`${note.trim().length}/${NOTE_MAX}`}
-            />
-          </Section>
-        </Enter>
-      )}
+      <Enter index={2}>
+        <Section>
+          <StudentSwitcher
+            label="השיעור בשביל"
+            profiles={family.profiles}
+            selectedId={family.selectedId}
+            onSelect={family.select}
+          />
+          <Field
+            label="הודעה למורה (לא חובה)"
+            value={note}
+            onChangeText={setNote}
+            multiline
+            maxLength={NOTE_MAX}
+            placeholder="נושא השיעור, כיתה, מה חשוב לך"
+            hint={`${note.trim().length}/${NOTE_MAX}`}
+          />
+        </Section>
+      </Enter>
       {error ? <Banner tone="danger" message={error} /> : null}
     </Shell>
   );
