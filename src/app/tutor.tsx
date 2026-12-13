@@ -632,7 +632,7 @@ function TutorProfile({ id }: { id?: string }) {
       ) : null}
 
       {data ? (
-        <BottomSheet open={bookingOpen} onClose={() => setBookingOpen(false)} title="בחירת מועד">
+        <BottomSheet open={bookingOpen} onClose={() => setBookingOpen(false)} title="בחירת מועד" tall>
           {!lessonType ? (
             <EmptyState title="המורה עדיין לא הגדיר/ה סוגי שיעורים." />
           ) : (
