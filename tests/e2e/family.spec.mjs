@@ -1,0 +1,197 @@
+// Family accounts: a parent invites a child login, a student invites its own
+// parent, a child sees only its own lessons, and the tutor sees for whom and
+// through whom a lesson was booked. Uses its own throwaway users and tutor.
+import { expect, test } from '@playwright/test';
+
+import { addDays, jerusalemDay, zonedToUtc } from '../../src/lib/domain.ts';
+import { signInAs } from '../../scripts/lib/supabase-admin.mjs';
+
+import { adminClient, createUser, readState, sessionFor, signedInContext } from './lib.mjs';
+
+test.describe.configure({ mode: 'serial' });
+
+const ALL_WEEK = Array.from({ length: 7 }, (_, weekday) => ({ weekday, start_min: 6 * 60, end_min: 24 * 60 }));
+const DAY = addDays(jerusalemDay(new Date()), 3);
+const slot = (hour) => zonedToUtc(DAY, hour * 60).toISOString();
+
+function assertOk({ error }, what) {
+  if (error) throw new Error(`${what}: ${error.message}`);
+}
+
+let admin;
+let tutor, parent, child, kid, kidParent;
+let lessonTypeId;
+const contexts = [];
+
+async function contextFor(browser, user) {
+  const context = await signedInContext(browser, await sessionFor(admin, user.email));
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  contexts.push(context);
+  return context;
+}
+
+async function memberOf(userId) {
+  const { data, error } = await admin.from('family_members').select('*').eq('user_id', userId).single();
+  if (error) throw new Error(`family_members: ${error.message}`);
+  return data;
+}
+
+async function profilesOf(familyId) {
+  const { data, error } = await admin.from('student_profiles').select('id, name').eq('family_id', familyId);
+  if (error) throw new Error(`student_profiles: ${error.message}`);
+  return data;
+}
+
+async function book(client, startsAt, note, studentId) {
+  const result = await client
+    .rpc('book_slot', { p_lesson_type: lessonTypeId, p_starts_at: startsAt, p_note: note, p_student: studentId ?? null })
+    .single();
+  assertOk(result, 'book_slot');
+  return result.data.booking_id;
+}
+
+// Creates the invite in the UI and returns the link shown under it.
+async function inviteLink(page, button) {
+  await page.getByRole('button', { name: button }).click();
+  const link = page.getByLabel('קישור ההזמנה');
+  await expect(link).toHaveText(/\/join\?token=/);
+  await expect(page.getByText(/הקישור (הועתק|שותף)/)).toBeVisible();
+  return link.innerText();
+}
+
+async function accept(page, url, name) {
+  await page.goto(url);
+  await page.getByLabel('השם שלך').fill(name);
+  await page.getByRole('button', { name: 'הצטרפות למשפחה' }).click();
+  await expect(page).toHaveURL(/\/family$/);
+}
+
+test.beforeAll(async () => {
+  const state = readState();
+  admin = adminClient();
+  const file = process.env.E2E_STATE_FILE;
+  tutor = await createUser(admin, state, file);
+  parent = await createUser(admin, state, file);
+  child = await createUser(admin, state, file);
+  kid = await createUser(admin, state, file);
+  kidParent = await createUser(admin, state, file);
+
+  assertOk(
+    await admin.from('tutors').insert({
+      id: tutor.id,
+      display_name: `מורה משפחות ${state.run}`,
+      bio: 'פרופיל אוטומטי של בדיקות קצה.',
+      subjects: ['מתמטיקה'],
+      levels: ['בגרויות'],
+      regions: ['מרכז'],
+      online: true,
+      in_person: false,
+      min_notice_hours: 1,
+      cancel_window_hours: 0,
+      auto_confirm: false,
+    }),
+    'tutor',
+  );
+  assertOk(
+    await admin.from('tutor_private').insert({ tutor_id: tutor.id, payment_url: 'https://payboxapp.com/e2e-family' }),
+    'tutor_private',
+  );
+  const lt = await admin
+    .from('lesson_types')
+    .insert({ tutor_id: tutor.id, name: 'שיעור משפחה', minutes: 60, price_ils: 100 })
+    .select('id')
+    .single();
+  assertOk(lt, 'lesson type');
+  lessonTypeId = lt.data.id;
+  assertOk(await admin.from('availability_rules').insert(ALL_WEEK.map((r) => ({ tutor_id: tutor.id, ...r }))), 'rules');
+  assertOk(await admin.from('tutors').update({ status: 'approved' }).eq('id', tutor.id), 'approve');
+});
+
+test.afterAll(async () => {
+  for (const context of contexts) await context.close();
+});
+
+test('a. a parent adds נועה, invites a child login, and the child joins', async ({ browser }) => {
+  const parentPage = await (await contextFor(browser, parent)).newPage();
+  await parentPage.goto('family');
+  await parentPage.getByLabel('שם', { exact: true }).fill('אמא בדיקה');
+  const saveName = parentPage.getByRole('button', { name: 'שמירת השם' });
+  await saveName.click();
+  // Disabled again once the saved name is loaded back.
+  await expect(saveName).toBeDisabled();
+  await parentPage.getByLabel('הוספת תלמיד/ה').fill('נועה');
+  await parentPage.getByRole('button', { name: 'הוספה' }).click();
+  await expect(parentPage.getByLabel('שם התלמיד/ה')).toHaveCount(2);
+
+  await parentPage.getByRole('button', { name: 'הזמנת ילד/ה' }).click();
+  await parentPage.getByRole('checkbox', { name: 'נועה' }).click();
+  const url = await inviteLink(parentPage, 'יצירת קישור לילד/ה');
+  if (await parentPage.getByText('הקישור הועתק').isVisible()) {
+    expect(await parentPage.evaluate(() => navigator.clipboard.readText())).toBe(url);
+  }
+
+  const childPage = await (await contextFor(browser, child)).newPage();
+  await accept(childPage, url, 'נועה');
+  await expect(childPage.getByText('תלמיד/ה: נועה')).toBeVisible();
+  await expect(childPage.getByLabel('הוספת תלמיד/ה')).toHaveCount(0);
+  await expect(childPage.getByRole('button', { name: 'הזמנת ילד/ה' })).toHaveCount(0);
+});
+
+test('c. a child sees only its own lessons, without a switcher; the tutor sees for whom and through whom', async ({ browser }) => {
+  const { family_id: familyId } = await memberOf(parent.id);
+  const profiles = await profilesOf(familyId);
+  const noa = profiles.find((p) => p.name === 'נועה');
+  const sibling = profiles.find((p) => p.name !== 'נועה');
+  const { client } = await signInAs(admin, parent.email);
+  await book(client, slot(9), 'שיעור של נועה', noa.id);
+  await book(client, slot(11), 'שיעור של האח', sibling.id);
+
+  const childPage = await (await contextFor(browser, child)).newPage();
+  await childPage.goto('my-bookings');
+  await expect(childPage.getByText('שיעור של נועה')).toBeVisible();
+  await expect(childPage.getByText('שיעור של האח')).toHaveCount(0);
+  await expect(childPage.getByRole('group', { name: 'השיעורים של' })).toHaveCount(0);
+
+  const parentPage = await (await contextFor(browser, parent)).newPage();
+  await parentPage.goto('my-bookings');
+  const switcher = parentPage.getByRole('group', { name: 'השיעורים של' });
+  await expect(switcher).toBeVisible();
+  await switcher.getByRole('checkbox', { name: 'נועה' }).click();
+  await expect(parentPage.getByText('שיעור של נועה')).toBeVisible();
+  await expect(parentPage.getByText('שיעור של האח')).toHaveCount(0);
+
+  const tutorPage = await (await contextFor(browser, tutor)).newPage();
+  await tutorPage.goto('dashboard');
+  await expect(tutorPage.getByText('שיעור עם נועה · דרך אמא בדיקה')).toBeVisible();
+});
+
+test('b. a student with a lesson invites its parent as the student; the parent sees the lesson', async ({ browser }) => {
+  const { client: kidClient } = await signInAs(admin, kid.email);
+  const kidMember = await memberOf(kid.id);
+  const [kidProfile] = await profilesOf(kidMember.family_id);
+  assertOk(await kidClient.from('student_profiles').update({ name: 'קובי' }).eq('id', kidProfile.id), 'rename kid');
+  await book(kidClient, slot(13), 'השיעור של קובי');
+  // The parent has a lesson of its own, so the family ends with two profiles.
+  const { client: parentClient } = await signInAs(admin, kidParent.email);
+  const [ownProfile] = await profilesOf((await memberOf(kidParent.id)).family_id);
+  assertOk(await parentClient.from('student_profiles').update({ name: 'רוני' }).eq('id', ownProfile.id), 'rename own');
+  await book(parentClient, slot(15), 'השיעור של רוני');
+
+  const kidPage = await (await contextFor(browser, kid)).newPage();
+  await kidPage.goto('family');
+  const url = await inviteLink(kidPage, 'הזמנת ההורה שלי (אני התלמיד/ה)');
+
+  const parentPage = await (await contextFor(browser, kidParent)).newPage();
+  await accept(parentPage, url, 'הורה של קובי');
+  const after = await memberOf(kid.id);
+  expect({ role: after.role, student_profile_id: after.student_profile_id }).toEqual({
+    role: 'child',
+    student_profile_id: kidProfile.id,
+  });
+
+  await parentPage.goto('my-bookings');
+  const switcher = parentPage.getByRole('group', { name: 'השיעורים של' });
+  await expect(switcher).toBeVisible();
+  await switcher.getByRole('checkbox', { name: 'קובי' }).click();
+  await expect(parentPage.getByText('השיעור של קובי')).toBeVisible();
+});

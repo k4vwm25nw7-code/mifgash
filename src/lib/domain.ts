@@ -822,14 +822,14 @@ export function lessonHistory<T extends Lesson>(bookings: readonly T[], now: Dat
 }
 
 // Confirmed lessons starting in the current Israel month, and how many
-// distinct students they are with.
+// distinct student profiles they are for.
 export function tutorMonthStats(
-  bookings: readonly { status: BookingStatus; starts_at: string; student_id: string }[],
+  bookings: readonly { status: BookingStatus; starts_at: string; student_profile_id: string }[],
   now: Date,
 ): { lessons: number; students: number } {
   const month = jerusalemDay(now).slice(0, 7);
   const lessons = bookings.filter((b) => b.status === 'confirmed' && jerusalemDay(new Date(b.starts_at)).slice(0, 7) === month);
-  return { lessons: lessons.length, students: new Set(lessons.map((b) => b.student_id)).size };
+  return { lessons: lessons.length, students: new Set(lessons.map((b) => b.student_profile_id)).size };
 }
 
 // Short profile links: the 16 bytes of the tutor's UUID as 22 base64url

@@ -651,17 +651,17 @@ describe('lessonHistory', () => {
 });
 
 describe('tutorMonthStats', () => {
-  it('counts confirmed lessons in the current Israel month and their distinct students', () => {
+  it('counts confirmed lessons in the current Israel month and their distinct student profiles', () => {
     // 2026-12-31 23:30 in Israel is still December; 22:30Z on Nov 30 is already December there.
     const now = new Date('2026-12-31T21:30:00Z');
     const rows = [
-      { status: 'confirmed' as const, starts_at: '2026-11-30T22:30:00Z', student_id: 's1' },
-      { status: 'confirmed' as const, starts_at: '2026-12-15T10:00:00Z', student_id: 's1' },
-      { status: 'confirmed' as const, starts_at: '2026-12-31T21:00:00Z', student_id: 's2' },
-      { status: 'cancelled' as const, starts_at: '2026-12-16T10:00:00Z', student_id: 's3' },
-      { status: 'pending' as const, starts_at: '2026-12-17T10:00:00Z', student_id: 's4' },
-      { status: 'confirmed' as const, starts_at: '2026-11-30T21:30:00Z', student_id: 's5' },
-      { status: 'confirmed' as const, starts_at: '2026-12-31T22:00:00Z', student_id: 's6' },
+      { status: 'confirmed' as const, starts_at: '2026-11-30T22:30:00Z', student_profile_id: 's1' },
+      { status: 'confirmed' as const, starts_at: '2026-12-15T10:00:00Z', student_profile_id: 's1' },
+      { status: 'confirmed' as const, starts_at: '2026-12-31T21:00:00Z', student_profile_id: 's2' },
+      { status: 'cancelled' as const, starts_at: '2026-12-16T10:00:00Z', student_profile_id: 's3' },
+      { status: 'pending' as const, starts_at: '2026-12-17T10:00:00Z', student_profile_id: 's4' },
+      { status: 'confirmed' as const, starts_at: '2026-11-30T21:30:00Z', student_profile_id: 's5' },
+      { status: 'confirmed' as const, starts_at: '2026-12-31T22:00:00Z', student_profile_id: 's6' },
     ];
     assert.deepEqual(tutorMonthStats(rows, now), { lessons: 3, students: 2 });
     assert.deepEqual(tutorMonthStats([], now), { lessons: 0, students: 0 });

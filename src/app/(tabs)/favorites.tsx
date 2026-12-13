@@ -4,12 +4,14 @@ import { StyleSheet, View } from 'react-native';
 
 import { ScreenShell } from '@/components/ScreenShell';
 import { SignInPrompt } from '@/components/SignInPrompt';
+import { StudentSwitcher } from '@/components/StudentSwitcher';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
 import { space } from '@/components/theme';
 import { listFavoriteTutors } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { Tutor } from '@/lib/domain';
+import { useFamily } from '@/lib/family';
 import { useFavorites } from '@/lib/favoritesContext';
 
 function Screen({ children }: { children?: ReactNode }) {
@@ -60,6 +62,9 @@ export default function Favorites() {
 const browseAction = { title: 'חיפוש מורים', onPress: () => router.push('/'), primary: true };
 
 function SavedTutors() {
+  const family = useFamily();
+  const profileId = family.selectedId;
+  const familyReady = !family.loading && !family.failed;
   const { ids, ready, idsLoadFailed, reload } = useFavorites();
   const [tutors, setTutors] = useState<Tutor[] | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -67,9 +72,10 @@ function SavedTutors() {
   const latest = useRef(0);
 
   const load = useCallback(() => {
+    if (!familyReady || !profileId) return () => undefined;
     const request = ++latest.current;
     setLoadError(false);
-    Promise.all([listFavoriteTutors(), reload()]).then(
+    Promise.all([listFavoriteTutors(profileId), reload()]).then(
       ([list]) => {
         if (request !== latest.current) return;
         setTutors(list);
@@ -79,24 +85,38 @@ function SavedTutors() {
     return () => {
       latest.current++;
     };
-  }, [reload]);
+  }, [familyReady, profileId, reload]);
 
   // Refetch on every focus: tutors saved on other screens (or devices) since.
   useFocusEffect(load);
 
-  if (loadError || idsLoadFailed) {
+  const switcher = (
+    <StudentSwitcher
+      label="מועדפים של"
+      profiles={family.profiles}
+      selectedId={profileId}
+      onSelect={(id) => family.select(id)}
+    />
+  );
+
+  const loadErrorState = family.failed ? (
+    <ErrorState message="לא הצלחנו לטעון את פרטי המשפחה" onRetry={() => void family.refresh()} />
+  ) : loadError || idsLoadFailed ? (
+    <ErrorState message="לא הצלחנו לטעון את המועדפים" onRetry={load} />
+  ) : null;
+
+  if (loadErrorState) {
     return (
       <Screen>
-        <ErrorState
-          message="לא הצלחנו לטעון את המועדפים"
-          onRetry={load}
-        />
+        {familyReady ? switcher : null}
+        {loadErrorState}
       </Screen>
     );
   }
-  if (!tutors || !ready) {
+  if (!tutors || !ready || !familyReady) {
     return (
       <Screen>
+        {familyReady ? switcher : null}
         <Loading />
       </Screen>
     );
@@ -106,6 +126,7 @@ function SavedTutors() {
   const saved = tutors.filter((t) => ids.has(t.id));
   return (
     <Screen>
+      {switcher}
       {saved.length === 0 ? (
         <EmptyState
           title="עוד לא שמרת מורים."

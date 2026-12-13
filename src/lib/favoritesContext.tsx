@@ -2,11 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { addFavorite, listFavoriteIds, removeFavorite } from './api';
 import { useAuth } from './auth';
+import { useFamily } from './family';
 import { toggleFavorite } from './favorites';
 
 type FavoritesState = {
   ids: ReadonlySet<string>;
-  // The signed-in viewer's saved ids are loaded (always false when signed out).
+  // The selected profile's saved ids are loaded (always false when signed out).
   ready: boolean;
   // The ids fetch for this session failed (distinct from still loading).
   idsLoadFailed: boolean;
@@ -29,11 +30,14 @@ type Loaded = { key: string; ids: Set<string> | null };
 
 export function FavoritesProvider({ children }: { children: ReactNode }) {
   const { session, sessionVersion, role, roleLoading, loading } = useAuth();
+  const family = useFamily();
   const userId = session?.user.id ?? null;
-  const enabled = !!userId && !loading && !roleLoading && role !== 'tutor';
-  // Keyed by user and session version, so a sign-out or account switch drops
-  // the previous user's ids and any response still in flight for them.
-  const key = enabled ? `${userId}:${sessionVersion}` : null;
+  const selectedId = family.selectedId;
+  const familyReady = !!userId && !family.loading && !family.failed && !!selectedId;
+  const enabled = familyReady && !loading && !roleLoading && role !== 'tutor';
+  // Keyed by user, session version and selected profile so sign-out, account
+  // switch or profile switch drops stale ids and in-flight responses.
+  const key = enabled ? `${userId}:${sessionVersion}:${selectedId}` : null;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const prevKey = useRef(key);
   if (prevKey.current !== key) {
@@ -43,6 +47,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   // The latest state, read synchronously by toggles fired in quick succession.
   const latest = useRef<Loaded | null>(null);
   const currentKey = useRef<string | null>(null);
+  const profileId = useRef<string | null>(null);
   // Per tutor: the chain of writes (so they reach the server in tap order)
   // and the number of the newest toggle (only that one may roll back).
   const chains = useRef(new Map<string, Promise<void>>());
@@ -56,9 +61,9 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const fetchIds = useCallback(
-    async (forKey: string) => {
+    async (forKey: string, forProfile: string) => {
       try {
-        const ids = new Set(await listFavoriteIds());
+        const ids = new Set(await listFavoriteIds(forProfile));
         // A toggle still being written would be overwritten by the older list.
         if (chains.current.size === 0) commit({ key: forKey, ids });
       } catch {
@@ -70,28 +75,31 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     currentKey.current = key;
+    profileId.current = enabled ? selectedId : null;
     latest.current = null;
     chains.current = new Map();
     seqs.current = new Map();
-    if (!key) return;
-    void fetchIds(key);
-  }, [key, fetchIds]);
+    if (!key || !selectedId) return;
+    void fetchIds(key, selectedId);
+  }, [key, selectedId, enabled, fetchIds]);
 
   const reload = useCallback(async () => {
-    if (key) await fetchIds(key);
+    const pid = profileId.current;
+    if (key && pid) await fetchIds(key, pid);
   }, [key, fetchIds]);
 
   const toggle = useCallback(
     async (tutorId: string) => {
       const state = latest.current;
-      if (!userId || !state?.ids || state.key !== currentKey.current) return false;
+      const pid = profileId.current;
+      if (!pid || !state?.ids || state.key !== currentKey.current) return false;
       const { key: forKey } = state;
       const on = !state.ids.has(tutorId);
       commit({ key: forKey, ids: toggleFavorite(state.ids, tutorId, on) });
       const seq = (seqs.current.get(tutorId) ?? 0) + 1;
       seqs.current.set(tutorId, seq);
       const write = (chains.current.get(tutorId) ?? Promise.resolve()).then(() =>
-        on ? addFavorite(userId, tutorId) : removeFavorite(userId, tutorId),
+        on ? addFavorite(pid, tutorId) : removeFavorite(pid, tutorId),
       );
       const settled = write.then(
         () => true,
@@ -107,7 +115,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
       if (now?.ids && now.key === forKey) commit({ key: forKey, ids: toggleFavorite(now.ids, tutorId, !on) });
       return false;
     },
-    [userId, commit],
+    [commit],
   );
 
   const ids = current?.ids ?? NONE;
@@ -122,12 +130,13 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
       canFavorite: (tutorId) => {
         if (loading) return false;
         if (!userId) return true;
-        return !roleLoading && role !== 'tutor' && tutorId !== userId;
+        if (roleLoading || role === 'tutor' || tutorId === userId) return false;
+        return familyReady;
       },
       signedIn: !!userId,
       reload,
     }),
-    [ids, current, idsLoadFailed, toggle, loading, userId, roleLoading, role, reload],
+    [ids, current, idsLoadFailed, toggle, loading, userId, roleLoading, role, familyReady, reload],
   );
 
   return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>;

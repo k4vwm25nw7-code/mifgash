@@ -83,7 +83,7 @@ test('signed-out heart tap opens the profile tab', async ({ page }) => {
   await card.scrollIntoViewIfNeeded();
   await heartOnCard(card).click();
   await expect(page).toHaveURL(/\/mifgash\/profile$/);
-  await expect(page.getByRole('button', { name: 'שליחת קישור התחברות' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'שליחת קוד התחברות' })).toBeVisible();
 });
 
 test('a failed favorites load shows an error and retry works', async ({ browser }) => {

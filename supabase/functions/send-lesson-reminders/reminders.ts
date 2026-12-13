@@ -5,11 +5,19 @@ export type ReminderKind = 'day' | 'soon';
 
 export type ReminderBooking = {
   id: string;
-  student_id: string;
   tutor_id: string;
   starts_at: string;
+  student_profile_id: string;
+  family_id: string;
   student_name: string;
   tutor_name: string;
+};
+
+export type FamilyMember = {
+  user_id: string;
+  family_id: string;
+  role: 'parent' | 'child';
+  student_profile_id: string | null;
 };
 
 export type SentReminder = { booking_id: string; kind: string };
@@ -66,24 +74,49 @@ export function israelTime(instant: string): string {
   }).format(new Date(instant));
 }
 
-export function reminderText(kind: ReminderKind, startsAt: string, withName: string): { title: string; body: string } {
+// forStudent names whose lesson it is (for a parent's reminder).
+export function reminderText(
+  kind: ReminderKind,
+  startsAt: string,
+  withName: string,
+  forStudent?: string,
+): { title: string; body: string } {
   const time = israelTime(startsAt);
+  const lesson = forStudent ? `שיעור של ${forStudent} עם ${withName}` : `שיעור עם ${withName}`;
   if (kind === 'day') {
-    return { title: 'תזכורת: שיעור מחר', body: `שיעור עם ${withName} מחר בשעה ${time}` };
+    return { title: 'תזכורת: שיעור מחר', body: `${lesson} מחר בשעה ${time}` };
   }
-  return { title: 'השיעור מתחיל בקרוב', body: `שיעור עם ${withName} היום בשעה ${time}` };
+  return { title: 'השיעור מתחיל בקרוב', body: `${lesson} היום בשעה ${time}` };
 }
 
-// One message per device token of the student and of the tutor.
-export function buildMessages(due: DueReminder[], tokensByUser: Map<string, string[]>): PushMessage[] {
+export type Recipient = { userId: string; withName: string; forStudent?: string };
+
+// The tutor, every parent of the booking's family and the child logins of the
+// booking's profile; never a sibling's login.
+export function recipientsFor(booking: ReminderBooking, members: FamilyMember[]): Recipient[] {
+  const studentName = booking.student_name || 'תלמיד/ה';
+  const recipients: Recipient[] = [{ userId: booking.tutor_id, withName: studentName }];
+  for (const m of members) {
+    if (m.family_id !== booking.family_id) continue;
+    if (m.role === 'parent') {
+      recipients.push({ userId: m.user_id, withName: booking.tutor_name, forStudent: studentName });
+    } else if (m.student_profile_id === booking.student_profile_id) {
+      recipients.push({ userId: m.user_id, withName: booking.tutor_name });
+    }
+  }
+  return recipients;
+}
+
+// One message per device token of every recipient.
+export function buildMessages(
+  due: DueReminder[],
+  members: FamilyMember[],
+  tokensByUser: Map<string, string[]>,
+): PushMessage[] {
   const messages: PushMessage[] = [];
   for (const { booking, kind } of due) {
-    const recipients: [string, string][] = [
-      [booking.student_id, booking.tutor_name],
-      [booking.tutor_id, booking.student_name || 'תלמיד/ה'],
-    ];
-    for (const [userId, withName] of recipients) {
-      const text = reminderText(kind, booking.starts_at, withName);
+    for (const { userId, withName, forStudent } of recipientsFor(booking, members)) {
+      const text = reminderText(kind, booking.starts_at, withName, forStudent);
       for (const to of tokensByUser.get(userId) ?? []) {
         messages.push({ to, ...text, sound: 'default', data: { booking_id: booking.id, kind } });
       }

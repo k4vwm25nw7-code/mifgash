@@ -12,6 +12,14 @@ import { colors, fonts, radius, space, type, ui } from '@/components/theme';
 import { useAuth } from '@/lib/auth';
 import { navItems, type NavLink } from '@/lib/nav';
 
+const FAMILY_LINK: NavLink = { key: 'family', href: '/family', label: 'המשפחה' };
+
+function withFamily(links: NavLink[], role: 'student' | 'tutor' | 'admin' | null) {
+  const out = links.flatMap((item) => (item.href === '/my-bookings' ? [item, FAMILY_LINK] : [item]));
+  if (role !== 'tutor' && !out.some((item) => item.href === '/family')) out.unshift(FAMILY_LINK);
+  return out;
+}
+
 // Placeholder rows shaped like the account card's rows.
 function SkeletonRows({ count }: { count: number }) {
   const shimmer = useShimmer();
@@ -52,7 +60,7 @@ export default function Profile() {
 
   if (!session) {
     return (
-      <ScreenShell title="פרופיל" subtitle="התחברות בקישור למייל, בלי סיסמה" back={null}>
+      <ScreenShell title="פרופיל" subtitle="התחברות בקוד למייל, בלי סיסמה" back={null}>
         <LoginForm />
         <LegalLinks />
       </ScreenShell>
@@ -60,7 +68,8 @@ export default function Profile() {
   }
 
   const items = navItems({ signedIn: true, role, roleLoading });
-  const links = items.filter((item): item is NavLink => !('skeleton' in item));
+  const navLinks = items.filter((item): item is NavLink => !('skeleton' in item));
+  const links = roleLoading ? navLinks : withFamily(navLinks, role);
   const skeletons = items.length - links.length;
   return (
     <ScreenShell title="פרופיל" back={null}>
