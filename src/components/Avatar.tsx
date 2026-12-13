@@ -57,6 +57,7 @@ export function Avatar({ name, uri, size, seed = name }: Props) {
   return (
     <View
       style={[styles.frame, frame, { backgroundColor: stops[0], backgroundImage: avatarGradient(stops) }]}
+      aria-hidden
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants">
       <Text style={[styles.initials, { fontSize: size * 0.36, lineHeight: size * 0.44 }]}>{initials(name)}</Text>
