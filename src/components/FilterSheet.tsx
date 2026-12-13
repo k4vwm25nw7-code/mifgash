@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Icon, type IconName } from '@/components/Icon';
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -39,10 +39,10 @@ export type BrowseQuery = TutorFilters & { day?: string };
 export const DAYS_AHEAD = 7;
 export const PRICE_CAPS = [100, 150, 200] as const;
 
-const DOMAIN_TILES = [
-  { value: 'academic', icon: 'school-outline' as const, hint: 'מקצועות, בגרויות ופסיכומטרי' },
-  { value: 'music', icon: 'musical-notes-outline' as const, hint: 'כלי נגינה, שירה ותאוריה' },
-] as const;
+const DOMAIN_TILES: { value: Domain; icon: IconName; hint: string }[] = [
+  { value: 'academic', icon: 'school-outline', hint: 'מקצועות, בגרויות ופסיכומטרי' },
+  { value: 'music', icon: 'musical-notes-outline', hint: 'כלי נגינה, שירה ותאוריה' },
+];
 
 const DOMAIN_ICON_SIZE = 22;
 const MODE_OPTIONS = [
@@ -173,7 +173,7 @@ function DomainChoice({ value, onChange }: { value: Domain | undefined; onChange
               }}
               style={[styles.domainTile, selected && styles.domainTileSelected]}>
               <View style={[styles.domainIconCircle, selected && styles.domainIconCircleSelected]}>
-                <Ionicons
+                <Icon
                   name={t.icon}
                   size={DOMAIN_ICON_SIZE}
                   color={selected ? colors.primary : colors.muted}

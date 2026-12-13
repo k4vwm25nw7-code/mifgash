@@ -53,6 +53,7 @@ node scripts/make-admin.mjs <email>
 node scripts/screenshots.mjs --url http://localhost:3000/mifgash/   # 22 PNGs (3 v1 names + 5 v2-* + v3-tutor-edit + v4-browse-music + v5-my-bookings + 3 v6-tabs-* + v6-family/-join/-family-dashboard + 3 v7-favorites* + states-empty/-loading) to /workspace/apps/mifgash-screens/
 node scripts/screenshots.mjs --url http://localhost:3000/mifgash/ --store [--out DIR]   # 5 store-size PNGs each in ios-6.7/ (1290x2796) and android-phone/ (1080x1920)
 npm run check:store-assets   # icon 1024 RGB, adaptive layers 1024, splash present
+node scripts/build-icon-font.mjs   # subset MifgashIcons.ttf + glyph map in Icon.tsx (needs fonttools/pyftsubset)
 ```
 
 Run lint and typecheck before declaring any task done.

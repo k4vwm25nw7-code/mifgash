@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Icon, type IconName } from '@/components/Icon';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect, useState } from 'react';
 import { Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -69,10 +69,10 @@ function Tab({ item, active, onPress }: { item: TabLink; active: boolean; onPres
       <View style={styles.iconWrap}>
         <Animated.View style={[styles.pill, pill]} />
         <Animated.View style={[styles.icon, outline]}>
-          <Ionicons name={`${item.icon}-outline`} size={ICON} color={colors.muted} />
+          <Icon name={`${item.icon}-outline` as IconName} size={ICON} color={colors.muted} />
         </Animated.View>
         <Animated.View style={[styles.icon, filled]}>
-          <Ionicons name={item.icon} size={ICON} color={colors.primary} />
+          <Icon name={item.icon} size={ICON} color={colors.primary} />
         </Animated.View>
       </View>
       <Animated.Text numberOfLines={1} style={[styles.label, active && styles.labelActive, label]}>

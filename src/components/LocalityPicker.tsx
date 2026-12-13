@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/Icon';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -37,7 +37,7 @@ export function LocalityPicker({ open, onClose, title, localities, onSelect, sel
       title={title}
       footer={<Text style={styles.credit}>נתוני יישובים: הלשכה המרכזית לסטטיסטיקה, data.gov.il</Text>}>
       <View style={styles.search}>
-        <Ionicons name="search" size={20} color={colors.muted} />
+        <Icon name="search" size={20} color={colors.muted} />
         <TextInput
           value={query}
           onChangeText={setQuery}
@@ -55,14 +55,14 @@ export function LocalityPicker({ open, onClose, title, localities, onSelect, sel
             accessibilityLabel="ניקוי החיפוש"
             onPress={() => setQuery('')}
             hitSlop={8}>
-            <Ionicons name="close-circle" size={20} color={colors.muted} />
+            <Icon name="close-circle" size={20} color={colors.muted} />
           </Pressable>
         ) : null}
       </View>
       <Text style={styles.caption}>{query.trim() ? 'תוצאות' : 'יישובים גדולים'}</Text>
       {results.length === 0 ? (
         <View style={styles.empty}>
-          <Ionicons name="location-outline" size={28} color={colors.muted} />
+          <Icon name="location-outline" size={28} color={colors.muted} />
           <Text style={styles.emptyTitle}>לא מצאנו יישוב בשם הזה</Text>
           <Text style={styles.caption}>נסו לכתוב חלק אחר מהשם או בלי מקף.</Text>
         </View>
@@ -86,7 +86,7 @@ export function LocalityPicker({ open, onClose, title, localities, onSelect, sel
                   }}
                   style={styles.row}>
                   <View style={[styles.pin, selected && styles.pinSelected]}>
-                    <Ionicons
+                    <Icon
                       name={selected ? 'location' : 'location-outline'}
                       size={18}
                       color={selected ? colors.onPrimary : colors.primary}
@@ -99,7 +99,7 @@ export function LocalityPicker({ open, onClose, title, localities, onSelect, sel
                     {l.district ? <Text style={styles.caption}>{districtLabel(l.district)}</Text> : null}
                   </View>
                   {note ? <Text style={styles.caption}>{note}</Text> : null}
-                  {selected ? <Ionicons name="checkmark" size={20} color={colors.primary} /> : null}
+                  {selected ? <Icon name="checkmark" size={20} color={colors.primary} /> : null}
                 </PressableScale>
               </View>
             );

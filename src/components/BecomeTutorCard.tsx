@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/Icon';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -13,12 +13,12 @@ export function BecomeTutorCard() {
       onPress={() => router.push('/become-tutor')}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
       <View style={styles.icon}>
-        <Ionicons name="school-outline" size={22} color={colors.primary} />
+        <Icon name="school-outline" size={22} color={colors.primary} />
       </View>
       <View style={styles.text}>
         <Text style={styles.title}>מלמד/ת? הצטרפות כמורה</Text>
       </View>
-      <Ionicons name="chevron-back" size={18} color={colors.muted} />
+      <Icon name="chevron-back" size={18} color={colors.muted} />
     </Pressable>
   );
 }
