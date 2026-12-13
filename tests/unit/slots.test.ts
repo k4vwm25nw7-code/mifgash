@@ -1,0 +1,49 @@
+/// <reference types="node" />
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { cancelBeforeLessonPhrase, groupSlotsByPeriod, slotCountLabel, zonedToUtc } from '../../src/lib/domain.ts';
+
+const DAY = '2025-06-15';
+
+describe('groupSlotsByPeriod', () => {
+  it('places slots on period boundaries in Israel time', () => {
+    const at = (minutes: number) => zonedToUtc(DAY, minutes);
+    assert.equal(groupSlotsByPeriod([at(11 * 60 + 59)])[0].period, 'morning');
+    assert.equal(groupSlotsByPeriod([at(12 * 60)])[0].period, 'afternoon');
+    assert.equal(groupSlotsByPeriod([at(16 * 60 + 59)])[0].period, 'afternoon');
+    assert.equal(groupSlotsByPeriod([at(17 * 60)])[0].period, 'evening');
+  });
+
+  it('omits empty groups and keeps input order within each group', () => {
+    const slots = [zonedToUtc(DAY, 9 * 60), zonedToUtc(DAY, 10 * 60), zonedToUtc(DAY, 18 * 60)];
+    assert.deepEqual(
+      groupSlotsByPeriod(slots).map((g) => g.period),
+      ['morning', 'evening'],
+    );
+    assert.deepEqual(
+      groupSlotsByPeriod(slots)[0].slots.map((s) => s.getTime()),
+      [slots[0].getTime(), slots[1].getTime()],
+    );
+  });
+});
+
+describe('cancelBeforeLessonPhrase', () => {
+  it('uses the until-start wording when the window is zero hours', () => {
+    assert.equal(cancelBeforeLessonPhrase(0), 'אפשר לבטל עד תחילת השיעור');
+    assert.equal(cancelBeforeLessonPhrase(0, { reschedule: true }), 'אפשר לבטל עד תחילת השיעור');
+  });
+
+  it('keeps hour-based copy otherwise', () => {
+    assert.equal(cancelBeforeLessonPhrase(24), 'ביטול עד 24 שעות לפני השיעור');
+    assert.equal(cancelBeforeLessonPhrase(24, { reschedule: true }), 'ביטול או העברה עד 24 שעות לפני השיעור');
+    assert.equal(cancelBeforeLessonPhrase(1), 'ביטול עד שעה לפני השיעור');
+  });
+});
+
+describe('slotCountLabel', () => {
+  it('uses the singular for one slot', () => {
+    assert.equal(slotCountLabel(1), 'מועד אחד');
+    assert.equal(slotCountLabel(12), '12 מועדים');
+  });
+});
