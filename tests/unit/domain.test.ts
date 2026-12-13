@@ -52,6 +52,7 @@ import {
   whatsappLink,
   zonedToUtc,
   type SlotInput,
+  paidLabel,
 } from '../../src/lib/domain.ts';
 
 describe('constants', () => {
@@ -692,3 +693,15 @@ describe('short tutor links', () => {
     assert.equal(shortTutorUrl('https://x.github.io', '/mifgash', ids[0]), `https://x.github.io/mifgash/t?id=${'A'.repeat(22)}`);
   });
 });
+
+describe('paidLabel', () => {
+  it('shows the payment only on a confirmed booking', () => {
+    assert.equal(paidLabel('confirmed', 'bit'), 'שולם ב-Bit');
+    assert.equal(paidLabel('confirmed', null), null);
+    assert.equal(paidLabel('cancelled', 'bit'), null);
+    assert.equal(paidLabel('cancelled', 'paybox'), null);
+    assert.equal(paidLabel('declined', 'bit'), null);
+    assert.equal(paidLabel('pending', 'bit'), null);
+  });
+});
+

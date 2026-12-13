@@ -783,6 +783,12 @@ export function tutorShareUrl(origin: string, baseUrl: string, tutorId: string):
 
 export type PaidVia = 'bit' | 'paybox';
 export const PAID_VIA_LABEL: Record<PaidVia, string> = { bit: 'שולם ב-Bit', paybox: 'שולם ב-PayBox' };
+
+// The payment line on a lesson card: only a confirmed lesson counts as paid
+// (a cancelled booking keeps the paid_via it had while confirmed).
+export function paidLabel(status: BookingStatus, paidVia: PaidVia | null): string | null {
+  return status === 'confirmed' && paidVia ? PAID_VIA_LABEL[paidVia] : null;
+}
 export const REMINDER_HOURS = 24;
 
 type Lesson = { status: BookingStatus; starts_at: string; ends_at: string };
