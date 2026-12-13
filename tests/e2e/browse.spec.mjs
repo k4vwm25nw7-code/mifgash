@@ -1,5 +1,6 @@
 // Signed-out browsing: tutor list, filters with their live count, and a demo
 // tutor's contact links (read only; demo tutors are never written).
+import assert from 'node:assert/strict';
 import { expect, test } from '@playwright/test';
 
 import { anonClient } from '../../scripts/lib/supabase-admin.mjs';
@@ -135,7 +136,7 @@ test('c. higher-education level filter finds the throwaway tutor and shows it on
   await expect(cards(page).filter({ hasText: displayName })).toHaveCount(1);
 
   await cards(page).filter({ hasText: displayName }).click();
-  await expect(page.getByText('השכלה גבוהה', { exact: true })).toBeVisible();
+  await expect(page.getByText('השכלה גבוהה', { exact: true }).filter({ visible: true })).toBeVisible();
 });
 
 test('d. several subjects or several levels show the union of their tutors', async ({ page }) => {
@@ -246,7 +247,7 @@ test('f. sort sheet: default chip, price order and nearest only with a locality'
   await expect(cards(page).first()).toBeVisible();
   await expect(page.getByText('מיון: מומלצים')).toBeVisible();
 
-  await page.getByRole('button', { name: 'מיון', exact: true }).click();
+  await page.getByRole('button', { name: 'מיון', exact: true }).filter({ visible: true }).first().click();
   const sortSheet = page.getByRole('dialog', { name: 'מיון' });
   await expect(sortSheet).toBeVisible();
   await expect(sortSheet.getByRole('radio', { name: 'הכי קרוב', exact: true })).toHaveCount(0);

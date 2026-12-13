@@ -305,16 +305,18 @@ test('student reviews a past lesson and can edit it on the tutor profile', async
   const page = await studentContext.newPage();
   await page.goto('my-bookings');
   await page.getByRole('radio', { name: /עברו/ }).click();
+  await page.getByRole('button').filter({ hasText: 'אפשר לדרג' }).first().click();
   await expect(page.getByText('איך היה השיעור?')).toBeVisible();
   await page.getByRole('checkbox', { name: '5 ★' }).click();
   await page.getByRole('button', { name: 'שליחת ביקורת' }).click();
   await expect(page.getByText('הביקורת נשמרה.')).toBeVisible();
 
   await page.goto(`tutor?id=${lessons.tutor.id}`);
-  await expect(page.getByText('נועה', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^נועה · /)).toBeVisible();
 
   await page.goto('my-bookings');
   await page.getByRole('radio', { name: /עברו/ }).click();
+  await page.getByRole('button').filter({ hasText: 'בדיקת ביקורת' }).first().click();
   await expect(page.getByText('עדכון הביקורת')).toBeVisible();
   await page.getByRole('checkbox', { name: '3 ★' }).click();
   await page.getByRole('button', { name: 'שמירת השינויים' }).click();
