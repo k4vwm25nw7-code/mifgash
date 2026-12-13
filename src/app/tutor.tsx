@@ -48,9 +48,9 @@ import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { EmptyState } from '@/components/States';
 import { modeLabel } from '@/components/TutorCard';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
-import { getCalendar, getLocality, getTutor, listReviews, type Calendar, type Review } from '@/lib/api';
+import { fetchLocalities, getCalendar, getLocality, getTutor, listReviews, type Calendar, type Review } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { coverageSummary, tutorShareUrl, type Locality, type Tutor } from '@/lib/domain';
+import { coverageDetail, extraLocalityCount, tutorShareUrl, type Locality, type Tutor } from '@/lib/domain';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 import { copyText } from '@/lib/share';
 
@@ -152,18 +152,40 @@ function useBaseLocality(id: number | null): Locality | null | undefined {
   return loaded?.id === id ? loaded.locality : undefined;
 }
 
+// How many extras lie outside the radius: undefined while loading, 0 when the
+// summary does not mention them (no extras, or no base locality).
+function useExtraCount(tutor: Tutor, base: Locality | null | undefined): number | undefined {
+  const { extra_locality_ids: extras, radius_km: radiusKm } = tutor;
+  const needed = extras.length > 0 && tutor.base_locality_id != null;
+  const [all, setAll] = useState<readonly Locality[] | null>(null);
+  useEffect(() => {
+    if (!needed) return;
+    let active = true;
+    fetchLocalities()
+      .then((list) => active && setAll(list))
+      .catch(() => active && setAll([]));
+    return () => {
+      active = false;
+    };
+  }, [needed]);
+  if (!needed) return 0;
+  if (!all || base === undefined) return undefined;
+  return extraLocalityCount(base, radiusKm, extras, all);
+}
+
 function ProfileDetails({ tutor }: { tutor: Tutor }) {
   const base = useBaseLocality(tutor.base_locality_id);
+  const extraCount = useExtraCount(tutor, base);
   const mode = modeLabel(tutor);
   const levels = tutor.levels.join(', ');
-  // "מגיע עד 15 ק״מ מרמת גן"; the legacy regions when there is no base locality.
+  // "מגיע עד 15 ק״מ מרמת גן" under "הגעה"; the legacy regions under "אזורים" without a base.
   const area =
-    base === undefined
-      ? ''
-      : (coverageSummary(base, tutor.radius_km, tutor.extra_locality_ids.length) ?? tutor.regions.join(', '));
+    base === undefined || extraCount === undefined
+      ? { label: 'הגעה', value: '' }
+      : coverageDetail(base, tutor.radius_km, extraCount, tutor.regions);
   const rows = [
     { label: 'רמות', value: levels },
-    { label: base ? 'הגעה' : 'אזורים', value: area },
+    area,
     { label: 'אופן לימוד', value: mode },
   ].filter((r) => r.value);
   const badges = [tutor.at_home ? 'אצלי בבית' : null, tutor.online ? 'אונליין' : null].filter(
@@ -610,7 +632,7 @@ function TutorProfile({ id }: { id?: string }) {
       ) : null}
 
       {data ? (
-        <BottomSheet open={bookingOpen} onClose={() => setBookingOpen(false)} title="בחירת מועד">
+        <BottomSheet open={bookingOpen} onClose={() => setBookingOpen(false)} title="בחירת מועד" tall>
           {!lessonType ? (
             <EmptyState title="המורה עדיין לא הגדיר/ה סוגי שיעורים." />
           ) : (

@@ -16,7 +16,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { crossfade, sheet, SHEET_DISMISS_RATIO, SHEET_DISMISS_VELOCITY } from './motion';
+import { crossfade, sheet, sheetOpen, SHEET_DISMISS_RATIO, SHEET_DISMISS_VELOCITY } from './motion';
 import { colors, fonts, radius, shadow, space, type } from './theme';
 
 type Props = {
@@ -25,6 +25,9 @@ type Props = {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  // Always open at the sheet's maximum height, so content that loads later
+  // (the booking slots) cannot grow the sheet after it has opened.
+  tall?: boolean;
 };
 
 function sheetAnimateOpen(reduce: boolean, offset: SharedValue<number>, fade: SharedValue<number>) {
@@ -33,7 +36,7 @@ function sheetAnimateOpen(reduce: boolean, offset: SharedValue<number>, fade: Sh
     offset.value = 0;
     fade.value = withTiming(1, crossfade);
   } else {
-    offset.value = withSpring(0, sheet);
+    offset.value = withTiming(0, sheetOpen);
   }
 }
 
@@ -96,7 +99,7 @@ export function BottomSheet({ open, ...rest }: Props) {
   return mounted ? <Sheet open={open} onClosed={() => setMounted(false)} {...rest} /> : null;
 }
 
-function Sheet({ open, onClose, onClosed, title, children, footer }: Props & { onClosed: () => void }) {
+function Sheet({ open, onClose, onClosed, title, children, footer, tall }: Props & { onClosed: () => void }) {
   const reduce = useReducedMotion();
   const { height: windowHeight } = useWindowDimensions();
   const { bottom } = useSafeAreaInsets();
@@ -177,7 +180,12 @@ function Sheet({ open, onClose, onClosed, title, children, footer }: Props & { o
           onLayout={(e) => {
             runOnUI(sheetSetHeight)(sheetHeight, e.nativeEvent.layout.height);
           }}
-          style={[styles.sheet, { maxHeight: windowHeight * 0.9, paddingBottom: bottom }, sheetStyle]}>
+          style={[
+            styles.sheet,
+            { maxHeight: windowHeight * 0.9, paddingBottom: bottom },
+            tall && { height: windowHeight * 0.9 },
+            sheetStyle,
+          ]}>
           <GestureDetector gesture={pan}>
             <View style={styles.grab}>
               <View style={styles.handle} />

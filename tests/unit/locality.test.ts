@@ -4,12 +4,14 @@ import { describe, it } from 'node:test';
 
 import {
   coverageHeadline,
+  coverageDetail,
   coverageSummary,
   coveredLocalities,
   distanceKm,
   distanceLabel,
   districtLabel,
   excludeLocality,
+  extraLocalityCount,
   formatKm,
   includeLocality,
   localityMatch,
@@ -138,6 +140,33 @@ describe('coverageSummary', () => {
     assert.equal(coverageSummary(null, 15, 0), null);
   });
 });
+describe('extraLocalityCount', () => {
+  it('counts only extras outside the radius', () => {
+    // Givatayim and Tel Aviv are inside 15 km of Ramat Gan, Haifa is not.
+    const all = [ramatGan, givatayim, telAviv, haifa];
+    assert.equal(extraLocalityCount(ramatGan, 15, [givatayim.id, haifa.id, telAviv.id], all), 1);
+    assert.equal(extraLocalityCount(ramatGan, 15, [ramatGan.id], all), 0);
+    assert.equal(extraLocalityCount(ramatGan, 15, [], all), 0);
+  });
+  it('ignores unknown ids and counts every extra without a radius', () => {
+    assert.equal(extraLocalityCount(ramatGan, 15, [999999, haifa.id], [ramatGan, haifa]), 1);
+    assert.equal(extraLocalityCount(null, null, [givatayim.id, haifa.id], [givatayim, haifa]), 2);
+  });
+});
+
+describe('coverageDetail', () => {
+  it('shows the travel line under "הגעה" when there is a base locality', () => {
+    assert.deepEqual(coverageDetail(ramatGan, 15, 1, ['מרכז']), {
+      label: 'הגעה',
+      value: 'מגיע עד 15 ק״מ מרמת גן ועוד יישוב אחד',
+    });
+  });
+  it('falls back to the legacy regions under "אזורים" without a base or radius', () => {
+    assert.deepEqual(coverageDetail(null, null, 0, ['מרכז', 'שרון']), { label: 'אזורים', value: 'מרכז, שרון' });
+    assert.deepEqual(coverageDetail(ramatGan, null, 0, ['מרכז']), { label: 'אזורים', value: 'מרכז' });
+  });
+});
+
 describe('snapRadius', () => {
   it('snaps to 5 km steps inside 5-50', () => {
     assert.equal(snapRadius(12), 10);

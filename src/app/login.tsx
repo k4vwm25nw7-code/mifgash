@@ -4,6 +4,7 @@ import { Platform, StyleSheet, Text } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
+import { LegalLinks } from '@/components/LegalPage';
 import { ScreenShell } from '@/components/ScreenShell';
 import { Banner, Section } from '@/components/Section';
 import { EmptyState, LoadingState } from '@/components/States';
@@ -86,6 +87,7 @@ export default function Login() {
           <Button title="שליחת קישור התחברות" onPress={submit} busy={busy} block />
         </Section>
       )}
+      <LegalLinks />
     </ScreenShell>
   );
 }

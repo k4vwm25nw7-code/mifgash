@@ -39,6 +39,7 @@ import { availableOn, fetchLocalities, listApprovedTutors } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
   DOMAINS,
+  hasActiveFilters,
   localityMatch,
   MUSIC_SUBJECTS,
   pickSummary,
@@ -266,6 +267,12 @@ export default function Browse() {
   const clearLocality = () => setLocality(undefined);
   const activeCount = activeFilterCount(query);
   const clearAll = () => setQuery(clearedQuery);
+  // "ניקוי הכל" also forgets the locality, so it shows whenever any filter is set.
+  const filtered = hasActiveFilters(query);
+  const clearEverything = () => {
+    if (query.locality !== undefined) void saveStudentLocality(null);
+    setQuery({});
+  };
   const retry = () => {
     setResult(null);
     setAttempt((n) => n + 1);
@@ -387,13 +394,13 @@ export default function Browse() {
                 />
               ))}
             </ScrollView>
-            {applied.length > 0 || activeCount > 1 ? (
+            {filtered ? (
               <View style={styles.appliedRow}>
                 {applied.map((a) => (
                   <AppliedChip key={a.key} label={a.label} onRemove={a.clear} />
                 ))}
-                {activeCount > 1 ? (
-                  <Pressable accessibilityRole="button" onPress={clearAll} style={styles.clearAll}>
+                {filtered ? (
+                  <Pressable accessibilityRole="button" onPress={clearEverything} style={styles.clearAll}>
                     <Text style={styles.clearAllLabel}>ניקוי הכל</Text>
                   </Pressable>
                 ) : null}

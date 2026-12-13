@@ -52,6 +52,8 @@ import {
   whatsappLink,
   zonedToUtc,
   type SlotInput,
+  hasActiveFilters,
+  paidLabel,
 } from '../../src/lib/domain.ts';
 
 describe('constants', () => {
@@ -690,5 +692,35 @@ describe('short tutor links', () => {
   });
   it('builds the short URL under the base path', () => {
     assert.equal(shortTutorUrl('https://x.github.io', '/mifgash', ids[0]), `https://x.github.io/mifgash/t?id=${'A'.repeat(22)}`);
+  });
+});
+
+describe('paidLabel', () => {
+  it('shows the payment only on a confirmed booking', () => {
+    assert.equal(paidLabel('confirmed', 'bit'), 'שולם ב-Bit');
+    assert.equal(paidLabel('confirmed', null), null);
+    assert.equal(paidLabel('cancelled', 'bit'), null);
+    assert.equal(paidLabel('cancelled', 'paybox'), null);
+    assert.equal(paidLabel('declined', 'bit'), null);
+    assert.equal(paidLabel('pending', 'bit'), null);
+  });
+});
+
+describe('hasActiveFilters', () => {
+  it('is false for an empty query and empty picks', () => {
+    assert.equal(hasActiveFilters({}), false);
+    assert.equal(hasActiveFilters({ subjects: [], levels: [] }), false);
+  });
+  it('is true for any single filter', () => {
+    const singles = [
+      { domain: 'music' as const },
+      { locality: 8600 },
+      { levels: ['תיכון'] },
+      { subjects: ['מתמטיקה'] },
+      { mode: 'online' as const },
+      { maxPrice: 150 },
+      { day: '2026-12-14' },
+    ];
+    for (const q of singles) assert.equal(hasActiveFilters(q), true, JSON.stringify(q));
   });
 });

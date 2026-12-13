@@ -40,6 +40,7 @@ type Props = {
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
 const PAGE = 40;
+const PREVIEW_DELAY_MS = 250;
 
 // Where the tutor teaches: in person (base locality, travel radius, a live
 // preview of the covered localities with manual add/remove, "at my home")
@@ -87,6 +88,13 @@ function InPerson({ value, onChange, error }: Props) {
     setLoadError(false);
     setAttempt((a) => a + 1);
   };
+
+  // The preview follows the slider 250 ms after it stops, not on every step.
+  const [previewRadius, setPreviewRadius] = useState(value.radius_km);
+  useEffect(() => {
+    const timer = setTimeout(() => setPreviewRadius(value.radius_km), PREVIEW_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [value.radius_km]);
 
   const byId = useMemo(() => new Map((localities ?? []).map((l) => [l.id, l])), [localities]);
   const base = value.base_locality_id != null ? (byId.get(value.base_locality_id) ?? null) : null;
@@ -136,7 +144,7 @@ function InPerson({ value, onChange, error }: Props) {
           <RadiusSlider value={value.radius_km} onChange={(radius_km) => onChange({ radius_km })} />
           <Preview
             base={base}
-            radiusKm={value.radius_km}
+            radiusKm={previewRadius ?? value.radius_km}
             localities={localities}
             value={value}
             onChange={onChange}
