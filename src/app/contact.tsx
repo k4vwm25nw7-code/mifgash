@@ -82,7 +82,7 @@ export default function Contact() {
             <Text role="status" style={styles.done}>
               הפנייה נשלחה, תודה!
             </Text>
-            <Button title={backToBrowse.label} variant="secondary" onPress={backToBrowse.onPress} block />
+            <Button title="חזרה לעמוד הבית" variant="secondary" onPress={backToBrowse.onPress} block />
           </Section>
         </Reveal>
       ) : (
