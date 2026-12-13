@@ -7,6 +7,7 @@ import { distanceLabel, type LocalityMatch, type Tutor } from '@/lib/domain';
 
 import { Avatar } from './Avatar';
 import { Badge } from './Badge';
+import { FavoriteButton } from './FavoriteButton';
 import { rectOf, setExpandOrigin } from './expand';
 import { PressableScale } from './PressableScale';
 import { Skeleton, useShimmer } from './Skeleton';
@@ -35,7 +36,9 @@ function cardBadges(tutor: Tutor, match: LocalityMatch | null | undefined): { mo
   return { mode: modeLabel(tutor), place: regionsLabel(tutor.regions) };
 }
 
-export function TutorCard({ tutor, index = 0, match }: { tutor: Tutor; index?: number; match?: LocalityMatch | null }) {
+type CardProps = { tutor: Tutor; index?: number; match?: LocalityMatch | null; favorite?: boolean };
+
+export function TutorCard({ tutor, index = 0, match, favorite = true }: CardProps) {
   const avatarRef = useRef<ComponentRef<typeof View>>(null);
   const nameRef = useRef<ComponentRef<typeof Text>>(null);
   const entering = useEnter(index);
@@ -77,6 +80,9 @@ export function TutorCard({ tutor, index = 0, match }: { tutor: Tutor; index?: n
           ) : null}
         </PressableScale>
       </Link>
+      {/* A sibling of the link, not inside it: a button may not sit in an
+          anchor on the web, and its press never reaches the card. */}
+      {favorite ? <FavoriteButton tutorId={tutor.id} style={styles.favorite} /> : null}
     </Animated.View>
   );
 }
@@ -116,7 +122,9 @@ const styles = StyleSheet.create({
   name: { ...type.heading, color: colors.text },
   subjects: { ...type.small, color: colors.muted, alignSelf: 'stretch' },
   badges: { flexDirection: 'row', flexWrap: 'nowrap', gap: 6, marginTop: space.xs, alignSelf: 'flex-start', maxWidth: '100%' },
-  priceCol: { alignItems: 'center', minWidth: 64 },
+  // Bottom-aligned, leaving the card's far top corner to the heart.
+  priceCol: { alignItems: 'center', minWidth: 64, alignSelf: 'flex-end' },
+  favorite: { position: 'absolute', top: space.xs, end: space.xs },
   priceCaption: { ...type.caption, color: colors.muted },
   price: { ...type.price, color: colors.text },
   skeletonCard: { boxShadow: 'none' },
@@ -124,7 +132,7 @@ const styles = StyleSheet.create({
   skeletonName: { width: '55%', height: 18, marginVertical: 4 },
   skeletonLine: { width: '80%', height: 12, marginVertical: 4 },
   skeletonBadge: { width: 64, height: 22, borderRadius: radius.pill },
-  skeletonPrice: { width: 52, height: 44, borderRadius: radius.md },
+  skeletonPrice: { width: 52, height: 44, borderRadius: radius.md, alignSelf: 'flex-end' },
 });
 
 // Link asChild merges styles by object spread, so the child needs a flat style.
