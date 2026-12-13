@@ -129,6 +129,6 @@ test('signed out, the profile tab is the sign-in form', async ({ page }) => {
   await tab(page, 'פרופיל').click();
   await expect(page).toHaveURL(/\/mifgash\/profile$/);
   await expect(page.getByLabel('מייל')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'שליחת קישור התחברות' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'שליחת קוד התחברות' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'התנתקות' })).toHaveCount(0);
 });
