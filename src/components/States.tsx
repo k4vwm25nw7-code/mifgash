@@ -16,7 +16,7 @@ import { Button } from './Button';
 import { Skeleton, useShimmer } from './Skeleton';
 import { colors, fonts, radius, shadow, space, type } from './theme';
 
-const logo = require('@/assets/images/logo.png');
+const logo = require('@/assets/images/logo.webp');
 
 // A form section card while it loads: heading plus two labelled fields.
 function SectionSkeleton() {

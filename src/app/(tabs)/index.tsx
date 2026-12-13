@@ -52,8 +52,8 @@ import {
 import { loadStudentLocality, saveStudentLocality } from '@/lib/studentLocality';
 import { useToday } from '@/lib/useToday';
 
-const logo = require('@/assets/images/logo.png');
-const handshake = require('@/assets/images/hq-shaded.png');
+const logo = require('@/assets/images/logo.webp');
+const handshake = require('@/assets/images/hq-shaded.webp');
 
 // Bar, a two-line headline at 390px and the pill; the sheet-shaped body overlaps the hero bottom.
 const HERO_HEIGHT = 290;
