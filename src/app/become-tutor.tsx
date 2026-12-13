@@ -527,6 +527,7 @@ function TutorForm({ userId }: { userId: string }) {
     }
   }
 
+  const linkOpen = paymentLinkOpen || !!fieldErrors.payment_url;
   return (
     <Shell
       status={status}
@@ -685,14 +686,14 @@ function TutorForm({ userId }: { userId: string }) {
           ) : null}
           <PressableScale
             accessibilityRole="button"
-            aria-expanded={paymentLinkOpen}
-            accessibilityLabel={paymentLinkOpen ? 'הסתרת שדה קישור תשלום' : 'יש קישור תשלום? להוספה'}
+            aria-expanded={linkOpen}
+            accessibilityLabel={linkOpen ? 'הסתרת שדה קישור תשלום' : 'יש קישור תשלום? להוספה'}
             onPress={() => setPaymentLinkOpen((open) => !open)}
             style={styles.groupHeader}>
-            <Text style={styles.groupTitle}>{paymentLinkOpen ? 'קישור תשלום' : 'יש קישור תשלום? להוספה'}</Text>
-            <Text style={styles.groupChevron}>{paymentLinkOpen ? '▴' : '▾'}</Text>
+            <Text style={styles.groupTitle}>{linkOpen ? 'קישור תשלום' : 'יש קישור תשלום? להוספה'}</Text>
+            <Text style={styles.groupChevron}>{linkOpen ? '▴' : '▾'}</Text>
           </PressableScale>
-          {paymentLinkOpen ? (
+          {linkOpen ? (
             <Field
               label="קישור לתשלום (לא חובה)"
               value={form.payment_url}
