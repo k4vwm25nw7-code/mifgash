@@ -13,7 +13,8 @@ import { Banner, Section } from '@/components/Section';
 import { Segmented } from '@/components/Segmented';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
-import { SlotPicker } from '@/components/SlotPicker';
+import { ConfirmCancelSheet } from '@/components/ConfirmCancelSheet';
+import { MoveLessonSheet } from '@/components/MoveLessonSheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { WeekCalendar } from '@/components/WeekCalendar';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
@@ -25,12 +26,14 @@ import {
   setBookingPaid,
   setBookingStatus,
   type Booking,
+  type BookingResult,
   type Calendar,
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
   ACTIVE_STATUSES,
   addDays,
+  bookingStudentLabel,
   canTransition,
   jerusalemDay,
   lessonHistory,
@@ -42,7 +45,7 @@ import {
   type PaidVia,
   type Tutor,
 } from '@/lib/domain';
-import { formatDayLabel } from '@/lib/format';
+import { formatDayLabel, formatTime } from '@/lib/format';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 import { copyText, shareLink, type ShareResult } from '@/lib/share';
 import { useNow } from '@/lib/useNow';
@@ -54,6 +57,7 @@ const STATUS_COPY = {
 } as const;
 
 type Data = { tutor: null } | { tutor: Tutor; bookings: Booking[]; calendar: Calendar };
+type SheetMount = { booking: Booking; open: boolean; session: number };
 
 // The profile first: without one there is no calendar to load.
 async function fetchData(tutorId: string): Promise<Data> {
@@ -122,16 +126,33 @@ function TutorDashboard({ userId }: { userId: string }) {
   // Fetch failures apart from failed actions.
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [successBanner, setSuccessBanner] = useState<string | null>(null);
   // Only the newest fetch may update data or the load error.
   const latest = useRef(0);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [movingId, setMovingId] = useState<string | null>(null);
+  const sheetSession = useRef(0);
+  const [moving, setMoving] = useState<SheetMount | null>(null);
+  const [cancel, setCancel] = useState<SheetMount | null>(null);
   const clock = useNow();
   const origin = usePublicOrigin();
 
+  const silentReload = useCallback(async () => {
+    const request = ++latest.current;
+    try {
+      const loaded = await fetchData(userId);
+      if (request === latest.current) {
+        setData(loaded);
+        setLoadError(null);
+      }
+    } catch {
+      if (request === latest.current) setLoadError('לא הצלחנו לרענן את היומן');
+    }
+  }, [userId]);
+
   const load = useCallback(() => {
     const request = ++latest.current;
-    setMovingId(null);
+    setMoving((m) => (m ? { ...m, open: false } : null));
+    setCancel((c) => (c ? { ...c, open: false } : null));
     fetchData(userId).then(
       (loaded) => {
         if (request !== latest.current) return;
@@ -142,8 +163,7 @@ function TutorDashboard({ userId }: { userId: string }) {
     );
   }, [userId]);
 
-  // Refetch on every focus, e.g. after rescheduling on /book; an open slot
-  // picker closes because its booking may have moved.
+  // Refetch on every focus; an open sheet closes because its booking may have moved.
   useFocusEffect(
     useCallback(() => {
       load();
@@ -280,32 +300,63 @@ function TutorDashboard({ userId }: { userId: string }) {
             />
           ) : null}
           {full && canTransition(b.status, 'cancelled') ? (
-            <Button title="ביטול" variant="destructive" onPress={() => respond(b.id, 'cancelled')} disabled={busyId === b.id} />
+            <Button
+              title="ביטול"
+              variant="destructive"
+              onPress={() => {
+                setSuccessBanner(null);
+                setCancel({ booking: b, open: true, session: ++sheetSession.current });
+              }}
+              disabled={busyId === b.id}
+            />
           ) : null}
           {movable && lessonType ? (
             <Button
-              title={movingId === b.id ? 'סגירה' : 'העברה'}
+              title="העברה"
               variant="secondary"
-              onPress={() => setMovingId(movingId === b.id ? null : b.id)}
+              onPress={() => setMoving({ booking: b, open: true, session: ++sheetSession.current })}
             />
           ) : null}
         </View>
-        {movingId === b.id && lessonType ? (
-          <SlotPicker
-            tutorId={tutor.id}
-            settings={tutor}
-            lessonType={lessonType}
-            rules={calendar.rules}
-            timeOff={calendar.timeOff}
-            excludeStart={b.starts_at}
-            onSelect={(start) =>
-              router.push({ pathname: '/book', params: { start, reschedule: b.id } })
-            }
-          />
-        ) : null}
       </>
     );
   };
+
+  function onMoved(booking: Booking, result: BookingResult, startsAt: string) {
+    const minutes = calendar.lessonTypes.find((t) => t.id === booking.lesson_type_id)?.minutes ?? 60;
+    const endsAt = new Date(Date.parse(startsAt) + minutes * 60_000).toISOString();
+    setData((d) => {
+      if (!d?.tutor) return d;
+      return {
+        ...d,
+        bookings: d.bookings.map((row) =>
+          row.id === booking.id
+            ? { ...row, id: result.booking_id, starts_at: startsAt, ends_at: endsAt, status: result.booking_status }
+            : row,
+        ),
+      };
+    });
+    setMoving((m) => (m ? { ...m, open: false } : null));
+    setSuccessBanner(
+      result.booking_status === 'confirmed'
+        ? `השיעור הועבר ל${formatDayLabel(jerusalemDay(new Date(startsAt)))} · ${formatTime(startsAt)}`
+        : 'בקשת ההעברה נשלחה וממתינה לאישור המורה',
+    );
+    void silentReload();
+  }
+
+  function onCancelled(id: string) {
+    setData((d) => {
+      if (!d?.tutor) return d;
+      return {
+        ...d,
+        bookings: d.bookings.map((row) => (row.id === id ? { ...row, status: 'cancelled' } : row)),
+      };
+    });
+    setCancel((c) => (c ? { ...c, open: false } : null));
+    setSuccessBanner('השיעור בוטל');
+    void silentReload();
+  }
 
   const step = view === 'week' ? 7 : 1;
 
@@ -330,6 +381,11 @@ function TutorDashboard({ userId }: { userId: string }) {
         />
       ) : null}
       {loadError ? <ErrorState message={loadError} onRetry={retry} /> : null}
+      {successBanner ? (
+        <Enter>
+          <Banner tone="success" message={successBanner} />
+        </Enter>
+      ) : null}
       {error ? <Banner tone="danger" message={error} /> : null}
 
       {pending.length > 0 ? (
@@ -402,6 +458,27 @@ function TutorDashboard({ userId }: { userId: string }) {
           ))}
         </View>
       )}
+      {moving ? (
+        <MoveLessonSheet
+          key={moving.session}
+          open={moving.open}
+          onClose={() => setMoving((m) => (m ? { ...m, open: false } : null))}
+          booking={moving.booking}
+          tutor={tutor}
+          calendar={calendar}
+          onMoved={(result, startsAt) => onMoved(moving.booking, result, startsAt)}
+        />
+      ) : null}
+      {cancel ? (
+        <ConfirmCancelSheet
+          key={cancel.session}
+          open={cancel.open}
+          onClose={() => setCancel((c) => (c ? { ...c, open: false } : null))}
+          booking={cancel.booking}
+          partyName={bookingStudentLabel(cancel.booking.student_name)}
+          onCancelled={() => onCancelled(cancel.booking.id)}
+        />
+      ) : null}
     </Shell>
   );
 }

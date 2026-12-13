@@ -7,6 +7,7 @@ import { addDays, busyWindow, computeSlots, groupSlotsByPeriod, jerusalemDay, SL
 import { formatDayLabel, formatShortDay, formatTime } from '@/lib/format';
 import { useNow } from '@/lib/useNow';
 
+import { Enter } from './Enter';
 import { PressableScale } from './PressableScale';
 import { slop, TouchSlop } from './TouchSlop';
 import { Skeleton, useShimmer } from './Skeleton';
@@ -30,7 +31,7 @@ type Loaded = { busy: BusyRange[]; range: TimeWindow };
 const STRIP_FADE_WIDTH = 20;
 
 // Same footprint as the day strip and a row of slots.
-function SlotsSkeleton() {
+export function SlotsSkeleton() {
   const shimmer = useShimmer();
   return (
     <LoadingState label="טוענים מועדים פנויים">
@@ -123,8 +124,7 @@ export function SlotPicker({ tutorId, settings, lessonType, rules, timeOff, excl
     if (!day) return new Set<SlotPeriod>();
     const saved = expandedByDay[day.day];
     if (saved) return saved;
-    const first = slotGroups[0]?.period;
-    return new Set<SlotPeriod>(first ? [first] : []);
+    return new Set<SlotPeriod>(slotGroups.map((g) => g.period));
   }, [day, expandedByDay, slotGroups]);
 
   if (failed) {
@@ -149,69 +149,71 @@ export function SlotPicker({ tutorId, settings, lessonType, rules, timeOff, excl
   };
 
   return (
-    <View style={styles.wrap}>
-      <View style={styles.stripWrap}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={[styles.strip, styles.stripScrollPad]}>
-          {days.map((d) => {
-            const open = d.slots.length > 0;
-            const selected = d.day === day.day;
+    <Enter>
+      <View style={styles.wrap}>
+        <View style={styles.stripWrap}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={[styles.strip, styles.stripScrollPad]}>
+            {days.map((d) => {
+              const open = d.slots.length > 0;
+              const selected = d.day === day.day;
+              return (
+                <PressableScale
+                  key={d.day}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected, disabled: !open }}
+                  accessibilityLabel={formatDayLabel(d.day)}
+                  disabled={!open}
+                  onPress={() => setChosenDay(d.day)}
+                  style={[styles.day, selected && styles.daySelected, !open && styles.dayClosed]}>
+                  <Text style={[styles.dayName, selected && styles.selectedText]}>{WEEKDAYS[weekdayOf(d.day)]}</Text>
+                  <Text style={[styles.dayDate, selected && styles.selectedText]}>{formatShortDay(d.day)}</Text>
+                </PressableScale>
+              );
+            })}
+          </ScrollView>
+          {Platform.OS === 'web' ? <View pointerEvents="none" style={styles.stripFade} /> : null}
+        </View>
+        <Text style={ui.muted}>{formatDayLabel(day.day)} · שעון ישראל</Text>
+        <View style={styles.groupList}>
+          {slotGroups.map(({ period, slots }) => {
+            const open = expanded.has(period);
             return (
-              <PressableScale
-                key={d.day}
-                accessibilityRole="button"
-                accessibilityState={{ selected, disabled: !open }}
-                accessibilityLabel={formatDayLabel(d.day)}
-                disabled={!open}
-                onPress={() => setChosenDay(d.day)}
-                style={[styles.day, selected && styles.daySelected, !open && styles.dayClosed]}>
-                <Text style={[styles.dayName, selected && styles.selectedText]}>{WEEKDAYS[weekdayOf(d.day)]}</Text>
-                <Text style={[styles.dayDate, selected && styles.selectedText]}>{formatShortDay(d.day)}</Text>
-              </PressableScale>
+              <View key={period} style={styles.group}>
+                <PressableScale
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: open }}
+                  accessibilityLabel={`${SLOT_PERIOD_LABEL[period]} · ${slotCountLabel(slots.length)}`}
+                  onPress={() => togglePeriod(period)}
+                  style={styles.groupHeader}>
+                  <Text style={styles.groupTitle}>
+                    {SLOT_PERIOD_LABEL[period]} · {slotCountLabel(slots.length)}
+                  </Text>
+                </PressableScale>
+                {open ? (
+                  <View style={styles.grid}>
+                    {slots.map((slot) => (
+                      <PressableScale
+                        key={slot.toISOString()}
+                        accessibilityRole="button"
+                        accessibilityLabel={formatTime(slot)}
+                        onPress={() => onSelect(slot.toISOString())}
+                        hitSlop={slop(2)}
+                        style={styles.slot}>
+                        <Text style={styles.slotText}>{formatTime(slot)}</Text>
+                        <TouchSlop v={2} />
+                      </PressableScale>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
             );
           })}
-        </ScrollView>
-        {Platform.OS === 'web' ? <View pointerEvents="none" style={styles.stripFade} /> : null}
+        </View>
       </View>
-      <Text style={ui.muted}>{formatDayLabel(day.day)} · שעון ישראל</Text>
-      <View style={styles.groupList}>
-        {slotGroups.map(({ period, slots }) => {
-          const open = expanded.has(period);
-          return (
-            <View key={period} style={styles.group}>
-              <PressableScale
-                accessibilityRole="button"
-                accessibilityState={{ expanded: open }}
-                accessibilityLabel={`${SLOT_PERIOD_LABEL[period]} · ${slotCountLabel(slots.length)}`}
-                onPress={() => togglePeriod(period)}
-                style={styles.groupHeader}>
-                <Text style={styles.groupTitle}>
-                  {SLOT_PERIOD_LABEL[period]} · {slotCountLabel(slots.length)}
-                </Text>
-              </PressableScale>
-              {open ? (
-                <View style={styles.grid}>
-                  {slots.map((slot) => (
-                    <PressableScale
-                      key={slot.toISOString()}
-                      accessibilityRole="button"
-                      accessibilityLabel={formatTime(slot)}
-                      onPress={() => onSelect(slot.toISOString())}
-                      hitSlop={slop(2)}
-                      style={styles.slot}>
-                      <Text style={styles.slotText}>{formatTime(slot)}</Text>
-                      <TouchSlop v={2} />
-                    </PressableScale>
-                  ))}
-                </View>
-              ) : null}
-            </View>
-          );
-        })}
-      </View>
-    </View>
+    </Enter>
   );
 }
 

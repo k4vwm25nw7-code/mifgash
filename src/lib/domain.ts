@@ -756,6 +756,14 @@ export function slotCountLabel(count: number): string {
   return count === 1 ? 'מועד אחד' : `${count} מועדים`;
 }
 
+/** Server booking RPC error text -> Hebrew UI copy. */
+export function mapBookingError(message: string, moving: boolean): string {
+  if (/not available|bookings_no_overlap/.test(message)) return 'המועד כבר לא פנוי. חזרו לבחור מועד אחר.';
+  if (/choose a student/.test(message)) return 'יש לבחור בשביל מי השיעור.';
+  if (/cancellation window/.test(message)) return 'עבר מועד הביטול, ולכן אי אפשר להעביר את השיעור.';
+  return moving ? 'ההעברה נכשלה. נסו שוב.' : 'ההזמנה נכשלה. נסו שוב.';
+}
+
 // A real calendar date "YYYY-MM-DD"; else null.
 export function parseDay(input: string): string | null {
   const day = input.trim();

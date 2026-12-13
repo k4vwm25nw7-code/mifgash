@@ -6,15 +6,17 @@ import { BookingCard, BookingCardSkeleton } from '@/components/BookingCard';
 import { AddToCalendar, LessonReminder } from '@/components/LessonExtras';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
+import { ConfirmCancelSheet } from '@/components/ConfirmCancelSheet';
 import { Enter } from '@/components/Enter';
 import { ContactBlock } from '@/components/ContactBlock';
 import { Field } from '@/components/Field';
+import { MoveLessonSheet } from '@/components/MoveLessonSheet';
 import { PressableScale } from '@/components/PressableScale';
 import { ScreenShell } from '@/components/ScreenShell';
+import { Banner } from '@/components/Section';
 import { Segmented } from '@/components/Segmented';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
-import { SlotPicker } from '@/components/SlotPicker';
 import { EmptyState, ErrorState } from '@/components/States';
 import { StudentSwitcher } from '@/components/StudentSwitcher';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
@@ -24,9 +26,9 @@ import {
   listBookings,
   listMyReviews,
   listTutorPrivate,
-  setBookingStatus,
   upsertReview,
   type Booking,
+  type BookingResult,
   type Calendar,
   type TutorPrivate,
 } from '@/lib/api';
@@ -43,7 +45,7 @@ import {
   type Tutor,
 } from '@/lib/domain';
 import { useFamily } from '@/lib/family';
-import { formatDayLabel, formatTimeRange } from '@/lib/format';
+import { formatDayLabel, formatTime, formatTimeRange } from '@/lib/format';
 import { useNow } from '@/lib/useNow';
 
 export default function MyBookings() {
@@ -168,7 +170,8 @@ function ReviewForm({
   );
 }
 
-type Moving = { booking: Booking; tutor: Tutor; calendar: Calendar };
+type MoveLoad = { tutor: Tutor; calendar: Calendar };
+type SheetMount = { booking: Booking; open: boolean; session: number };
 type Tab = 'upcoming' | 'past';
 
 function Screen({ summary, children }: { summary?: ReactNode; children?: ReactNode }) {
@@ -226,21 +229,38 @@ function StudentBookings() {
   // Fetch failures (retryable via reload) apart from failed actions.
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [successBanner, setSuccessBanner] = useState<string | null>(null);
   // Only the newest fetch (focus or reload) may update data or the load error.
   const latest = useRef(0);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [moving, setMoving] = useState<Moving | null>(null);
+  const moveRequest = useRef(0);
+  const sheetSession = useRef(0);
+  const [moving, setMoving] = useState<SheetMount | null>(null);
+  const [moveLoad, setMoveLoad] = useState<MoveLoad | null>(null);
+  const [cancel, setCancel] = useState<SheetMount | null>(null);
   const [tab, setTab] = useState<Tab>('upcoming');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const now = useNow();
 
-  // Refetch on every focus, e.g. after booking or rescheduling on /book; an
-  // open slot picker closes because its booking may have moved.
+  const silentReload = useCallback(async () => {
+    const request = ++latest.current;
+    try {
+      const next = await fetchData(profileId);
+      if (request !== latest.current) return;
+      setData(next);
+      setLoadError(null);
+    } catch {
+      if (request === latest.current) setLoadError('לא הצלחנו לרענן את השיעורים');
+    }
+  }, [profileId]);
+
+  // Refetch on every focus without clearing the list; open sheets close.
   useFocusEffect(
     useCallback(() => {
       if (!familyReady) return;
       const request = ++latest.current;
-      setMoving(null);
+      setMoving((m) => (m ? { ...m, open: false } : null));
+      setMoveLoad(null);
+      setCancel((c) => (c ? { ...c, open: false } : null));
       fetchData(profileId).then(
         (loaded) => {
           if (request !== latest.current) return;
@@ -283,44 +303,73 @@ function StudentBookings() {
     );
   }
 
-  // Rows share one busy slot: a finished action clears it only if no newer
-  // action on another row has taken it since.
-  const releaseBusy = (id: string) => setBusyId((current) => (current === id ? null : current));
-
-  async function cancel(id: string) {
-    setBusyId(id);
+  function openMove(booking: Booking) {
+    if (!booking.tutor_id) return;
+    setSuccessBanner(null);
     setError(null);
-    setLoadError(null);
-    try {
-      await setBookingStatus(id, 'cancelled');
-      await reload();
-    } catch {
-      setError('הביטול נכשל. ייתכן שעבר מועד הביטול.');
-    } finally {
-      releaseBusy(id);
-    }
+    const request = ++moveRequest.current;
+    setMoving({ booking, open: true, session: ++sheetSession.current });
+    setMoveLoad(null);
+    const tutorId = booking.tutor_id;
+    Promise.all([getTutor(tutorId), getCalendar(tutorId)])
+      .then(([tutor, calendar]) => {
+        if (request !== moveRequest.current) return;
+        if (!tutor) {
+          setMoving((m) => (m ? { ...m, open: false } : null));
+          setMoveLoad(null);
+          setError('לא הצלחנו לטעון את המועדים הפנויים');
+          return;
+        }
+        setMoveLoad({ tutor, calendar });
+      })
+      .catch(() => {
+        if (request !== moveRequest.current) return;
+        setMoving((m) => (m ? { ...m, open: false } : null));
+        setMoveLoad(null);
+        setError('לא הצלחנו לטעון את המועדים הפנויים');
+      });
   }
 
-  async function startMoving(booking: Booking) {
-    if (moving?.booking.id === booking.id) {
-      setMoving(null);
-      return;
-    }
-    if (!booking.tutor_id) return;
-    setBusyId(booking.id);
-    try {
-      const [tutor, calendar] = await Promise.all([getTutor(booking.tutor_id), getCalendar(booking.tutor_id)]);
-      if (tutor) setMoving({ booking, tutor, calendar });
-    } catch {
-      setError('לא הצלחנו לטעון את המועדים הפנויים');
-    } finally {
-      releaseBusy(booking.id);
-    }
+  function onMoved(booking: Booking, result: BookingResult, startsAt: string, minutes: number) {
+    const endsAt = new Date(Date.parse(startsAt) + minutes * 60_000).toISOString();
+    setData(
+      (d) =>
+        d && {
+          ...d,
+          bookings: d.bookings.map((b) =>
+            b.id === booking.id
+              ? { ...b, id: result.booking_id, starts_at: startsAt, ends_at: endsAt, status: result.booking_status }
+              : b,
+          ),
+        },
+    );
+    setExpandedId(null);
+    setMoving((m) => (m ? { ...m, open: false } : null));
+    setMoveLoad(null);
+    setSuccessBanner(
+      result.booking_status === 'confirmed'
+        ? `השיעור הועבר ל${formatDayLabel(jerusalemDay(new Date(startsAt)))} · ${formatTime(startsAt)}`
+        : 'בקשת ההעברה נשלחה וממתינה לאישור המורה',
+    );
+    void silentReload();
+  }
+
+  function onCancelled(id: string) {
+    setData(
+      (d) =>
+        d && {
+          ...d,
+          bookings: d.bookings.map((b) => (b.id === id ? { ...b, status: 'cancelled' } : b)),
+        },
+    );
+    setExpandedId(null);
+    setCancel((c) => (c ? { ...c, open: false } : null));
+    setSuccessBanner('השיעור בוטל');
+    void silentReload();
   }
 
   function toggle(id: string) {
     setExpandedId((open) => (open === id ? null : id));
-    if (moving?.booking.id === id) setMoving(null);
   }
 
   const loadErrorState = family.failed ? (
@@ -346,6 +395,11 @@ function StudentBookings() {
       }}
     />
   );
+
+  const moveMinutes =
+    moving && moveLoad
+      ? moveLoad.calendar.lessonTypes.find((t) => t.id === moving.booking.lesson_type_id)?.minutes ?? 60
+      : 60;
 
   if (!data || !now) {
     return (
@@ -374,9 +428,6 @@ function StudentBookings() {
 
   const renderUpcoming = (b: Booking) => {
     const changeable = canStudentCancel(b.starts_at, b.cancel_window_hours, now);
-    // The picker shows only while the booking can still be moved (live clock).
-    const pickerOpen = changeable && moving?.booking.id === b.id;
-    const lessonType = pickerOpen ? moving.calendar.lessonTypes.find((t) => t.id === b.lesson_type_id) : undefined;
     return (
       <BookingCard
         booking={b}
@@ -387,18 +438,20 @@ function StudentBookings() {
         <View style={ui.row}>
           {b.lesson_type_id ? (
             <Button
-              title={pickerOpen ? 'סגירה' : 'העברה למועד אחר'}
+              title="העברה למועד אחר"
               variant="secondary"
-              onPress={() => startMoving(b)}
+              onPress={() => openMove(b)}
               disabled={!changeable}
-              busy={busyId === b.id}
             />
           ) : null}
           <Button
             title="ביטול השיעור"
             variant="destructive"
-            onPress={() => cancel(b.id)}
-            disabled={!changeable || busyId === b.id}
+            onPress={() => {
+              setSuccessBanner(null);
+              setCancel({ booking: b, open: true, session: ++sheetSession.current });
+            }}
+            disabled={!changeable}
           />
         </View>
         {changeable ? null : (
@@ -406,17 +459,6 @@ function StudentBookings() {
             אפשר לבטל או להעביר עד {b.cancel_window_hours} שעות לפני השיעור. לשינוי יש לפנות למורה.
           </Text>
         )}
-        {pickerOpen && lessonType ? (
-          <SlotPicker
-            tutorId={moving.tutor.id}
-            settings={moving.tutor}
-            lessonType={lessonType}
-            rules={moving.calendar.rules}
-            timeOff={moving.calendar.timeOff}
-            excludeStart={b.starts_at}
-            onSelect={(start) => router.push({ pathname: '/book', params: { start, reschedule: b.id } })}
-          />
-        ) : null}
       </BookingCard>
     );
   };
@@ -485,6 +527,11 @@ function StudentBookings() {
         onChange={setTab}
       />
       {loadErrorState}
+      {successBanner ? (
+        <Enter>
+          <Banner tone="success" message={successBanner} />
+        </Enter>
+      ) : null}
       {error ? <Text style={ui.error}>{error}</Text> : null}
       {list.length === 0 ? (
         tab === 'upcoming' ? (
@@ -508,6 +555,30 @@ function StudentBookings() {
           </Enter>
         ))}
       </View>
+      {moving ? (
+        <MoveLessonSheet
+          key={moving.session}
+          open={moving.open}
+          onClose={() => {
+            setMoving((m) => (m ? { ...m, open: false } : null));
+            setMoveLoad(null);
+          }}
+          booking={moving.booking}
+          tutor={moveLoad?.tutor ?? null}
+          calendar={moveLoad?.calendar ?? null}
+          onMoved={(result, startsAt) => onMoved(moving.booking, result, startsAt, moveMinutes)}
+        />
+      ) : null}
+      {cancel ? (
+        <ConfirmCancelSheet
+          key={cancel.session}
+          open={cancel.open}
+          onClose={() => setCancel((c) => (c ? { ...c, open: false } : null))}
+          booking={cancel.booking}
+          partyName={cancel.booking.tutors?.display_name ?? 'המורה'}
+          onCancelled={() => onCancelled(cancel.booking.id)}
+        />
+      ) : null}
     </Screen>
   );
 }

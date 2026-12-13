@@ -2,7 +2,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { cancelBeforeLessonPhrase, cancelAllowedPhrase, changeTimeQuestion, groupSlotsByPeriod, slotCountLabel, zonedToUtc } from '../../src/lib/domain.ts';
+import {
+  cancelAllowedPhrase,
+  cancelBeforeLessonPhrase,
+  changeTimeQuestion,
+  groupSlotsByPeriod,
+  mapBookingError,
+  slotCountLabel,
+  zonedToUtc,
+} from '../../src/lib/domain.ts';
 
 const DAY = '2025-06-15';
 
@@ -54,6 +62,15 @@ describe('cancelAllowedPhrase', () => {
     assert.equal(cancelAllowedPhrase(24), 'אפשר לבטל עד 24 שעות לפני השיעור.');
     assert.equal(cancelAllowedPhrase(1), 'אפשר לבטל עד שעה לפני השיעור.');
     assert.equal(cancelAllowedPhrase(0), 'אפשר לבטל עד תחילת השיעור.');
+  });
+});
+
+describe('mapBookingError', () => {
+  it('maps overlap and window errors to Hebrew', () => {
+    assert.equal(mapBookingError('slot not available', true), 'המועד כבר לא פנוי. חזרו לבחור מועד אחר.');
+    assert.equal(mapBookingError('cancellation window', true), 'עבר מועד הביטול, ולכן אי אפשר להעביר את השיעור.');
+    assert.equal(mapBookingError('other', false), 'ההזמנה נכשלה. נסו שוב.');
+    assert.equal(mapBookingError('other', true), 'ההעברה נכשלה. נסו שוב.');
   });
 });
 
