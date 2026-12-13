@@ -31,7 +31,7 @@ describe('groupSlotsByPeriod', () => {
 describe('cancelBeforeLessonPhrase', () => {
   it('uses the until-start wording when the window is zero hours', () => {
     assert.equal(cancelBeforeLessonPhrase(0), 'אפשר לבטל עד תחילת השיעור');
-    assert.equal(cancelBeforeLessonPhrase(0, { reschedule: true }), 'אפשר לבטל עד תחילת השיעור');
+    assert.equal(cancelBeforeLessonPhrase(0, { reschedule: true }), 'אפשר לבטל או להעביר עד תחילת השיעור');
   });
 
   it('keeps hour-based copy otherwise', () => {

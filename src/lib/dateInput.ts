@@ -22,3 +22,15 @@ export function maskDateInput(raw: string): string {
   if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
   return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
 }
+// Sent to the screen for incomplete or invalid input, so parseDay rejects it instead of reading "no date".
+export const INVALID_DATE_INPUT = 'invalid';
+
+// Masked "DD/MM/YYYY" text -> ISO day, '' when empty, else INVALID_DATE_INPUT.
+export function maskedToValue(masked: string): string {
+  return displayToIso(masked) ?? (masked ? INVALID_DATE_INPUT : '');
+}
+
+// A web date input reports '' while partially filled; badInput tells it apart from an empty field.
+export function webDateValue(value: string, badInput: boolean | undefined): string {
+  return badInput ? INVALID_DATE_INPUT : value;
+}

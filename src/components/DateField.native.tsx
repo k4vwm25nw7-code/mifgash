@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { displayToIso, isoToDisplay, maskDateInput } from '@/lib/dateInput';
+import { isoToDisplay, maskDateInput, maskedToValue } from '@/lib/dateInput';
 
 import { colors, radius, space, type } from './theme';
 
@@ -24,11 +24,12 @@ export function DateField({ label, value, onChange, error }: DateFieldProps) {
 
   function handleChangeText(raw: string) {
     const masked = maskDateInput(raw);
-    const iso = displayToIso(masked) ?? '';
+    const next = maskedToValue(masked);
     setDisplay(masked);
-    // Mark our own change as synced, so the parent echoing it back does not rewrite what is being typed.
-    setSyncedValue(iso);
-    onChange(iso);
+    // Mark our own change (ISO day, '' or the invalid marker) as synced, so the parent echoing it back
+    // does not rewrite what is being typed.
+    setSyncedValue(next);
+    onChange(next);
   }
 
   return (

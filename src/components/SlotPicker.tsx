@@ -216,7 +216,6 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     width: STRIP_FADE_WIDTH,
-    backgroundColor: colors.background,
     // RTL: later days sit on the inline-end; fade hints overflow on that edge.
     backgroundImage: `linear-gradient(to right, ${colors.background}, transparent)`,
   },

@@ -125,7 +125,7 @@ export async function signedInContext(browser, session, device = DEVICE) {
   });
 }
 
-const PERIOD_HEADER = /^(בוקר|צהריים|ערב) · \d+ מועדים$/;
+const PERIOD_HEADER = /^(בוקר|צהריים|ערב) · (\d+ מועדים|מועד אחד)$/;
 const SLOT_TIME = /^\d{1,2}:\d{2}$/;
 
 // Picks the first free slot; expands a collapsed period group in SlotPicker when needed.
