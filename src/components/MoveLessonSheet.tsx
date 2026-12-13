@@ -83,7 +83,7 @@ export function MoveLessonSheet({ open, onClose, booking, tutor, calendar, onMov
               להעביר את השיעור ל{formatDayLabel(jerusalemDay(new Date(picked)))} ·{' '}
               {formatTimeRange(picked, confirmEnd)} עם {tutor.display_name}?
             </Text>
-            <Text style={ui.muted}>{cancelBeforeLessonPhrase(tutor.cancel_window_hours, { reschedule: true })}</Text>
+            <Text style={ui.muted}>{cancelBeforeLessonPhrase(booking.cancel_window_hours, { reschedule: true })}</Text>
             <View style={ui.row}>
               <Button title="העברה למועד הזה" onPress={confirm} busy={busy} disabled={busy} />
               <Button
