@@ -17,9 +17,6 @@ export function BecomeTutorCard() {
       </View>
       <View style={styles.text}>
         <Text style={styles.title}>מלמד/ת? הצטרפות כמורה</Text>
-        <Text style={styles.hint} numberOfLines={2}>
-          פרופיל מורה משלך וקבלת בקשות משיעורים מתלמידים
-        </Text>
       </View>
       <Ionicons name="chevron-back" size={18} color={colors.muted} />
     </Pressable>
@@ -43,7 +40,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  text: { flex: 1, alignItems: 'flex-start', gap: 2 },
+  text: { flex: 1, alignItems: 'flex-start' },
   title: { ...type.body, fontWeight: fonts.bold, color: colors.text },
-  hint: { ...type.small, color: colors.muted },
 });
