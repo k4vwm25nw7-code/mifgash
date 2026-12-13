@@ -1,6 +1,8 @@
 import { createElement, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { INVALID_DATE_INPUT, webDateValue } from '@/lib/dateInput';
+
 import { colors, fonts, radius, space, type } from './theme';
 
 export type DateFieldProps = {
@@ -26,13 +28,15 @@ export function DateField({ label, value, onChange, min, error }: DateFieldProps
       <View>
         {createElement('input', {
           type: 'date',
-          value: value || '',
-          min: min || undefined,
+          // The marker is ours; writing it back would make the browser clear a partly typed date.
+          value: value === INVALID_DATE_INPUT ? '' : value,
+          min: min && min !== INVALID_DATE_INPUT ? min : undefined,
           dir: 'ltr',
           'aria-label': label,
           'aria-invalid': !!error,
           style: inputStyle,
-          onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+          onChange: (e: { target: { value: string; validity?: { badInput?: boolean } } }) =>
+            onChange(webDateValue(e.target.value, e.target.validity?.badInput)),
           onFocus: () => setFocused(true),
           onBlur: () => setFocused(false),
         })}
@@ -56,7 +60,9 @@ const styles = StyleSheet.create({
     borderStyle: 'solid',
     borderColor: colors.border,
     borderRadius: radius.md,
-    paddingHorizontal: space.md,
+    // A raw DOM input: paddingHorizontal is RN-only and would be dropped.
+    paddingLeft: space.md,
+    paddingRight: space.md,
     paddingVertical: space.sm,
     color: colors.text,
     backgroundColor: colors.surface,

@@ -720,7 +720,7 @@ export const SLOT_PERIOD_LABEL: Record<SlotPeriod, string> = {
 
 /** Tutor sheet / book screen copy for when a booking may be cancelled (or rescheduled). */
 export function cancelBeforeLessonPhrase(hours: number, opts?: { reschedule?: boolean }): string {
-  if (hours === 0) return 'אפשר לבטל עד תחילת השיעור';
+  if (hours === 0) return opts?.reschedule ? 'אפשר לבטל או להעביר עד תחילת השיעור' : 'אפשר לבטל עד תחילת השיעור';
   const prefix = opts?.reschedule ? 'ביטול או העברה עד' : 'ביטול עד';
   return hours === 1 ? `${prefix} שעה לפני השיעור` : `${prefix} ${hours} שעות לפני השיעור`;
 }

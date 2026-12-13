@@ -2,7 +2,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { displayToIso, isoToDisplay, maskDateInput } from '../../src/lib/dateInput.ts';
+import {
+  INVALID_DATE_INPUT,
+  displayToIso,
+  isoToDisplay,
+  maskDateInput,
+  maskedToValue,
+  webDateValue,
+} from '../../src/lib/dateInput.ts';
+import { parseDay } from '../../src/lib/domain.ts';
 
 describe('isoToDisplay', () => {
   it('formats a valid ISO day', () => {
@@ -48,5 +56,32 @@ describe('maskDateInput', () => {
   it('strips non-digits and caps length', () => {
     assert.equal(maskDateInput('05/12/2027'), '05/12/2027');
     assert.equal(maskDateInput('05-12-2027-extra'), '05/12/2027');
+  });
+});
+describe('maskedToValue', () => {
+  it('returns the ISO day for a complete valid date', () => {
+    assert.equal(maskedToValue('05/12/2027'), '2027-12-05');
+  });
+
+  it('returns empty only for an empty field', () => {
+    assert.equal(maskedToValue(''), '');
+  });
+
+  it('returns a marker that parseDay rejects for partial or invalid input', () => {
+    assert.equal(maskedToValue('05/1'), INVALID_DATE_INPUT);
+    assert.equal(maskedToValue('31/02/2027'), INVALID_DATE_INPUT);
+    assert.equal(parseDay(maskedToValue('05/12/202')), null);
+  });
+});
+
+describe('webDateValue', () => {
+  it('passes the browser value through when the input is not bad', () => {
+    assert.equal(webDateValue('2027-12-05', false), '2027-12-05');
+    assert.equal(webDateValue('', false), '');
+    assert.equal(webDateValue('', undefined), '');
+  });
+
+  it('returns the marker when the input is partly filled', () => {
+    assert.equal(webDateValue('', true), INVALID_DATE_INPUT);
   });
 });
