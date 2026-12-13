@@ -210,6 +210,33 @@ export function coverageSummary(
   return text;
 }
 
+// The extras worth mentioning next to the radius: those it does not already cover
+// (extra_locality_ids can hold localities inside it, e.g. after the radius grew).
+export function extraLocalityCount(
+  base: Locality | null | undefined,
+  radiusKm: number | null | undefined,
+  extras: readonly number[],
+  all: readonly Locality[],
+): number {
+  const byId = new Map(all.map((l) => [l.id, l]));
+  return extras.filter((id) => {
+    const l = byId.get(id);
+    return l !== undefined && !(base && radiusKm != null && isWithinRadius(base, radiusKm, l));
+  }).length;
+}
+
+// The coverage row of a tutor profile: the travel line when the tutor has a base
+// locality and radius, otherwise the legacy regions.
+export function coverageDetail(
+  base: Locality | null | undefined,
+  radiusKm: number | null | undefined,
+  extraCount: number,
+  regions: readonly string[],
+): { label: string; value: string } {
+  const summary = coverageSummary(base, radiusKm, extraCount);
+  return summary ? { label: 'הגעה', value: summary } : { label: 'אזורים', value: regions.join(', ') };
+}
+
 // Travel radius: the tutors.radius_km check allows 5-50; the editor moves in 5 km steps.
 export const RADIUS_MIN_KM = 5;
 export const RADIUS_MAX_KM = 50;
@@ -351,6 +378,13 @@ export type TutorFilters = {
   mode?: 'online' | 'in_person';
   maxPrice?: number;
 };
+
+// Whether the search has any filter at all, the locality included ("ניקוי הכל").
+export function hasActiveFilters(q: TutorFilters & { day?: string }): boolean {
+  return [q.domain, q.locality, q.mode, q.maxPrice, q.day].some((v) => v !== undefined) ||
+    !!q.levels?.length ||
+    !!q.subjects?.length;
+}
 
 // A PostgREST filter: `column=operator.value` in the query string, or the
 // conditions inside `or=(...)` (PostgREST logic-tree syntax).
@@ -756,6 +790,12 @@ export function tutorShareUrl(origin: string, baseUrl: string, tutorId: string):
 
 export type PaidVia = 'bit' | 'paybox';
 export const PAID_VIA_LABEL: Record<PaidVia, string> = { bit: 'שולם ב-Bit', paybox: 'שולם ב-PayBox' };
+
+// The payment line on a lesson card: only a confirmed lesson counts as paid
+// (a cancelled booking keeps the paid_via it had while confirmed).
+export function paidLabel(status: BookingStatus, paidVia: PaidVia | null): string | null {
+  return status === 'confirmed' && paidVia ? PAID_VIA_LABEL[paidVia] : null;
+}
 export const REMINDER_HOURS = 24;
 
 type Lesson = { status: BookingStatus; starts_at: string; ends_at: string };
@@ -820,7 +860,7 @@ export function expandTutorId(input: string): string | null {
     const n = (B64URL.indexOf(value[i]) << 6) | B64URL.indexOf(value[i + 1]);
     hex += n.toString(16).padStart(3, '0');
   }
-  // The last two of the 132 bits are padding and must be zero.
+  // The last 4 of the 132 bits (the 33rd hex digit) are padding and must be zero.
   if (hex[32] !== '0') return null;
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
 }

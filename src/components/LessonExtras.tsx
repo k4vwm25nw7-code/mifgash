@@ -6,7 +6,15 @@ import { Platform, StyleSheet, Text, View, type TextStyle } from 'react-native';
 
 import type { Booking } from '@/lib/api';
 import { buildIcs, googleCalendarUrl, icsDataUrl, icsFileName, lessonEvent, type CalendarEvent } from '@/lib/calendar';
-import { addDays, jerusalemDay, PAID_VIA_LABEL, tutorShareUrl, type PaidVia } from '@/lib/domain';
+import {
+  addDays,
+  jerusalemDay,
+  PAID_VIA_LABEL,
+  paidLabel,
+  tutorShareUrl,
+  type BookingStatus,
+  type PaidVia,
+} from '@/lib/domain';
 import { formatDayLabel, formatTimeRange } from '@/lib/format';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 import { shareLink, type ShareResult } from '@/lib/share';
@@ -110,9 +118,10 @@ export function LessonReminder({
 }
 
 // The payment line on a lesson card, for both sides.
-export function PaidLabel({ paidVia }: { paidVia: PaidVia | null }) {
-  if (!paidVia) return null;
-  return <Text style={styles.paid}>{PAID_VIA_LABEL[paidVia]}</Text>;
+export function PaidLabel({ status, paidVia }: { status: BookingStatus; paidVia: PaidVia | null }) {
+  const label = paidLabel(status, paidVia);
+  if (!label) return null;
+  return <Text style={styles.paid}>{label}</Text>;
 }
 
 // The tutor marks a confirmed lesson paid (manually; the money moves in Bit or PayBox).
