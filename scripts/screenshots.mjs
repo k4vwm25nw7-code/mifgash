@@ -429,7 +429,15 @@ function buildFixtures(demos, demoCalendar, { tutor, learner }) {
       status: start > now && i % 3 === 1 ? 'pending' : 'confirmed',
       created_at: now.toISOString(),
       cancel_window_hours: SETTINGS.cancel_window_hours,
-      tutors: { display_name: FIXTURE_TUTOR_NAME, photo_url: avatarUrl(tutor.id), ...FIXTURE_CONTACT },
+      tutors: {
+        display_name: FIXTURE_TUTOR_NAME,
+        photo_url: avatarUrl(tutor.id),
+        ...FIXTURE_CONTACT,
+        online: TUTOR_FIELDS.online,
+        in_person: TUTOR_FIELDS.in_person,
+        regions: TUTOR_FIELDS.regions,
+        base_locality: null,
+      },
       lesson_types: { name: lt.name },
     };
   });
@@ -800,15 +808,11 @@ try {
       },
     },
     {
-      file: '05-tutor-dashboard',
+      file: '05-tutor-availability',
       opts: {
-        path: 'dashboard',
+        path: 'availability',
         session: tutor.session,
-        waitFor: ['לוח מורה', 'שבוע', 'ממתינות לאישור'],
-        before: async () => {
-          if (fx.nextWeek) await tap(cdp, 'הבא');
-        },
-        waitAfter: [weekEndLabel],
+        waitFor: ['שעות פעילות שבועיות', '16:00–19:00', 'שיעור כפול', 'כללי הזמנה'],
       },
     },
   ];

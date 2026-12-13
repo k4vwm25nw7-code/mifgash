@@ -250,7 +250,7 @@
 - `02-tutor-profile.png`
 - `03-slots-booking.png`
 - `04-my-lessons.png`
-- `05-tutor-dashboard.png`
+- `05-tutor-availability.png`
 
 **`<out>/android-phone/`** (1080×1920): אותם שמות קבצים.
 
