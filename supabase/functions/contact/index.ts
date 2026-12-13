@@ -72,7 +72,10 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
   const db = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey, { auth: { persistSession: false } });
 
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  // cf-connecting-ip is set by the edge proxy and cannot be forged by the client; the first
+  // x-forwarded-for hop can, so it is only a fallback.
+  const ip =
+    req.headers.get('cf-connecting-ip')?.trim() || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
   const salt = Deno.env.get('IP_HASH_SALT') || (await sha256hex(`contact-ip:${serviceKey}`));
   const ipHash = await sha256hex(salt + ip);
 

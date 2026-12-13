@@ -11,7 +11,7 @@ I read the code and wrote the plan below. I didn't change anything in the repo, 
 # PLAN-contact-form.md — anonymous contact form
 
 ## 1. Goal / non-goals
-**Goal:** `mifgash.support@gmail.com` no longer works. Replace it with `/contact`, a form that works without signing in. The `contact` Edge Function saves each message and emails it to the `CONTACT_TO` secret. The target address never appears in the repo, the bundle, the UI or the logs.
+**Goal:** The old support inbox no longer works. Replace it with `/contact`, a form that works without signing in. The `contact` Edge Function saves each message and emails it to the `CONTACT_TO` secret. The target address never appears in the repo, the bundle, the UI or the logs.
 **Non-goals:** no admin inbox screen, no replies inside the app, no retries, no CAPTCHA, no new npm dependency, no new screenshots.
 
 ## 2. Acceptance criteria
@@ -94,7 +94,7 @@ I read the code and wrote the plan below. I didn't change anything in the repo, 
 - **Docs:**
   - `README.md` line 14: point to the contact form.
   - `README.md`: new section for the contact function: the deploy command and the secrets `CONTACT_TO`, `SMTP_USER`, `SMTP_PASS` and optional `IP_HASH_SALT`.
-  - `README.md` line 174: the sender is still `mifgash.support@gmail.com`, but its inbox is disabled and not read.
+  - `README.md` line 174: the sender is the Gmail SMTP account set in the secrets; the old support inbox is disabled and not read.
   - `store/listing.md:97` → "In-app contact form (`https://k4vwm25nw7-code.github.io/mifgash/contact`)".
   - `PLAN.md` lines 34 and 49: add "(sender only; inbox disabled)".
   - `AGENTS.md`: a database bullet for `contact_messages` and the function, `contact` in the routes list, and `npm run test:contact` in the commands.

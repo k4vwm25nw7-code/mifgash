@@ -127,7 +127,8 @@ describe('contact function: valid messages and the rate limit', () => {
     assert.equal(five.reply_email, 'test-reply@example.com');
     assert.ok(rows.filter((r) => r !== five).every((r) => r.user_id === null && r.reply_email === null));
 
-    await expectError(await send(valid(6)), 429, 'rate_limited');
+    // A forged X-Forwarded-For must not give the sender a fresh quota.
+    await expectError(await send(valid(6), { headers: { 'X-Forwarded-For': '203.0.113.77' } }), 429, 'rate_limited');
     assert.equal((await rowsOfRun()).length, 5);
   });
 });
