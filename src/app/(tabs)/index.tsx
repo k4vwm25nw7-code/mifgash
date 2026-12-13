@@ -52,6 +52,7 @@ import { loadStudentLocality, saveStudentLocality } from '@/lib/studentLocality'
 import { useToday } from '@/lib/useToday';
 
 const logo = require('@/assets/images/logo.png');
+const handshake = require('@/assets/images/handshake.png');
 
 // Bar, a two-line headline at 390px and the pill; the sheet-shaped body overlaps the hero bottom.
 const HERO_HEIGHT = 290;
@@ -393,6 +394,13 @@ export default function Browse() {
               <Text role="heading" style={styles.headline}>
                 {'מורה פרטי\nבמרחק לחיצה'}
               </Text>
+              <View
+                style={styles.handshakeBox}
+                aria-hidden
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants">
+                <Image source={handshake} style={styles.handshake} accessibilityIgnoresInvertColors />
+              </View>
             </Animated.View>
             <Animated.View style={[styles.pillRow, pillStyle]} pointerEvents={collapsed ? 'none' : 'auto'}>
               <SummaryPill query={query} place={studentLocality?.name_he ?? null} today={today} onPress={openSheet} />
@@ -528,8 +536,20 @@ const styles = StyleSheet.create({
     maxWidth: 640,
     alignSelf: 'center',
   },
-  heroText: { paddingHorizontal: space.sm, transformOrigin: 'right top' },
-  headline: { ...type.display, color: colors.onPrimary },
+  heroText: {
+    paddingHorizontal: space.sm,
+    transformOrigin: 'right top',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+  },
+  headline: { ...type.display, color: colors.onPrimary, flexShrink: 0 },
+  // Sized from the row width so the static HTML fits every screen: 28% is about
+  // 72px tall at 390px, capped near 92px tall on wide screens, and it shrinks into
+  // the space left of the text on narrow ones. Zero height so the art, centred on
+  // the two lines, never makes the hero taller.
+  handshakeBox: { width: '28%', maxWidth: 122, flexShrink: 1, height: 0, justifyContent: 'center' },
+  handshake: { width: '100%', height: 'auto', aspectRatio: 318 / 240 },
   pillRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   pill: {
     flex: 1,
