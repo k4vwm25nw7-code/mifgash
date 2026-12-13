@@ -548,8 +548,22 @@ const styles = StyleSheet.create({
   // 72px tall at 390px, capped near 92px tall on wide screens, and it shrinks into
   // the space left of the text on narrow ones. Zero height so the art, centred on
   // the two lines, never makes the hero taller.
-  handshakeBox: { width: '28%', maxWidth: 122, flexShrink: 1, height: 0, justifyContent: 'center' },
-  handshake: { width: '100%', height: 'auto', aspectRatio: 318 / 240 },
+  // Extra end margin (right side in RTL) moves the art a bit further left, away from the headline.
+  handshakeBox: {
+    width: '28%',
+    maxWidth: 122,
+    flexShrink: 1,
+    height: 0,
+    justifyContent: 'center',
+    marginEnd: space.md,
+  },
+  // Depth: a soft dark shadow below the art plus a faint light halo, both following the PNG alpha.
+  handshake: {
+    width: '100%',
+    height: 'auto',
+    aspectRatio: 318 / 240,
+    filter: 'drop-shadow(0 6px 7px rgba(10, 6, 40, 0.45)) drop-shadow(0 0 6px rgba(255, 255, 255, 0.18))',
+  },
   pillRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   pill: {
     flex: 1,
