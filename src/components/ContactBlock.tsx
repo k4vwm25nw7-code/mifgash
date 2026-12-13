@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   waButton: { backgroundColor: colors.whatsapp },
-  waButtonActive: { backgroundColor: '#20BD5A' },
+  waButtonActive: { backgroundColor: colors.whatsappHover },
   waRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
   waLabel: { ...type.body, fontWeight: fonts.bold, color: colors.whatsappOn },
 });
