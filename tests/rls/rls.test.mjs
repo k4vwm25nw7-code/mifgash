@@ -2065,7 +2065,7 @@ describe('delete_my_account', () => {
       await parent.client.rpc('book_slot', {
         p_lesson_type: ltId,
         p_starts_at: at(delDay, '10:00'),
-        p_student: second,
+        p_student: second.id,
       }).single(),
       'pending',
     );
@@ -2126,7 +2126,12 @@ describe('delete_my_account', () => {
     assert.deepEqual(t, []);
     const { data: b } = await admin.from('bookings').select('status, tutor_id').eq('id', bookingId).single();
     assert.deepEqual(b, { status: 'cancelled', tutor_id: null });
-    const { data: seen } = await student.client.from('bookings').select('status, tutors').eq('id', bookingId).single();
+    const { data: seen, error: seenError } = await student.client
+      .from('bookings')
+      .select('status, tutors(id)')
+      .eq('id', bookingId)
+      .single();
+    assert.ifError(seenError);
     assert.equal(seen.status, 'cancelled');
     assert.equal(seen.tutors, null);
   });
