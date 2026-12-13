@@ -905,7 +905,7 @@ describe('reveal', () => {
     const id = assertBooked(await book(studentC, lt, at(D_REVEAL, '09:00')), 'pending');
     assert.deepEqual((await contact()).data, []);
     assert.ifError((await setStatus(tutorA, id, 'confirmed')).error);
-    assert.deepEqual((await contact()).data, [PRIVATE]);
+    assert.deepEqual((await contact()).data, [{ payment_url: PRIVATE.payment_url }]);
     const other = await studentB.client.from('tutor_private').select('*').eq('tutor_id', tutorA.id);
     assert.deepEqual(other.data, [], 'a student without a confirmed booking sees nothing');
     assert.ifError((await setStatus(tutorA, id, 'cancelled')).error);
@@ -2351,8 +2351,12 @@ describe('families', () => {
     }
     assert.equal(await bookingStatus(bookingB), 'pending');
     assert.deepEqual((await CA.client.from('tutor_private').select('payment_url').eq('tutor_id', famTutor2.id)).data, []);
-    assert.deepEqual((await CB.client.from('tutor_private').select('payment_url').eq('tutor_id', famTutor2.id)).data, [PRIVATE]);
-    assert.deepEqual((await P.client.from('tutor_private').select('payment_url').eq('tutor_id', famTutor2.id)).data, [PRIVATE]);
+    assert.deepEqual((await CB.client.from('tutor_private').select('payment_url').eq('tutor_id', famTutor2.id)).data, [
+      { payment_url: PRIVATE.payment_url },
+    ]);
+    assert.deepEqual((await P.client.from('tutor_private').select('payment_url').eq('tutor_id', famTutor2.id)).data, [
+      { payment_url: PRIVATE.payment_url },
+    ]);
 
     assert.equal((await CA.client.rpc('can_access_student', { p_student: profileB })).data, false);
     assert.equal((await CA.client.rpc('can_access_student', { p_student: profileA })).data, true);

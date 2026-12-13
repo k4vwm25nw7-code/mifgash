@@ -458,22 +458,23 @@ describe('tutor payment methods', () => {
       copyPhone: null,
       showPanel: false,
     });
+    const formattedPhone = '\u2066050-1234567\u2069';
     assert.deepEqual(paymentLines({ ...emptyStored, accepts_bit: true, payment_phone: phone }), {
-      methodLines: ['Bit למספר 050-1234567'],
+      methodLines: [`Bit למספר ${formattedPhone}`],
       cashLine: null,
       paymentUrl: null,
       copyPhone: phone,
       showPanel: true,
     });
     assert.deepEqual(paymentLines({ ...emptyStored, accepts_paybox: true, payment_phone: phone }), {
-      methodLines: ['PayBox למספר 050-1234567'],
+      methodLines: [`PayBox למספר ${formattedPhone}`],
       cashLine: null,
       paymentUrl: null,
       copyPhone: phone,
       showPanel: true,
     });
     assert.deepEqual(paymentLines({ ...emptyStored, accepts_bit: true, accepts_paybox: true, payment_phone: phone }), {
-      methodLines: ['Bit או PayBox למספר 050-1234567'],
+      methodLines: [`Bit או PayBox למספר ${formattedPhone}`],
       cashLine: null,
       paymentUrl: null,
       copyPhone: phone,
@@ -489,7 +490,7 @@ describe('tutor payment methods', () => {
     assert.deepEqual(
       paymentLines({ ...emptyStored, accepts_bit: true, payment_phone: phone, payment_url: 'https://payboxapp.com/x' }),
       {
-        methodLines: ['Bit למספר 050-1234567'],
+        methodLines: [`Bit למספר ${formattedPhone}`],
         cashLine: null,
         paymentUrl: 'https://payboxapp.com/x',
         copyPhone: phone,

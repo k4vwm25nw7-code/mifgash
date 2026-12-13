@@ -708,7 +708,7 @@ export function paymentLines(stored: {
   const methodLines: string[] = [];
   let copyPhone: string | null = null;
   if (stored.payment_phone && (stored.accepts_bit || stored.accepts_paybox)) {
-    const formatted = formatIsraeliPhone(stored.payment_phone);
+    const formatted = `\u2066${formatIsraeliPhone(stored.payment_phone)}\u2069`;
     copyPhone = stored.payment_phone;
     if (stored.accepts_bit && stored.accepts_paybox) {
       methodLines.push(`Bit או PayBox למספר ${formatted}`);
