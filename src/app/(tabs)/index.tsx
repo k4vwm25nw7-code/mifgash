@@ -71,7 +71,7 @@ const hiddenFromAT = (hidden: boolean) =>
     ? ({ 'aria-hidden': true, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const)
     : {};
 
-// Up/down chevrons: distinct from the filter sliders.
+// Up/down chevrons: distinct from the search magnifier.
 function SortGlyph({ onBrand }: { onBrand?: boolean }) {
   const stroke = onBrand ? colors.onPrimary : colors.text;
   return (
@@ -96,76 +96,73 @@ function SortButton({ onPress, onBrand, hidden }: { onPress: () => void; onBrand
   );
 }
 
-// Three sliders: the filter glyph.
-function SlidersGlyph({ onBrand }: { onBrand?: boolean }) {
-  const tone = { backgroundColor: onBrand ? colors.onPrimary : colors.text };
+// The search magnifier.
+function LensGlyph({ onBrand }: { onBrand?: boolean }) {
+  const tone = onBrand ? colors.onPrimary : colors.text;
   return (
-    <View style={styles.sliders}>
-      <View style={[styles.slider, tone, { width: 16 }]} />
-      <View style={[styles.slider, tone, { width: 11 }]} />
-      <View style={[styles.slider, tone, { width: 6 }]} />
+    <View style={styles.lens}>
+      <View style={[styles.lensRing, { borderColor: tone }]} />
+      <View style={[styles.lensHandle, { backgroundColor: tone }]} />
     </View>
   );
 }
 
-// Round filter button with the number of applied filters.
-function FilterButton({
-  count,
-  onPress,
-  onBrand,
-  hidden,
-}: {
-  count: number;
-  onPress: () => void;
-  onBrand?: boolean;
-  hidden: boolean;
-}) {
+// The number of applied filters; nothing when none is applied.
+function CountBadge({ count, onBrand, onPill }: { count: number; onBrand?: boolean; onPill?: boolean }) {
+  if (count <= 0) return null;
+  const pos = onPill ? styles.countOnPill : styles.countOnBrand;
+  return (
+    <View style={[styles.count, pos]}>
+      <Text style={styles.countText}>{count}</Text>
+    </View>
+  );
+}
+
+// Round search button of the compact bar: stands in for the hero pill once it scrolls away.
+function SearchButton({ count, onPress, hidden }: { count: number; onPress: () => void; hidden: boolean }) {
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={count > 0 ? `סינון, ${count} פעילים` : 'סינון'}
+      accessibilityLabel={count > 0 ? `חיפוש וסינון, ${count} פעילים` : 'חיפוש וסינון'}
       focusable={!hidden}
       onPress={onPress}
-      style={[styles.round, onBrand ? styles.roundOnBrand : styles.roundOnPill]}>
-      <SlidersGlyph onBrand={onBrand} />
-      {count > 0 ? (
-        <View style={[styles.count, onBrand && styles.countOnBrand]}>
-          <Text style={styles.countText}>{count}</Text>
-        </View>
-      ) : null}
+      style={[styles.round, styles.roundOnBrand]}>
+      <LensGlyph onBrand />
+      <CountBadge count={count} onBrand />
     </PressableScale>
   );
 }
 
-// Airbnb-style summary of the whole query; opens the filter sheet.
+// Airbnb-style summary of the whole query; opens the search and filter sheet.
 function SummaryPill({
   query,
   place,
   today,
+  count,
   onPress,
   hidden,
 }: {
   query: BrowseQuery;
   place: string | null;
   today: string | null;
+  count: number;
   onPress: () => void;
   hidden: boolean;
 }) {
   const what = query.subjects ? pickSummary(query.subjects) : (query.domain ? DOMAINS[query.domain] : 'כל המקצועות');
   const where = query.locality === undefined ? ANYWHERE : (place ?? 'היישוב שלי');
   const when = query.day ? dayLabel(query.day, today) : ANY_TIME;
+  const active = count > 0 ? `, ${count} מסננים פעילים` : '';
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={`חיפוש מורים: ${what}, ${where}, ${when}`}
-      accessibilityHint="פתיחת הסינון"
+      accessibilityLabel={`חיפוש מורים: ${what}, ${where}, ${when}${active}`}
+      accessibilityHint="פתיחת החיפוש והסינון"
       focusable={!hidden}
       onPress={onPress}
       style={styles.pill}>
-      <View style={styles.lens}>
-        <View style={styles.lensRing} />
-        <View style={styles.lensHandle} />
-      </View>
+      <LensGlyph />
+      <CountBadge count={count} onPill />
       <View style={styles.pillText}>
         <Text style={styles.pillWhat} numberOfLines={1}>
           {what}
@@ -443,11 +440,11 @@ export default function Browse() {
                 query={query}
                 place={studentLocality?.name_he ?? null}
                 today={today}
+                count={activeCount}
                 onPress={openSheet}
                 hidden={collapsed}
               />
               <SortButton onPress={openSort} hidden={collapsed} />
-              <FilterButton count={activeCount} onPress={openSheet} hidden={collapsed} />
             </Animated.View>
           </View>
         </View>
@@ -545,7 +542,7 @@ export default function Browse() {
               pointerEvents={collapsed ? 'auto' : 'none'}
               {...hiddenFromAT(!collapsed)}>
               <SortButton onPress={openSort} onBrand hidden={!collapsed} />
-              <FilterButton count={activeCount} onPress={openSheet} onBrand hidden={!collapsed} />
+              <SearchButton count={activeCount} onPress={openSheet} hidden={!collapsed} />
             </Animated.View>
             <NavMenu />
           </View>
@@ -636,15 +633,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.md,
     boxShadow: shadow.lifted,
+    overflow: 'visible',
+    position: 'relative',
   },
   lens: { width: 18, height: 18 },
-  lensRing: { width: 13, height: 13, borderRadius: 7, borderWidth: 2, borderColor: colors.text },
+  lensRing: { width: 13, height: 13, borderRadius: 7, borderWidth: 2 },
   lensHandle: {
     position: 'absolute',
     width: 2,
     height: 7,
     borderRadius: 1,
-    backgroundColor: colors.text,
     left: 13,
     top: 10,
     transform: [{ rotate: '-45deg' }],
@@ -681,12 +679,8 @@ const styles = StyleSheet.create({
     borderLeftColor: 'transparent',
     borderRightColor: 'transparent',
   },
-  sliders: { gap: 4, alignItems: 'center' },
-  slider: { height: 2, borderRadius: 1 },
   count: {
     position: 'absolute',
-    top: 4,
-    end: 4,
     minWidth: 20,
     height: 20,
     paddingHorizontal: 5,
@@ -697,6 +691,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Hero pill: outer top shoulder at the lens end; `end` places it on the magnifier side on web RTL.
+  countOnPill: { top: -6, end: 6 },
   countOnBrand: { top: -4, end: -4, borderColor: colors.brandDeep },
   countText: { ...type.caption, fontSize: 11, lineHeight: 14, fontWeight: fonts.bold, color: colors.onPrimary },
   body: {
