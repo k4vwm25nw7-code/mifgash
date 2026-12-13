@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, type TextStyle, View } from 'react-native';
 
 import { BecomeTutorCard } from '@/components/BecomeTutorCard';
 import { LegalLinks } from '@/components/LegalPage';
@@ -83,9 +83,7 @@ export default function Profile() {
           </View>
           <View style={styles.accountText}>
             <Text style={ui.muted}>מחובר/ת כ-</Text>
-            <Text style={styles.email} numberOfLines={1}>
-              {session.user.email}
-            </Text>
+            <Text style={[styles.email, styles.emailBreak]}>{session.user.email}</Text>
           </View>
         </View>
       </Section>
@@ -119,6 +117,7 @@ const styles = StyleSheet.create({
   accountText: { flex: 1, alignItems: 'flex-start' },
   // Addresses are Latin: keep them left-to-right inside the RTL card.
   email: { ...type.body, fontWeight: fonts.medium, color: colors.text, writingDirection: 'ltr' },
+  emailBreak: (Platform.OS === 'web' ? { wordBreak: 'break-all' } : {}) as TextStyle,
   list: {
     ...ui.card,
     padding: space.xs,

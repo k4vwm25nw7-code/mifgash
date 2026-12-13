@@ -214,7 +214,7 @@ function Shell({ status, footer, children }: {
   return (
     <ScreenShell
       title={status === undefined ? undefined : status ? 'פרופיל המורה שלי' : 'הצטרפות כמורה'}
-      subtitle={status ? 'הפרטים שתלמידים רואים בחיפוש ובפרופיל' : 'מלמדים? מצטרפים בכמה דקות'}
+      subtitle={status ? 'הפרטים שתלמידים רואים בחיפוש ובפרופיל' : 'מלמד/ת? מצטרפים בכמה דקות'}
       footer={footer}>
       {children}
     </ScreenShell>

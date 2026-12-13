@@ -197,7 +197,7 @@ function AddStudent({ familyId, onChanged }: { familyId: string; onChanged: () =
         value={name}
         onChangeText={setName}
         maxLength={NAME_MAX}
-        placeholder="שם הילד/ה"
+        placeholder="שם התלמיד/ה"
         error={error ?? undefined}
       />
       <Button title="הוספה" variant="secondary" onPress={add} busy={busy} />
@@ -271,7 +271,7 @@ function Invites({ family, me }: { family: Family; me: FamilyMember }) {
   return (
     <Section title="הזמנה למשפחה" hint="שולחים קישור. הקישור בתוקף 7 ימים ולשימוש אחד.">
       {parentInvite('parent', 'הזמנת הורה', {})}
-      {solo ? parentInvite('my-parent', 'הזמנת ההורה שלי (אני התלמיד/ה)', {
+      {solo ? parentInvite('my-parent', 'אני תלמיד/ה: הזמנת ההורה שלי', {
         inviterIsChild: true,
         studentProfileId: family.profiles[0].id,
       }) : null}

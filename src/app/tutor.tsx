@@ -179,19 +179,19 @@ function ProfileDetails({ tutor }: { tutor: Tutor }) {
   const extraCount = useExtraCount(tutor, base);
   const mode = modeLabel(tutor);
   const levels = tutor.levels.join(', ');
-  // "מגיע עד 15 ק״מ מרמת גן" under "הגעה"; the legacy regions under "אזורים" without a base.
+  const onlineOnly = tutor.online && !tutor.in_person;
+  // "מגיע/ה עד 15 ק״מ מרמת גן" under "הגעה"; the legacy regions under "אזורים" without a base.
   const area =
     base === undefined || extraCount === undefined
       ? { label: 'הגעה', value: '' }
       : coverageDetail(base, tutor.radius_km, extraCount, tutor.regions);
+  const showArea = area.value && !(onlineOnly && area.label === 'אזורים');
   const rows = [
     { label: 'רמות', value: levels },
-    area,
+    ...(showArea ? [area] : []),
     { label: 'אופן לימוד', value: mode },
   ].filter((r) => r.value);
-  const badges = [tutor.at_home ? 'אצלי בבית' : null, tutor.online ? 'אונליין' : null].filter(
-    (b): b is string => b !== null,
-  );
+  const badges = tutor.at_home ? ['אצלי בבית'] : [];
   if (rows.length === 0 && badges.length === 0) return null;
   return (
     <View style={styles.detailsCard}>
