@@ -42,8 +42,13 @@ async function typeKeepingFocus(page, picker, word) {
   }
   // The sheet sits above the keyboard, not under it.
   const keyboardTop = await page.evaluate(() => window.visualViewport.height);
-  const box = await picker.boundingBox();
-  expect(box.y + box.height, 'sheet bottom above the keyboard').toBeLessThanOrEqual(keyboardTop + 1);
+  // Polled: the sheet may still be finishing its opening animation.
+  await expect
+    .poll(async () => {
+      const box = await picker.boundingBox();
+      return box.y + box.height;
+    }, { message: 'sheet bottom above the keyboard' })
+    .toBeLessThanOrEqual(keyboardTop + 1);
   const inputBox = await input.boundingBox();
   expect(inputBox.y).toBeGreaterThanOrEqual(0);
   expect(inputBox.y + inputBox.height).toBeLessThanOrEqual(keyboardTop);
