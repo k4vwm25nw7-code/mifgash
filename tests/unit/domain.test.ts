@@ -530,13 +530,17 @@ describe('busyWindow and slotCovered', () => {
 });
 
 describe('gridHours', () => {
-  it('is 06-24 when every lesson fits', () => {
-    assert.deepEqual(gridHours([]), { first: 6, last: 24 });
-    assert.deepEqual(gridHours([{ startMin: 6 * 60, minutes: 60 }, { startMin: 23 * 60, minutes: 60 }]), { first: 6, last: 24 });
+  it('is 08-22 when every lesson fits', () => {
+    assert.deepEqual(gridHours([]), { first: 8, last: 22 });
+    assert.deepEqual(gridHours([{ startMin: 9 * 60, minutes: 60 }, { startMin: 20 * 60, minutes: 60 }]), { first: 8, last: 22 });
   });
-  it('widens for a migrated lesson before 06:00 or past midnight', () => {
-    assert.deepEqual(gridHours([{ startMin: 4 * 60 + 30, minutes: 60 }]), { first: 4, last: 24 });
-    assert.deepEqual(gridHours([{ startMin: 23 * 60 + 30, minutes: 60 }]), { first: 6, last: 25 });
+  it('widens for a lesson outside 08-22 or a migrated one before 06:00', () => {
+    assert.deepEqual(gridHours([{ startMin: 6 * 60, minutes: 60 }, { startMin: 23 * 60, minutes: 60 }]), {
+      first: 6,
+      last: 24,
+    });
+    assert.deepEqual(gridHours([{ startMin: 4 * 60 + 30, minutes: 60 }]), { first: 4, last: 22 });
+    assert.deepEqual(gridHours([{ startMin: 23 * 60 + 30, minutes: 60 }]), { first: 8, last: 25 });
   });
 });
 

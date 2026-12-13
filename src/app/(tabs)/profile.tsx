@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/Icon';
 import { router } from 'expo-router';
 import { Platform, Pressable, StyleSheet, Text, type TextStyle, View } from 'react-native';
 
@@ -38,7 +38,7 @@ function Row({ label, onPress, danger }: { label: string; onPress: () => void; d
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
       <Text style={[styles.label, danger && styles.danger]}>{label}</Text>
-      {danger ? null : <Ionicons name="chevron-back" size={18} color={colors.muted} />}
+      {danger ? null : <Icon name="chevron-back" size={18} color={colors.muted} />}
     </Pressable>
   );
 }
@@ -79,7 +79,7 @@ export default function Profile() {
       <Section>
         <View style={styles.account}>
           <View style={styles.accountIcon}>
-            <Ionicons name="person" size={22} color={colors.primary} />
+            <Icon name="person" size={22} color={colors.primary} />
           </View>
           <View style={styles.accountText}>
             <Text style={ui.muted}>מחובר/ת כ-</Text>

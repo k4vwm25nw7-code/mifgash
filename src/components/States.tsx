@@ -83,7 +83,15 @@ export function EmptyState({ title, hint, action }: EmptyProps) {
   );
 }
 
-export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+export function ErrorState({
+  message,
+  onRetry,
+  retryTitle = 'נסו שוב',
+}: {
+  message: string;
+  onRetry?: () => void;
+  retryTitle?: string;
+}) {
   return (
     <View role="alert" style={styles.error}>
       <View style={styles.errorMark}>
@@ -93,7 +101,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
         <Text style={styles.errorText}>{message}</Text>
         {onRetry ? (
           <View style={styles.retry}>
-            <Button title="נסו שוב" variant="destructive" onPress={onRetry} />
+            <Button title={retryTitle} variant="destructive" onPress={onRetry} />
           </View>
         ) : null}
       </View>

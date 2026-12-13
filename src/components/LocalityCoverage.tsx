@@ -1,5 +1,5 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState, type ComponentProps } from 'react';
+import { Icon, type IconName } from '@/components/Icon';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LocalityPicker } from './LocalityPicker';
@@ -36,8 +36,6 @@ type Props = {
   // Shown under the base locality button (e.g. "missing" on save).
   error?: string | null;
 };
-
-type IconName = ComponentProps<typeof Ionicons>['name'];
 
 const PAGE = 40;
 const PREVIEW_DELAY_MS = 250;
@@ -125,12 +123,12 @@ function InPerson({ value, onChange, error }: Props) {
           onPress={() => setPicking('base')}
           style={[styles.pickButton, error ? styles.pickButtonInvalid : null]}>
           <View style={styles.pin}>
-            <Ionicons name="location" size={18} color={colors.primary} />
+            <Icon name="location" size={18} color={colors.primary} />
           </View>
           <Text style={[styles.pickText, !base && styles.placeholder]} numberOfLines={1}>
             {base ? base.name_he : 'בחירת יישוב'}
           </Text>
-          <Ionicons name="chevron-back" size={18} color={colors.muted} />
+          <Icon name="chevron-back" size={18} color={colors.muted} />
         </PressableScale>
         {error ? (
           <Text style={styles.errorText}>{error}</Text>
@@ -222,7 +220,7 @@ function Preview({ base, radiusKm, localities, value, onChange, onAdd }: {
     <View style={styles.preview}>
       <View style={styles.previewHead}>
         <View style={styles.previewIcon}>
-          <Ionicons name="map-outline" size={20} color={colors.primary} />
+          <Icon name="map-outline" size={20} color={colors.primary} />
         </View>
         <View style={styles.previewText}>
           <Text style={styles.headline} role="status">
@@ -272,7 +270,7 @@ function Preview({ base, radiusKm, localities, value, onChange, onAdd }: {
                       onPress={() => onChange(excludeLocality(value, l.id))}
                       hitSlop={6}
                       style={({ pressed }) => [styles.remove, pressed && styles.removePressed]}>
-                      <Ionicons name="close" size={18} color={colors.muted} />
+                      <Icon name="close" size={18} color={colors.muted} />
                     </Pressable>
                   )}
                 </View>
@@ -303,7 +301,7 @@ function Preview({ base, radiusKm, localities, value, onChange, onAdd }: {
                 onPress={() => onChange(includeLocality(value, l.id, true))}
                 style={styles.pill}>
                 <Text style={styles.pillText}>{l.name_he}</Text>
-                <Ionicons name="arrow-undo" size={14} color={colors.primary} />
+                <Icon name="arrow-undo" size={14} color={colors.primary} />
               </PressableScale>
             ))}
           </View>
@@ -330,7 +328,7 @@ function ToggleRow({ icon, title, hint, value, onChange }: {
       onPress={() => onChange(!value)}
       style={styles.toggle}>
       <View style={[styles.toggleIcon, value && styles.toggleIconOn]}>
-        <Ionicons name={icon} size={20} color={value ? colors.onPrimary : colors.primary} />
+        <Icon name={icon} size={20} color={value ? colors.onPrimary : colors.primary} />
       </View>
       <View style={styles.rowText}>
         <Text style={styles.toggleTitle}>{title}</Text>
@@ -356,7 +354,7 @@ function TextButton({ icon, label, onPress, expanded }: {
       accessibilityState={expanded === undefined ? undefined : { expanded }}
       onPress={onPress}
       style={styles.textButton}>
-      <Ionicons name={icon} size={18} color={colors.primary} />
+      <Icon name={icon} size={18} color={colors.primary} />
       <Text style={styles.textButtonLabel}>{label}</Text>
     </PressableScale>
   );

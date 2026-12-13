@@ -15,7 +15,7 @@ A Hebrew, mobile-first marketplace that connects Israeli students and parents wi
 
 All times are Israel time (Asia/Jerusalem), whatever the device's timezone.
 
-It is an Expo (SDK 58) + expo-router static web export, installable as a PWA, backed by Supabase (auth by email magic link, Postgres with RLS). The look comes from design tokens in `src/components/theme.ts` (brand colours, Heebo type, spacing, radii, shadows) and shared loading/empty/error states in `src/components/States.tsx`.
+It is an Expo (SDK 58) + expo-router static web export, installable as a PWA, backed by Supabase (auth by email magic link, Postgres with RLS). The look comes from design tokens in `src/components/theme.ts` (brand colours, Heebo type, spacing, radii, shadows) and shared loading/empty/error states in `src/components/States.tsx`. Tab and UI icons use a subset Ionicons font via `src/components/Icon.tsx`; after adding an icon name, run `node scripts/build-icon-font.mjs` (requires [fonttools](https://fonttools.readthedocs.io/) `pyftsubset`).
 
 Live: https://k4vwm25nw7-code.github.io/mifgash/
 

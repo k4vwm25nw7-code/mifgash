@@ -1,7 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import * as Linking from 'expo-linking';
 import * as Sharing from 'expo-sharing';
-import { createElement, useState } from 'react';
+import { createElement } from 'react';
 import { Platform, StyleSheet, Text, View, type TextStyle } from 'react-native';
 
 import type { Booking } from '@/lib/api';
@@ -17,11 +17,8 @@ import {
 } from '@/lib/domain';
 import { formatDayLabel, formatTimeRange } from '@/lib/format';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
-import { shareLink, type ShareResult } from '@/lib/share';
-
 import { Chip } from './Chip';
 import { PressableScale } from './PressableScale';
-import { Section } from './Section';
 import { colors, fonts, radius, space, type, ui } from './theme';
 
 type Viewer = 'student' | 'tutor';
@@ -193,33 +190,6 @@ export function AddToCalendar({ booking, viewer }: { booking: Booking; viewer: V
   );
 }
 
-// The tutor's short public link, shared natively when possible, else copied.
-export function ShareProfile({ url, approved }: { url: string; approved: boolean }) {
-  const [result, setResult] = useState<ShareResult>(null);
-  async function share() {
-    setResult(null);
-    // null: the user closed the share sheet, nothing to report.
-    setResult(await shareLink('הפרופיל שלי במפגש', url));
-  }
-  return (
-    <Section
-      title="שיתוף הפרופיל"
-      hint={approved ? 'לאינסטגרם, לוואטסאפ או לכל מקום אחר.' : 'הקישור יעבוד אחרי שהפרופיל יאושר.'}>
-      <Text selectable style={styles.url} aria-label="קישור לפרופיל">
-        {`⁦${url}⁩`}
-      </Text>
-      <View style={ui.row}>
-        <PressableScale accessibilityRole="button" onPress={share} style={styles.shareButton}>
-          <Text style={styles.shareLabel}>שיתוף</Text>
-        </PressableScale>
-        {result === 'copied' ? <Text style={styles.ok}>הקישור הועתק</Text> : null}
-        {result === 'shared' ? <Text style={styles.ok}>הקישור שותף</Text> : null}
-        {result === 'failed' ? <Text style={ui.error}>ההעתקה נכשלה. אפשר לסמן ולהעתיק את הקישור.</Text> : null}
-      </View>
-    </Section>
-  );
-}
-
 export function MonthStats({ students, lessons }: { students: number; lessons: number }) {
   return (
     <View style={styles.stats} role="group" aria-label="החודש">
@@ -266,24 +236,6 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm,
     overflow: 'hidden',
   },
-  url: {
-    ...type.small,
-    color: colors.text,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: space.md,
-    alignSelf: 'stretch',
-  },
-  shareButton: {
-    minHeight: 44,
-    paddingHorizontal: space.lg,
-    borderRadius: radius.md,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  shareLabel: { ...type.label, fontWeight: fonts.bold, color: colors.onPrimary },
-  ok: { ...type.small, color: colors.success },
   stats: { flexDirection: 'row', gap: space.md },
   stat: {
     flex: 1,

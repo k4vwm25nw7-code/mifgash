@@ -694,11 +694,52 @@ export function formatTimeOfDay(minutes: number): string {
   return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 }
 
+export type SlotPeriod = 'morning' | 'afternoon' | 'evening';
+
+const SLOT_PERIODS: SlotPeriod[] = ['morning', 'afternoon', 'evening'];
+
+function slotPeriod(instant: Date): SlotPeriod {
+  const { hour } = jerusalemParts(instant);
+  if (hour < 12) return 'morning';
+  if (hour < 17) return 'afternoon';
+  return 'evening';
+}
+
+// Israel-local morning / afternoon / evening buckets; empty groups omitted, slot order kept.
+export function groupSlotsByPeriod(slots: readonly Date[]): { period: SlotPeriod; slots: Date[] }[] {
+  const buckets: Record<SlotPeriod, Date[]> = { morning: [], afternoon: [], evening: [] };
+  for (const slot of slots) buckets[slotPeriod(slot)].push(slot);
+  return SLOT_PERIODS.filter((p) => buckets[p].length > 0).map((period) => ({ period, slots: buckets[period] }));
+}
+
+export const SLOT_PERIOD_LABEL: Record<SlotPeriod, string> = {
+  morning: 'בוקר',
+  afternoon: 'צהריים',
+  evening: 'ערב',
+};
+
+/** Tutor sheet / book screen copy for when a booking may be cancelled (or rescheduled). */
+export function cancelBeforeLessonPhrase(hours: number, opts?: { reschedule?: boolean }): string {
+  if (hours === 0) return opts?.reschedule ? 'אפשר לבטל או להעביר עד תחילת השיעור' : 'אפשר לבטל עד תחילת השיעור';
+  const prefix = opts?.reschedule ? 'ביטול או העברה עד' : 'ביטול עד';
+  return hours === 1 ? `${prefix} שעה לפני השיעור` : `${prefix} ${hours} שעות לפני השיעור`;
+}
+
+/** "מועד אחד" / "12 מועדים". */
+export function slotCountLabel(count: number): string {
+  return count === 1 ? 'מועד אחד' : `${count} מועדים`;
+}
+
 // A real calendar date "YYYY-MM-DD"; else null.
 export function parseDay(input: string): string | null {
   const day = input.trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
   return addDays(day, 0) === day ? day : null;
+}
+
+// ASCII digits only; for numeric text fields (typing and paste).
+export function digitsOnly(text: string): string {
+  return text.replace(/\D/g, '');
 }
 
 export function validateSettings(s: TutorSettings): string | null {
@@ -763,11 +804,11 @@ export function slotCovered(slot: Date, lessonMinutes: number, bufferMin: number
   return start >= loaded.from && start + (lessonMinutes + bufferMin) * 60_000 <= loaded.to;
 }
 
-// Hours [first, last) shown on the week grid: 06-24, widened to fit every
-// lesson (migrated v1 lessons may start before 06:00 or run past midnight).
+// Hours [first, last) shown on the week grid: 08-22 by default, widened to fit
+// every lesson (migrated v1 lessons may start before 08:00 or run past 22:00).
 export function gridHours(lessons: readonly { startMin: number; minutes: number }[]): { first: number; last: number } {
-  let first = DAY_START_MIN / 60;
-  let last = DAY_END_MIN / 60;
+  let first = 8;
+  let last = 22;
   for (const l of lessons) {
     first = Math.min(first, Math.floor(l.startMin / 60));
     last = Math.max(last, Math.ceil((l.startMin + l.minutes) / 60));

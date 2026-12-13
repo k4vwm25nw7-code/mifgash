@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/Icon';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -48,7 +48,7 @@ export function LocalityFilter({ selectedId, locality, onPick, onClear }: Props)
           disabled={state === 'loading'}
           style={styles.main}>
           <View style={[styles.pin, chosen && styles.pinChosen]}>
-            <Ionicons
+            <Icon
               name={chosen ? 'location' : 'location-outline'}
               size={18}
               color={chosen ? colors.onPrimary : colors.primary}
@@ -71,7 +71,7 @@ export function LocalityFilter({ selectedId, locality, onPick, onClear }: Props)
           {state === 'loading' ? (
             <ActivityIndicator size="small" color={colors.primary} />
           ) : chosen ? null : (
-            <Ionicons name="chevron-back" size={18} color={colors.muted} />
+            <Icon name="chevron-back" size={18} color={colors.muted} />
           )}
         </PressableScale>
         {chosen ? (
@@ -81,7 +81,7 @@ export function LocalityFilter({ selectedId, locality, onPick, onClear }: Props)
             onPress={onClear}
             hitSlop={8}
             style={({ pressed }) => [styles.clear, pressed && styles.pressed]}>
-            <Ionicons name="close-circle" size={22} color={colors.muted} />
+            <Icon name="close-circle" size={22} color={colors.muted} />
           </Pressable>
         ) : null}
       </View>

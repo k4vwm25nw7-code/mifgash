@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/Icon';
 import { useEffect, useState } from 'react';
 import { PanResponder, StyleSheet, Text, View } from 'react-native';
 
@@ -123,7 +123,7 @@ function StepButton({ icon, label, disabled, onPress }: {
       haptics={false}
       onPress={onPress}
       style={[styles.step, disabled && styles.stepDisabled]}>
-      <Ionicons name={icon} size={20} color={disabled ? colors.muted : colors.primary} />
+      <Icon name={icon} size={20} color={disabled ? colors.muted : colors.primary} />
     </PressableScale>
   );
 }

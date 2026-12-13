@@ -47,10 +47,31 @@ async function toJpeg(file: File): Promise<Blob> {
   throw new AvatarError('התמונה גדולה מדי');
 }
 
+// A data URL needs no revoking, unlike an object URL.
+function toDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => resolve(String(reader.result)), { once: true });
+    reader.addEventListener('error', () => reject(new AvatarError('לא הצלחנו לקרוא את התמונה')), { once: true });
+    reader.readAsDataURL(blob);
+  });
+}
+
+// A chosen, cropped photo that is not uploaded yet: the JPEG for uploadAvatar
+// and a local URI for the preview.
+export type PickedAvatar = { jpeg: Blob; uri: string };
+
+// Lets the tutor choose a photo without uploading it; null when no file was chosen.
+export async function chooseAvatar(): Promise<PickedAvatar | null> {
+  const file = await pickFile();
+  if (!file) return null;
+  const jpeg = await toJpeg(file);
+  return { jpeg, uri: await toDataUrl(jpeg) };
+}
+
 // Lets the tutor choose a photo and uploads it; returns the new photo_url, or
 // null when no file was chosen.
 export async function chooseAndUploadAvatar(userId: string): Promise<string | null> {
-  const file = await pickFile();
-  if (!file) return null;
-  return uploadAvatar(userId, await toJpeg(file));
+  const picked = await chooseAvatar();
+  return picked ? uploadAvatar(userId, picked.jpeg) : null;
 }

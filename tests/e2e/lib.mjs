@@ -115,12 +115,30 @@ export async function failRequests(page, table) {
 
 // A browser context signed in as the user (the session goes into the
 // Supabase storage key of the local origin only).
-export async function signedInContext(browser, session) {
+export async function signedInContext(browser, session, device = DEVICE) {
   return browser.newContext({
-    ...DEVICE,
+    ...device,
     storageState: {
       cookies: [],
       origins: [{ origin: ORIGIN, localStorage: [{ name: STORAGE_KEY, value: JSON.stringify(session) }] }],
     },
   });
+}
+
+const PERIOD_HEADER = /^(בוקר|צהריים|ערב) · (\d+ מועדים|מועד אחד)$/;
+const SLOT_TIME = /^\d{1,2}:\d{2}$/;
+
+// Picks the first free slot; expands a collapsed period group in SlotPicker when needed.
+export async function clickFirstSlotButton(scope) {
+  const slots = scope.getByRole('button', { name: SLOT_TIME });
+  if ((await slots.count()) > 0 && (await slots.first().isVisible())) {
+    await slots.first().click();
+    return;
+  }
+  const headers = scope.getByRole('button', { name: PERIOD_HEADER });
+  for (let i = 0, n = await headers.count(); i < n; i++) {
+    const header = headers.nth(i);
+    if ((await header.getAttribute('aria-expanded')) === 'false') await header.click();
+  }
+  await slots.first().click();
 }

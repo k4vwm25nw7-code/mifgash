@@ -2,7 +2,7 @@
 // student sees it approved and cancels it. One booking, flows in order.
 import { expect, test } from '@playwright/test';
 
-import { adminClient, failRequests, readState, signedInContext } from './lib.mjs';
+import { adminClient, clickFirstSlotButton, failRequests, readState, signedInContext } from './lib.mjs';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -41,7 +41,7 @@ test('d. a student requests a lesson from the booking sheet', async () => {
   await page.getByRole('button', { name: /הזמנת שיעור/ }).click();
   const sheet = page.getByRole('dialog', { name: 'בחירת מועד' });
   await expect(sheet).toBeVisible();
-  await sheet.getByRole('button', { name: /^\d{1,2}:\d{2}$/ }).first().click();
+  await clickFirstSlotButton(sheet);
   await expect(page).toHaveURL(/\/book\?/);
   await page.getByRole('button', { name: 'הזמנת השיעור' }).click();
   await expect(page.getByText('ההזמנה נשלחה וממתינה לאישור המורה.')).toBeVisible();

@@ -153,7 +153,10 @@ test('tutor share link and monthly stats on the dashboard', async () => {
   const page = await tutorContext.newPage();
   await page.goto('dashboard');
   await expect(page.getByRole('group', { name: 'החודש' })).toContainText('1');
-  await expect(page.getByLabel('קישור לפרופיל')).toHaveText(/\/t\?id=/);
+  await expect(page.getByRole('heading', { name: 'הקישור לפרופיל שלי' })).toBeVisible();
+  const copyLink = page.getByRole('button', { name: /העתקת קישור/ });
+  await expect(copyLink).toBeVisible();
+  await expect(copyLink).toHaveAttribute('aria-label', /\/t\?id=/);
 });
 
 test('short profile link opens the tutor page', async ({ browser }) => {

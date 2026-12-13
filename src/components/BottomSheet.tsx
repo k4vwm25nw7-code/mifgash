@@ -16,6 +16,8 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { useKeyboardInset } from '@/lib/useKeyboardInset';
+
 import { crossfade, sheet, sheetOpen, SHEET_DISMISS_RATIO, SHEET_DISMISS_VELOCITY } from './motion';
 import { colors, fonts, radius, shadow, space, type } from './theme';
 
@@ -95,8 +97,9 @@ function makeSheetPanHandlers(
 
 export function BottomSheet({ open, ...rest }: Props) {
   const [mounted, setMounted] = useState(open);
+  const unmount = useCallback(() => setMounted(false), []);
   if (open && !mounted) setMounted(true);
-  return mounted ? <Sheet open={open} onClosed={() => setMounted(false)} {...rest} /> : null;
+  return mounted ? <Sheet open={open} onClosed={unmount} {...rest} /> : null;
 }
 
 function Sheet({ open, onClose, onClosed, title, children, footer, tall }: Props & { onClosed: () => void }) {
@@ -109,6 +112,8 @@ function Sheet({ open, onClose, onClosed, title, children, footer, tall }: Props
   const dragStart = useSharedValue(0);
   const fade = useSharedValue(reduce ? 0 : 1);
   const closeRef = useRef<ComponentRef<typeof View>>(null);
+  const dialogRef = useRef<ComponentRef<typeof Animated.View>>(null);
+  const keyboardInset = useKeyboardInset();
   const onClosedRef = useRef(onClosed);
   const finishUnmount = useCallback(() => {
     onClosedRef.current();
@@ -118,10 +123,21 @@ function Sheet({ open, onClose, onClosed, title, children, footer, tall }: Props
 
   useEffect(() => {
     onClosedRef.current = onClosed;
+  }, [onClosed]);
+
+  useEffect(() => {
     isOpen.value = open;
     reduceMotion.value = reduce;
-    if (open) closeRef.current?.focus();
-  }, [open, reduce, onClosed, isOpen, reduceMotion]);
+  }, [open, reduce, isOpen, reduceMotion]);
+
+  // Only when the sheet opens: moving focus on every render would take it from a
+  // text input after each keystroke and close the keyboard.
+  useEffect(() => {
+    if (!open) return;
+    const dialog: unknown = dialogRef.current;
+    if (Platform.OS === 'web' && dialog instanceof Node && dialog.contains(document.activeElement)) return;
+    closeRef.current?.focus();
+  }, [open]);
 
   useEffect(() => {
     if (!open || Platform.OS !== 'web') return;
@@ -168,11 +184,12 @@ function Sheet({ open, onClose, onClosed, title, children, footer, tall }: Props
       onRequestClose={onClose}
       statusBarTranslucent={Platform.OS !== 'web'}
       navigationBarTranslucent={Platform.OS !== 'web'}>
-      <GestureHandlerRootView style={styles.root}>
+      <GestureHandlerRootView style={[styles.root, { paddingBottom: keyboardInset }]}>
         <Animated.View style={[styles.backdrop, backdropStyle]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessible={false} />
         </Animated.View>
         <Animated.View
+          ref={dialogRef}
           role="dialog"
           aria-modal
           aria-label={title}
@@ -182,7 +199,7 @@ function Sheet({ open, onClose, onClosed, title, children, footer, tall }: Props
           }}
           style={[
             styles.sheet,
-            { maxHeight: windowHeight * 0.9, paddingBottom: bottom },
+            { maxHeight: windowHeight * 0.9, paddingBottom: keyboardInset > 0 ? 0 : bottom },
             tall && { height: windowHeight * 0.9 },
             sheetStyle,
           ]}>
