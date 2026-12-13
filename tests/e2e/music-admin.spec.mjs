@@ -47,7 +47,7 @@ test('h2. an approval the server refuses shows its reason', async ({ browser }) 
       }),
     );
     await page.goto('admin');
-    const card = page.locator('a[href*="tutor?id=' + musician.id + '"]');
+    const card = page.locator('a[href*="tutor?id=' + musician.id + '"]').first();
     await expect(card).toBeVisible();
     await page.getByRole('button', { name: 'אישור', exact: true }).first().click();
     await expect(page.getByText('אי אפשר לאשר מורה בלי קישור תשלום', { exact: false })).toBeVisible();

@@ -310,7 +310,8 @@ export default function Browse() {
   return (
     <View style={styles.screen}>
       {showDeletedBanner ? (
-        <View style={styles.deletedBanner}>
+        // The header bar is absolutely positioned, so clear it (plus the safe area).
+        <View style={[styles.deletedBanner, { paddingTop: top + BAR_HEIGHT + space.sm }]}>
           <Banner tone="success" message="החשבון נמחק. תודה שהשתמשת במפגש" />
         </View>
       ) : null}
