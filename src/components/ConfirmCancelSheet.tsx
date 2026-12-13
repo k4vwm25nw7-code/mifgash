@@ -49,7 +49,7 @@ export function ConfirmCancelSheet({ open, onClose, booking, partyName, onCancel
     <BottomSheet open={open} onClose={requestClose} title="לבטל את השיעור?">
       <View style={styles.body}>
         <Text style={styles.bodyText}>
-          בטוח/ה שברצונך לבטל את השיעור ביום {weekday} {formatShortDay(day)} ·{' '}
+          האם לבטל את השיעור ביום {weekday} {formatShortDay(day)} ·{' '}
           {formatTimeRange(booking.starts_at, booking.ends_at)} עם {partyName}?
         </Text>
         <Text style={ui.muted}>{cancelBeforeLessonPhrase(booking.cancel_window_hours, { reschedule: true })}</Text>
