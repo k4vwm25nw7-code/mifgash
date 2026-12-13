@@ -1,0 +1,3 @@
+-- Rollback-only check of delete_my_account (see AGENTS.md). Run before applying 0020:
+--   (echo "begin;"; cat supabase/migrations/0020_delete_account.sql; cat scripts/delete-account-check.sql; echo "rollback;") > /tmp/check.sql
+-- and post /tmp/check.sql to the Management API database/query endpoint. HTTP 201 = every assertion held.

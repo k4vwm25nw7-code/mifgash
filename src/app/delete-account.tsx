@@ -19,8 +19,7 @@ type Situation = 'tutor' | 'solo_family' | 'shared_family' | 'child';
 
 function situation(role: string | null, familyRole: string | null, memberCount: number): Situation {
   if (role === 'tutor') return 'tutor';
-  if (familyRole === 'child') return 'child';
-  if (memberCount > 1) return 'shared_family';
+  if (memberCount > 1) return familyRole === 'child' ? 'child' : 'shared_family';
   return 'solo_family';
 }
 
@@ -35,10 +34,7 @@ function bullets(s: Situation): { deleted: string[]; kept: string[] } {
           'החשבון וההתחברות (מייל).',
           future,
         ],
-        kept: [
-          'רשומות שיעורים קודמות (בלי פרטי הקשר שלכם אחרי המחיקה).',
-          'רשומות שיעורים של תלמידים/ות שמורים בחשבון — עם שמות כפי שנשמרו בהזמנה.',
-        ],
+        kept: ['שיעורים שהתקיימו נשארים ברשומות התלמידים, בלי שמכם.'],
       };
     case 'solo_family':
       return {

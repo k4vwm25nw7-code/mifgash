@@ -20,6 +20,27 @@ alter table public.bookings
   add constraint bookings_not_self
     check (booked_by is null or tutor_id is null or booked_by <> tutor_id);
 
+-- A booking nobody can reach any more (both parties deleted) is removed.
+create function public.bookings_drop_orphan()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from public.bookings where id = new.id;
+  return null;
+end;
+$$;
+
+revoke all on function public.bookings_drop_orphan() from public, anon, authenticated;
+
+create trigger bookings_drop_orphan
+  after update of tutor_id, student_profile_id on public.bookings
+  for each row
+  when (new.tutor_id is null and new.student_profile_id is null)
+  execute function public.bookings_drop_orphan();
+
 create function public.delete_my_account()
 returns void
 language plpgsql
