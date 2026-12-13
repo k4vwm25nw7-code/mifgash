@@ -127,6 +127,8 @@ npm run check-secrets    # scans the git index for secrets
 bash scripts/check-secrets.sh --self-test
 ```
 
+Migration `0021_cleanup_stale_test_users.sql` schedules an hourly `pg_cron` job (`cleanup-stale-test-users`) that deletes throwaway test users older than two hours (the same `test-*@example.com` pattern as `npm run cleanup:test-users`). Avatar objects are still removed by that script and test teardown. Stop the job: `select cron.unschedule('cleanup-stale-test-users');`
+
 Screenshots (headless Chrome, 390x844 @2x; `v2-tutor-week` is grown to the full page so the pending strip and the week grid both show) of browse, tutor profile and admin list, plus the v2 shots `v2-tutor-slots`, `v2-booking-confirm`, `v2-tutor-week`, `v2-availability` and `v2-search-date`, `v3-tutor-edit` (the tutor form with photo, contact and the instrument groups, full page) and `v4-browse-music` (browse with מוזיקה selected, music demo cards only). The tutor profile shows a demo photo and contact; avatar images are served from `scripts/assets`. Signed-in sessions, role lookups and every table and RPC response come from local fixtures, so no users are created and nothing is written to the live database:
 
 ```bash

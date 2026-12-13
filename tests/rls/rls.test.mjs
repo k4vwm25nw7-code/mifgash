@@ -242,6 +242,10 @@ before(async () => {
   for (const t of [tutor1, tutor3]) {
     const { error } = await t.client.from('tutor_private').insert({ tutor_id: t.id, ...PRIVATE });
     assert.ifError(error);
+    const { error: ltError } = await t.client
+      .from('lesson_types')
+      .insert({ tutor_id: t.id, name: 'שיעור', minutes: 60, price_ils: 100 });
+    assert.ifError(ltError);
     const { error: rpcError } = await adm.client.rpc('admin_set_tutor_status', {
       p_tutor_id: t.id,
       p_status: 'approved',
@@ -459,6 +463,14 @@ describe('privilege escalation', () => {
     assert.ok((await studentA.client.rpc('free_slots_at', args)).error, 'authenticated free_slots_at');
     assert.ok((await anon.rpc('book_slot', { p_lesson_type: args.p_lesson_type, p_starts_at: at(D, '08:00') })).error);
     assert.ok((await anon.rpc('my_reviewed_tutors')).error);
+  });
+
+  it('anon and authenticated cannot execute cleanup_stale_test_users', async () => {
+    assert.ok((await anon.rpc('cleanup_stale_test_users')).error, 'anon cleanup_stale_test_users');
+    assert.ok(
+      (await studentA.client.rpc('cleanup_stale_test_users')).error,
+      'authenticated cleanup_stale_test_users',
+    );
   });
 });
 
@@ -1242,6 +1254,14 @@ describe('admin', () => {
     assert.equal(data.status, 'pending');
   });
 
+  it('7n: admin cannot approve a tutor without a lesson type', async () => {
+    const { error } = await adm.client.rpc('admin_set_tutor_status', { p_tutor_id: tutor4.id, p_status: 'approved' });
+    assert.equal(error?.code, '23514');
+    assert.match(error.message, /lesson types/);
+    const { data } = await admin.from('tutors').select('status').eq('id', tutor4.id).single();
+    assert.equal(data.status, 'pending');
+  });
+
   it('7j: payment_url must be https', async () => {
     const { error } = await tutor2.client
       .from('tutor_private')
@@ -1252,6 +1272,10 @@ describe('admin', () => {
   });
 
   it('7l: admin approves a pending tutor via RPC and sees all bookings', async () => {
+    const { error: ltError } = await tutor2.client
+      .from('lesson_types')
+      .insert({ tutor_id: tutor2.id, name: 'שיעור', minutes: 60, price_ils: 100 });
+    assert.ifError(ltError);
     const { error } = await adm.client.rpc('admin_set_tutor_status', { p_tutor_id: tutor2.id, p_status: 'approved' });
     assert.ifError(error);
     const { data } = await anon.from('tutors').select('id').eq('id', tutor2.id);
