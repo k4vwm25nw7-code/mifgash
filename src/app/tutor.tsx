@@ -649,9 +649,6 @@ function TutorProfile({ id, favOpt }: { id?: string; favOpt?: 1 | 2 | 3 | null }
         contentContainerStyle={{ paddingBottom: bottom + CTA_BAR + space.xxl }}>
         <View style={[styles.hero, { height: HERO_HEIGHT + top }]}>
           <Animated.View style={[styles.stage, stageStyle]} />
-          {favOpt === 1 && heroTutor?.status === 'approved' ? (
-            <FavoriteHeroPill tutorId={heroTutor.id} style={styles.heroFavPill} />
-          ) : null}
           {heroTutor ? (
             <View
               style={[
@@ -699,6 +696,9 @@ function TutorProfile({ id, favOpt }: { id?: string; favOpt?: 1 | 2 | 3 | null }
         </View>
 
         <Animated.View style={[styles.body, bodyFade]}>
+          {favOpt === 1 && heroTutor?.status === 'approved' ? (
+            <FavoriteHeroPill tutorId={heroTutor.id} style={styles.bodyFavPill} />
+          ) : null}
           {loading ? <ProfileBodySkeleton shimmer={shimmer} /> : null}
           {data ? (
             <Animated.View style={[styles.loadedBody, loadedFade]} pointerEvents={loading ? 'none' : 'auto'}>
@@ -812,12 +812,9 @@ const styles = StyleSheet.create({
   hero: { overflow: 'hidden', backgroundColor: colors.background },
   stage: { ...StyleSheet.absoluteFill, backgroundColor: colors.brandDeep, backgroundImage: heroGradient },
   heroInner: { alignItems: 'center', paddingHorizontal: space.lg, gap: space.sm, transformOrigin: 'center top' },
-  heroFavPill: {
-    position: 'absolute',
-    start: space.lg,
-    end: space.lg,
-    bottom: radius.xl + space.sm,
+  bodyFavPill: {
     alignItems: 'center',
+    paddingHorizontal: space.lg,
   },
   heroAvatarSlot: { width: HERO_AVATAR, height: HERO_AVATAR },
   heroAvatarBadgeHost: { overflow: 'visible' },

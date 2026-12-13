@@ -48,7 +48,7 @@ function useFavoriteAction(tutorId: string) {
   return { visible, saved, busy, error, onPress, filledStyle, outlineStyle, hovered, setHovered };
 }
 
-// favopt=1: translucent pill on the hero gradient.
+// favopt=1: prominent pill at the top of the profile body, under the hero summary.
 export function FavoriteHeroPill({ tutorId, style }: { tutorId: string; style?: StyleProp<ViewStyle> }) {
   const { visible, saved, busy, error, onPress, filledStyle, outlineStyle, hovered, setHovered } =
     useFavoriteAction(tutorId);
@@ -77,13 +77,13 @@ export function FavoriteHeroPill({ tutorId, style }: { tutorId: string; style?: 
         ]}>
         <HeartPair
           size={20}
-          outlineColor={colors.onPrimary}
-          filledColor={colors.onPrimary}
+          outlineColor={saved ? colors.primary : colors.muted}
+          filledColor={colors.primary}
           outlineStyle={outlineStyle}
           filledStyle={filledStyle}
         />
         <Text style={styles.pillLabel}>{label}</Text>
-        {saved ? <Icon name="checkmark" size={18} color={colors.onPrimary} /> : null}
+        {saved ? <Icon name="checkmark" size={18} color={colors.primary} /> : null}
       </Pressable>
       {error ? <FavoriteErrorToast /> : null}
     </View>
@@ -205,15 +205,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,
     borderRadius: radius.pill,
-    backgroundColor: colors.onBrandFill,
+    backgroundColor: colors.primaryTint,
     borderWidth: 1,
-    borderColor: colors.onBrandBorder,
+    borderColor: colors.primaryTintHover,
   },
   pillSaved: {
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    borderColor: colors.primary,
   },
   pillPressed: { opacity: 0.82 },
-  pillLabel: { ...type.body, fontWeight: fonts.bold, color: colors.onPrimary },
+  pillLabel: { ...type.body, fontWeight: fonts.bold, color: colors.primary },
   contactWrap: { width: '100%', gap: space.xs },
   contactButton: {
     alignSelf: 'stretch',
