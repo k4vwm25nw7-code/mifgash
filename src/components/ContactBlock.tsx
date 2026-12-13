@@ -1,6 +1,6 @@
 import * as Linking from 'expo-linking';
 import { type ExternalPathString, Link } from 'expo-router';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatIsraeliPhone, whatsappLink, type TutorContact } from '@/lib/domain';
@@ -49,7 +49,7 @@ function WhatsAppButton({ href, onOpen }: { href: string; onOpen: () => void }) 
 
 // The tutor's public contact details; only the ones given, nothing when none.
 // Real links, so the browser offers call/mail/open-in-new-tab and long-press.
-export function ContactBlock({ contact }: { contact: TutorContact }) {
+export function ContactBlock({ contact, beforeWhatsApp }: { contact: TutorContact; beforeWhatsApp?: ReactNode }) {
   const { phone, email, whatsapp } = contact;
   if (!phone && !email && !whatsapp) return null;
   const waHref = whatsapp ? whatsappLink(whatsapp) : '';
@@ -67,6 +67,7 @@ export function ContactBlock({ contact }: { contact: TutorContact }) {
           {`מייל: ⁦${email}⁩`}
         </Link>
       ) : null}
+      {beforeWhatsApp}
       {whatsapp ? (
         <WhatsAppButton href={waHref} onOpen={() => void Linking.openURL(waHref).catch(() => undefined)} />
       ) : null}

@@ -32,6 +32,11 @@ import {
   type Rect,
 } from '@/components/expand';
 import { FavoriteButton } from '@/components/FavoriteButton';
+import {
+  FavoriteAvatarBadge,
+  FavoriteContactButton,
+  FavoriteHeroPill,
+} from '@/components/FavoriteProfileOptions';
 import { Glass } from '@/components/Glass';
 import {
   COLLAPSE_DISTANCE,
@@ -290,11 +295,19 @@ function CtaSkeleton({ shimmer, bottomInset }: { shimmer: SharedValue<number>; b
   );
 }
 
+function parseFavOpt(raw?: string): 1 | 2 | 3 | null {
+  if (raw === '1') return 1;
+  if (raw === '2') return 2;
+  if (raw === '3') return 3;
+  return null;
+}
+
 export default function TutorProfileScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, favopt } = useLocalSearchParams<{ id?: string; favopt?: string }>();
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
-  return <TutorProfile key={`${userId ?? ''}:${id ?? ''}`} id={id} />;
+  const favOpt = Platform.OS === 'web' ? parseFavOpt(favopt) : null;
+  return <TutorProfile key={`${userId ?? ''}:${id ?? ''}`} id={id} favOpt={favOpt} />;
 }
 
 function BookingHint() {
@@ -370,7 +383,7 @@ function CopyLink({ tutorId }: { tutorId: string }) {
 
 type Loaded = { tutor: Tutor; calendar: Calendar; reviews: Review[] };
 
-function TutorProfile({ id }: { id?: string }) {
+function TutorProfile({ id, favOpt }: { id?: string; favOpt?: 1 | 2 | 3 | null }) {
   const [data, setData] = useState<Loaded | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -619,6 +632,11 @@ function TutorProfile({ id }: { id?: string }) {
   const lessonType = calendar?.lessonTypes.find((t) => t.id === typeId) ?? calendar?.lessonTypes[0];
   const canBook = data ? data.tutor.status === 'approved' && !!lessonType : false;
   const priceLabel = data && data.tutor.price_ils !== null ? `₪${data.tutor.price_ils}` : null;
+  const favContact =
+    data && favOpt === 2 && data.tutor.status === 'approved' ? (
+      <FavoriteContactButton tutorId={data.tutor.id} />
+    ) : null;
+  const hasPublicContact = data ? !!(data.tutor.phone || data.tutor.email || data.tutor.whatsapp) : false;
 
   return (
     <View style={styles.screen}>
@@ -631,6 +649,9 @@ function TutorProfile({ id }: { id?: string }) {
         contentContainerStyle={{ paddingBottom: bottom + CTA_BAR + space.xxl }}>
         <View style={[styles.hero, { height: HERO_HEIGHT + top }]}>
           <Animated.View style={[styles.stage, stageStyle]} />
+          {favOpt === 1 && heroTutor?.status === 'approved' ? (
+            <FavoriteHeroPill tutorId={heroTutor.id} style={styles.heroFavPill} />
+          ) : null}
           {heroTutor ? (
             <View
               style={[
@@ -641,10 +662,13 @@ function TutorProfile({ id }: { id?: string }) {
                 ref={avatarRef}
                 onLayout={onHeroPieceLayout}
                 collapsable={false}
-                style={styles.heroAvatarSlot}>
+                style={[styles.heroAvatarSlot, favOpt === 3 && styles.heroAvatarBadgeHost]}>
                 <Animated.View style={[styles.heroFlightAvatar, avatarFlight]}>
                   <Avatar name={heroTutor.display_name} uri={heroTutor.photo_url} seed={heroTutor.id} size={HERO_AVATAR} />
                 </Animated.View>
+                {favOpt === 3 && heroTutor.status === 'approved' ? (
+                  <FavoriteAvatarBadge tutorId={heroTutor.id} />
+                ) : null}
               </View>
               <Animated.View style={heroTitleStyle}>
                 <View
@@ -688,7 +712,8 @@ function TutorProfile({ id }: { id?: string }) {
               ) : null}
               <ProfileDetails tutor={data.tutor} />
               <View style={styles.contactGroup}>
-                <ContactBlock contact={data.tutor} />
+                {favContact && !hasPublicContact ? favContact : null}
+                <ContactBlock contact={data.tutor} beforeWhatsApp={hasPublicContact ? favContact : undefined} />
                 <CopyLink tutorId={data.tutor.id} />
               </View>
               {data.tutor.status !== 'approved' ? (
@@ -787,7 +812,15 @@ const styles = StyleSheet.create({
   hero: { overflow: 'hidden', backgroundColor: colors.background },
   stage: { ...StyleSheet.absoluteFill, backgroundColor: colors.brandDeep, backgroundImage: heroGradient },
   heroInner: { alignItems: 'center', paddingHorizontal: space.lg, gap: space.sm, transformOrigin: 'center top' },
+  heroFavPill: {
+    position: 'absolute',
+    start: space.lg,
+    end: space.lg,
+    bottom: radius.xl + space.sm,
+    alignItems: 'center',
+  },
   heroAvatarSlot: { width: HERO_AVATAR, height: HERO_AVATAR },
+  heroAvatarBadgeHost: { overflow: 'visible' },
   heroFlightAvatar: { transformOrigin: 'center center' },
   heroNameWrap: { alignSelf: 'center', maxWidth: '100%' },
   heroName: { ...type.title, color: colors.onPrimary, textAlign: 'center' },

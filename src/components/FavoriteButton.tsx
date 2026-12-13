@@ -1,16 +1,9 @@
 import { Icon } from '@/components/Icon';
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
-import { useFavorites } from '@/lib/favoritesContext';
-
-import { crossfade, quick } from './motion';
-import { haptic } from './PressableScale';
+import { useFavoriteToggle } from './useFavoriteToggle';
 import { colors, fonts, radius, shadow, space, type } from './theme';
-
-const ERROR_MS = 2800;
 
 type Props = {
   tutorId: string;
@@ -22,48 +15,12 @@ type Props = {
 // Heart toggle for saving a tutor. The fill eases in and out (no overshoot);
 // a failed save rolls back and shows a short message under the button.
 export function FavoriteButton({ tutorId, tone = 'surface', style }: Props) {
-  const { canFavorite, isFavorite, toggle, ready, idsLoadFailed, reload, signedIn } = useFavorites();
-  const saved = isFavorite(tutorId);
-  const [error, setError] = useState(false);
-  const reduce = useReducedMotion();
-  const progress = useSharedValue(saved ? 1 : 0);
+  const { visible, saved, busy, error, onPress, filledStyle: filled, outlineStyle: outline } =
+    useFavoriteToggle(tutorId);
 
-  useEffect(() => {
-    progress.value = withTiming(saved ? 1 : 0, reduce ? crossfade : quick);
-  }, [saved, reduce, progress]);
-
-  useEffect(() => {
-    if (!error) return;
-    const timer = setTimeout(() => setError(false), ERROR_MS);
-    return () => clearTimeout(timer);
-  }, [error]);
-
-  const filled = useAnimatedStyle(() => ({
-    opacity: progress.value,
-    transform: [{ scale: reduce ? 1 : 0.75 + 0.25 * progress.value }],
-  }));
-  const outline = useAnimatedStyle(() => ({ opacity: 1 - progress.value }));
-
-  if (!canFavorite(tutorId)) return null;
+  if (!visible) return null;
 
   const brand = tone === 'brand';
-  const busy = signedIn && !ready && !idsLoadFailed;
-
-  async function onPress() {
-    if (!signedIn) {
-      router.push('/profile');
-      return;
-    }
-    if (idsLoadFailed) {
-      haptic();
-      await reload();
-      return;
-    }
-    if (busy) return;
-    haptic();
-    setError(false);
-    if (!(await toggle(tutorId))) setError(true);
-  }
 
   return (
     <View style={style}>
