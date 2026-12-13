@@ -52,37 +52,41 @@ export function TutorCard({ tutor, index = 0, match, favorite = true }: CardProp
     if (avatar && name) setExpandOrigin({ tutor, avatar, name });
   }
 
+  const priced = tutor.price_ils !== null;
+
   return (
     <Animated.View style={entering}>
-      <Link href={{ pathname: '/tutor', params: { id: tutor.id } }} prefetch asChild>
-        <PressableScale onPressIn={captureOrigin} style={cardStyle}>
-          <View ref={avatarRef}>
-            <Avatar name={tutor.display_name} uri={tutor.photo_url} seed={tutor.id} size={CARD_AVATAR} />
-          </View>
-          <View style={styles.body}>
-            <Text ref={nameRef} style={styles.name} numberOfLines={1}>
-              {tutor.display_name}
-            </Text>
-            <Text style={styles.subjects} numberOfLines={1}>
-              {tutor.subjects.join(' · ')}
-            </Text>
-            <View style={styles.badges}>
-              <Badge label={mode} tone="brand" clip={false} />
-              {place ? <Badge label={place} clip={false} /> : null}
+      <View style={styles.card}>
+        <Link href={{ pathname: '/tutor', params: { id: tutor.id } }} prefetch asChild>
+          <PressableScale onPressIn={captureOrigin} style={styles.cardLink}>
+            <View ref={avatarRef}>
+              <Avatar name={tutor.display_name} uri={tutor.photo_url} seed={tutor.id} size={CARD_AVATAR} />
             </View>
-          </View>
-          {tutor.price_ils !== null ? (
-            <View style={styles.priceCol}>
-              <Text style={styles.priceCaption}>החל מ-</Text>
-              <Text style={styles.price}>₪{tutor.price_ils}</Text>
-              <Text style={styles.priceCaption}>לשיעור</Text>
+            <View style={styles.body}>
+              <Text ref={nameRef} style={styles.name} numberOfLines={1}>
+                {tutor.display_name}
+              </Text>
+              <Text style={styles.subjects} numberOfLines={1}>
+                {tutor.subjects.join(' · ')}
+              </Text>
+              <View style={styles.badges}>
+                <Badge label={mode} tone="brand" clip={false} />
+                {place ? <Badge label={place} clip={false} /> : null}
+              </View>
             </View>
-          ) : null}
-        </PressableScale>
-      </Link>
-      {/* A sibling of the link, not inside it: a button may not sit in an
-          anchor on the web, and its press never reaches the card. */}
-      {favorite ? <FavoriteButton tutorId={tutor.id} style={styles.favorite} /> : null}
+          </PressableScale>
+        </Link>
+        {priced ? (
+          <View style={styles.priceCol}>
+            {favorite ? <FavoriteButton tutorId={tutor.id} /> : null}
+            <Text style={styles.priceCaption}>החל מ-</Text>
+            <Text style={styles.price}>₪{tutor.price_ils}</Text>
+            <Text style={styles.priceCaption}>לשיעור</Text>
+          </View>
+        ) : null}
+        {/* Outside the link: a button may not sit in an anchor on the web. */}
+        {favorite && !priced ? <FavoriteButton tutorId={tutor.id} style={styles.favoriteFallback} /> : null}
+      </View>
     </Animated.View>
   );
 }
@@ -108,6 +112,7 @@ export function TutorCardSkeleton() {
 
 const styles = StyleSheet.create({
   card: {
+    position: 'relative',
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md + 2,
@@ -118,13 +123,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     boxShadow: shadow.lifted,
   },
+  cardLink: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md + 2 },
   body: { flex: 1, gap: 3, alignItems: 'flex-start' },
   name: { ...type.heading, color: colors.text },
   subjects: { ...type.small, color: colors.muted, alignSelf: 'stretch' },
   badges: { flexDirection: 'row', flexWrap: 'nowrap', gap: 6, marginTop: space.xs, alignSelf: 'flex-start', maxWidth: '100%' },
-  // Bottom-aligned, leaving the card's far top corner to the heart.
-  priceCol: { alignItems: 'center', minWidth: 64, alignSelf: 'flex-end' },
-  favorite: { position: 'absolute', top: space.xs, end: space.xs },
+  // Bottom-aligned; the heart sits above the price text in this column (free top corner in RTL).
+  priceCol: { alignItems: 'center', minWidth: 64, alignSelf: 'flex-end', gap: 2 },
+  favoriteFallback: { position: 'absolute', top: space.xs, end: space.xs },
   priceCaption: { ...type.caption, color: colors.muted },
   price: { ...type.price, color: colors.text },
   skeletonCard: { boxShadow: 'none' },
@@ -135,5 +141,3 @@ const styles = StyleSheet.create({
   skeletonPrice: { width: 52, height: 44, borderRadius: radius.md, alignSelf: 'flex-end' },
 });
 
-// Link asChild merges styles by object spread, so the child needs a flat style.
-const cardStyle = StyleSheet.flatten(styles.card);

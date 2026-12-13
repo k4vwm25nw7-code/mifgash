@@ -60,7 +60,7 @@ export default function Favorites() {
 const browseAction = { title: 'חיפוש מורים', onPress: () => router.push('/'), primary: true };
 
 function SavedTutors() {
-  const { ids, ready, reload } = useFavorites();
+  const { ids, ready, idsLoadFailed, reload } = useFavorites();
   const [tutors, setTutors] = useState<Tutor[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   // Only the newest fetch may update the list or the error.
@@ -84,7 +84,7 @@ function SavedTutors() {
   // Refetch on every focus: tutors saved on other screens (or devices) since.
   useFocusEffect(load);
 
-  if (loadError) {
+  if (loadError || idsLoadFailed) {
     return (
       <Screen>
         <ErrorState

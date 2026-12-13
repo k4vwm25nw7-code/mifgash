@@ -76,6 +76,33 @@ test('signed-out מועדפים tab shows the sign-in prompt', async ({ page }) 
   await expect(page.getByText('כדי לראות את המועדפים שלך יש להתחבר.')).toBeVisible();
 });
 
+test('signed-out heart tap opens the profile tab', async ({ page }) => {
+  await page.goto('');
+  await expect(page.getByText(/^נמצאו \d+ מורים$/)).toBeVisible();
+  const card = page.locator(`a[href*="tutor?id=${tutorId}"]`).first();
+  await card.scrollIntoViewIfNeeded();
+  await heartOnCard(card).click();
+  await expect(page).toHaveURL(/\/mifgash\/profile$/);
+  await expect(page.getByRole('button', { name: 'שליחת קישור התחברות' })).toBeVisible();
+});
+
+test('a failed favorites load shows an error and retry works', async ({ browser }) => {
+  const context = await signedInContext(browser, student.session);
+  try {
+    const page = await context.newPage();
+    await page.goto('');
+    await roleLoaded(page);
+    await failRequests(page, 'favorites');
+    await tab(page, 'מועדפים').click();
+    await expect(page.getByText('לא הצלחנו לטעון את המועדפים')).toBeVisible();
+    await page.unrouteAll();
+    await page.getByRole('button', { name: 'נסו שוב', exact: true }).click();
+    await expect(page.getByText('עוד לא שמרת מורים.')).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
 test('a failed insert rolls back the heart', async ({ browser }) => {
   const context = await signedInContext(browser, student.session);
   try {

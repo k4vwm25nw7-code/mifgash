@@ -22,7 +22,7 @@ type Props = {
 // Heart toggle for saving a tutor. The fill eases in and out (no overshoot);
 // a failed save rolls back and shows a short message under the button.
 export function FavoriteButton({ tutorId, tone = 'surface', style }: Props) {
-  const { canFavorite, isFavorite, toggle, ready, signedIn } = useFavorites();
+  const { canFavorite, isFavorite, toggle, ready, idsLoadFailed, reload, signedIn } = useFavorites();
   const saved = isFavorite(tutorId);
   const [error, setError] = useState(false);
   const reduce = useReducedMotion();
@@ -47,11 +47,16 @@ export function FavoriteButton({ tutorId, tone = 'surface', style }: Props) {
   if (!canFavorite(tutorId)) return null;
 
   const brand = tone === 'brand';
-  const busy = signedIn && !ready;
+  const busy = signedIn && !ready && !idsLoadFailed;
 
   async function onPress() {
     if (!signedIn) {
       router.push('/profile');
+      return;
+    }
+    if (idsLoadFailed) {
+      haptic();
+      await reload();
       return;
     }
     if (busy) return;

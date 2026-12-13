@@ -8,6 +8,8 @@ type FavoritesState = {
   ids: ReadonlySet<string>;
   // The signed-in viewer's saved ids are loaded (always false when signed out).
   ready: boolean;
+  // The ids fetch for this session failed (distinct from still loading).
+  idsLoadFailed: boolean;
   isFavorite: (tutorId: string) => boolean;
   // Saves or unsaves at once; resolves false when the change failed and was rolled back.
   toggle: (tutorId: string) => Promise<boolean>;
@@ -33,6 +35,11 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   // the previous user's ids and any response still in flight for them.
   const key = enabled ? `${userId}:${sessionVersion}` : null;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const prevKey = useRef(key);
+  if (prevKey.current !== key) {
+    prevKey.current = key;
+    setLoaded(null);
+  }
   // The latest state, read synchronously by toggles fired in quick succession.
   const latest = useRef<Loaded | null>(null);
   const currentKey = useRef<string | null>(null);
@@ -50,9 +57,13 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
 
   const fetchIds = useCallback(
     async (forKey: string) => {
-      const ids = new Set(await listFavoriteIds());
-      // A toggle still being written would be overwritten by the older list.
-      if (chains.current.size === 0) commit({ key: forKey, ids });
+      try {
+        const ids = new Set(await listFavoriteIds());
+        // A toggle still being written would be overwritten by the older list.
+        if (chains.current.size === 0) commit({ key: forKey, ids });
+      } catch {
+        commit({ key: forKey, ids: null });
+      }
     },
     [commit],
   );
@@ -63,8 +74,8 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     chains.current = new Map();
     seqs.current = new Map();
     if (!key) return;
-    fetchIds(key).catch(() => commit({ key, ids: null }));
-  }, [key, fetchIds, commit]);
+    void fetchIds(key);
+  }, [key, fetchIds]);
 
   const reload = useCallback(async () => {
     if (key) await fetchIds(key);
@@ -100,10 +111,12 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   );
 
   const ids = current?.ids ?? NONE;
+  const idsLoadFailed = !!current && current.ids === null;
   const value = useMemo<FavoritesState>(
     () => ({
       ids,
       ready: !!current?.ids,
+      idsLoadFailed,
       isFavorite: (tutorId) => ids.has(tutorId),
       toggle,
       canFavorite: (tutorId) => {
@@ -114,7 +127,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
       signedIn: !!userId,
       reload,
     }),
-    [ids, current, toggle, loading, userId, roleLoading, role, reload],
+    [ids, current, idsLoadFailed, toggle, loading, userId, roleLoading, role, reload],
   );
 
   return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>;
