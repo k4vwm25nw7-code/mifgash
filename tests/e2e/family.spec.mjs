@@ -201,7 +201,8 @@ test('d. a child leaves and takes נועה and her lesson along', async ({ brows
   const { family_id: oldFamily, student_profile_id: noaId } = await memberOf(child.id);
   const childPage = await (await contextFor(browser, child)).newPage();
   await childPage.goto('family');
-  await expect(childPage.getByRole('button', { name: 'הסרה' })).toHaveCount(1);
+  await expect(childPage.getByRole('button', { name: 'יציאה מהמשפחה' })).toBeVisible();
+  await expect(childPage.getByRole('button', { name: 'הסרה' })).toHaveCount(0);
   childPage.once('dialog', (dialog) => dialog.accept());
   await childPage.getByRole('button', { name: 'יציאה מהמשפחה' }).click();
   await expect(childPage.getByText('אפשר למחוק את החשבון')).toBeVisible();
