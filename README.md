@@ -157,4 +157,4 @@ These need Gilad's approval because they cost money:
 - **WhatsApp/SMS reminders** before lessons.
 - **In-app card payments:** payment stays outside the app (PayBox/Bit link).
 - **Receipts** for lessons.
-- **Custom SMTP:** the built-in Supabase mailer only delivers to org team addresses and is rate-limited to a few emails per hour. It is enough for the pilot (Gilad is the only pilot user), but before real students and tutors sign in, configure a custom SMTP provider. This may cost money and needs Gilad's approval.
+- **Custom SMTP:** configured in the Supabase project (Auth SMTP settings, or the Management API config/auth): Gmail SMTP smtp.gmail.com:465, sender mifgash.support@gmail.com, sender name "מפגש", email rate limit 100/hour. The Gmail app password lives only in the Supabase settings and in ~/.config/mifgash/gmail-app-password on the box, never in the repo. The Hebrew sign-in code templates (magic link, confirmation, invite) show the 6-digit code.
