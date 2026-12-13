@@ -173,7 +173,7 @@ test('d. several subjects or several levels show the union of their tutors', asy
   const subjectsBefore = await unionIds('subjects', subjects);
   await pickAndShow('מקצוע או כלי: הכול', subjects);
   const pill = page.getByRole('button', { name: /^חיפוש מורים:/ });
-  const bothPicked = /^חיפוש: מתמטיקה \u2066?\+1\u2069?, /;
+  const bothPicked = /^חיפוש מורים: מתמטיקה \u2066?\+1\u2069?, /;
   await expect(pill).toHaveAccessibleName(bothPicked);
   await expectUnion(page, subjectsBefore, 'subjects', subjects);
   await expect(throwaways).toHaveCount(2);
@@ -183,12 +183,12 @@ test('d. several subjects or several levels show the union of their tutors', asy
   await expect(page.getByRole('button', { name: 'הסרת הסינון פיזיקה' })).toBeVisible();
   await page.getByRole('button', { name: 'הסרת הסינון מתמטיקה' }).click();
   await expect(page.getByRole('button', { name: 'הסרת הסינון מתמטיקה' })).toHaveCount(0);
-  await expect(pill).toHaveAccessibleName(/^חיפוש: פיזיקה, /);
+  await expect(pill).toHaveAccessibleName(/^חיפוש מורים: פיזיקה, /);
 
   // ניקוי הכול empties the chip row.
   await page.getByRole('button', { name: 'ניקוי הכול' }).click();
   await expect(page.getByRole('button', { name: 'ניקוי הכול' })).toHaveCount(0);
-  await expect(pill).toHaveAccessibleName(/^חיפוש: כל המקצועות, /);
+  await expect(pill).toHaveAccessibleName(/^חיפוש מורים: כל המקצועות, /);
 
   await pickAndShow('מקצוע או כלי: הכול', subjects);
 
@@ -198,7 +198,7 @@ test('d. several subjects or several levels show the union of their tutors', asy
   await expect(sheet.getByRole('button', { name: 'מקצוע או כלי: הכול' })).toBeVisible();
   await (await shownCount(sheet)).button.click();
   await expect(sheet).toBeHidden();
-  await expect(pill).toHaveAccessibleName(/^חיפוש: כל המקצועות, /);
+  await expect(pill).toHaveAccessibleName(/^חיפוש מורים: כל המקצועות, /);
 
   // Two levels, one of them השכלה גבוהה; each shows as its own removable chip.
   const levels = ['בגרויות', 'השכלה גבוהה'];
