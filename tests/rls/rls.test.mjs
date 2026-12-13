@@ -1284,7 +1284,7 @@ describe('reviews', () => {
       (await lone.client.rpc('upsert_review', { p_student: profile, p_tutor: tutorDST.id, p_rating: 5, p_body: 'bye' }))
         .error,
     );
-    const { data: before } = await admin.from('reviews').select('id').eq('tutor_id', tutorDST.id).single();
+    const { data: before } = await admin.from('reviews').select('id').eq('tutor_id', tutorDST.id).eq('body', 'bye').single();
     assert.ifError((await lone.client.rpc('delete_my_account')).error);
     const { data: row, error } = await admin
       .from('reviews')
