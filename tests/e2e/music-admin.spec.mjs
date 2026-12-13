@@ -34,6 +34,29 @@ test('h. a music tutor saves instruments and music levels', async ({ browser }) 
   }
 });
 
+test('h2. an approval the server refuses shows its reason', async ({ browser }) => {
+  const { musician, admin } = readState().users;
+  const context = await signedInContext(browser, admin.session);
+  try {
+    const page = await context.newPage();
+    await page.route(/\/rpc\/admin_set_tutor_status/, (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: '23514', message: 'tutor has no payment link or contact details' }),
+      }),
+    );
+    await page.goto('admin');
+    const card = page.locator('a[href*="tutor?id=' + musician.id + '"]');
+    await expect(card).toBeVisible();
+    await page.getByRole('button', { name: 'אישור', exact: true }).first().click();
+    await expect(page.getByText('אי אפשר לאשר מורה בלי קישור תשלום', { exact: false })).toBeVisible();
+    expect((await musicianRow(musician.id)).status).toBe('pending');
+  } finally {
+    await context.close();
+  }
+});
+
 test('i. an admin approves the pending tutor', async ({ browser }) => {
   const state = readState();
   const { musician, admin } = state.users;

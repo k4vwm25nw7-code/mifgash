@@ -72,6 +72,13 @@ function SectionTitle({ title, count }: { title: string; count?: number }) {
   );
 }
 
+// Why an approval was refused, by the message adminSetTutorStatus throws.
+const APPROVAL_ERRORS: Record<string, string> = {
+  'tutor has no lesson types':
+    'אי אפשר לאשר מורה בלי סוג שיעור. המורה צריך/ה להוסיף סוג שיעור ומחיר בעמוד הזמינות.',
+  'tutor has no payment link': 'אי אפשר לאשר מורה בלי קישור תשלום. המורה צריך/ה להוסיף קישור PayBox או Bit בפרופיל.',
+};
+
 function AdminPanel() {
   const [pending, setPending] = useState<Tutor[] | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -107,11 +114,7 @@ function AdminPanel() {
       apply(await fetchAdminData());
     } catch (e) {
       if (mounted.current) {
-        setError(
-          e instanceof Error && e.message === 'tutor has no lesson types'
-            ? 'אי אפשר לאשר מורה בלי סוג שיעור. המורה צריך/ה להוסיף סוג שיעור ומחיר בעמוד הזמינות.'
-            : 'העדכון נכשל.',
-        );
+        setError((e instanceof Error && APPROVAL_ERRORS[e.message]) || 'העדכון נכשל.');
       }
     } finally {
       if (mounted.current) setBusyId(null);

@@ -501,6 +501,9 @@ export async function adminSetTutorStatus(tutorId: string, status: TutorStatus):
     if (error.code === '23514' && error.message.includes('lesson types')) {
       throw new Error('tutor has no lesson types');
     }
+    if (error.code === '23514' && error.message.includes('payment link')) {
+      throw new Error('tutor has no payment link');
+    }
     throw new Error(error.message);
   }
 }
