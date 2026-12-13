@@ -24,8 +24,11 @@ export function DateField({ label, value, onChange, error }: DateFieldProps) {
 
   function handleChangeText(raw: string) {
     const masked = maskDateInput(raw);
+    const iso = displayToIso(masked) ?? '';
     setDisplay(masked);
-    onChange(displayToIso(masked) ?? '');
+    // Mark our own change as synced, so the parent echoing it back does not rewrite what is being typed.
+    setSyncedValue(iso);
+    onChange(iso);
   }
 
   return (

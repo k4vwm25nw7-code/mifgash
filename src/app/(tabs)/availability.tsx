@@ -390,6 +390,7 @@ function DaysOff({ userId, calendar, run }: SectionProps) {
     setEditingId(null);
     setFirst('');
     setLast('');
+    setInvalid(null);
   }
 
   async function submit() {
