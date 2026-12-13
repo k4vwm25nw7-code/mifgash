@@ -14,6 +14,7 @@ import {
   type TutorSettings,
   type TutorStatus,
 } from './domain';
+import { invitePeekFromRpc, type InvitePeekRow } from './invitePeek';
 import { getSupabase } from './supabase';
 import { fetchAll } from './paging';
 
@@ -518,13 +519,7 @@ export type FamilyMember = {
 // child its own profile, itself and the parents.
 export type Family = { me: FamilyMember | null; profiles: StudentProfile[]; members: FamilyMember[] };
 
-export type InvitePreview = {
-  kind: FamilyRole;
-  student_name: string | null;
-  inviter_name: string;
-  expires_at: string;
-  status: 'open' | 'expired' | 'used';
-};
+export type InvitePreview = InvitePeekRow;
 
 export async function getMyFamily(userId: string): Promise<Family> {
   const db = getSupabase();
@@ -575,8 +570,11 @@ export async function createInvite(input: {
   );
 }
 
-export async function peekInvite(token: string): Promise<InvitePreview> {
-  return check(await getSupabase().rpc('peek_family_invite', { p_token: token }).single<InvitePreview>());
+export async function peekInvite(token: string): Promise<InvitePreview | null> {
+  const { data, error } = await getSupabase()
+    .rpc('peek_family_invite', { p_token: token })
+    .maybeSingle<InvitePreview>();
+  return invitePeekFromRpc(data, error);
 }
 
 // Returns the joined family's id.

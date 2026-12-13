@@ -76,7 +76,15 @@ function Join({ token }: { token: string }) {
   useEffect(() => {
     let active = true;
     peekInvite(token).then(
-      (p) => active && setPreview(p),
+      (p) => {
+        if (!active) return;
+        if (p === null) {
+          setPreview(null);
+          setPeekError('ההזמנה לא נמצאה. בקשו קישור חדש.');
+          return;
+        }
+        setPreview(p);
+      },
       (e: unknown) => {
         if (!active) return;
         setPreview(null);
