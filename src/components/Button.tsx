@@ -7,6 +7,8 @@ type Variant = 'primary' | 'secondary' | 'destructive' | 'ghost';
 
 type Props = {
   title: string;
+  // Spoken instead of the title when the title alone is ambiguous.
+  accessibilityLabel?: string;
   onPress: () => void;
   variant?: Variant;
   disabled?: boolean;
@@ -23,12 +25,12 @@ const LABEL: Record<Variant, string> = {
   ghost: colors.primary,
 };
 
-export function Button({ title, onPress, variant = 'primary', disabled, busy, block }: Props) {
+export function Button({ title, accessibilityLabel, onPress, variant = 'primary', disabled, busy, block }: Props) {
   const inactive = disabled || busy;
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ disabled: !!inactive, busy: !!busy }}
       onPress={onPress}
       disabled={inactive}
