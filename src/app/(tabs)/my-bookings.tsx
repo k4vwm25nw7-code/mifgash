@@ -100,7 +100,7 @@ function Contact({ booking, payment }: { booking: Booking; payment?: TutorPrivat
       {paymentUrl ? (
         <View style={styles.start}>
           <Text style={styles.panelTitle}>תשלום</Text>
-          <Button title="לתשלום ב-PayBox / Bit" onPress={() => void Linking.openURL(paymentUrl).catch(() => undefined)} />
+          <Button title="לקישור התשלום של המורה" onPress={() => void Linking.openURL(paymentUrl).catch(() => undefined)} />
         </View>
       ) : null}
       {tutor ? <ContactBlock contact={tutor} /> : null}

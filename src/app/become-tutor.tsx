@@ -187,7 +187,6 @@ function PhotoPicker({ userId, name, photoUrl, onChange, draft, onDraftChange }:
           {uri ? <Button title="הסרה" variant="ghost" onPress={remove} disabled={busy} /> : null}
         </View>
       </View>
-      <Text style={ui.muted}>JPEG, PNG או WebP. התמונה נחתכת לריבוע ומוצגת לכולם.</Text>
       {error ? <Banner tone="danger" message={error} /> : null}
     </View>
   );
@@ -574,7 +573,7 @@ function TutorForm({ userId }: { userId: string }) {
       <Enter index={4}>
         <Section title="פרטים פרטיים" hint="יוצגו רק לתלמיד/ה שבקשתו/ה אושרה על ידך.">
           <Field
-            label="קישור תשלום PayBox או Bit"
+            label="קישור לתשלום"
             value={form.payment_url}
             onChangeText={update('payment_url')}
             autoCapitalize="none"

@@ -99,7 +99,7 @@ function SectionTitle({ title, count }: { title: string; count?: number }) {
 const APPROVAL_ERRORS: Record<string, string> = {
   'tutor has no lesson types':
     'אי אפשר לאשר מורה בלי סוג שיעור. המורה צריך/ה להוסיף סוג שיעור ומחיר בעמוד הזמינות.',
-  'tutor has no payment link': 'אי אפשר לאשר מורה בלי קישור תשלום. המורה צריך/ה להוסיף קישור PayBox או Bit בפרופיל.',
+  'tutor has no payment link': 'אי אפשר לאשר מורה בלי קישור תשלום. צריך להוסיף קישור לתשלום בפרופיל המורה.',
 };
 
 function AdminPanel() {

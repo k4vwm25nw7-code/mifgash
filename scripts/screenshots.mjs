@@ -954,7 +954,7 @@ try {
         session: learner.session,
         waitFor: ['השיעורים שלי', 'השיעור הבא', FIXTURE_TUTOR_NAME],
         before: () => tap(cdp, 'מאושר'),
-        waitAfter: ['לתשלום ב-PayBox / Bit', 'ביטול השיעור'],
+        waitAfter: ['לקישור התשלום של המורה', 'ביטול השיעור'],
       },
     },
     {
@@ -1064,7 +1064,7 @@ try {
     session: learner.session,
     waitFor: ['השיעורים שלי', 'השיעור הבא', 'קרובים (2)', 'עברו (2)', FIXTURE_TUTOR_NAME],
     before: () => tap(cdp, 'מאושר'),
-    waitAfter: ['לתשלום ב-PayBox / Bit', 'ביטול השיעור', 'העברה למועד אחר'],
+    waitAfter: ['לקישור התשלום של המורה', 'ביטול השיעור', 'העברה למועד אחר'],
   });
   // The tab bar for each kind of viewer.
   await shoot(cdp, 'v6-tabs-student', {

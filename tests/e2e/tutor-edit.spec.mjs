@@ -207,7 +207,7 @@ async function fillJoinForm(page, run) {
 
   await page.getByLabel('שם לתצוגה').fill(`מורה חדש ${run}`);
   await page.getByRole('switch', { name: 'גם אונליין' }).click();
-  await page.getByLabel('קישור תשלום PayBox או Bit').fill('https://payboxapp.com/e2e-join');
+  await page.getByLabel('קישור לתשלום').fill('https://payboxapp.com/e2e-join');
 
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'החלפת תמונה' }).click();
