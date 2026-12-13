@@ -8,7 +8,7 @@ test('a. in landscape the filter sheet content gets most of the height and the f
   page,
 }) => {
   await page.goto('');
-  await page.getByRole('search').click();
+  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
   const sheet = page.getByRole('dialog', { name: 'סינון' });
   await expect(sheet).toBeVisible();
   const show = sheet.getByText(/^הצגת (\d+ מורים|מורה אחד)$/);

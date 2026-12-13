@@ -32,7 +32,7 @@ test('a. signed-out browse shows the hero and loads tutors', async ({ page }) =>
 test('b. filters: academic then music; the sheet count matches the list', async ({ page }) => {
   await page.goto('');
   await expect(cards(page).first()).toBeVisible();
-  await page.getByRole('search').click();
+  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
   const sheet = page.getByRole('dialog', { name: 'סינון' });
   await expect(sheet).toBeVisible();
 
@@ -55,7 +55,7 @@ test('b. filters: academic then music; the sheet count matches the list', async 
     await expect(sheet).toBeHidden();
     await expect(cards(page)).toHaveCount(count);
     if (domain === 'לימודים') {
-      await page.getByRole('search').click();
+      await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
       await expect(sheet).toBeVisible();
     }
   }
@@ -124,7 +124,7 @@ test('c. higher-education level filter finds the throwaway tutor and shows it on
 
   await page.goto('');
   await expect(cards(page).first()).toBeVisible();
-  await page.getByRole('search').click();
+  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
   const sheet = page.getByRole('dialog', { name: 'סינון' });
   await expect(sheet).toBeVisible();
   await sheet.getByRole('button', { name: 'שלב או רמה: הכול' }).click();
@@ -152,7 +152,7 @@ test('d. several subjects or several levels show the union of their tutors', asy
   await expect(cards(page).first()).toBeVisible();
   const sheet = page.getByRole('dialog', { name: 'סינון' });
   const pickAndShow = async (header, values) => {
-    await page.getByRole('search').click();
+    await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
     await expect(sheet).toBeVisible();
     await sheet.getByRole('button', { name: header }).click();
     for (const v of values) {
@@ -172,7 +172,7 @@ test('d. several subjects or several levels show the union of their tutors', asy
   const subjects = ['מתמטיקה', 'פיזיקה'];
   const subjectsBefore = await unionIds('subjects', subjects);
   await pickAndShow('מקצוע או כלי: הכול', subjects);
-  const pill = page.getByRole('search');
+  const pill = page.getByRole('button', { name: /^חיפוש מורים:/ });
   const bothPicked = /^חיפוש: מתמטיקה \u2066?\+1\u2069?, /;
   await expect(pill).toHaveAccessibleName(bothPicked);
   await expectUnion(page, subjectsBefore, 'subjects', subjects);

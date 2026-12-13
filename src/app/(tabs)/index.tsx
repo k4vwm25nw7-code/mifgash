@@ -28,9 +28,11 @@ import { AmbientBackground } from '@/components/AmbientBackground';
 import { Glass } from '@/components/Glass';
 import { COLLAPSE_DISTANCE, COLLAPSED_TITLE_SCALE, PARALLAX } from '@/components/motion';
 import { NavMenu } from '@/components/NavMenu';
+import { PageTitle } from '@/components/PageTitle';
 import { PressableScale } from '@/components/PressableScale';
 import { EmptyState, ErrorState } from '@/components/States';
 import { SortSheet } from '@/components/SortSheet';
+import { slop, TouchSlop } from '@/components/TouchSlop';
 import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
 import { Banner } from '@/components/Section';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
@@ -62,6 +64,13 @@ const BAR_HEIGHT = 60;
 const SKELETON_CARDS = 4;
 const webScrollHide = { scrollbarWidth: 'none' };
 
+// The hero pill row and the compact bar buttons duplicate each other; the one
+// faded out is also hidden from screen readers (its buttons also leave the tab order).
+const hiddenFromAT = (hidden: boolean) =>
+  hidden
+    ? ({ 'aria-hidden': true, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const)
+    : {};
+
 // Up/down chevrons: distinct from the filter sliders.
 function SortGlyph({ onBrand }: { onBrand?: boolean }) {
   const stroke = onBrand ? colors.onPrimary : colors.text;
@@ -74,11 +83,12 @@ function SortGlyph({ onBrand }: { onBrand?: boolean }) {
   );
 }
 
-function SortButton({ onPress, onBrand }: { onPress: () => void; onBrand?: boolean }) {
+function SortButton({ onPress, onBrand, hidden }: { onPress: () => void; onBrand?: boolean; hidden: boolean }) {
   return (
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel="מיון"
+      focusable={!hidden}
       onPress={onPress}
       style={[styles.round, onBrand ? styles.roundOnBrand : styles.roundOnPill]}>
       <SortGlyph onBrand={onBrand} />
@@ -99,11 +109,22 @@ function SlidersGlyph({ onBrand }: { onBrand?: boolean }) {
 }
 
 // Round filter button with the number of applied filters.
-function FilterButton({ count, onPress, onBrand }: { count: number; onPress: () => void; onBrand?: boolean }) {
+function FilterButton({
+  count,
+  onPress,
+  onBrand,
+  hidden,
+}: {
+  count: number;
+  onPress: () => void;
+  onBrand?: boolean;
+  hidden: boolean;
+}) {
   return (
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={count > 0 ? `סינון, ${count} פעילים` : 'סינון'}
+      focusable={!hidden}
       onPress={onPress}
       style={[styles.round, onBrand ? styles.roundOnBrand : styles.roundOnPill]}>
       <SlidersGlyph onBrand={onBrand} />
@@ -122,20 +143,23 @@ function SummaryPill({
   place,
   today,
   onPress,
+  hidden,
 }: {
   query: BrowseQuery;
   place: string | null;
   today: string | null;
   onPress: () => void;
+  hidden: boolean;
 }) {
   const what = query.subjects ? pickSummary(query.subjects) : (query.domain ? DOMAINS[query.domain] : 'כל המקצועות');
   const where = query.locality === undefined ? ANYWHERE : (place ?? 'היישוב שלי');
   const when = query.day ? dayLabel(query.day, today) : ANY_TIME;
   return (
     <PressableScale
-      accessibilityRole="search"
-      accessibilityLabel={`חיפוש: ${what}, ${where}, ${when}`}
+      accessibilityRole="button"
+      accessibilityLabel={`חיפוש מורים: ${what}, ${where}, ${when}`}
       accessibilityHint="פתיחת הסינון"
+      focusable={!hidden}
       onPress={onPress}
       style={styles.pill}>
       <View style={styles.lens}>
@@ -161,9 +185,11 @@ function AppliedChip({ label, onRemove }: { label: string; onRemove: () => void 
       accessibilityRole="button"
       accessibilityLabel={`הסרת הסינון ${label}`}
       onPress={onRemove}
+      hitSlop={slop(6)}
       style={({ pressed }) => [styles.applied, pressed && styles.appliedPressed]}>
       <Text style={styles.appliedLabel}>{label}</Text>
       <Text style={styles.appliedX}>✕</Text>
+      <TouchSlop v={6} />
     </Pressable>
   );
 }
@@ -382,6 +408,7 @@ export default function Browse() {
 
   return (
     <View style={styles.screen}>
+      <PageTitle />
       {showDeletedBanner ? (
         // The header bar is absolutely positioned, so clear it (plus the safe area).
         <View style={[styles.deletedBanner, { paddingTop: top + BAR_HEIGHT + space.sm }]}>
@@ -408,10 +435,19 @@ export default function Browse() {
                 <Image source={handshake} style={styles.handshake} accessibilityIgnoresInvertColors />
               </View>
             </Animated.View>
-            <Animated.View style={[styles.pillRow, pillStyle]} pointerEvents={collapsed ? 'none' : 'auto'}>
-              <SummaryPill query={query} place={studentLocality?.name_he ?? null} today={today} onPress={openSheet} />
-              <SortButton onPress={openSort} />
-              <FilterButton count={activeCount} onPress={openSheet} />
+            <Animated.View
+              style={[styles.pillRow, pillStyle]}
+              pointerEvents={collapsed ? 'none' : 'auto'}
+              {...hiddenFromAT(collapsed)}>
+              <SummaryPill
+                query={query}
+                place={studentLocality?.name_he ?? null}
+                today={today}
+                onPress={openSheet}
+                hidden={collapsed}
+              />
+              <SortButton onPress={openSort} hidden={collapsed} />
+              <FilterButton count={activeCount} onPress={openSheet} hidden={collapsed} />
             </Animated.View>
           </View>
         </View>
@@ -423,10 +459,16 @@ export default function Browse() {
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
+                style={styles.chipScroll}
                 contentContainerStyle={styles.chipRow}
                 directionalLockEnabled>
-                <Pressable accessibilityRole="button" onPress={clearEverything} style={styles.clearAll}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={clearEverything}
+                  hitSlop={slop(6)}
+                  style={styles.clearAll}>
                   <Text style={styles.clearAllLabel}>ניקוי הכול</Text>
+                  <TouchSlop v={6} />
                 </Pressable>
                 {activeChips.map((a) => (
                   <AppliedChip key={a.key} label={a.label} onRemove={a.clear} />
@@ -463,8 +505,13 @@ export default function Browse() {
               {tutors?.length ? (
                 <View style={styles.resultsMeta}>
                   <Text style={ui.muted}>{countLabel(tutors.length, 'נמצא מורה אחד', 'נמצאו # מורים')}</Text>
-                  <Pressable accessibilityRole="button" accessibilityLabel={`מיון: ${SORT_LABELS[sort]}`} onPress={openSort}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`מיון: ${SORT_LABELS[sort]}`}
+                    onPress={openSort}
+                    hitSlop={slop(14)}>
                     <Text style={styles.sortChip}>מיון: {SORT_LABELS[sort]}</Text>
+                    <TouchSlop v={14} />
                   </Pressable>
                 </View>
               ) : null}
@@ -482,13 +529,23 @@ export default function Browse() {
         </Animated.View>
         <View style={styles.barRow}>
           <View style={styles.brand}>
-            <Image source={logo} style={styles.logo} accessibilityIgnoresInvertColors />
+            <Image
+              source={logo}
+              style={styles.logo}
+              accessibilityIgnoresInvertColors
+              aria-hidden
+              accessible={false}
+              importantForAccessibility="no"
+            />
             <Text style={styles.wordmark}>מפגש</Text>
           </View>
           <View style={styles.barActions}>
-            <Animated.View style={[styles.barCompact, barStyle]} pointerEvents={collapsed ? 'auto' : 'none'}>
-              <SortButton onPress={openSort} onBrand />
-              <FilterButton count={activeCount} onPress={openSheet} onBrand />
+            <Animated.View
+              style={[styles.barCompact, barStyle]}
+              pointerEvents={collapsed ? 'auto' : 'none'}
+              {...hiddenFromAT(!collapsed)}>
+              <SortButton onPress={openSort} onBrand hidden={!collapsed} />
+              <FilterButton count={activeCount} onPress={openSheet} onBrand hidden={!collapsed} />
             </Animated.View>
             <NavMenu />
           </View>
@@ -651,11 +708,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: space.md },
+  // The padding (cancelled by the margin) keeps the chips' grown touch area inside the scroller.
+  chipScroll: { marginVertical: -6 },
   chipRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
     paddingHorizontal: space.lg,
+    paddingVertical: 6,
   },
   applied: {
     minHeight: 32,
