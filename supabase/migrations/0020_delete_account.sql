@@ -73,6 +73,8 @@ begin
   where m.user_id = v_uid;
 
   if v_family is not null then
+    perform 1 from public.families f where f.id = v_family for update;
+
     if exists (
       select 1 from public.family_members m
       where m.family_id = v_family and m.user_id <> v_uid
@@ -81,14 +83,14 @@ begin
       set booked_by_name = ''
       where b.booked_by = v_uid;
     else
-      select array_agg(sp.id) into v_profiles
-      from public.student_profiles sp
-      where sp.family_id = v_family;
-
       perform 1
       from public.student_profiles sp
       where sp.family_id = v_family
       for update;
+
+      select array_agg(sp.id) into v_profiles
+      from public.student_profiles sp
+      where sp.family_id = v_family;
 
       update public.bookings b
       set status = 'cancelled'
