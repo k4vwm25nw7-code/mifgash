@@ -34,6 +34,7 @@ function Loading() {
 
 export default function Favorites() {
   const { session, loading, role, roleLoading } = useAuth();
+  const family = useFamily();
   if (loading || roleLoading) {
     return (
       <Screen>
@@ -55,8 +56,8 @@ export default function Favorites() {
       </Screen>
     );
   }
-  // Keyed by user so switching accounts drops the previous user's list.
-  return <SavedTutors key={session.user.id} />;
+  // Keyed by user and profile so account or student switch drops the previous list.
+  return <SavedTutors key={`${session.user.id}:${family.selectedId ?? ''}`} />;
 }
 
 const browseAction = { title: 'חיפוש מורים', onPress: () => router.push('/'), primary: true };

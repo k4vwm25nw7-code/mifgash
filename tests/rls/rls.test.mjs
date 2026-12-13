@@ -1110,6 +1110,7 @@ describe('favorites', () => {
       .single();
     assert.ifError(error);
     assert.ifError((await insert(parent, row(from, tutor1.id))).error);
+    assert.ifError((await insert(parent, row(into.id, tutor1.id))).error);
     const [{ is_empty: emptyFrom }] = await managementQuery(
       `select public.student_profile_is_empty('${from}'::uuid) as is_empty`,
     );
@@ -1119,10 +1120,9 @@ describe('favorites', () => {
       (await admin.from('favorites').select('tutor_id').eq('student_profile_id', from)).data,
       [],
     );
-    assert.equal(
-      (await admin.from('favorites').select('tutor_id').eq('student_profile_id', into.id)).data.length,
-      1,
-    );
+    const intoFavs = (await admin.from('favorites').select('tutor_id').eq('student_profile_id', into.id)).data;
+    assert.equal(intoFavs.length, 1);
+    assert.equal(intoFavs[0].tutor_id, tutor1.id);
     const [{ is_empty: emptyAfterMerge }] = await managementQuery(
       `select public.student_profile_is_empty('${from}'::uuid) as is_empty`,
     );
