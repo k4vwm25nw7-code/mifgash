@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Enter } from '@/components/Enter';
+import { DateField } from '@/components/DateField';
 import { Field } from '@/components/Field';
 import { PressableScale } from '@/components/PressableScale';
 import { ScreenShell } from '@/components/ScreenShell';
@@ -29,8 +30,10 @@ import {
   type Calendar,
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { isoToDisplay } from '@/lib/dateInput';
 import {
   formatTimeOfDay,
+  jerusalemDay,
   LESSON_MINUTES,
   parseDay,
   parseTimeOfDay,
@@ -370,6 +373,7 @@ function LessonTypes({ userId, calendar, run }: SectionProps) {
 }
 
 function DaysOff({ userId, calendar, run }: SectionProps) {
+  const today = jerusalemDay(new Date());
   const [first, setFirst] = useState('');
   const [last, setLast] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -386,17 +390,18 @@ function DaysOff({ userId, calendar, run }: SectionProps) {
     setEditingId(null);
     setFirst('');
     setLast('');
+    setInvalid(null);
   }
 
   async function submit() {
     const firstDay = parseDay(first);
     const lastDay = last.trim() ? parseDay(last) : firstDay;
     if (!firstDay || !lastDay) {
-      setInvalid('תאריך בפורמט YYYY-MM-DD');
+      setInvalid('יש להזין תאריך תקין');
       return;
     }
     if (lastDay < firstDay) {
-      setInvalid('תאריך הסיום חייב להיות אחרי תאריך ההתחלה');
+      setInvalid('תאריך הסיום לא יכול להיות לפני תאריך ההתחלה');
       return;
     }
     setInvalid(null);
@@ -411,7 +416,11 @@ function DaysOff({ userId, calendar, run }: SectionProps) {
       {calendar.timeOff.map((t) => (
         <ItemRow
           key={t.id}
-          title={t.first_day === t.last_day ? t.first_day : `${t.first_day} – ${t.last_day}`}
+          title={
+            t.first_day === t.last_day
+              ? isoToDisplay(t.first_day)
+              : `${isoToDisplay(t.first_day)} – ${isoToDisplay(t.last_day)}`
+          }
           label="ימי חופש"
           onEdit={() => edit(t)}
           onRemove={() => run(() => deleteTimeOff(t.id))}
@@ -420,16 +429,10 @@ function DaysOff({ userId, calendar, run }: SectionProps) {
       <FormPanel title={editingId ? 'עריכת ימי חופש' : 'הוספת ימי חופש'}>
         <View style={styles.pair}>
           <View style={styles.flex}>
-            <Field label="מתאריך" value={first} onChangeText={setFirst} placeholder="YYYY-MM-DD" style={styles.ltr} />
+            <DateField label="מתאריך" value={first} onChange={setFirst} min={today} />
           </View>
           <View style={styles.flex}>
-            <Field
-              label="עד תאריך (לא חובה)"
-              value={last}
-              onChangeText={setLast}
-              placeholder="YYYY-MM-DD"
-              style={styles.ltr}
-            />
+            <DateField label="עד תאריך (לא חובה)" value={last} onChange={setLast} min={first || today} />
           </View>
         </View>
         {invalid ? <Text style={ui.error}>{invalid}</Text> : null}

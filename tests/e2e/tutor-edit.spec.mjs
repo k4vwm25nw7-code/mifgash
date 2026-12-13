@@ -119,3 +119,34 @@ test('a failed dashboard load offers a retry and the profile form', async ({ bro
     await context.close();
   }
 });
+
+test('the tutor adds a day off with the date inputs', async ({ browser }) => {
+  const { tutor } = readState().users;
+  const context = await signedInContext(browser, tutor.session);
+  try {
+    const page = await context.newPage();
+    await page.goto('availability');
+    await expect(page.getByText('הוספת ימי חופש')).toBeVisible();
+    // Days off is the last section, so its add button is the last one.
+    const panel = page.getByRole('button', { name: 'הוספה', exact: true }).last();
+    await panel.click();
+    await expect(page.getByText('יש להזין תאריך תקין')).toBeVisible();
+
+    await page.getByLabel('מתאריך', { exact: true }).fill('2030-03-05');
+    await page.getByLabel('עד תאריך (לא חובה)').fill('2030-03-04');
+    await panel.click();
+    await expect(page.getByText('תאריך הסיום לא יכול להיות לפני תאריך ההתחלה')).toBeVisible();
+
+    await page.getByLabel('עד תאריך (לא חובה)').fill('2030-03-07');
+    await panel.click();
+    await expect(page.getByText('05/03/2030 – 07/03/2030')).toBeVisible();
+
+    const { data, error } = await adminClient().from('time_off').select('first_day, last_day').eq('tutor_id', tutor.id);
+    if (error) throw new Error(error.message);
+    expect(data).toEqual([{ first_day: '2030-03-05', last_day: '2030-03-07' }]);
+  } finally {
+    await adminClient().from('time_off').delete().eq('tutor_id', tutor.id);
+    await context.close();
+  }
+});
+
