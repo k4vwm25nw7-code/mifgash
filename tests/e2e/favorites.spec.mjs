@@ -67,7 +67,12 @@ test('tutor profile bottom favorites button syncs with header and מועדפים
     const profileFav = page.getByTestId('tutor-favorite-button').getByRole('button');
     await expect(profileFav).toHaveAttribute('aria-label', 'שמירה במועדפים');
     await profileFav.scrollIntoViewIfNeeded();
+    // The full reload below reads favorites from the server, so wait for the save to land.
+    const saved = page.waitForResponse(
+      (r) => r.url().includes('/rest/v1/favorites') && r.request().method() === 'POST' && r.ok(),
+    );
     await profileFav.click();
+    await saved;
     await expect(profileFav).toHaveAttribute('aria-pressed', 'true');
     await expect(profileFav).toHaveAttribute('aria-label', 'הסרה ממועדפים');
 
@@ -84,7 +89,11 @@ test('tutor profile bottom favorites button syncs with header and מועדפים
     const remove = page.getByTestId('tutor-favorite-button').getByRole('button');
     await expect(remove).toHaveAttribute('aria-label', 'הסרה ממועדפים');
     await remove.scrollIntoViewIfNeeded();
+    const removed = page.waitForResponse(
+      (r) => r.url().includes('/rest/v1/favorites') && r.request().method() === 'DELETE' && r.ok(),
+    );
     await remove.click();
+    await removed;
     await expect(remove).toHaveAttribute('aria-pressed', 'false');
 
     await page.goto('favorites');
