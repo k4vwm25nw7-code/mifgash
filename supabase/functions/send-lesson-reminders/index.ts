@@ -1,5 +1,5 @@
 // Supabase Edge Function (Deno): sends lesson reminder pushes through the free
-// Expo push service. Dormant: NOT deployed or scheduled. It does nothing unless
+// Expo push service. Deployed and scheduled every 30 minutes (migration 0016). It does nothing unless
 // PUSH_SENDER_ENABLED is 'true' and the x-cron-secret header equals CRON_SECRET.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
