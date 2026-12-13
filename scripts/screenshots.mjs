@@ -316,6 +316,18 @@ async function growToContent(cdp, viewport) {
 
 // before: optional async step after waitFor (tap, scroll), then waitAfter.
 // fullHeight: capture the whole page instead of one phone screen.
+// Scrolls the leaf element whose text is exactly text to the top of the viewport.
+async function scrollToText(cdp, text) {
+  const found = await cdp.eval(`(() => {
+    const el = [...document.querySelectorAll('div')].find((e) => e.children.length === 0 && e.textContent.trim() === ${JSON.stringify(text)});
+    if (!el) return false;
+    el.scrollIntoView({ block: 'start' });
+    return true;
+  })()`);
+  if (!found) throw new Error(`Text not found to scroll to: ${text}`);
+  await sleep(400, undefined, { signal });
+}
+
 async function shoot(
   cdp,
   name,
@@ -1094,6 +1106,7 @@ try {
   await shoot(cdp, 'v8-reviews', {
     path: `tutor?id=${demo.id}`,
     waitFor: [demo.display_name, 'ביקורות', '★', 'דנה', 'נערך'],
+    before: () => scrollToText(cdp, 'ביקורות'),
   });
   await shoot(cdp, 'v8-review-form', {
     path: 'my-bookings',
@@ -1115,6 +1128,8 @@ try {
       for (const type of ['mousePressed', 'mouseReleased']) {
         await cdp.send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
       }
+      await waitForText(cdp, ['איך היה השיעור?']);
+      await scrollToText(cdp, 'איך היה השיעור?');
     },
     waitAfter: ['איך היה השיעור?', 'שליחת ביקורת'],
   });
