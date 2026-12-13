@@ -4,13 +4,15 @@ import { describe, it } from 'node:test';
 import { activeFilterCount } from '../../src/lib/domain.ts';
 
 describe('activeFilterCount', () => {
-  it('counts each filter dimension once, including locality', () => {
+  it('matches the chips under the search bar', () => {
     assert.equal(activeFilterCount({}), 0);
+    assert.equal(activeFilterCount({ subjects: ['א', 'ב', 'ג'] }), 3);
+    assert.equal(activeFilterCount({ subjects: ['א', 'ב'], mode: 'online' }), 3);
     assert.equal(activeFilterCount({ locality: 8600 }), 1);
     assert.equal(activeFilterCount({ domain: 'academic', subjects: ['מתמטיקה'], locality: 1 }), 3);
     assert.equal(
-      activeFilterCount({ domain: 'music', levels: ['מתחילים'], mode: 'online', day: '2026-01-01', maxPrice: 150 }),
-      5,
+      activeFilterCount({ levels: ['מתחילים'], mode: 'online', day: '2026-01-01', maxPrice: 150 }),
+      4,
     );
   });
 });

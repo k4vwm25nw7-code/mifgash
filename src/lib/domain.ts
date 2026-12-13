@@ -204,7 +204,7 @@ export function coverageSummary(
   extraCount: number,
 ): string | null {
   if (!base || radiusKm == null) return null;
-  let text = `מגיע עד ${radiusKm} ק״מ מ${base.name_he}`;
+  let text = `מגיע/ה עד ${radiusKm} ק״מ מ${base.name_he}`;
   if (extraCount === 1) text += ' ועוד יישוב אחד';
   else if (extraCount > 1) text += ` ועוד ${extraCount} יישובים`;
   return text;
@@ -386,9 +386,16 @@ export function hasActiveFilters(q: TutorFilters & { day?: string }): boolean {
     !!q.subjects?.length;
 }
 
-// One per filtered dimension (locality counts once; each subjects/levels array counts once).
+// Matches the chips under the search bar: every subject and level, plus one each for
+// locality, domain, mode, day, and maxPrice when set.
 export function activeFilterCount(q: TutorFilters & { day?: string }): number {
-  return [q.locality, q.domain, q.subjects, q.levels, q.mode, q.day, q.maxPrice].filter((v) => v !== undefined).length;
+  let n = (q.subjects?.length ?? 0) + (q.levels?.length ?? 0);
+  if (q.locality !== undefined) n += 1;
+  if (q.domain) n += 1;
+  if (q.mode) n += 1;
+  if (q.day) n += 1;
+  if (q.maxPrice !== undefined) n += 1;
+  return n;
 }
 
 // A PostgREST filter: `column=operator.value` in the query string, or the

@@ -19,6 +19,12 @@ import { adminClient, ensureUser } from './lib/supabase-admin.mjs';
 // coverage: base locality (CBS code, e.g. 5000 = תל אביב - יפו) and travel radius
 // matching the legacy region; null for online-only tutors. The tutors trigger
 // derives coverage_locality_ids.
+function subjectsJoin(subjects) {
+  if (subjects.length <= 1) return subjects[0] ?? '';
+  if (subjects.length === 2) return `${subjects[0]} ו${subjects[1]}`;
+  return `${subjects.slice(0, -1).join(', ')} ו${subjects[subjects.length - 1]}`;
+}
+
 const DEMO = [
   { name: 'נועה כהן', subjects: ['מתמטיקה', 'פיזיקה'], levels: ['בגרויות'], regions: ['צפון'], online: false, in_person: true, price: 140, coverage: { base: 1139, radius: 25, at_home: false }, calendar: { lessons: [60, 90], hours: [['15:00', '18:00'], ['18:30', '21:00']], friday: ['09:00', '13:00'], buffer: 15 } },
   { name: 'יואב לוי', subjects: ['אנגלית'], levels: ['יסודי', 'חטיבת ביניים'], regions: ['חיפה'], online: true, in_person: true, price: 110, coverage: { base: 4000, radius: 15, at_home: false }, calendar: { lessons: [45, 60], hours: [['14:00', '17:30'], ['18:00', '20:00']], friday: null, buffer: 10 } },
@@ -120,7 +126,7 @@ for (const [i, t] of DEMO.entries()) {
     phone,
     email: `demo-tutor-${n}@example.com`,
     whatsapp: t.avatar ? phone : null,
-    bio: `פרופיל הדגמה. ${t.name} מלמד/ת ${t.subjects.join(', ')} בסבלנות ובגישה אישית.`,
+    bio: `פרופיל הדגמה. שיעורי ${subjectsJoin(t.subjects)} בסבלנות ובגישה אישית.`,
     subjects: t.subjects,
     levels: t.levels,
     regions: t.regions,

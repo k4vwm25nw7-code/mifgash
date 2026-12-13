@@ -22,7 +22,7 @@ export function modeLabel(t: Pick<Tutor, 'online' | 'in_person'>): string {
 // "מרכז", or "מרכז +2" when the tutor covers more regions.
 function regionsLabel(regions: string[]): string | null {
   if (regions.length === 0) return null;
-  return regions.length === 1 ? regions[0] : `${regions[0]} +${regions.length - 1}`;
+  return regions.length === 1 ? regions[0] : `${regions[0]} \u2066+${regions.length - 1}\u2069`;
 }
 
 const CARD_AVATAR = 60;
@@ -76,16 +76,17 @@ export function TutorCard({ tutor, index = 0, match, favorite = true }: CardProp
             </View>
           </PressableScale>
         </Link>
-        {priced ? (
-          <View style={styles.priceCol}>
-            {favorite ? <FavoriteButton tutorId={tutor.id} /> : null}
-            <Text style={styles.priceCaption}>החל מ-</Text>
-            <Text style={styles.price}>₪{tutor.price_ils}</Text>
-            <Text style={styles.priceCaption}>לשיעור</Text>
-          </View>
-        ) : null}
         {/* Outside the link: a button may not sit in an anchor on the web. */}
-        {favorite && !priced ? <FavoriteButton tutorId={tutor.id} style={styles.favoriteFallback} /> : null}
+        <View style={styles.sideCol}>
+          {favorite ? <FavoriteButton tutorId={tutor.id} /> : null}
+          {priced ? (
+            <>
+              <Text style={styles.priceCaption}>החל מ-</Text>
+              <Text style={styles.price}>₪{tutor.price_ils}</Text>
+              <Text style={styles.priceCaption}>לשיעור</Text>
+            </>
+          ) : null}
+        </View>
       </View>
     </Animated.View>
   );
@@ -128,9 +129,8 @@ const styles = StyleSheet.create({
   name: { ...type.heading, color: colors.text },
   subjects: { ...type.small, color: colors.muted, alignSelf: 'stretch' },
   badges: { flexDirection: 'row', flexWrap: 'nowrap', gap: 6, marginTop: space.xs, alignSelf: 'flex-start', maxWidth: '100%' },
-  // Bottom-aligned; the heart sits above the price text in this column (free top corner in RTL).
-  priceCol: { alignItems: 'center', minWidth: 64, alignSelf: 'flex-end', gap: 2 },
-  favoriteFallback: { position: 'absolute', top: space.xs, end: space.xs },
+  // Heart on top, price below when present; same column on every card.
+  sideCol: { alignItems: 'center', minWidth: 64, alignSelf: 'flex-end', gap: 2 },
   priceCaption: { ...type.caption, color: colors.muted },
   price: { ...type.price, color: colors.text },
   skeletonCard: { boxShadow: 'none' },

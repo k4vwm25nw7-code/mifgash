@@ -240,7 +240,7 @@ export default function Browse() {
       clear: () => setQuery((q) => withDomain(q, undefined)),
     });
   }
-  if (query.day && today) {
+  if (query.day) {
     activeChips.push({ key: 'day', label: dayLabel(query.day, today), clear: () => set('day', undefined) });
   }
   for (const s of query.subjects ?? []) {
