@@ -284,16 +284,20 @@ export default function Browse() {
   const openSheet = () => setSheetOpen(true);
   const openSort = () => setSortOpen(true);
   const statsMap = current?.stats;
+  // Each tutor's locality match is computed once here and handed to its card,
+  // so the memoized cards keep their props across unrelated re-renders.
   const sorted = useMemo(() => {
     if (!tutors) return null;
+    const rows = tutors.map((tutor) => ({
+      id: tutor.id,
+      price_ils: tutor.price_ils,
+      tutor,
+      match: studentLocality ? localityMatch(tutor, studentLocality, byId) : null,
+    }));
     const distanceKm = studentLocality
-      ? (t: Tutor) => {
-          const m = localityMatch(t, studentLocality, byId);
-          if (!m || m.kind === 'online') return null;
-          return m.km;
-        }
+      ? ({ match }: (typeof rows)[number]) => (!match || match.kind === 'online' ? null : match.km)
       : undefined;
-    return sortTutors(tutors, sort, statsMap ?? new Map(), new Date(), distanceKm);
+    return sortTutors(rows, sort, statsMap ?? new Map(), new Date(), distanceKm);
   }, [tutors, sort, statsMap, studentLocality, byId]);
 
   const activeChips: { key: string; label: string; clear: () => void }[] = [];
@@ -463,14 +467,8 @@ export default function Browse() {
                   </Pressable>
                 </View>
               ) : null}
-              {sorted?.map((t, i) => (
-                <TutorCard
-                  key={t.id}
-                  tutor={t}
-                  index={i}
-                  match={studentLocality ? localityMatch(t, studentLocality, byId) : null}
-                  stats={statsMap?.get(t.id)}
-                />
+              {sorted?.map(({ tutor, match }, i) => (
+                <TutorCard key={tutor.id} tutor={tutor} index={i} match={match} stats={statsMap?.get(tutor.id)} />
               ))}
             </View>
           </View>
