@@ -2731,23 +2731,54 @@ describe('family leave', () => {
     });
   });
 
-  it('any member removes a login of its own family only; a child may remove the parent and is promoted', async () => {
-    const [P, C, X] = await makeUsers([['student'], ['student'], ['student']]);
+  it('a child cannot remove anyone (the parent, a sibling or itself); nothing moves; the child can still leave', async () => {
+    const [P, C1, C2] = await makeUsers([['student'], ['student'], ['student']]);
     const familyId = (await memberOf(P)).family_id;
     const profileA = await profileOf(P);
+    await inviteAndAccept(P, C1, { p_kind: 'child', p_student: profileA }, 'א');
+    await inviteAndAccept(P, C2, { p_kind: 'child', p_new_student_name: 'ב' }, 'ב');
+    const snapshot = async () => Promise.all([P, C1, C2].map(memberOf));
+    const before = await snapshot();
+    const profilesBefore = await profilesIn(familyId);
+
+    for (const [label, result] of [
+      ['child -> parent', await remove(C1, P)],
+      ['child -> sibling child', await remove(C1, C2)],
+      ['child -> self', await remove(C1, C1)],
+    ]) {
+      assert.equal(result.error?.code, '42501', `${label}: ${result.error?.message ?? 'no error'}`);
+    }
+    assert.deepEqual(await snapshot(), before, 'no family_id or role changed');
+    assert.deepEqual(await profilesIn(familyId), profilesBefore);
+
+    assert.ifError((await leave(C2)).error);
+    const c2 = await memberOf(C2);
+    assert.notEqual(c2.family_id, familyId);
+    assert.equal(c2.role, 'parent');
+    assert.equal((await memberOf(P)).family_id, familyId);
+  });
+
+  it('a parent removes a child and a second parent of its own family only', async () => {
+    const [P, Q, C, X] = await makeUsers([['student'], ['student'], ['student'], ['student']]);
+    const familyId = (await memberOf(P)).family_id;
+    const profileA = await profileOf(P);
+    await inviteAndAccept(P, Q, { p_kind: 'parent' }, 'הורה');
     await inviteAndAccept(P, C, { p_kind: 'child', p_student: profileA }, 'ילד');
 
-    for (const result of [await remove(P, X), await remove(C, X), await remove(X, P)]) {
-      assert.equal(result.error?.code, 'P0002');
+    for (const result of [await remove(P, X), await remove(X, P)]) {
+      assert.equal(result.error?.code, 'P0002', result.error?.message);
     }
     assert.equal((await memberOf(P)).family_id, familyId);
     assert.notEqual((await memberOf(X)).family_id, familyId);
 
-    assert.ifError((await remove(C, P)).error);
-    assert.notEqual((await memberOf(P)).family_id, familyId);
-    const c = await memberOf(C);
-    assert.deepEqual({ family_id: c.family_id, role: c.role }, { family_id: familyId, role: 'parent' });
-    assert.deepEqual((await profilesIn(familyId)).map((x) => x.id), [profileA]);
+    assert.ifError((await remove(P, C)).error);
+    assert.notEqual((await memberOf(C)).family_id, familyId);
+    assert.ifError((await remove(P, Q)).error);
+    const q = await memberOf(Q);
+    assert.notEqual(q.family_id, familyId);
+    assert.equal(q.role, 'parent');
+    const p = await memberOf(P);
+    assert.deepEqual({ family_id: p.family_id, role: p.role }, { family_id: familyId, role: 'parent' });
   });
 
   it('the last two logins leave concurrently: exactly one succeeds', async () => {

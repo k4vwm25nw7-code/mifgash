@@ -3,9 +3,11 @@ import { describe, it } from 'node:test';
 
 import { canLeaveFamily, canRemoveMember } from '../../src/lib/domain.ts';
 
-const parent = { user_id: 'u1', family_id: 'f1' };
-const child = { user_id: 'u2', family_id: 'f1' };
-const stranger = { user_id: 'u3', family_id: 'f2' };
+const parent = { user_id: 'u1', family_id: 'f1', role: 'parent' } as const;
+const child = { user_id: 'u2', family_id: 'f1', role: 'child' } as const;
+const stranger = { user_id: 'u3', family_id: 'f2', role: 'parent' } as const;
+const parent2 = { user_id: 'u4', family_id: 'f1', role: 'parent' } as const;
+const sibling = { user_id: 'u5', family_id: 'f1', role: 'child' } as const;
 
 describe('canLeaveFamily', () => {
   it('needs another login in the family', () => {
@@ -16,9 +18,18 @@ describe('canLeaveFamily', () => {
 });
 
 describe('canRemoveMember', () => {
-  it('lets any member remove another login of the same family', () => {
-    assert.equal(canRemoveMember(parent, child, [parent, child]), true);
-    assert.equal(canRemoveMember(child, parent, [parent, child]), true);
+  it('lets a parent remove a child or another parent of the same family', () => {
+    const family = [parent, parent2, child, sibling];
+    assert.equal(canRemoveMember(parent, child, family), true);
+    assert.equal(canRemoveMember(parent, parent2, family), true);
+  });
+
+  it('never lets a child remove anyone', () => {
+    const family = [parent, parent2, child, sibling];
+    assert.equal(canRemoveMember(child, parent, family), false);
+    assert.equal(canRemoveMember(child, parent2, family), false);
+    assert.equal(canRemoveMember(child, sibling, family), false);
+    assert.equal(canRemoveMember(child, child, family), false);
   });
 
   it('never offers removing yourself, a login of another family, or the only login', () => {
