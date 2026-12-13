@@ -210,6 +210,33 @@ export function coverageSummary(
   return text;
 }
 
+// The extras worth mentioning next to the radius: those it does not already cover
+// (extra_locality_ids can hold localities inside it, e.g. after the radius grew).
+export function extraLocalityCount(
+  base: Locality | null | undefined,
+  radiusKm: number | null | undefined,
+  extras: readonly number[],
+  all: readonly Locality[],
+): number {
+  const byId = new Map(all.map((l) => [l.id, l]));
+  return extras.filter((id) => {
+    const l = byId.get(id);
+    return l !== undefined && !(base && radiusKm != null && isWithinRadius(base, radiusKm, l));
+  }).length;
+}
+
+// The coverage row of a tutor profile: the travel line when the tutor has a base
+// locality and radius, otherwise the legacy regions.
+export function coverageDetail(
+  base: Locality | null | undefined,
+  radiusKm: number | null | undefined,
+  extraCount: number,
+  regions: readonly string[],
+): { label: string; value: string } {
+  const summary = coverageSummary(base, radiusKm, extraCount);
+  return summary ? { label: 'הגעה', value: summary } : { label: 'אזורים', value: regions.join(', ') };
+}
+
 // Travel radius: the tutors.radius_km check allows 5-50; the editor moves in 5 km steps.
 export const RADIUS_MIN_KM = 5;
 export const RADIUS_MAX_KM = 50;
