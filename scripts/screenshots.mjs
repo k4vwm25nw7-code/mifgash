@@ -1,5 +1,5 @@
 // Captures 390x844 @2x screenshots of the main screens (plus my-bookings with
-// lessons, empty and loading) with headless Chrome over raw CDP (Node's
+// lessons, empty and loading, and the tab bar per viewer) with headless Chrome over raw CDP (Node's
 // built-in WebSocket). Signed-in screens use fixture
 // users: unsigned local sessions, injected only into trusted origins, that the
 // live API would reject. Browser REST and RPC calls (role lookups included) are
@@ -33,10 +33,12 @@ const { values: args } = parseArgs({
   },
 });
 const BASE = args.url.endsWith('/') ? args.url : `${args.url}/`;
-// Local dev/preview servers and the GitHub Pages site (the auth redirect allow-list).
+// Local dev/preview servers and the GitHub Pages site (the auth redirect
+// allow-list), plus a spare local port for a second checkout's server.
 const TRUSTED_ORIGINS = [
   'http://localhost:3000',
   'http://localhost:8081',
+  'http://localhost:8124',
   'https://k4vwm25nw7-code.github.io',
 ];
 const ORIGIN = new URL(BASE).origin;
@@ -910,6 +912,21 @@ try {
     waitFor: ['השיעורים שלי', 'השיעור הבא', 'קרובים (2)', 'עברו (2)', FIXTURE_TUTOR_NAME],
     before: () => tap(cdp, 'מאושר'),
     waitAfter: ['לתשלום ב-PayBox / Bit', 'ביטול השיעור', 'העברה למועד אחר'],
+  });
+  // The tab bar for each kind of viewer.
+  await shoot(cdp, 'v6-tabs-student', {
+    path: '',
+    session: student.session,
+    waitFor: [`נמצאו ${demos.length} מורים`, 'חיפוש', 'השיעורים שלי', 'פרופיל'],
+  });
+  await shoot(cdp, 'v6-tabs-tutor', {
+    path: 'dashboard',
+    session: tutor.session,
+    waitFor: ['הפרופיל מאושר ומוצג בחיפוש.', 'לוח מורה', 'זמינות', 'פרופיל'],
+  });
+  await shoot(cdp, 'v6-tabs-profile-signed-out', {
+    path: 'profile',
+    waitFor: ['פרופיל', 'שליחת קישור התחברות', 'חיפוש', 'השיעורים שלי'],
   });
   // The fixture student has no bookings (only the tutor's list has rows).
   await shoot(cdp, 'states-empty', {
