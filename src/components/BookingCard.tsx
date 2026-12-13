@@ -99,7 +99,7 @@ export function BookingCard({ booking, showTutor = true, hint, expanded = false,
           ) : null}
           <View style={styles.meta}>
             <StatusChip status={booking.status} />
-            <PaidLabel paidVia={booking.paid_via} />
+            <PaidLabel status={booking.status} paidVia={booking.paid_via} />
           </View>
         </View>
         {onToggle ? <Chevron open={expanded} /> : null}
