@@ -115,9 +115,9 @@ export async function failRequests(page, table) {
 
 // A browser context signed in as the user (the session goes into the
 // Supabase storage key of the local origin only).
-export async function signedInContext(browser, session) {
+export async function signedInContext(browser, session, device = DEVICE) {
   return browser.newContext({
-    ...DEVICE,
+    ...device,
     storageState: {
       cookies: [],
       origins: [{ origin: ORIGIN, localStorage: [{ name: STORAGE_KEY, value: JSON.stringify(session) }] }],
