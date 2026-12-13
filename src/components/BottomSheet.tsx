@@ -106,6 +106,9 @@ function Sheet({ open, onClose, onClosed, title, children, footer, tall }: Props
   const reduce = useReducedMotion();
   const { height: windowHeight } = useWindowDimensions();
   const { bottom } = useSafeAreaInsets();
+  // A phone in landscape: tighter chrome and a taller sheet leave the content most of the height.
+  const compact = windowHeight < COMPACT_HEIGHT;
+  const maxHeight = compact ? windowHeight - space.lg : windowHeight * 0.9;
   const sheetHeight = useSharedValue(windowHeight);
   const sheetOffset = useSharedValue(windowHeight);
   const dragOffset = useSharedValue(0);
@@ -199,14 +202,14 @@ function Sheet({ open, onClose, onClosed, title, children, footer, tall }: Props
           }}
           style={[
             styles.sheet,
-            { maxHeight: windowHeight * 0.9, paddingBottom: keyboardInset > 0 ? 0 : bottom },
-            tall && { height: windowHeight * 0.9 },
+            { maxHeight, paddingBottom: keyboardInset > 0 ? 0 : bottom },
+            tall && { height: maxHeight },
             sheetStyle,
           ]}>
           <GestureDetector gesture={pan}>
-            <View style={styles.grab}>
+            <View style={[styles.grab, compact && styles.grabCompact]}>
               <View style={styles.handle} />
-              <View style={styles.header}>
+              <View style={[styles.header, compact && styles.headerCompact]}>
                 <Text role="heading" style={styles.title}>
                   {title}
                 </Text>
@@ -229,12 +232,15 @@ function Sheet({ open, onClose, onClosed, title, children, footer, tall }: Props
             showsVerticalScrollIndicator={false}>
             {children}
           </ScrollView>
-          {footer ? <View style={styles.footer}>{footer}</View> : null}
+          {footer ? <View style={[styles.footer, compact && styles.footerCompact]}>{footer}</View> : null}
         </Animated.View>
       </GestureHandlerRootView>
     </Modal>
   );
 }
+
+// Below this window height (a phone in landscape) the sheet's chrome is compact.
+const COMPACT_HEIGHT = 500;
 
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
@@ -248,6 +254,7 @@ const styles = StyleSheet.create({
     boxShadow: shadow.sheet,
   },
   grab: { paddingTop: space.sm, paddingHorizontal: space.lg, userSelect: 'none' },
+  grabCompact: { paddingTop: space.xs },
   handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: radius.pill, backgroundColor: colors.border },
   header: {
     flexDirection: 'row',
@@ -256,6 +263,7 @@ const styles = StyleSheet.create({
     paddingTop: space.sm,
     paddingBottom: space.md,
   },
+  headerCompact: { paddingTop: space.xs, paddingBottom: space.xs },
   title: { ...type.heading, fontSize: 20, lineHeight: 28, color: colors.text },
   close: {
     width: 44,
@@ -276,4 +284,5 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
+  footerCompact: { paddingTop: space.sm, paddingBottom: space.sm },
 });
