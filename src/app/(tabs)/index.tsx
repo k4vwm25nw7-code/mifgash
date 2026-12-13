@@ -24,6 +24,7 @@ import {
   withDomain,
   type BrowseQuery,
 } from '@/components/FilterSheet';
+import { AmbientBackground } from '@/components/AmbientBackground';
 import { Glass } from '@/components/Glass';
 import { COLLAPSE_DISTANCE, COLLAPSED_TITLE_SCALE, PARALLAX } from '@/components/motion';
 import { NavMenu } from '@/components/NavMenu';
@@ -411,6 +412,7 @@ export default function Browse() {
         </View>
 
         <View style={styles.body}>
+          <AmbientBackground />
           <View style={styles.column}>
             {filtered ? (
               <ScrollView
