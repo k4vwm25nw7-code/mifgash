@@ -11,6 +11,7 @@ A Hebrew, mobile-first marketplace that connects Israeli students and parents wi
 - After a confirmed lesson has ended, the student can rate the tutor once (1-5 and a short text). The tutor page shows reviews and the average.
 - Every tutor page has a share link (`/mifgash/tutor?id=...`) with a copy button.
 - New tutors stay pending until an admin approves them.
+- Hebrew privacy policy and terms of use at `/privacy` and `/terms` (linked from the login screen and the menu); set the contact email in `CONTACT_EMAIL` in `src/lib/config.ts`.
 
 All times are Israel time (Asia/Jerusalem), whatever the device's timezone.
 
@@ -82,6 +83,10 @@ To turn it on later (Supabase free tier):
 1. `supabase functions deploy send-lesson-reminders --no-verify-jwt --project-ref splafkvueovbfavyllfd`
 2. `supabase secrets set CRON_SECRET=<random> PUSH_SENDER_ENABLED=true` (`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided by the platform).
 3. Schedule it hourly with `pg_cron` + `pg_net` (a `cron.schedule` job that `net.http_post`s the function URL with the `x-cron-secret` header), keeping the secret in Vault rather than in a migration.
+
+The function is deployed on project `splafkvueovbfavyllfd` (`--no-verify-jwt`); cron invokes it with the `x-cron-secret` header.
+Migration `0016_reminder_cron.sql` schedules it every 30 minutes via `pg_cron` + `pg_net`, reading `cron_secret` from Vault (must match Edge `CRON_SECRET`).
+To stop scheduled runs: `select cron.unschedule('send-lesson-reminders');` in the SQL editor.
 
 ## Database
 
