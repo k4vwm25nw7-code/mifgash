@@ -67,6 +67,8 @@ test('tutor profile bottom favorites button syncs with header and מועדפים
     const profileFav = page.getByTestId('tutor-favorite-button').getByRole('button');
     await expect(profileFav).toHaveAttribute('aria-label', 'שמירה במועדפים');
     await profileFav.scrollIntoViewIfNeeded();
+    // A press while the saved ids are still loading is ignored (busy), so wait for them.
+    await expect(profileFav).not.toHaveAttribute('aria-disabled', 'true');
     // The full reload below reads favorites from the server, so wait for the save to land.
     const saved = page.waitForResponse(
       (r) => r.url().includes('/rest/v1/favorites') && r.request().method() === 'POST' && r.ok(),
@@ -89,6 +91,7 @@ test('tutor profile bottom favorites button syncs with header and מועדפים
     const remove = page.getByTestId('tutor-favorite-button').getByRole('button');
     await expect(remove).toHaveAttribute('aria-label', 'הסרה ממועדפים');
     await remove.scrollIntoViewIfNeeded();
+    await expect(remove).not.toHaveAttribute('aria-disabled', 'true');
     const removed = page.waitForResponse(
       (r) => r.url().includes('/rest/v1/favorites') && r.request().method() === 'DELETE' && r.ok(),
     );

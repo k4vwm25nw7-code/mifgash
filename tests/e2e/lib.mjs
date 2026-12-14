@@ -12,7 +12,7 @@ export { adminClient };
 
 const STORAGE_KEY = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
 export const AVATAR_PATH = (id) => `${id}/avatar.jpg`;
-const E2E_EMAIL = /^test-e2e-[0-9a-f-]+@example\.com$/;
+const E2E_EMAIL = /^test-(e2e|student|tutor|admin)-[0-9a-f-]+@example\.com$/;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -56,6 +56,11 @@ export async function createUser(admin, state, file) {
 export async function sessionFor(admin, email) {
   const { session } = await withBackoff(() => signInAs(admin, email));
   return session;
+}
+
+// signInAs with the same 429 backoff, for specs that also need the signed-in client.
+export function signInAsWithBackoff(admin, email) {
+  return withBackoff(() => signInAs(admin, email));
 }
 
 function assertOk({ error }, what) {

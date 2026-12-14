@@ -3,9 +3,8 @@ import { expect, test } from '@playwright/test';
 
 import { addDays, jerusalemDay } from '../../src/lib/domain.ts';
 import { formatTime } from '../../src/lib/format.ts';
-import { signInAs } from '../../scripts/lib/supabase-admin.mjs';
 
-import { adminClient, createUser, readState, sessionFor, signedInContext, writeState } from './lib.mjs';
+import { adminClient, createUser, readState, sessionFor, signedInContext, writeState , signInAsWithBackoff } from './lib.mjs';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -84,7 +83,7 @@ test.beforeAll(async ({ browser }) => {
   if (slots.length < 2) throw new Error('need two free slots for reschedule');
   const [first, second] = slots;
 
-  const { client: studentRpc } = await signInAs(admin, student.email);
+  const { client: studentRpc } = await signInAsWithBackoff(admin, student.email);
   const booked = await studentRpc
     .rpc('book_slot', { p_lesson_type: lt.data.id, p_starts_at: first, p_note: 'לפני העברה' })
     .single();

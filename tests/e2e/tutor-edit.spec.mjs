@@ -105,7 +105,7 @@ test('the profile rows and tabs show placeholders, not student items, until the 
     await expect(page.getByText('הצטרפות כמורה')).toHaveCount(0);
     release();
     await expect(page.getByText('פרופיל המורה שלי')).toBeVisible();
-    await expect(page.getByText('חיפוש מורים')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'חיפוש מורים', exact: true })).toBeVisible();
     await expect(page.getByText('השיעורים שלי')).toBeVisible();
     await expect(rows).toHaveCount(0);
     await expect(page.getByText('הצטרפות כמורה')).toHaveCount(0);

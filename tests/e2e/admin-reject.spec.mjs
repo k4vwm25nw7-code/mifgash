@@ -72,7 +72,10 @@ test('confirming the reject sheet marks the tutor rejected', async ({ browser })
     const page = await context.newPage();
     const card = await openRejectSheet(page);
     await page.getByRole('button', { name: 'דחיית הפרופיל', exact: true }).click();
-    await expect(card).toHaveCount(0);
+    // Since #132 a rejected tutor stays listed under "מורים שלא אושרו" with "אישור מחדש".
+    await expect(card).toHaveCount(1);
+    const listedEntry = card.locator('xpath=ancestor::div[.//*[@role="button" and @aria-label="אישור מחדש"]][1]');
+    await expect(listedEntry.getByRole('button', { name: 'אישור מחדש', exact: true })).toHaveCount(1);
     await expect.poll(() => tutorStatus(tutorId)).toBe('rejected');
   } finally {
     await context.close();
