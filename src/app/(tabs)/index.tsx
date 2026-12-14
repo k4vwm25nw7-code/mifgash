@@ -26,6 +26,7 @@ import {
 } from '@/components/FilterSheet';
 import { AmbientBackground } from '@/components/AmbientBackground';
 import { Glass } from '@/components/Glass';
+import { Icon } from '@/components/Icon';
 import { COLLAPSE_DISTANCE, COLLAPSED_TITLE_SCALE, PARALLAX } from '@/components/motion';
 import { NavMenu } from '@/components/NavMenu';
 import { PageTitle } from '@/components/PageTitle';
@@ -513,20 +514,6 @@ export default function Browse() {
                 ))}
               </ScrollView>
             ) : null}
-            {storableAlert ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={saveAlert}
-                disabled={alertBusy}
-                style={[styles.alertLink, alertBusy && styles.alertLinkBusy]}>
-                {alertBusy ? (
-                  <Text style={styles.alertLinkLabel}>שומרים…</Text>
-                ) : (
-                  <Text style={styles.alertLinkLabel}>התראה על מורים חדשים</Text>
-                )}
-              </Pressable>
-            ) : null}
-            {alertBanner ? <Banner tone={alertBanner.tone} message={alertBanner.message} /> : null}
             <View style={styles.results}>
               {error ? <ErrorState message={error} onRetry={retry} /> : null}
               {!tutors && !error
@@ -554,19 +541,43 @@ export default function Browse() {
                   action={activeCount > 0 ? { title: 'ניקוי הסינון', onPress: clearAll } : undefined}
                 />
               ) : null}
-              {tutors?.length ? (
-                <View style={styles.resultsMeta}>
-                  <Text style={ui.muted}>{countLabel(tutors.length, 'נמצא מורה אחד', 'נמצאו # מורים')}</Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`מיון: ${SORT_LABELS[sort]}`}
-                    onPress={openSort}
-                    hitSlop={slop(14)}>
-                    <Text style={styles.sortChip}>מיון: {SORT_LABELS[sort]}</Text>
-                    <TouchSlop v={14} />
-                  </Pressable>
+              {tutors && (tutors.length > 0 || storableAlert) ? (
+                <View style={[styles.resultsMeta, tutors.length === 0 && styles.resultsMetaAlone]}>
+                  {tutors.length > 0 ? (
+                    <View style={styles.resultsInfo}>
+                      <Text style={ui.muted} numberOfLines={1}>{countLabel(tutors.length, 'נמצא מורה אחד', 'נמצאו # מורים')}</Text>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`מיון: ${SORT_LABELS[sort]}`}
+                        onPress={openSort}
+                        hitSlop={slop(14)}>
+                        <Text style={styles.sortChip}>מיון: {SORT_LABELS[sort]}</Text>
+                        <TouchSlop v={14} />
+                      </Pressable>
+                    </View>
+                  ) : null}
+                  {storableAlert ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="התראה על מורים חדשים"
+                      onPress={saveAlert}
+                      disabled={alertBusy}
+                      hitSlop={slop(6)}
+                      style={({ pressed }) => [
+                        styles.alertPill,
+                        pressed && styles.alertPillPressed,
+                        alertBusy && styles.alertPillBusy,
+                      ]}>
+                      <Icon name="notifications-outline" size={15} color={colors.primary} />
+                      <Text style={styles.alertPillLabel} numberOfLines={1}>
+                        {alertBusy ? 'שומרים…' : 'התראה למורים חדשים'}
+                      </Text>
+                      <TouchSlop v={6} />
+                    </Pressable>
+                  ) : null}
                 </View>
               ) : null}
+              {alertBanner ? <Banner tone={alertBanner.tone} message={alertBanner.message} /> : null}
               {sorted?.map(({ tutor, match }, i) => (
                 <TutorCard key={tutor.id} tutor={tutor} index={i} match={match} stats={statsMap?.get(tutor.id)} />
               ))}
@@ -762,9 +773,6 @@ const styles = StyleSheet.create({
   },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: space.md },
   // The padding (cancelled by the margin) keeps the chips' grown touch area inside the scroller.
-  alertLink: { alignSelf: 'flex-start', paddingVertical: space.xs },
-  alertLinkBusy: { opacity: 0.6 },
-  alertLinkLabel: { ...type.body, fontWeight: fonts.medium, color: colors.primary },
   chipScroll: { marginVertical: -6 },
   chipRow: {
     flexDirection: 'row',
@@ -796,7 +804,38 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   results: { paddingHorizontal: space.lg, gap: space.md, marginTop: space.xs },
-  resultsMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
+  // Count and sort on the start side (they wrap among themselves with large text), the alert pill on the end side.
+  resultsMeta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+  },
+  resultsMetaAlone: { justifyContent: 'center' },
+  // Web: zero basis lets the pill share the line until the unbreakable count no longer fits beside it.
+  // Native (no min-content): the pill moves to its own line once count and sort need the room.
+  resultsInfo: {
+    flexShrink: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: space.sm,
+    ...Platform.select({ web: { flexGrow: 1, flexBasis: 0, minWidth: 'min-content' } }),
+  },
+  alertPill: {
+    flexShrink: 0,
+    minHeight: 32,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primaryTint,
+  },
+  alertPillPressed: { backgroundColor: colors.primaryTintHover },
+  alertPillBusy: { opacity: 0.6 },
+  alertPillLabel: { ...type.caption, fontSize: 13, lineHeight: 18, fontWeight: fonts.medium, color: colors.primary },
   sortChip: { ...type.caption, fontSize: 13, fontWeight: fonts.medium, color: colors.primary },
   barCompact: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   bar: { position: 'absolute', top: 0, left: 0, right: 0 },

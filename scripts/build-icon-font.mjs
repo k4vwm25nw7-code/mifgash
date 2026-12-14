@@ -37,6 +37,7 @@ export const USED_ICON_NAMES = [
   'mail-outline',
   'map-outline',
   'musical-notes-outline',
+  'notifications-outline',
   'people-outline',
   'person',
   'person-circle',
