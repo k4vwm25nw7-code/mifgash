@@ -63,7 +63,15 @@ import {
   type Review,
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { cancelAllowedPhrase, coverageDetail, extraLocalityCount, tutorShareUrl, type Locality, type Tutor } from '@/lib/domain';
+import {
+  cancelAllowedPhrase,
+  coverageDetail,
+  extraLocalityCount,
+  formatTutorSubjectLine,
+  tutorShareUrl,
+  type Locality,
+  type Tutor,
+} from '@/lib/domain';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 import { copyText } from '@/lib/share';
 
@@ -122,13 +130,14 @@ function animateExpandOut(progress: SharedValue<number>, reduce: boolean, onDone
   progress.value = reduce ? withTiming(0, crossfade, done) : withSpring(0, expand, done);
 }
 
-function heroSubjectLabels(subjects: string[]): string[] {
-  if (subjects.length <= 3) return subjects;
-  return [...subjects.slice(0, 3), `+${subjects.length - 3}`];
+function heroSubjectLabels(tutor: Tutor): string[] {
+  const labels = tutor.subjects.map((s) => formatTutorSubjectLine(s, tutor.bagrut_units));
+  if (labels.length <= 3) return labels;
+  return [...labels.slice(0, 3), `+${labels.length - 3}`];
 }
 
-function HeroSubjects({ subjects }: { subjects: string[] }) {
-  const labels = heroSubjectLabels(subjects);
+function HeroSubjects({ tutor }: { tutor: Tutor }) {
+  const labels = heroSubjectLabels(tutor);
   if (labels.length === 0) return null;
   return (
     <View style={styles.heroChipRow}>
@@ -660,7 +669,7 @@ function TutorProfile({ id }: { id?: string }) {
                   </Animated.View>
                 </View>
                 <Animated.View style={heroExtraFade}>
-                  <HeroSubjects subjects={heroTutor.subjects} />
+                  <HeroSubjects tutor={heroTutor} />
                   {heroPriceLabel ? (
                     <View style={styles.heroPriceCol}>
                       <Text style={styles.heroPriceCaption}>החל מ-</Text>

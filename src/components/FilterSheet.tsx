@@ -5,6 +5,9 @@ import Animated from 'react-native-reanimated';
 
 import {
   addDays,
+  bagrutSubjectsWithUnitChoice,
+  bagrutUnitOptions,
+  bagrutUnitToken,
   DOMAINS,
   hasActiveFilters,
   keepFilter,
@@ -14,8 +17,10 @@ import {
   MUSIC_SUBJECTS,
   pickSummary,
   POPULAR_SUBJECTS,
+  pruneBagrutUnits,
   SUBJECTS,
   subjectsOf,
+  toggleBagrutUnit,
   toggleFilter,
   weekdayOf,
   WEEKDAYS,
@@ -74,11 +79,14 @@ export const priceLabel = (maxPrice: number | undefined) =>
 
 // Subjects and levels outside the new domain are dropped, the rest stay ("הכול" is no domain).
 export function withDomain(q: BrowseQuery, domain: Domain | undefined): BrowseQuery {
+  const subjects = domain ? keepFilter(q.subjects, subjectsOf(domain)) : q.subjects;
+  const levels = domain ? keepFilter(q.levels, levelsOf(domain)) : q.levels;
   return {
     ...q,
     domain,
-    subjects: domain ? keepFilter(q.subjects, subjectsOf(domain)) : q.subjects,
-    levels: domain ? keepFilter(q.levels, levelsOf(domain)) : q.levels,
+    subjects,
+    levels,
+    units: pruneBagrutUnits(q.units, subjects ?? [], levels ?? []),
   };
 }
 
@@ -136,6 +144,37 @@ function Section({
 }
 
 // Each chip toggles on its own; several can be picked.
+function BagrutUnitPicker({
+  subjects,
+  units,
+  onToggle,
+}: {
+  subjects: readonly string[];
+  units: readonly string[] | undefined;
+  onToggle: (token: string) => void;
+}) {
+  const rows = bagrutSubjectsWithUnitChoice(subjects);
+  if (rows.length === 0) return null;
+  return (
+    <View style={styles.bagrutBlock}>
+      <Text style={styles.bagrutHeading}>יחידות לימוד</Text>
+      {rows.map((subject) => (
+        <View key={subject} style={styles.bagrutRow}>
+          <Text style={styles.bagrutSubject}>{subject}</Text>
+          <View style={styles.wrap}>
+            {bagrutUnitOptions(subject).map((n) => {
+              const token = bagrutUnitToken(subject, n);
+              return (
+                <Chip key={token} label={String(n)} selected={!!units?.includes(token)} onPress={() => onToggle(token)} />
+              );
+            })}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function ChipWrap({
   options,
   picks,
@@ -350,7 +389,15 @@ export function FilterSheet({
     (v: BrowseQuery[K]) =>
       onChange((prev) => (Object.is(prev[key], v) ? prev : { ...prev, [key]: v }));
   const pick = (key: 'subjects' | 'levels') => (v: string) =>
-    onChange((prev) => ({ ...prev, [key]: toggleFilter(prev[key], v) }));
+    onChange((prev) => {
+      const next = { ...prev, [key]: toggleFilter(prev[key], v) };
+      return {
+        ...next,
+        units: pruneBagrutUnits(prev.units, next.subjects ?? [], next.levels ?? []),
+      };
+    });
+  const pickUnit = (token: string) =>
+    onChange((prev) => ({ ...prev, units: toggleBagrutUnit(prev.units, token) }));
   const { domain } = query;
   const counting = count === null && !failed;
   const anyFilter = hasActiveFilters(query);
@@ -429,6 +476,9 @@ export function FilterSheet({
             picks={query.levels}
             onToggle={pick('levels')}
           />
+          {query.levels?.includes('בגרויות') ? (
+            <BagrutUnitPicker subjects={query.subjects ?? []} units={query.units} onToggle={pickUnit} />
+          ) : null}
         </Section>
         <Section
           title="אופן הלימוד"
@@ -498,6 +548,10 @@ const styles = StyleSheet.create({
     marginTop: -3,
   },
   sectionBody: { gap: space.md },
+  bagrutBlock: { gap: space.md, marginTop: space.sm },
+  bagrutHeading: { ...type.small, fontWeight: fonts.medium, color: colors.text },
+  bagrutRow: { gap: space.xs },
+  bagrutSubject: { ...type.small, color: colors.muted },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   groups: { gap: space.sm },
   more: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', borderRadius: radius.sm },

@@ -60,6 +60,118 @@ export const POPULAR_SUBJECTS = [
   'שירה',
 ] as const satisfies readonly ((typeof SUBJECTS)[number] | (typeof MUSIC_SUBJECTS)[number])[];
 
+// Bagrut unit levels per academic subject, as offered by the Ministry of Education (checked Dec 2026):
+// pop.education.gov.il / meyda.education.gov.il curriculum and exam pages per subject, e.g. the English
+// 3/4/5-point handbooks (meyda .../english/Chativa-Elyona/Bagrut/updates/3pointsbooklet2025.pdf) and
+// meyda .../CSIT/CS_new_Matriculations.pdf (CS 3 or 5). Uncertain tracks are left out (conservative).
+export const BAGRUT_UNITS: Readonly<Record<(typeof SUBJECTS)[number], readonly number[]>> = {
+  מתמטיקה: [3, 4, 5],
+  אנגלית: [3, 4, 5],
+  לשון: [2],
+  ספרות: [2, 5],
+  היסטוריה: [2, 5],
+  'תנ"ך': [2, 5],
+  אזרחות: [2, 5],
+  פיזיקה: [5],
+  כימיה: [5],
+  ביולוגיה: [5],
+  'מדעי המחשב': [3, 5],
+  ערבית: [5],
+  'פסיכומטרי כמותי': [],
+  'פסיכומטרי מילולי': [],
+  אמירנט: [],
+};
+
+const BAGRUT_LEVEL = 'בגרויות';
+
+export function bagrutUnitOptions(subject: string): number[] {
+  if (!inList(SUBJECTS, subject)) return [];
+  return [...BAGRUT_UNITS[subject as (typeof SUBJECTS)[number]]];
+}
+
+/** Subjects with two or more bagrut unit choices (UI and optional storage). */
+export function bagrutSubjectsWithUnitChoice(subjects: readonly string[]): string[] {
+  return subjects.filter((s) => bagrutUnitOptions(s).length > 1);
+}
+
+export function bagrutUnitToken(subject: string, units: number): string {
+  return `${subject}:${units}`;
+}
+
+export function parseBagrutUnitToken(token: string): { subject: string; units: number } | null {
+  const i = token.lastIndexOf(':');
+  if (i <= 0) return null;
+  const subject = token.slice(0, i);
+  const units = Number(token.slice(i + 1));
+  if (!Number.isInteger(units)) return null;
+  if (!bagrutUnitOptions(subject).includes(units)) return null;
+  return { subject, units };
+}
+
+export function pruneBagrutUnits(
+  units: readonly string[] | undefined,
+  subjects: readonly string[],
+  levels: readonly string[],
+): string[] | undefined {
+  if (!units?.length) return undefined;
+  if (!levels.includes(BAGRUT_LEVEL)) return undefined;
+  const subjectSet = new Set(subjects);
+  const next = units.filter((t) => {
+    const p = parseBagrutUnitToken(t);
+    return p && subjectSet.has(p.subject);
+  });
+  return next.length > 0 ? next : undefined;
+}
+
+export function toggleBagrutUnit(units: readonly string[] | undefined, token: string): string[] | undefined {
+  const next = units?.includes(token) ? units.filter((t) => t !== token) : [...(units ?? []), token];
+  return next.length > 0 ? next : undefined;
+}
+
+/** "4–5 יח׳" or "3, 5 יח׳" for a sorted list of unit numbers. */
+export function formatBagrutUnitsRange(unitLevels: readonly number[]): string {
+  if (unitLevels.length === 0) return '';
+  const sorted = [...unitLevels].sort((a, b) => a - b);
+  const parts: string[] = [];
+  let runStart = sorted[0];
+  let prev = sorted[0];
+  for (let i = 1; i <= sorted.length; i++) {
+    const cur = sorted[i];
+    if (cur === prev + 1) {
+      prev = cur;
+      continue;
+    }
+    parts.push(runStart === prev ? String(runStart) : `${runStart}–${prev}`);
+    runStart = cur;
+    prev = cur;
+  }
+  return `${parts.join(', ')} יח׳`;
+}
+
+export function bagrutUnitsForSubject(units: readonly string[], subject: string): number[] {
+  return units
+    .map((t) => parseBagrutUnitToken(t))
+    .filter((p): p is { subject: string; units: number } => p !== null && p.subject === subject)
+    .map((p) => p.units)
+    .sort((a, b) => a - b);
+}
+
+export function formatTutorSubjectLine(subject: string, units: readonly string[]): string {
+  const nums = bagrutUnitsForSubject(units, subject);
+  if (nums.length === 0) return subject;
+  return `${subject} · ${formatBagrutUnitsRange(nums)}`;
+}
+
+export function tutorSubjectsDisplayLine(tutor: Pick<Tutor, 'subjects' | 'bagrut_units'>): string {
+  return tutor.subjects.map((s) => formatTutorSubjectLine(s, tutor.bagrut_units)).join(' · ');
+}
+
+export function bagrutUnitFilterChipLabel(token: string): string | null {
+  const p = parseBagrutUnitToken(token);
+  if (!p) return null;
+  return `${p.subject} ${p.units} יח׳`;
+}
+
 export const DOMAINS = {
   academic: 'לימודים',
   music: 'מוזיקה',
@@ -342,6 +454,8 @@ export type Tutor = {
   bio: string;
   subjects: string[];
   levels: string[];
+  /** Tokens `<subject>:<units>` for bagrut tracks; optional per subject. */
+  bagrut_units: string[];
   regions: string[];
   online: boolean;
   in_person: boolean;
@@ -375,6 +489,8 @@ export type TutorFilters = {
   // Several picks match a tutor who has at least one of them; absent or empty is no filter.
   levels?: string[];
   subjects?: string[];
+  /** Selected bagrut unit tokens when filtering בגרויות. */
+  units?: string[];
   mode?: 'online' | 'in_person';
   maxPrice?: number;
 };
@@ -383,13 +499,14 @@ export type TutorFilters = {
 export function hasActiveFilters(q: TutorFilters & { day?: string }): boolean {
   return [q.domain, q.locality, q.mode, q.maxPrice, q.day].some((v) => v !== undefined) ||
     !!q.levels?.length ||
-    !!q.subjects?.length;
+    !!q.subjects?.length ||
+    !!q.units?.length;
 }
 
 // Matches the chips under the search bar: every subject and level, plus one each for
 // locality, domain, mode, day, and maxPrice when set.
 export function activeFilterCount(q: TutorFilters & { day?: string }): number {
-  let n = (q.subjects?.length ?? 0) + (q.levels?.length ?? 0);
+  let n = (q.subjects?.length ?? 0) + (q.levels?.length ?? 0) + (q.units?.length ?? 0);
   if (q.locality !== undefined) n += 1;
   if (q.domain) n += 1;
   if (q.mode) n += 1;
@@ -418,6 +535,22 @@ export function tutorQueryFilters(f: TutorFilters): QueryFilter[] {
   if (f.domain) out.push({ column: 'subjects', operator: 'ov', value: pgArrayLiteral(subjectsOf(f.domain)) });
   if (f.levels?.length) out.push({ column: 'levels', operator: 'ov', value: pgArrayLiteral(f.levels) });
   if (f.subjects?.length) out.push({ column: 'subjects', operator: 'ov', value: pgArrayLiteral(f.subjects) });
+  if (f.units?.length && f.levels?.includes(BAGRUT_LEVEL)) {
+    const bySubject = new Map<string, string[]>();
+    for (const token of f.units) {
+      const p = parseBagrutUnitToken(token);
+      if (!p || !f.subjects?.includes(p.subject)) continue;
+      const list = bySubject.get(p.subject) ?? [];
+      list.push(token);
+      bySubject.set(p.subject, list);
+    }
+    for (const [subject, selected] of bySubject) {
+      const all = bagrutUnitOptions(subject).map((u) => bagrutUnitToken(subject, u));
+      out.push({
+        or: `bagrut_units.ov.${pgArrayLiteral(selected)},bagrut_units.not.ov.${pgArrayLiteral(all)}`,
+      });
+    }
+  }
   if (f.mode) out.push({ column: f.mode, operator: 'eq', value: 'true' });
   if (f.locality !== undefined && f.mode !== 'online') {
     const covers = `coverage_locality_ids.cs.{${f.locality}}`;

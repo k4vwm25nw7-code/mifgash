@@ -5,7 +5,13 @@ import { describe, it } from 'node:test';
 
 import {
   addDays,
+  BAGRUT_UNITS,
   averageRating,
+  bagrutSubjectsWithUnitChoice,
+  bagrutUnitToken,
+  formatBagrutUnitsRange,
+  formatTutorSubjectLine,
+  pruneBagrutUnits,
   busyWindow,
   canReview,
   canStudentCancel,
@@ -259,6 +265,49 @@ describe('tutorQueryFilters', () => {
         { column: 'price_ils', operator: 'lte', value: '1' },
       ],
     );
+  });
+  it('filters bagrut units per subject with overlap or no declaration', () => {
+    assert.deepEqual(
+      tutorQueryFilters({
+        levels: ['בגרויות'],
+        subjects: ['מתמטיקה'],
+        units: ['מתמטיקה:4', 'מתמטיקה:5'],
+      }),
+      [
+        { column: 'levels', operator: 'ov', value: '{"בגרויות"}' },
+        { column: 'subjects', operator: 'ov', value: '{"מתמטיקה"}' },
+        {
+          or: 'bagrut_units.ov.{"מתמטיקה:4","מתמטיקה:5"},bagrut_units.not.ov.{"מתמטיקה:3","מתמטיקה:4","מתמטיקה:5"}',
+        },
+      ],
+    );
+  });
+  it('ignores unit filters without בגרויות', () => {
+    assert.deepEqual(tutorQueryFilters({ subjects: ['מתמטיקה'], units: ['מתמטיקה:4'] }), [
+      { column: 'subjects', operator: 'ov', value: '{"מתמטיקה"}' },
+    ]);
+  });
+});
+
+describe('bagrut units', () => {
+  it('maps MOE tracks and skips psychometric subjects', () => {
+    assert.deepEqual(BAGRUT_UNITS['מתמטיקה'], [3, 4, 5]);
+    assert.deepEqual(BAGRUT_UNITS['פסיכומטרי כמותי'], []);
+    assert.deepEqual(bagrutSubjectsWithUnitChoice(['מתמטיקה', 'לשון', 'פיזיקה']), ['מתמטיקה']);
+  });
+  it('formats contiguous and non-contiguous ranges', () => {
+    assert.equal(formatBagrutUnitsRange([4, 5]), '4–5 יח׳');
+    assert.equal(formatBagrutUnitsRange([3, 5]), '3, 5 יח׳');
+  });
+  it('prunes tokens when subject or בגרויות is removed', () => {
+    const units = ['מתמטיקה:4', 'אנגלית:5'];
+    assert.deepEqual(pruneBagrutUnits(units, ['מתמטיקה'], ['בגרויות']), ['מתמטיקה:4']);
+    assert.equal(pruneBagrutUnits(units, ['מתמטיקה', 'אנגלית'], ['יסודי']), undefined);
+    assert.deepEqual(pruneBagrutUnits(units, ['אנגלית'], ['בגרויות']), ['אנגלית:5']);
+  });
+  it('enriches a subject line when units are stored', () => {
+    assert.equal(formatTutorSubjectLine('מתמטיקה', [bagrutUnitToken('מתמטיקה', 4)]), 'מתמטיקה · 4 יח׳');
+    assert.equal(formatTutorSubjectLine('מתמטיקה', []), 'מתמטיקה');
   });
 });
 

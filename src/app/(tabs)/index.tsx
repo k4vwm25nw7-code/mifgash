@@ -47,13 +47,16 @@ import {
 } from '@/lib/tutorAlerts';
 import {
   activeFilterCount,
+  bagrutUnitFilterChipLabel,
   countLabel,
   DOMAINS,
   hasActiveFilters,
   localityMatch,
   pickSummary,
+  pruneBagrutUnits,
   SORT_LABELS,
   sortTutors,
+  toggleBagrutUnit,
   toggleFilter,
   type Locality,
   type Tutor,
@@ -296,7 +299,12 @@ export default function Browse() {
   const set = <K extends keyof BrowseQuery>(key: K, v: BrowseQuery[K]) =>
     setQuery((q) => (Object.is(q[key], v) ? q : { ...q, [key]: v }));
   const toggle = (key: 'subjects' | 'levels', v: string) =>
-    setQuery((q) => ({ ...q, [key]: toggleFilter(q[key], v) }));
+    setQuery((q) => {
+      const next = { ...q, [key]: toggleFilter(q[key], v) };
+      return { ...next, units: pruneBagrutUnits(q.units, next.subjects ?? [], next.levels ?? []) };
+    });
+  const toggleUnit = (token: string) =>
+    setQuery((q) => ({ ...q, units: toggleBagrutUnit(q.units, token) }));
   const setLocality = (id: number | undefined) => {
     set('locality', id);
     if (id === undefined) setSort((s) => (s === 'nearest' ? 'recommended' : s));
@@ -376,6 +384,10 @@ export default function Browse() {
   }
   for (const l of query.levels ?? []) {
     activeChips.push({ key: `level-${l}`, label: l, clear: () => toggle('levels', l) });
+  }
+  for (const token of query.units ?? []) {
+    const label = bagrutUnitFilterChipLabel(token);
+    if (label) activeChips.push({ key: `unit-${token}`, label, clear: () => toggleUnit(token) });
   }
   if (query.mode) {
     activeChips.push({ key: 'mode', label: modeFilterLabel(query.mode), clear: () => set('mode', undefined) });
