@@ -33,7 +33,7 @@ async function openEditor(browser) {
   await page.goto('become-tutor');
   const button = page.getByRole('button', { name: 'החלפת תמונה' });
   await expect(button).toBeVisible();
-  return { context, page, button, tutor, photo: page.locator(`img[src*="/avatars/${tutor.id}/avatar.jpg?v="]`) };
+  return { context, page, button, tutor, photo: page.locator(`img[src*="/avatars/${tutor.id}/avatar.jpg?v="]`).first() };
 }
 
 // Opens the picker; resolves with the pending file chooser.
