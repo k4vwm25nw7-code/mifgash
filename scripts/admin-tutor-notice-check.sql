@@ -27,9 +27,6 @@ returns uuid
 language plpgsql
 as $$
 begin
-  if p_demo then
-    execute 'set local role service_role';
-  end if;
   if not exists (select 1 from auth.users where id = p_id) then
     insert into auth.users (
       instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -40,6 +37,10 @@ begin
       extensions.crypt('x', extensions.gen_salt('bf')), now(),
       '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()
     );
+  end if;
+  if p_demo then
+    execute 'set local role service_role';
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
   end if;
   insert into public.tutors (
     id, display_name, bio, subjects, levels, regions, online, in_person, price_ils, status,
