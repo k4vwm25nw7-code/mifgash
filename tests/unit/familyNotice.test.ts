@@ -68,6 +68,52 @@ describe('buildFamilyBookingEmail', () => {
     assert.ok(!confirmed.text.includes('לקבוע שיעור במועד אחר'), confirmed.text);
   });
 
+  it('tutor_rescheduled: subject, old and new times, RTL and escaped', () => {
+    const endsAt = '2026-12-15T16:30:00.000Z';
+    const newStartsAt = '2026-12-16T13:30:00.000Z';
+    const newEndsAt = '2026-12-16T14:30:00.000Z';
+    const { subject, text, html } = buildFamilyBookingEmail({
+      ...base,
+      kind: 'tutor_rescheduled',
+      endsAt,
+      newStartsAt,
+      newEndsAt,
+    });
+    assert.equal(subject, 'השיעור הועבר');
+    assertRlmLines(text);
+    assert.ok(text.includes('דנה'), text);
+    assert.ok(text.includes('מתמטיקה'), text);
+    assert.ok(text.includes('יובל'), text);
+    assert.ok(text.includes('⁦17:30–18:30⁩'), text);
+    assert.ok(text.includes('⁦15:30–16:30⁩'), text);
+    assert.ok(text.includes('המועד הקודם:'), text);
+    assert.ok(text.includes('המועד החדש:'), text);
+    assert.ok(!text.includes('/ה'), text);
+    assert.ok(html.includes('המועד הקודם:'), html);
+    assert.ok(html.includes('המועד החדש:'), html);
+    assertRtlTableInBody(html);
+    assert.ok(html.includes('<bdi dir="ltr">17:30–18:30</bdi>'), html);
+    assert.ok(!html.includes('<script>'), html);
+  });
+
+  it('tutor_account_deleted: subject, uses המורה without a tutor name, suggests another tutor', () => {
+    const { subject, text, html } = buildFamilyBookingEmail({
+      ...base,
+      kind: 'tutor_account_deleted',
+      tutorName: '',
+    });
+    assert.equal(subject, 'השיעור בוטל');
+    assert.ok(text.includes('המורה'), text);
+    assert.ok(text.includes('החשבון של המורה נמחק'), text);
+    assert.ok(text.includes('לחפש במפגש מורה אחר ולקבוע שיעור חדש'), text);
+    assert.ok(!text.includes('לקבוע שיעור במועד אחר'), text);
+    assert.ok(!text.includes('/ה'), text);
+    assertRtlTableInBody(html);
+    assert.ok(html.includes('החשבון של המורה נמחק'), html);
+    assert.ok(html.includes('לחפש במפגש מורה אחר ולקבוע שיעור חדש'), html);
+    assert.ok(!html.includes('לקבוע שיעור במועד אחר'), html);
+  });
+
   it('escapes "<" in user-provided strings', () => {
     const { html } = buildFamilyBookingEmail({
       ...base,
