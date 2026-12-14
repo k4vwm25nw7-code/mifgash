@@ -53,6 +53,20 @@ describe('theme contrast (WCAG AA, 4.5:1)', () => {
     });
   }
 
+  // Collapsed header: white wordmark and icons on the deep glass, worst case over white content.
+  for (const name of ['glassDeep', 'glassDeepSolid'] as const) {
+    it(`onPrimary on ${name} over white`, () => {
+      const m = /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(colors[name]);
+      assert.ok(m, colors[name]);
+      const [r, g, b, a] = m.slice(1).map(Number);
+      const hex = (c: number) => c.toString(16).padStart(2, '0').toUpperCase();
+      assert.equal(`#${hex(r)}${hex(g)}${hex(b)}`, colors.brandMid);
+      const over = (c: number) => hex(Math.round(c * a + 255 * (1 - a)));
+      const ratio = contrast(colors.onPrimary, `#${over(r)}${over(g)}${over(b)}`);
+      assert.ok(ratio >= AA, `white on ${name} ${colors[name]}: ${ratio.toFixed(2)}`);
+    });
+  }
+
   avatarGradients.forEach((stops, i) => {
     for (const stop of stops) {
       it(`monogram initials on avatar gradient ${i} stop ${stop}`, () => {

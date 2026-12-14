@@ -232,7 +232,7 @@
 | `2-tutor-profile.png` | פרופיל מורה |
 | `v2-tutor-slots.png` | גיליון הזמנה — בחירת מועד |
 | `v2-booking-confirm.png` | אישור הזמנה |
-| `v2-tutor-week.png` | לוח מורה (שבוע, מלא גובה) |
+| `v2-tutor-week.png` | לוח אישי (שבוע, מלא גובה) |
 | `v2-availability.png` | הגדרות זמינות מורה |
 | `v2-search-date.png` | סינון לפי תאריך |
 | `v3-tutor-edit.png` | עריכת פרופיל מורה |

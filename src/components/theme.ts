@@ -28,8 +28,9 @@ export const colors = {
   // Floating chrome: light glass over content, deep glass over the brand hero.
   glass: 'rgba(255, 255, 255, 0.72)',
   glassSolid: 'rgba(255, 255, 255, 0.94)',
-  glassDeep: 'rgba(30, 26, 107, 0.78)',
-  glassDeepSolid: 'rgba(30, 26, 107, 0.96)',
+  // Deep glass is brandMid, the purple of the hero, so the collapsed bar matches it.
+  glassDeep: 'rgba(59, 31, 143, 0.78)',
+  glassDeepSolid: 'rgba(59, 31, 143, 0.96)',
   // Translucent white on the brand gradient (buttons, pills, secondary text).
   onBrandFill: 'rgba(255, 255, 255, 0.16)',
   onBrandBorder: 'rgba(255, 255, 255, 0.24)',

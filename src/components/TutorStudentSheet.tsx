@@ -108,7 +108,7 @@ export function TutorStudentSheet({ open, onClose, tutorId, student, onSaved }: 
           placeholder="050-1234567"
           error={errorOf('parent_phone')}
         />
-        <Text style={ui.muted}>הפרטים גלויים רק לך. המערכת לא שולחת הודעות לתלמידים ברשימה הזו.</Text>
+        <Text style={ui.muted}>הפרטים גלויים רק לך ונועדו לעזור לך בניהול האישי. המערכת לא שולחת הודעות לתלמידים ברשימה הזו.</Text>
         {error ? <Banner tone="danger" message={error} /> : null}
         <View style={ui.row}>
           <Button title="שמירה" onPress={save} busy={busy} disabled={busy} />

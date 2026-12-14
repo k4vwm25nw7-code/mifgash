@@ -785,7 +785,7 @@ const styles = StyleSheet.create({
   },
   // Hero pill: outer top shoulder at the lens end; `end` places it on the magnifier side on web RTL.
   countOnPill: { top: -6, end: 6 },
-  countOnBrand: { top: -4, end: -4, borderColor: colors.brandDeep },
+  countOnBrand: { top: -4, end: -4, borderColor: colors.brandMid },
   countText: { ...type.caption, fontSize: 11, lineHeight: 14, fontWeight: fonts.bold, color: colors.onPrimary },
   body: {
     marginTop: -radius.xl,
