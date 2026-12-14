@@ -603,8 +603,9 @@ export default function Browse() {
               style={[styles.barCompact, barStyle]}
               pointerEvents={collapsed ? 'auto' : 'none'}
               {...hiddenFromAT(!collapsed)}>
-              <SortButton onPress={openSort} onBrand hidden={!collapsed} />
+              {/* RTL row: the first child sits on the right, so the search button leads. */}
               <SearchButton count={activeCount} onPress={openSheet} hidden={!collapsed} />
+              <SortButton onPress={openSort} onBrand hidden={!collapsed} />
             </Animated.View>
           </View>
         </View>
