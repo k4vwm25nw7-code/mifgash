@@ -15,7 +15,10 @@ import { Segmented } from '@/components/Segmented';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { ConfirmCancelSheet } from '@/components/ConfirmCancelSheet';
+import { LessonNoteSheet } from '@/components/LessonNoteSheet';
 import { MoveLessonSheet } from '@/components/MoveLessonSheet';
+import { MoveOccurrenceSheet } from '@/components/MoveOccurrenceSheet';
+import { OccurrenceCard } from '@/components/OccurrenceCard';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { WeekCalendar } from '@/components/WeekCalendar';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
@@ -25,8 +28,13 @@ import {
   getTutor,
   getTutorRejectionReason,
   listBookings,
+  listLessonEntries,
+  listLessonSeries,
+  listTutorStudents,
+  saveLessonNote,
   setBookingPaid,
   setBookingStatus,
+  setSeriesOccurrence,
   type Booking,
   type BookingResult,
   type Calendar,
@@ -37,7 +45,10 @@ import {
   addDays,
   bookingStudentName,
   canTransition,
+  expandSeries,
   hiddenFromSearch,
+  mapLessonError,
+  occurrenceBlocked,
   shareProfileLinkHint,
   jerusalemDay,
   lessonHistory,
@@ -46,10 +57,15 @@ import {
   upcomingReminder,
   weekdayOf,
   type BookingStatus,
+  type BusyRange,
+  type LessonEntry,
+  type LessonSeries,
+  type Occurrence,
   type PaidVia,
   type Tutor,
+  type TutorStudent,
 } from '@/lib/domain';
-import { formatDayLabel, formatTime } from '@/lib/format';
+import { formatDayLabel, formatTime, formatTimeRange } from '@/lib/format';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 import { copyText, shareLink, type ShareResult } from '@/lib/share';
 import { useNow } from '@/lib/useNow';
@@ -62,21 +78,32 @@ const STATUS_COPY = {
 const HIDDEN_SUBTITLE = 'הפרופיל מאושר, אבל עדיין לא מוצג בחיפוש.';
 const HIDDEN_NOTICE = 'הפרופיל לא מוצג בחיפוש עד שיוגדרו סוגי שיעור ושעות פנויות.';
 
+// Regular students and their weekly lessons (private to the tutor).
+type Regular = { students: TutorStudent[]; series: LessonSeries[]; entries: LessonEntry[] };
 type Data =
   | { tutor: null }
-  | { tutor: Tutor; bookings: Booking[]; calendar: Calendar; rejectionReason: string | null };
+  | { tutor: Tutor; bookings: Booking[]; calendar: Calendar; rejectionReason: string | null; regular: Regular };
 type SheetMount = { booking: Booking; open: boolean; session: number };
+type OccurrenceMount = { occurrence: Occurrence; open: boolean; session: number };
+type DayItem =
+  | { kind: 'booking'; key: string; start: string; booking: Booking }
+  | { kind: 'lesson'; key: string; start: string; occurrence: Occurrence };
+
+const occurrenceKey = (o: Occurrence) => `${o.seriesId}|${o.day}`;
 
 // The profile first: without one there is no calendar to load.
 async function fetchData(tutorId: string): Promise<Data> {
   const tutor = await getTutor(tutorId);
   if (!tutor) return { tutor: null };
-  const [bookings, calendar, rejectionReason] = await Promise.all([
+  const [bookings, calendar, rejectionReason, students, series, entries] = await Promise.all([
     listBookings({ tutorId }),
     getCalendar(tutorId),
     tutor.status === 'rejected' ? getTutorRejectionReason(tutorId) : Promise.resolve(null),
+    listTutorStudents(tutorId),
+    listLessonSeries({ tutorId }),
+    listLessonEntries({ tutorId }),
   ]);
-  return { tutor, bookings, calendar, rejectionReason };
+  return { tutor, bookings, calendar, rejectionReason, regular: { students, series, entries } };
 }
 
 const toProfile = () => router.push('/become-tutor');
@@ -145,6 +172,8 @@ function TutorDashboard({ userId }: { userId: string }) {
   const sheetSession = useRef(0);
   const [moving, setMoving] = useState<SheetMount | null>(null);
   const [cancel, setCancel] = useState<SheetMount | null>(null);
+  const [moveLesson, setMoveLesson] = useState<OccurrenceMount | null>(null);
+  const [noteLesson, setNoteLesson] = useState<OccurrenceMount | null>(null);
   const clock = useNow();
   const origin = usePublicOrigin();
 
@@ -165,6 +194,8 @@ function TutorDashboard({ userId }: { userId: string }) {
     const request = ++latest.current;
     setMoving((m) => (m ? { ...m, open: false } : null));
     setCancel((c) => (c ? { ...c, open: false } : null));
+    setMoveLesson((m) => (m ? { ...m, open: false } : null));
+    setNoteLesson((m) => (m ? { ...m, open: false } : null));
     fetchData(userId).then(
       (loaded) => {
         if (request !== latest.current) return;
@@ -214,7 +245,7 @@ function TutorDashboard({ userId }: { userId: string }) {
       </Shell>
     );
   }
-  const { tutor, bookings, calendar, rejectionReason } = data;
+  const { tutor, bookings, calendar, rejectionReason, regular } = data;
   const today = jerusalemDay(clock);
   const selectedDay = chosenDay ?? today;
   const shareUrl = data.tutor && origin ? shortTutorUrl(origin, publicBase(), data.tutor.id) : '';
@@ -228,6 +259,39 @@ function TutorDashboard({ userId }: { userId: string }) {
   const movedTo = (b: Booking) => (b.rescheduled_to ? byId.get(b.rescheduled_to) : undefined);
   const pending = bookings.filter((b) => b.status === 'pending' && Date.parse(b.starts_at) > now);
   const dayBookings = bookings.filter((b) => jerusalemDay(new Date(b.starts_at)) === selectedDay);
+
+  // Former students' lessons are hidden here and free on the server.
+  const studentById = new Map(regular.students.map((s) => [s.id, s]));
+  const seriesById = new Map(regular.series.map((s) => [s.id, s]));
+  const liveSeries = regular.series.filter((s) => studentById.get(s.tutor_student_id)?.active);
+  const occurrencesIn = (from: string, to: string) =>
+    expandSeries(liveSeries, regular.entries, calendar.timeOff, from, to);
+  const weekOccurrences = occurrencesIn(weekStart, addDays(weekStart, 6))
+    .filter((o) => !o.cancelled)
+    .map((o) => ({ key: occurrenceKey(o), start: o.start, end: o.end, label: studentById.get(o.studentId)?.name ?? '' }));
+  const dayItems: DayItem[] = [
+    ...dayBookings.map((b): DayItem => ({ kind: 'booking', key: b.id, start: b.starts_at, booking: b })),
+    ...occurrencesIn(selectedDay, selectedDay).map(
+      (o): DayItem => ({ kind: 'lesson', key: occurrenceKey(o), start: o.start, occurrence: o }),
+    ),
+  ].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  const studentName = (o: Occurrence) => studentById.get(o.studentId)?.name ?? '';
+  const lessonTypeName = (o: Occurrence) => {
+    const typeId = seriesById.get(o.seriesId)?.lesson_type_id;
+    return calendar.lessonTypes.find((t) => t.id === typeId)?.name;
+  };
+
+  // Bookings and other regular lessons around a day, for the move sheet.
+  const busyAround =
+    (moving: Occurrence) =>
+    (day: string): BusyRange[] => [
+      ...occurrencesIn(addDays(day, -1), addDays(day, 1))
+        .filter((o) => !o.cancelled && occurrenceKey(o) !== occurrenceKey(moving))
+        .map((o) => occurrenceBlocked(o, tutor.buffer_min)),
+      ...bookings
+        .filter((b) => ACTIVE_STATUSES.includes(b.status))
+        .map((b) => occurrenceBlocked({ start: b.starts_at, end: b.ends_at }, tutor.buffer_min)),
+    ];
 
   // Rows share one busy slot: a finished action clears it only if no newer
   // action on another row has taken it since.
@@ -280,6 +344,71 @@ function TutorDashboard({ userId }: { userId: string }) {
     } finally {
       releaseBusy(id);
     }
+  }
+
+  async function changeOccurrence(
+    o: Occurrence,
+    change: { cancelled: boolean; movedTo: string | null },
+    message: string,
+  ) {
+    const key = occurrenceKey(o);
+    setBusyId(key);
+    setError(null);
+    setSuccessBanner(null);
+    try {
+      await setSeriesOccurrence(o.seriesId, o.day, change);
+    } catch (e) {
+      setError(mapLessonError(e instanceof Error ? e.message : ''));
+      releaseBusy(key);
+      return;
+    }
+    setSuccessBanner(message);
+    await silentReload();
+    releaseBusy(key);
+  }
+
+  function lessonActions(o: Occurrence) {
+    const key = occurrenceKey(o);
+    const upcoming = Date.parse(o.end) > now;
+    const busy = busyId === key;
+    const openNote = () => setNoteLesson({ occurrence: o, open: true, session: ++sheetSession.current });
+    return (
+      <View style={ui.row}>
+        {upcoming && !o.cancelled ? (
+          <Button
+            title="ביטול הפעם"
+            variant="destructive"
+            onPress={() => changeOccurrence(o, { cancelled: true, movedTo: null }, 'השיעור בוטל הפעם')}
+            busy={busy}
+            disabled={busy}
+          />
+        ) : null}
+        {upcoming && !o.cancelled ? (
+          <Button
+            title="העברה"
+            variant="secondary"
+            onPress={() => setMoveLesson({ occurrence: o, open: true, session: ++sheetSession.current })}
+            disabled={busy}
+          />
+        ) : null}
+        {upcoming && (o.cancelled || o.moved) ? (
+          <Button
+            title={o.cancelled ? 'החזרת השיעור' : 'החזרה למועד הקבוע'}
+            variant="secondary"
+            onPress={() =>
+              changeOccurrence(
+                o,
+                { cancelled: false, movedTo: null },
+                o.cancelled ? 'השיעור הוחזר' : 'השיעור הוחזר למועד הקבוע',
+              )
+            }
+            busy={busy}
+            disabled={busy}
+          />
+        ) : null}
+        <Button title={o.note ? 'עריכת הערה' : 'הערה'} variant="ghost" onPress={openNote} disabled={busy} />
+      </View>
+    );
   }
 
   function lessonExtras(b: Booking) {
@@ -389,6 +518,11 @@ function TutorDashboard({ userId }: { userId: string }) {
         hint="שעות פעילות, ימי חופש וסוגי שיעורים"
         onPress={() => router.push('/availability')}
       />
+      <LinkCard
+        title="התלמידים שלי"
+        hint="תלמידים קבועים, שיעורים שבועיים והערות"
+        onPress={() => router.push('/tutor-students')}
+      />
       {shareUrl ? (
         <ShareProfile url={shareUrl} hint={shareProfileLinkHint(tutor.status, hidden)} />
       ) : null}
@@ -465,6 +599,7 @@ function TutorDashboard({ userId }: { userId: string }) {
           weekStart={weekStart}
           today={today}
           bookings={bookings}
+          occurrences={weekOccurrences}
           onSelectDay={(day) => {
             setChosenDay(day);
             setView('day');
@@ -473,13 +608,25 @@ function TutorDashboard({ userId }: { userId: string }) {
       ) : (
         <View style={styles.list}>
           <ListTitle>{formatDayLabel(selectedDay)}</ListTitle>
-          {dayBookings.length === 0 ? <EmptyState title="אין שיעורים ביום הזה." /> : null}
-          {dayBookings.map((b, i) => (
-            <Enter key={b.id} index={i}>
-              <BookingCard booking={b} movedTo={movedTo(b)} showTutor={false}>
-                {actions(b)}
-                {lessonExtras(b)}
-              </BookingCard>
+          {dayItems.length === 0 ? <EmptyState title="אין שיעורים ביום הזה." /> : null}
+          {dayItems.map((item, i) => (
+            <Enter key={item.key} index={i}>
+              {item.kind === 'booking' ? (
+                <BookingCard booking={item.booking} movedTo={movedTo(item.booking)} showTutor={false}>
+                  {actions(item.booking)}
+                  {lessonExtras(item.booking)}
+                </BookingCard>
+              ) : (
+                <OccurrenceCard
+                  occurrence={item.occurrence}
+                  studentName={studentName(item.occurrence)}
+                  lessonTypeName={lessonTypeName(item.occurrence)}
+                  onOpenStudent={() =>
+                    router.push({ pathname: '/tutor-student', params: { id: item.occurrence.studentId } })
+                  }>
+                  {lessonActions(item.occurrence)}
+                </OccurrenceCard>
+              )}
             </Enter>
           ))}
         </View>
@@ -493,6 +640,38 @@ function TutorDashboard({ userId }: { userId: string }) {
           tutor={tutor}
           calendar={calendar}
           onMoved={(result, startsAt) => onMoved(moving.booking, result, startsAt)}
+        />
+      ) : null}
+      {moveLesson ? (
+        <MoveOccurrenceSheet
+          key={moveLesson.session}
+          open={moveLesson.open}
+          onClose={() => setMoveLesson((m) => (m ? { ...m, open: false } : null))}
+          occurrence={moveLesson.occurrence}
+          studentName={studentName(moveLesson.occurrence)}
+          busyAround={busyAround(moveLesson.occurrence)}
+          bufferMin={tutor.buffer_min}
+          rules={calendar.rules}
+          today={today}
+          now={clock}
+          onMoved={(message) => {
+            setSuccessBanner(message);
+            void silentReload();
+          }}
+        />
+      ) : null}
+      {noteLesson ? (
+        <LessonNoteSheet
+          key={noteLesson.session}
+          open={noteLesson.open}
+          onClose={() => setNoteLesson((m) => (m ? { ...m, open: false } : null))}
+          lessonLabel={`${studentName(noteLesson.occurrence)} · ${formatDayLabel(jerusalemDay(new Date(noteLesson.occurrence.start)))} · ${formatTimeRange(noteLesson.occurrence.start, noteLesson.occurrence.end)}`}
+          note={noteLesson.occurrence.note}
+          onSave={async (note) => {
+            await saveLessonNote(userId, noteLesson.occurrence.seriesId, noteLesson.occurrence.day, note);
+            setSuccessBanner('ההערה נשמרה');
+            void silentReload();
+          }}
         />
       ) : null}
       {cancel ? (

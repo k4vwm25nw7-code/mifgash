@@ -1,5 +1,5 @@
 // Hebrew date/time formatting, always in Israel time.
-import { TIME_ZONE, weekdayOf, WEEKDAYS } from './domain';
+import { formatTimeOfDay, TIME_ZONE, weekdayOf, WEEKDAYS } from './domain';
 
 const date = new Intl.DateTimeFormat('he-IL', { timeZone: TIME_ZONE, dateStyle: 'full' });
 const time = new Intl.DateTimeFormat('he-IL', { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -34,4 +34,9 @@ export function formatShortDay(day: string): string {
 // "YYYY-MM-DD" -> "יום ראשון 12/1"
 export function formatDayLabel(day: string): string {
   return `יום ${WEEKDAYS[weekdayOf(day)]} ${formatShortDay(day)}`;
+}
+
+// Minutes from midnight -> "16:00–17:00", an LTR isolate like formatTimeRange.
+export function formatMinutesRange(startMin: number, minutes: number): string {
+  return `\u2066${formatTimeOfDay(startMin)}–${formatTimeOfDay(startMin + minutes)}\u2069`;
 }

@@ -160,6 +160,8 @@ export default function RootLayout() {
               <Stack.Screen name="contact" />
               <Stack.Screen name="unsubscribe" />
               <Stack.Screen name="admin" />
+              <Stack.Screen name="tutor-students" />
+              <Stack.Screen name="tutor-student" />
             </Stack>
           </FavoritesProvider>
         </FamilyProvider>

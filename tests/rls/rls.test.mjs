@@ -13,6 +13,7 @@ import {
   addDays,
   computeSlots,
   distanceKm,
+  expandSeries,
   jerusalemDay,
   MUSIC_SUBJECTS,
   pgArrayLiteral,
@@ -321,6 +322,9 @@ describe('schema', () => {
       'family_members',
       'family_invites',
       'contact_messages',
+      'tutor_students',
+      'tutor_lesson_series',
+      'tutor_lesson_entries',
     ]) {
       assert.ok(names.includes(t), `${t} missing`);
     }
@@ -3828,5 +3832,396 @@ describe('signed-in throwaway test logins see test tutors (migration 0036)', () 
       assert.ifError(stats.error);
       assert.ok(stats.data.some((r) => r.tutor_id === tutor1.id));
     }
+  });
+});
+
+describe('tutor students (0052)', () => {
+  // Tutor L: weekly hours 08:00-20:00 every day, buffer 15, no notice, manual
+  // confirm. X and Y are days ahead on different weekdays.
+  const X = addDays(today, 10);
+  const Y = addDays(today, 12);
+  const wX = new Date(`${X}T12:00:00Z`).getUTCDay();
+  const wY = new Date(`${Y}T12:00:00Z`).getUTCDay();
+  let L, otherTutor, demoted, buyer, stA, stB, s1;
+
+  const saveSeries = (tutor, args) =>
+    tutor.client.rpc('save_lesson_series', {
+      p_id: null,
+      p_lesson_type: null,
+      p_first_day: today,
+      p_minutes: 60,
+      ...args,
+    });
+  const setOccurrence = (tutor, series, day, cancelled, movedTo = null) =>
+    tutor.client.rpc('set_series_occurrence', {
+      p_series: series,
+      p_day: day,
+      p_cancelled: cancelled,
+      p_moved_to: movedTo,
+    });
+  async function addStudent(tutor, name) {
+    const { error } = await tutor.client.from('tutor_students').insert({ tutor_id: tutor.id, name });
+    assert.ifError(error);
+    const { data, error: readError } = await tutor.client
+      .from('tutor_students')
+      .select('id')
+      .eq('tutor_id', tutor.id)
+      .eq('name', name)
+      .single();
+    assert.ifError(readError);
+    return data.id;
+  }
+  const busyOn = async (tutor, day) => {
+    const { data, error } = await anon.rpc('tutor_busy', {
+      p_tutor: tutor.id,
+      p_from: at(day, '00:00'),
+      p_to: at(addDays(day, 1), '00:00'),
+    });
+    assert.ifError(error);
+    return data;
+  };
+  const range = (day, from, to) => [Date.parse(at(day, from)), Date.parse(at(day, to))];
+  const ranges = (rows) => rows.map((r) => [Date.parse(r.busy_from), Date.parse(r.busy_to)]);
+
+  before(async () => {
+    [L, otherTutor, demoted, buyer] = await Promise.all([
+      makeApprovedTutor({
+        rules: everyDay(['08:00', '20:00']),
+        settings: { buffer_min: 15, horizon_days: 30, min_notice_hours: 0 },
+      }),
+      makeApprovedTutor({ rules: everyDay(['08:00', '20:00']) }),
+      makeApprovedTutor({ rules: everyDay(['08:00', '20:00']) }),
+      makeUser('student'),
+    ]);
+    stA = await addStudent(L, 'תלמיד בדיקה א');
+    stB = await addStudent(L, 'תלמיד בדיקה ב');
+    const demotedStudent = await addStudent(demoted, 'תלמיד של מורה לשעבר');
+    assert.ifError(
+      (await saveSeries(demoted, { p_student: demotedStudent, p_weekday: 3, p_start_min: toMin('09:00') })).error,
+    );
+    assert.ifError((await adm.client.rpc('admin_set_role', { p_user_id: demoted.id, p_role: 'student' })).error);
+  });
+
+  it('only the owner reads them; students, other tutors, admins and anon read nothing and cannot write', async () => {
+    const own = await L.client.from('tutor_students').select('id').eq('tutor_id', L.id);
+    assert.equal(own.data.length, 2);
+    for (const user of [otherTutor, buyer, adm]) {
+      for (const table of ['tutor_students', 'tutor_lesson_series', 'tutor_lesson_entries']) {
+        assertHidden(await user.client.from(table).select('id').eq('tutor_id', L.id));
+      }
+      const ins = await user.client.from('tutor_students').insert({ tutor_id: L.id, name: 'חדירה' });
+      assert.ok(ins.error, 'insert for another tutor');
+      const upd = await user.client.from('tutor_students').update({ name: 'שונה' }).eq('id', stA).select('id');
+      assert.deepEqual(upd.data ?? [], []);
+      const del = await user.client.from('tutor_students').delete().eq('id', stA).select('id');
+      assert.deepEqual(del.data ?? [], []);
+      const rpc = await user.client.rpc('save_lesson_series', {
+        p_id: null,
+        p_student: stA,
+        p_weekday: 0,
+        p_start_min: 600,
+        p_minutes: 60,
+        p_lesson_type: null,
+        p_first_day: today,
+      });
+      assert.ok(rpc.error, 'save_lesson_series on another tutor’s student');
+    }
+    for (const table of ['tutor_students', 'tutor_lesson_series', 'tutor_lesson_entries']) {
+      assertHidden(await anon.from(table).select('id').eq('tutor_id', L.id));
+    }
+    const anonRpc = await anon.rpc('save_lesson_series', {
+      p_id: null,
+      p_student: stA,
+      p_weekday: 0,
+      p_start_min: 600,
+      p_minutes: 60,
+      p_lesson_type: null,
+      p_first_day: today,
+    });
+    assert.ok(anonRpc.error);
+    const { data } = await admin.from('tutor_students').select('name').eq('id', stA).single();
+    assert.equal(data.name, 'תלמיד בדיקה א');
+  });
+
+  it('validates names and phones', async () => {
+    for (const row of [{ name: ' ' }, { name: 'א'.repeat(61) }, { name: 'שם', phone: '0501234567' }, { name: 'שם', parent_phone: '+97231234567' }]) {
+      const { error } = await L.client.from('tutor_students').insert({ tutor_id: L.id, ...row });
+      assert.equal(error?.code, '23514', JSON.stringify(row));
+    }
+  });
+
+  it('a demoted tutor reads its rows but cannot write them', async () => {
+    const rows = await demoted.client.from('tutor_students').select('id').eq('tutor_id', demoted.id);
+    assert.equal(rows.data.length, 1);
+    const series = await demoted.client.from('tutor_lesson_series').select('id').eq('tutor_id', demoted.id);
+    assert.equal(series.data.length, 1);
+    const ins = await demoted.client.from('tutor_students').insert({ tutor_id: demoted.id, name: 'חדש' });
+    assert.equal(ins.error?.code, '42501');
+    const upd = await demoted.client.from('tutor_students').update({ name: 'שונה' }).eq('tutor_id', demoted.id).select('id');
+    assert.deepEqual(upd.data ?? [], []);
+    const del = await demoted.client.from('tutor_students').delete().eq('tutor_id', demoted.id).select('id');
+    assert.deepEqual(del.data ?? [], []);
+    const note = await demoted.client
+      .from('tutor_lesson_entries')
+      .insert({ tutor_id: demoted.id, series_id: series.data[0].id, occurrence_day: addDays(today, 1), note: 'x' });
+    assert.ok(note.error);
+    const rpc = await saveSeries(demoted, { p_student: rows.data[0].id, p_weekday: 4, p_start_min: 600 });
+    assert.equal(rpc.error?.code, '42501');
+    const end = await demoted.client.rpc('end_lesson_series', { p_id: series.data[0].id, p_last_day: today });
+    assert.equal(end.error?.code, '42501');
+  });
+
+  it('save_lesson_series refuses overlaps with a booking and with another series', async () => {
+    assertBooked(await book(buyer, L.lessonTypes[0].id, at(X, '10:00')), 'pending'); // blocks 10:00-11:15
+    const clash = await saveSeries(L, { p_student: stA, p_weekday: wX, p_start_min: toMin('10:30') });
+    assert.equal(clash.error?.code, '22023');
+    assert.match(clash.error.message, /lesson conflict/);
+    const ok = await saveSeries(L, { p_student: stA, p_weekday: wX, p_start_min: toMin('11:15') });
+    assert.ifError(ok.error);
+    s1 = ok.data;
+    // S1 blocks 11:15-12:30 every week.
+    const other = await saveSeries(L, { p_student: stB, p_weekday: wX, p_start_min: toMin('12:00') });
+    assert.match(other.error?.message ?? '', /lesson conflict/);
+    assert.ifError((await saveSeries(L, { p_student: stB, p_weekday: wX, p_start_min: toMin('12:30') })).error);
+    const bad = await saveSeries(L, { p_student: stB, p_weekday: wX, p_start_min: toMin('23:30') });
+    assert.equal(bad.error?.code, '22023', 'past 24:00');
+  });
+
+  it('series and occurrence flags are written only through the RPCs', async () => {
+    const ins = await L.client.from('tutor_lesson_series').insert({
+      tutor_id: L.id,
+      tutor_student_id: stA,
+      weekday: 0,
+      start_min: 600,
+      minutes: 60,
+      first_day: today,
+    });
+    assert.ok(ins.error, 'series insert');
+    const upd = await L.client.from('tutor_lesson_series').update({ start_min: 660 }).eq('id', s1).select('id');
+    assert.ok(upd.error || upd.data.length === 0, 'series update');
+    const del = await L.client.from('tutor_lesson_series').delete().eq('id', s1).select('id');
+    assert.ok(del.error || del.data.length === 0, 'series delete');
+    const flagged = await L.client
+      .from('tutor_lesson_entries')
+      .insert({ tutor_id: L.id, series_id: s1, occurrence_day: addDays(X, 7), cancelled: true });
+    assert.ok(flagged.error, 'insert with cancelled');
+    const wrongDay = await L.client
+      .from('tutor_lesson_entries')
+      .insert({ tutor_id: L.id, series_id: s1, occurrence_day: addDays(X, 1), note: 'x' });
+    assert.equal(wrongDay.error?.code, '22023', 'not an occurrence');
+    const noted = await L.client
+      .from('tutor_lesson_entries')
+      .insert({ tutor_id: L.id, series_id: s1, occurrence_day: X, note: 'שברים' })
+      .select('id, cancelled');
+    assert.ifError(noted.error);
+    const unflag = await L.client.from('tutor_lesson_entries').update({ cancelled: true }).eq('series_id', s1).select('id');
+    assert.ok(unflag.error, 'update cancelled');
+    const moved = await L.client.from('tutor_lesson_entries').update({ moved_to: at(X, '15:00') }).eq('series_id', s1).select('id');
+    assert.ok(moved.error, 'update moved_to');
+    const long = await L.client.from('tutor_lesson_entries').update({ note: 'א'.repeat(501) }).eq('series_id', s1);
+    assert.equal(long.error?.code, '23514');
+    const foreign = await otherTutor.client
+      .from('tutor_lesson_entries')
+      .insert({ tutor_id: otherTutor.id, series_id: s1, occurrence_day: addDays(X, 14), note: 'x' });
+    assert.ok(foreign.error, 'another tutor’s series');
+    const foreignOcc = await setOccurrence(otherTutor, s1, X, true);
+    assert.equal(foreignOcc.error?.code, 'P0002');
+  });
+
+  it('book_slot fails on an occurrence, succeeds once it is cancelled, and fails at the moved time', async () => {
+    assertNotBooked(await book(buyer, L.lessonTypes[0].id, at(X, '11:15')), 'occurrence');
+    assert.ifError((await setOccurrence(L, s1, X, true)).error);
+    const freed = assertBooked(await book(buyer, L.lessonTypes[0].id, at(X, '11:15')), 'pending');
+    const restore = await setOccurrence(L, s1, X, false);
+    assert.match(restore.error?.message ?? '', /lesson conflict/, 'restore onto a booking');
+    assert.ifError((await setStatus(buyer, freed, 'cancelled')).error);
+
+    const next = addDays(X, 7);
+    const clash = await setOccurrence(L, s1, next, false, at(next, '12:00'));
+    assert.match(clash.error?.message ?? '', /lesson conflict/, 'moved onto the other series');
+    const offGrid = await setOccurrence(L, s1, next, false, at(next, '15:10'));
+    assert.equal(offGrid.error?.code, '22023');
+    assert.ifError((await setOccurrence(L, s1, next, false, at(next, '15:00'))).error);
+    assertNotBooked(await book(buyer, L.lessonTypes[0].id, at(next, '15:00')), 'moved time');
+    assertNotBooked(await book(buyer, L.lessonTypes[0].id, at(next, '14:30')), 'buffer before the moved time');
+    const old = assertBooked(await book(buyer, L.lessonTypes[0].id, at(next, '11:15')), 'pending');
+    assert.ifError((await setStatus(buyer, old, 'cancelled')).error);
+  });
+
+  it('tutor_busy includes occurrences as ranges only', async () => {
+    const next = addDays(X, 7);
+    const rows = await busyOn(L, next);
+    assert.deepEqual(Object.keys(rows[0]).sort(), ['busy_from', 'busy_to']);
+    // S2 12:30 (+15), and S1 moved to 15:00 (+15); S1's 11:15 slot is free.
+    assert.deepEqual(ranges(rows), [range(next, '12:30', '13:45'), range(next, '15:00', '16:15')]);
+    // On X: the 10:00 booking, S1 (cancelled there) is absent, S2.
+    assert.deepEqual(ranges(await busyOn(L, X)), [range(X, '10:00', '11:15'), range(X, '12:30', '13:45')]);
+  });
+
+  it('free_slots_at matches computeSlots with series present, and the SQL expansion matches expandSeries', async () => {
+    const now = new Date();
+    const [settings, rules, timeOff, series, entries] = await Promise.all([
+      anon.from('tutors').select('buffer_min, horizon_days, min_notice_hours').eq('id', L.id).single(),
+      anon.from('availability_rules').select('weekday, start_min, end_min').eq('tutor_id', L.id),
+      anon.from('time_off').select('first_day, last_day').eq('tutor_id', L.id),
+      L.client.from('tutor_lesson_series').select('*').eq('tutor_id', L.id),
+      L.client.from('tutor_lesson_entries').select('*').eq('tutor_id', L.id),
+    ]);
+    for (const r of [settings, rules, timeOff, series, entries]) assert.ifError(r.error);
+    for (const day of [X, addDays(X, 7), addDays(X, 14), addDays(X, 1)]) {
+      const server = await admin.rpc('free_slots_at', {
+        p_tutor: L.id,
+        p_lesson_type: L.lessonTypes[0].id,
+        p_day: day,
+        p_now: now.toISOString(),
+      });
+      assert.ifError(server.error);
+      const busy = await busyOn(L, day);
+      const client = computeSlots({
+        day,
+        now,
+        lessonMinutes: L.lessonTypes[0].minutes,
+        rules: rules.data,
+        timeOff: timeOff.data,
+        busy: busy.map((b) => ({ start: b.busy_from, end: b.busy_to })),
+        settings: settings.data,
+      }).map((d) => d.toISOString());
+      assert.deepEqual(client, server.data.map((s) => new Date(s).toISOString()), day);
+    }
+    const from = today;
+    const to = addDays(today, 28);
+    const sql = await admin.rpc('tutor_series_occurrences', { p_tutor: L.id, p_from: from, p_to: to });
+    assert.ifError(sql.error);
+    const expected = expandSeries(series.data, entries.data, timeOff.data, from, to)
+      .filter((o) => !o.cancelled)
+      .map((o) => `${o.seriesId}|${o.day}|${o.start}`)
+      .sort();
+    const actual = sql.data
+      .map((o) => `${o.series_id}|${o.occurrence_day}|${new Date(o.starts_at).toISOString()}`)
+      .sort();
+    assert.deepEqual(actual, expected);
+    assert.ok(actual.length >= 6);
+    // Clients cannot call the internal expansion.
+    assert.ok((await L.client.rpc('tutor_series_occurrences', { p_tutor: L.id, p_from: from, p_to: to })).error);
+  });
+
+  it('book_slot raced against save_lesson_series: one winner per slot, no deadlock', async () => {
+    const racer = await addStudent(L, 'תלמיד מרוץ');
+    const results = await Promise.all(
+      [8, 10, 12, 14, 16, 18].map(async (hour) => {
+        const time = `${String(hour).padStart(2, '0')}:00`;
+        const [booked, saved] = await Promise.all([
+          book(buyer, L.lessonTypes[0].id, at(Y, time)),
+          saveSeries(L, { p_student: racer, p_weekday: wY, p_start_min: toMin(time) }),
+        ]);
+        for (const r of [booked, saved]) assert.notEqual(r.error?.code, '40P01', 'deadlock');
+        assert.equal([booked, saved].filter((r) => !r.error).length, 1, `${time}: exactly one winner`);
+        return booked;
+      }),
+    );
+    for (const r of results) if (!r.error) assert.ifError((await setStatus(buyer, r.data.booking_id, 'cancelled')).error);
+    assert.ifError((await L.client.from('tutor_students').delete().eq('id', racer)).error);
+  });
+
+  it('a former student frees the slots; bringing it back over a booking is refused', async () => {
+    const day = addDays(X, 14);
+    assert.ifError((await L.client.from('tutor_students').update({ active: false }).eq('id', stA)).error);
+    assert.deepEqual(ranges(await busyOn(L, day)), [range(day, '12:30', '13:45')]);
+    const id = assertBooked(await book(buyer, L.lessonTypes[0].id, at(day, '11:15')), 'pending');
+    const back = await L.client.from('tutor_students').update({ active: true }).eq('id', stA);
+    assert.match(back.error?.message ?? '', /lesson conflict/);
+    assert.ifError((await setStatus(buyer, id, 'cancelled')).error);
+    assert.ifError((await L.client.from('tutor_students').update({ active: true }).eq('id', stA)).error);
+  });
+
+  it('editing a started series ends it yesterday; ending keeps past lessons', async () => {
+    const started = await addStudent(L, 'תלמיד ותיק');
+    const weekday = new Date(`${addDays(today, 2)}T12:00:00Z`).getUTCDay();
+    const created = await saveSeries(L, {
+      p_student: started,
+      p_weekday: weekday,
+      p_start_min: toMin('19:00'),
+      p_first_day: addDays(today, -30),
+    });
+    assert.ifError(created.error);
+    const edited = await L.client.rpc('save_lesson_series', {
+      p_id: created.data,
+      p_student: started,
+      p_weekday: weekday,
+      p_start_min: toMin('18:45'),
+      p_minutes: 60,
+      p_lesson_type: null,
+      p_first_day: today,
+    });
+    assert.ifError(edited.error);
+    const { data: rows } = await L.client
+      .from('tutor_lesson_series')
+      .select('id, first_day, last_day, start_min')
+      .eq('tutor_student_id', started)
+      .order('first_day');
+    assert.deepEqual(
+      rows.map((r) => [r.first_day, r.last_day, r.start_min]),
+      [
+        [addDays(today, -30), addDays(today, -1), toMin('19:00')],
+        [today, null, toMin('18:45')],
+      ],
+    );
+    assert.ifError((await L.client.rpc('end_lesson_series', { p_id: edited.data, p_last_day: addDays(today, -1) })).error);
+    const after = await L.client.from('tutor_lesson_series').select('id').eq('tutor_student_id', started);
+    assert.deepEqual(after.data.map((r) => r.id), [created.data], 'a series ended before its first day is deleted');
+  });
+
+  it('deleting a student deletes its series and entries; deleting the tutor deletes everything', async () => {
+    const gone = await addStudent(L, 'תלמיד למחיקה');
+    const series = await saveSeries(L, { p_student: gone, p_weekday: wY, p_start_min: toMin('19:00') });
+    assert.ifError(series.error);
+    assert.ifError((await setOccurrence(L, series.data, Y, true)).error);
+    assert.ifError((await L.client.from('tutor_students').delete().eq('id', gone)).error);
+    for (const [table, column, id] of [
+      ['tutor_lesson_series', 'id', series.data],
+      ['tutor_lesson_entries', 'series_id', series.data],
+    ]) {
+      const { count } = await admin.from(table).select('id', { count: 'exact', head: true }).eq(column, id);
+      assert.equal(count, 0, table);
+    }
+
+    const leaving = await makeApprovedTutor({ rules: everyDay(['08:00', '20:00']) });
+    const student = await addStudent(leaving, 'תלמיד של מורה שעוזב');
+    const s = await saveSeries(leaving, { p_student: student, p_weekday: 2, p_start_min: toMin('09:00') });
+    assert.ifError(s.error);
+    const { error } = await admin.auth.admin.deleteUser(leaving.id);
+    assert.ifError(error);
+    for (const table of ['tutor_students', 'tutor_lesson_series', 'tutor_lesson_entries']) {
+      const { count } = await admin.from(table).select('id', { count: 'exact', head: true }).eq('tutor_id', leaving.id);
+      assert.equal(count, 0, table);
+    }
+  });
+
+  it('schema: RLS on, nothing for anon, series read-only, entries update only the note', async () => {
+    const grants = await managementQuery(
+      `select grantee, table_name, privilege_type, column_name from information_schema.column_privileges
+       where table_schema = 'public'
+         and table_name in ('tutor_students', 'tutor_lesson_series', 'tutor_lesson_entries')
+         and grantee in ('anon', 'authenticated')
+         and privilege_type in ('INSERT', 'UPDATE')`,
+    );
+    assert.deepEqual(grants.filter((g) => g.grantee === 'anon'), []);
+    const of = (table, privilege) =>
+      grants
+        .filter((g) => g.grantee === 'authenticated' && g.table_name === table && g.privilege_type === privilege)
+        .map((g) => g.column_name)
+        .sort();
+    assert.deepEqual(of('tutor_lesson_series', 'INSERT'), []);
+    assert.deepEqual(of('tutor_lesson_series', 'UPDATE'), []);
+    assert.deepEqual(of('tutor_lesson_entries', 'UPDATE'), ['note']);
+    assert.deepEqual(of('tutor_lesson_entries', 'INSERT'), ['note', 'occurrence_day', 'series_id', 'tutor_id']);
+    assert.deepEqual(of('tutor_students', 'UPDATE'), ['active', 'name', 'parent_name', 'parent_phone', 'phone']);
+    const tableGrants = await managementQuery(
+      `select grantee, privilege_type from information_schema.role_table_grants
+       where table_schema = 'public'
+         and table_name in ('tutor_students', 'tutor_lesson_series', 'tutor_lesson_entries')
+         and grantee = 'anon'`,
+    );
+    assert.deepEqual(tableGrants, []);
   });
 });
