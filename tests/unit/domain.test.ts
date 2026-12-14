@@ -60,6 +60,7 @@ import {
   shortTutorUrl,
   tutorMonthStats,
   upcomingReminder,
+  shareProfileLinkHint,
   validateSettings,
   weekdayOf,
   whatsappLink,
@@ -819,6 +820,18 @@ describe('coverCrop', () => {
     assert.deepEqual(coverCrop(1600, 900), { sx: 350, sy: 0, size: 900 });
     assert.deepEqual(coverCrop(900, 1601), { sx: 0, sy: 350, size: 900 });
     assert.deepEqual(coverCrop(512, 512), { sx: 0, sy: 0, size: 512 });
+  });
+});
+
+describe('shareProfileLinkHint', () => {
+  it('uses neutral copy when approved but hidden from search', () => {
+    const hidden = shareProfileLinkHint('approved', true);
+    assert.match(hidden, /יוצג בחיפוש/);
+    assert.doesNotMatch(hidden, /יכולים לקבוע/);
+  });
+  it('promises booking only for listed approved tutors', () => {
+    assert.match(shareProfileLinkHint('approved', false), /יכולים לקבוע/);
+    assert.match(shareProfileLinkHint('pending', false), /יאושר/);
   });
 });
 

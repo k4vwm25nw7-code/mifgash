@@ -1304,6 +1304,17 @@ export function hiddenFromSearch(status: TutorStatus, flags: TutorReadinessFlags
   return status === 'approved' && !(flags.lessonTypes && flags.hours);
 }
 
+/** Hint under the tutor dashboard share-profile card. */
+export function shareProfileLinkHint(status: TutorStatus, hidden: boolean): string {
+  if (status === 'approved' && hidden) {
+    return 'הקישור מוביל לפרופיל שלך. קביעת שיעור תתאפשר אחרי שהפרופיל יוצג בחיפוש.';
+  }
+  if (status === 'approved') {
+    return 'תלמידים שמקבלים את הקישור יכולים לקבוע שיעור איתך';
+  }
+  return 'הקישור יעבוד אחרי שהפרופיל יאושר.';
+}
+
 export const REMINDER_HOURS = 24;
 
 type Lesson = { status: BookingStatus; starts_at: string; ends_at: string };

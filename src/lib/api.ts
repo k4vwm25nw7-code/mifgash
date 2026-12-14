@@ -626,13 +626,35 @@ export async function deleteTutorAlert(id: string): Promise<void> {
 }
 
 export async function listPendingTutors(): Promise<Tutor[]> {
+  return listTutorsByStatus(['pending']);
+}
+
+export async function listTutorsByStatus(statuses: TutorStatus[]): Promise<Tutor[]> {
+  if (statuses.length === 0) return [];
   return check(
     await getSupabase()
       .from('tutors')
       .select(TUTOR_COLUMNS)
-      .eq('status', 'pending')
+      .in('status', statuses)
       .order('created_at', { ascending: true })
       .returns<Tutor[]>(),
+  );
+}
+
+const ADMIN_UPCOMING_BOOKINGS_LIMIT = 50;
+
+// Upcoming pending/confirmed lessons, newest first; admin RLS sees every row.
+export async function listAdminUpcomingBookings(): Promise<Booking[]> {
+  return check(
+    await getSupabase()
+      .from('bookings')
+      .select(BOOKING_COLUMNS)
+      .in('status', ['pending', 'confirmed'])
+      .gt('starts_at', new Date().toISOString())
+      .order('starts_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(ADMIN_UPCOMING_BOOKINGS_LIMIT)
+      .returns<Booking[]>(),
   );
 }
 

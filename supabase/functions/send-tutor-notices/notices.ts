@@ -45,7 +45,7 @@ export function pRtl(content: string, align: 'right' | 'center' = 'right', extra
   return `<p dir="rtl" style="${style}">${content}</p>`;
 }
 
-export type CancelReason = 'student_account_deleted' | 'student_cancelled';
+export type CancelReason = 'student_account_deleted' | 'student_cancelled' | 'tutor_cancelled';
 
 export function buildCancelEmail({
   tutorName,
@@ -53,12 +53,14 @@ export function buildCancelEmail({
   lessonName,
   cancelReason,
   studentName = '',
+  dashboardUrl = '',
 }: {
   tutorName: string;
   startsAt: string;
   lessonName: string;
   cancelReason: CancelReason;
   studentName?: string;
+  dashboardUrl?: string;
 }): { subject: string; text: string; html: string } {
   const date = dateFormat.format(new Date(startsAt));
   // LTR isolate so bidi never reorders the digits inside Hebrew text.
@@ -72,37 +74,45 @@ export function buildCancelEmail({
   const trimmed = studentName.trim();
   const name = trimmed === 'תלמיד/ה' || trimmed === 'ללא שם' ? '' : trimmed;
   const reasonLine =
-    cancelReason === 'student_account_deleted'
-      ? `${when} בוטל, כי החשבון שהזמין אותו נמחק ממפגש.`
-      : name
-        ? `${when} בוטל על ידי ${name}.`
-        : `${when} בוטל בבקשה מצד מי שהזמין.`;
+    cancelReason === 'tutor_cancelled'
+      ? `${when} בוטל על ידי הנהלת מפגש.`
+      : cancelReason === 'student_account_deleted'
+        ? `${when} בוטל, כי החשבון שהזמין אותו נמחק ממפגש.`
+        : name
+          ? `${when} בוטל על ידי ${name}.`
+          : `${when} בוטל בבקשה מצד מי שהזמין.`;
   const reasonHtml =
-    cancelReason === 'student_account_deleted'
-      ? `${whenHtml} בוטל, כי החשבון שהזמין אותו נמחק ממפגש.`
-      : name
-        ? `${whenHtml} בוטל על ידי ${escapeHtml(name)}.`
-        : `${whenHtml} בוטל בבקשה מצד מי שהזמין.`;
+    cancelReason === 'tutor_cancelled'
+      ? `${whenHtml} בוטל על ידי הנהלת מפגש.`
+      : cancelReason === 'student_account_deleted'
+        ? `${whenHtml} בוטל, כי החשבון שהזמין אותו נמחק ממפגש.`
+        : name
+          ? `${whenHtml} בוטל על ידי ${escapeHtml(name)}.`
+          : `${whenHtml} בוטל בבקשה מצד מי שהזמין.`;
   const greeting = tutorName ? `שלום ${tutorName},` : 'שלום,';
   const greetingHtml = tutorName ? `שלום ${escapeHtml(tutorName)},` : 'שלום,';
-  const plain = [
-    greeting,
-    '',
-    reasonLine,
-    'השעה פנויה שוב ביומן שלך.',
-    '',
-    'מפגש',
-  ].join('\n');
-  const html = wrapRtlEmailHtml(
-    [
-      pRtl(greetingHtml),
-      pRtl(reasonHtml),
-      pRtl('השעה פנויה שוב ביומן שלך.'),
-      pRtl('מפגש'),
-    ].join('\n'),
-  );
+  const subject =
+    cancelReason === 'tutor_cancelled'
+      ? 'שיעור בוטל על ידי הנהלת מפגש'
+      : `שיעור בוטל: ${date} בשעה ${time}`;
+  const plainParts = [greeting, '', reasonLine, 'השעה פנויה שוב ביומן שלך.'];
+  const htmlParts = [pRtl(greetingHtml), pRtl(reasonHtml), pRtl('השעה פנויה שוב ביומן שלך.')];
+  if (cancelReason === 'tutor_cancelled' && dashboardUrl) {
+    plainParts.push('', 'ללוח הבקרה:', dashboardUrl);
+    const btn =
+      'display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;' +
+      'text-decoration:none;border-radius:6px;font-weight:bold;';
+    htmlParts.push(
+      pRtl('ללוח הבקרה:'),
+      pCenter(`<a href="${escapeHtml(dashboardUrl)}" style="${btn}">ללוח הבקרה</a>`),
+    );
+  }
+  plainParts.push('', 'מפגש');
+  htmlParts.push(pRtl('מפגש'));
+  const plain = plainParts.join('\n');
+  const html = wrapRtlEmailHtml(htmlParts.join('\n'));
   return {
-    subject: `שיעור בוטל: ${date} בשעה ${time}`,
+    subject,
     text: rlmPlainText(plain),
     html,
   };
