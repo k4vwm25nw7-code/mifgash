@@ -17,7 +17,7 @@ All times are Israel time (Asia/Jerusalem), whatever the device's timezone.
 
 It is an Expo (SDK 58) + expo-router static web export, installable as a PWA, backed by Supabase (auth by email magic link, Postgres with RLS). The look comes from design tokens in `src/components/theme.ts` (brand colours, Heebo type, spacing, radii, shadows) and shared loading/empty/error states in `src/components/States.tsx`. Tab and UI icons use a subset Ionicons font via `src/components/Icon.tsx`; after adding an icon name, run `node scripts/build-icon-font.mjs` (requires [fonttools](https://fonttools.readthedocs.io/) `pyftsubset`).
 
-Live: https://mifgash-il.netlify.app/
+Live: https://mifgash-il.pages.dev/
 
 ## Run locally
 
@@ -26,7 +26,7 @@ npm install          # also installs the pre-push secret check (.githooks)
 npm run web          # expo dev server; open http://localhost:8081/
 ```
 
-Magic links redirect to the URL that requested them. The Supabase auth allow-list contains the Netlify URL and `http://localhost:8081/**`.
+Magic links redirect to the URL that requested them. The Supabase auth allow-list contains the Cloudflare Pages URL and `http://localhost:8081/**`.
 
 ## Build and deploy
 
@@ -34,7 +34,7 @@ Magic links redirect to the URL that requested them. The Supabase auth allow-lis
 npm run build:web    # static export to dist/ (+ 404.html fallback)
 ```
 
-Pushing to `main` runs `.github/workflows/deploy.yml`, which type-checks, lints, runs unit tests and the secret scan, builds, and deploys `dist/` to Netlify with the Netlify CLI (repo secrets NETLIFY_AUTH_TOKEN, NETLIFY_SITE_ID).
+Pushing to `main` runs `.github/workflows/deploy.yml`, which type-checks, lints, runs unit tests and the secret scan, builds, and deploys `dist/` to Cloudflare Pages with Wrangler (repo secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID).
 
 Every four hours (and on demand) `.github/workflows/live-smoke.yml` runs `node scripts/live-smoke.mjs` against the live site and Supabase using only the public anon key from `src/lib/config.ts` (no secrets). It checks that the site bundle loads, that anon sees only demo approved tutors, and that `bookings` and outbox tables stay closed. On failure it opens or comments on a GitHub issue titled "Live smoke test failed". Run the same script locally with `node scripts/live-smoke.mjs`.
 

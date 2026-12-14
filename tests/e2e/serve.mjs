@@ -1,4 +1,4 @@
-// Tiny static server for the web export, the way Netlify serves it:
+// Tiny static server for the web export, the way the static host serves it:
 // /<file> is dist/<file>, /<route> is dist/<route>.html and anything else is
 // dist/404.html with a 404. Local only (binds to localhost).
 import { createReadStream, existsSync, statSync } from 'node:fs';

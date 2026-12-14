@@ -93,11 +93,11 @@
 
 | שדה | כתובת |
 |-----|--------|
-| Support URL | `https://mifgash-il.netlify.app/` |
-| Support | in-app contact form (`https://mifgash-il.netlify.app/contact`, also linked from /privacy and /terms) |
-| Marketing URL | `https://mifgash-il.netlify.app/` |
-| Privacy Policy URL | `https://mifgash-il.netlify.app/privacy` (verify: נטען לפני הגשה) |
-| Terms of Use URL | `https://mifgash-il.netlify.app/terms` (verify: נטען לפני הגשה) |
+| Support URL | `https://mifgash-il.pages.dev/` |
+| Support | in-app contact form (`https://mifgash-il.pages.dev/contact`, also linked from /privacy and /terms) |
+| Marketing URL | `https://mifgash-il.pages.dev/` |
+| Privacy Policy URL | `https://mifgash-il.pages.dev/privacy` (verify: נטען לפני הגשה) |
+| Terms of Use URL | `https://mifgash-il.pages.dev/terms` (verify: נטען לפני הגשה) |
 
 ---
 
@@ -207,7 +207,7 @@
 
 **חובת Apple:** אפליקציות עם יצירת חשבון חייבות לאפשר **מחיקת חשבון מתוך האפליקציה**.
 
-**סטטוס מפגש:** מחיקת חשבון in-app: **פרופיל → מחיקת חשבון** (אישור בהקלדת «מחק» ואז אישור סופי). מדיניות פרטיות: `https://<org>.github.io/mifgash/privacy` (סעיף «מחיקת חשבון»).
+**סטטוס מפגש:** מחיקת חשבון in-app: **פרופיל → מחיקת חשבון** (אישור בהקלדת «מחק» ואז אישור סופי). מדיניות פרטיות: `https://mifgash-il.pages.dev/privacy` (סעיף «מחיקת חשבון»).
 
 (verify דרישות Google Play לדיווח דומות בעדכון 2024+.)
 
@@ -272,7 +272,7 @@ node scripts/screenshots.mjs --url http://localhost:3000/ --store [--out DIR]
 - [x] טיוטת רישום חנות (`store/listing.md`)
 - [x] סקריפט צילומי חנות (`--store`)
 - [x] מודל עסקי ברור: ללא IAP, תשלום חיצוני, ללא מודעות
-- [x] עמודי **מדיניות פרטיות** ו-**תנאי שימוש** ב-`/privacy` ו-`/terms` (פרוסים ב-Netlify — verify נטענים לפני הגשה)
+- [x] עמודי **מדיניות פרטיות** ו-**תנאי שימוש** ב-`/privacy` ו-`/terms` (פרוסים ב-Cloudflare Pages — verify נטענים לפני הגשה)
 
 ### Free, todo
 

@@ -191,7 +191,7 @@ export function deliverable(email: string | null | undefined): boolean {
   return address.includes('@') && !address.endsWith('@example.com');
 }
 
-export const PUBLIC_APP_BASE = 'https://mifgash-il.netlify.app';
+export const PUBLIC_APP_BASE = 'https://mifgash-il.pages.dev';
 
 export function escapeHtml(text: string): string {
   return text

@@ -34,14 +34,14 @@ const { values: args } = parseArgs({
   },
 });
 const BASE = args.url.endsWith('/') ? args.url : `${args.url}/`;
-// Local dev/preview servers and the Netlify site (the auth redirect
+// Local dev/preview servers and the Cloudflare Pages site (the auth redirect
 // allow-list), plus spare local ports for other checkouts' servers.
 const TRUSTED_ORIGINS = [
   'http://localhost:3000',
   'http://localhost:8081',
   'http://localhost:8124',
   'http://localhost:8141',
-  'https://mifgash-il.netlify.app',
+  'https://mifgash-il.pages.dev',
 ];
 const ORIGIN = new URL(BASE).origin;
 if (!TRUSTED_ORIGINS.includes(ORIGIN)) {

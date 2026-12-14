@@ -747,8 +747,8 @@ describe('countLabel', () => {
 describe('tutorShareUrl', () => {
   it('builds a static-hosting link with the base path', () => {
     assert.equal(
-      tutorShareUrl('https://mifgash-il.netlify.app', '', 'abc-123'),
-      'https://mifgash-il.netlify.app/tutor?id=abc-123',
+      tutorShareUrl('https://mifgash-il.pages.dev', '', 'abc-123'),
+      'https://mifgash-il.pages.dev/tutor?id=abc-123',
     );
   });
 });

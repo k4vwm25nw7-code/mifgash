@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Live smoke checks: Netlify bundle, anon tutors visibility, blocked tables.
+ * Live smoke checks: Cloudflare Pages bundle, anon tutors visibility, blocked tables.
  * Uses only the public anon key from src/lib/config.ts (no secrets).
  */
 import { readFileSync } from 'node:fs';
