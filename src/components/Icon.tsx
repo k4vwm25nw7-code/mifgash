@@ -30,6 +30,7 @@ const glyphMap = {
   'mail-outline': 62516,
   'map-outline': 62531,
   'musical-notes-outline': 62570,
+  'notifications-outline': 62591,
   'people-outline': 62627,
   'person': 62629,
   'person-circle': 62633,
