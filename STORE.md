@@ -68,11 +68,11 @@
 
 | שדה | כתובת | סטטוס |
 |-----|-------|-------|
-| Support URL | https://k4vwm25nw7-code.github.io/mifgash/contact | 200 |
-| Marketing URL | https://k4vwm25nw7-code.github.io/mifgash/ | 200 |
-| Privacy Policy URL | https://k4vwm25nw7-code.github.io/mifgash/privacy | 200 |
-| Terms | https://k4vwm25nw7-code.github.io/mifgash/terms | 200 |
-| Account deletion URL (Google Play) | https://k4vwm25nw7-code.github.io/mifgash/delete-account | 200 (דורש התחברות כדי למחוק) |
+| Support URL | https://mifgash-il.netlify.app/contact | 200 |
+| Marketing URL | https://mifgash-il.netlify.app/ | 200 |
+| Privacy Policy URL | https://mifgash-il.netlify.app/privacy | 200 |
+| Terms | https://mifgash-il.netlify.app/terms | 200 |
+| Account deletion URL (Google Play) | https://mifgash-il.netlify.app/delete-account | 200 (דורש התחברות כדי למחוק) |
 
 הערה: הכתובות על חשבון אישי. אם רוצים דומיין משלהם, זו עלות שדורשת אישור.
 

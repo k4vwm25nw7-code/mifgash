@@ -747,8 +747,8 @@ describe('countLabel', () => {
 describe('tutorShareUrl', () => {
   it('builds a static-hosting link with the base path', () => {
     assert.equal(
-      tutorShareUrl('https://k4vwm25nw7-code.github.io', '/mifgash', 'abc-123'),
-      'https://k4vwm25nw7-code.github.io/mifgash/tutor?id=abc-123',
+      tutorShareUrl('https://mifgash-il.netlify.app', '', 'abc-123'),
+      'https://mifgash-il.netlify.app/tutor?id=abc-123',
     );
   });
 });
@@ -914,7 +914,7 @@ describe('short tutor links', () => {
     assert.equal(expandTutorId(''), null);
   });
   it('builds the short URL under the base path', () => {
-    assert.equal(shortTutorUrl('https://x.github.io', '/mifgash', ids[0]), `https://x.github.io/mifgash/t?id=${'A'.repeat(22)}`);
+    assert.equal(shortTutorUrl('https://x.netlify.app', '', ids[0]), `https://x.netlify.app/t?id=${'A'.repeat(22)}`);
   });
 });
 

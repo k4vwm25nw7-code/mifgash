@@ -17,30 +17,30 @@ const SAMPLE_CONFIG = readPublicConfig(`
 export const SUPABASE_URL = 'https://example.supabase.co';
 export const SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiJ9';
-export const PUBLIC_WEB_URL = 'https://k4vwm25nw7-code.github.io';
+export const PUBLIC_WEB_URL = 'https://mifgash-il.netlify.app';
 `);
 
 describe('readPublicConfig', () => {
   it('parses url, anon key and public web base', () => {
     assert.equal(SAMPLE_CONFIG.supabaseUrl, 'https://example.supabase.co');
     assert.equal(SAMPLE_CONFIG.supabaseAnonKey, 'eyJhbGciOiJIUzI1NiJ9');
-    assert.equal(SAMPLE_CONFIG.publicWebUrl, 'https://k4vwm25nw7-code.github.io');
+    assert.equal(SAMPLE_CONFIG.publicWebUrl, 'https://mifgash-il.netlify.app');
   });
 });
 
 describe('liveAppUrl', () => {
-  it('points at the GitHub Pages app path', () => {
-    assert.equal(liveAppUrl(SAMPLE_CONFIG), 'https://k4vwm25nw7-code.github.io/mifgash/');
+  it('points at the site root', () => {
+    assert.equal(liveAppUrl(SAMPLE_CONFIG), 'https://mifgash-il.netlify.app/');
   });
 });
 
 describe('findMainScriptSrc', () => {
   it('resolves a relative bundle script against the page URL', () => {
     const html =
-      '<html><body><script src="/mifgash/_expo/static/js/web/entry-abc123.js" defer></script></body></html>';
+      '<html><body><script src="/_expo/static/js/web/entry-abc123.js" defer></script></body></html>';
     assert.equal(
-      findMainScriptSrc(html, 'https://k4vwm25nw7-code.github.io/mifgash/'),
-      'https://k4vwm25nw7-code.github.io/mifgash/_expo/static/js/web/entry-abc123.js',
+      findMainScriptSrc(html, 'https://mifgash-il.netlify.app/'),
+      'https://mifgash-il.netlify.app/_expo/static/js/web/entry-abc123.js',
     );
   });
 });
@@ -55,7 +55,7 @@ describe('checkLivePageStatus', () => {
 describe('checkBundleReference', () => {
   it('requires a script src', () => {
     assert.equal(checkBundleReference(null).ok, false);
-    assert.equal(checkBundleReference('/mifgash/entry.js').ok, true);
+    assert.equal(checkBundleReference('/entry.js').ok, true);
   });
 });
 

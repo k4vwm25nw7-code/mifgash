@@ -60,7 +60,7 @@ I read the code and wrote the plan below. I didn't change anything in the repo, 
 - **`supabase/functions/contact/index.ts`** (new, deployed with `--no-verify-jwt`; tsc and eslint already skip `**/index.ts`):
   - **Mail:** `createClient` and the nodemailer setup are copied from `send-tutor-notices/index.ts`: smtp.gmail.com:465, `from: 'מפגש <SMTP_USER>'`, `to: CONTACT_TO`, plain `text` only. `replyTo` is set only when the validated email is non-empty.
   - **CORS:**
-    - Allowed origins are `https://k4vwm25nw7-code.github.io` and `http://localhost:<any port>`.
+    - Allowed origins are `https://mifgash-il.netlify.app` and `http://localhost:<any port>`.
     - Requests with no Origin (the native app) are allowed.
     - OPTIONS → 204.
     - Allowed headers: `authorization, apikey, content-type, x-client-info`.
@@ -95,7 +95,7 @@ I read the code and wrote the plan below. I didn't change anything in the repo, 
   - `README.md` line 14: point to the contact form.
   - `README.md`: new section for the contact function: the deploy command and the secrets `CONTACT_TO`, `SMTP_USER`, `SMTP_PASS` and optional `IP_HASH_SALT`.
   - `README.md` line 174: the sender is the Gmail SMTP account set in the secrets; the old support inbox is disabled and not read.
-  - `store/listing.md:97` → "In-app contact form (`https://k4vwm25nw7-code.github.io/mifgash/contact`)".
+  - `store/listing.md:97` → "In-app contact form (`https://mifgash-il.netlify.app/contact`)".
   - `PLAN.md` lines 34 and 49: add "(sender only; inbox disabled)".
   - `AGENTS.md`: a database bullet for `contact_messages` and the function, `contact` in the routes list, and `npm run test:contact` in the commands.
 - **`package.json`**: add `"test:contact": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'tests/functions/*.test.mjs'"`.

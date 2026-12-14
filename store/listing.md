@@ -47,7 +47,7 @@
 • מורים: לוח יומי/שבועי — אישור, דחייה, ביטול ודחיית מועד.
 • לאחר אישור: דרכי התשלום של המורה (מספר Bit או PayBox, מזומן או קישור חיצוני). **אין רכישות בתוך האפליקציה ואין עיבוד תשלום באפליקציה.**
 • הוספה ליומן: קובץ `.ics` והפניה ל-Google Calendar לשיעורים מאושרים.
-• שיתוף קישור לפרופיל מורה (`/mifgash/tutor?id=...`).
+• שיתוף קישור לפרופיל מורה (`/tutor?id=...`).
 
 **ביקורות**
 • לאחר סיום שיעור מאושר התלמיד יכול לדרג פעם אחת (1–5 וטקסט קצר). הביקורות מוצגות בפרופיל.
@@ -93,11 +93,11 @@
 
 | שדה | כתובת |
 |-----|--------|
-| Support URL | `https://k4vwm25nw7-code.github.io/mifgash/` |
-| Support | in-app contact form (`https://k4vwm25nw7-code.github.io/mifgash/contact`, also linked from /privacy and /terms) |
-| Marketing URL | `https://k4vwm25nw7-code.github.io/mifgash/` |
-| Privacy Policy URL | `https://k4vwm25nw7-code.github.io/mifgash/privacy` (verify: נטען לפני הגשה) |
-| Terms of Use URL | `https://k4vwm25nw7-code.github.io/mifgash/terms` (verify: נטען לפני הגשה) |
+| Support URL | `https://mifgash-il.netlify.app/` |
+| Support | in-app contact form (`https://mifgash-il.netlify.app/contact`, also linked from /privacy and /terms) |
+| Marketing URL | `https://mifgash-il.netlify.app/` |
+| Privacy Policy URL | `https://mifgash-il.netlify.app/privacy` (verify: נטען לפני הגשה) |
+| Terms of Use URL | `https://mifgash-il.netlify.app/terms` (verify: נטען לפני הגשה) |
 
 ---
 
@@ -254,7 +254,7 @@
 **`<out>/android-phone/`** (1080×1920): אותם שמות קבצים.
 
 ```bash
-node scripts/screenshots.mjs --url http://localhost:3000/mifgash/ --store [--out DIR]
+node scripts/screenshots.mjs --url http://localhost:3000/ --store [--out DIR]
 ```
 
 (דורש שרת סטטי מקומי עם ה-export ו-13 מורי דמו בפרויקט — הסקריפט קורא read-only לדמו; fixtures לשאר.)
@@ -272,7 +272,7 @@ node scripts/screenshots.mjs --url http://localhost:3000/mifgash/ --store [--out
 - [x] טיוטת רישום חנות (`store/listing.md`)
 - [x] סקריפט צילומי חנות (`--store`)
 - [x] מודל עסקי ברור: ללא IAP, תשלום חיצוני, ללא מודעות
-- [x] עמודי **מדיניות פרטיות** ו-**תנאי שימוש** ב-`/privacy` ו-`/terms` (פרוסים ב-GitHub Pages — verify נטענים לפני הגשה)
+- [x] עמודי **מדיניות פרטיות** ו-**תנאי שימוש** ב-`/privacy` ו-`/terms` (פרוסים ב-Netlify — verify נטענים לפני הגשה)
 
 ### Free, todo
 

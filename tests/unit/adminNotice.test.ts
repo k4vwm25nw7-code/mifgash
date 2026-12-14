@@ -34,7 +34,7 @@ describe('buildAdminNewTutorEmail', () => {
     assert.ok(text.includes('דנה <script>'), text);
     assert.ok(text.includes('מתמטיקה, א&ב'), text);
     assert.ok(text.includes('החל מ-₪150 לשיעור'), text);
-    assert.ok(text.includes('k4vwm25nw7-code.github.io/mifgash/admin'), text);
+    assert.ok(text.includes('mifgash-il.netlify.app/admin'), text);
     assertRtlTableInBody(html);
     assert.ok(html.includes(escapeHtml('דנה <script>')));
     assert.ok(html.includes('א&amp;ב'));

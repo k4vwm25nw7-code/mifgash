@@ -86,9 +86,9 @@ describe('contact function: rejected requests', () => {
 
   it('403 for a foreign Origin; CORS preflight from the app origin is 204', async () => {
     await expectError(await send(valid('origin'), { headers: { Origin: 'https://evil.example' } }), 403, 'forbidden');
-    const pre = await fetch(FUNCTION_URL, { method: 'OPTIONS', headers: { Origin: 'https://k4vwm25nw7-code.github.io' } });
+    const pre = await fetch(FUNCTION_URL, { method: 'OPTIONS', headers: { Origin: 'https://mifgash-il.netlify.app' } });
     assert.equal(pre.status, 204);
-    assert.equal(pre.headers.get('access-control-allow-origin'), 'https://k4vwm25nw7-code.github.io');
+    assert.equal(pre.headers.get('access-control-allow-origin'), 'https://mifgash-il.netlify.app');
   });
 
   it('400 with the validation code for a short message and a bad email', async () => {

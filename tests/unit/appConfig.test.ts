@@ -24,7 +24,7 @@ describe('app.json', () => {
     assert.equal(expo.orientation, 'portrait');
     assert.equal(expo.ios.supportsTablet, false);
     assert.equal(expo.ios.config.usesNonExemptEncryption, false);
-    assert.equal(expo.experiments.baseUrl, '/mifgash');
+    assert.equal(expo.experiments.baseUrl, undefined);
   });
 
   it('shows the Hebrew name and forces RTL', () => {

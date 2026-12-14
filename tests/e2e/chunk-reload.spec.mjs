@@ -43,7 +43,7 @@ test('missing login chunk reloads once then shows the page', async ({ page }) =>
   await page.getByRole('button', { name: 'להתחברות', exact: true }).click();
   await expect.poll(() => pageWasReloaded(page), { timeout: 15_000 }).toBe(true);
 
-  await expect(page).toHaveURL(/\/mifgash\/login$/);
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('heading', { name: 'התחברות', exact: true })).toBeVisible();
 });
 
@@ -72,7 +72,7 @@ test('persistent missing login chunk reloads once then refresh recovers', async 
 
   blockLoginChunk = false;
   await page.getByRole('button', { name: 'רענון', exact: true }).click();
-  await expect(page).toHaveURL(/\/mifgash\/login$/);
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('heading', { name: 'התחברות', exact: true })).toBeVisible({
     timeout: 15_000,
   });

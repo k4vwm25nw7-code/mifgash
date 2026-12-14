@@ -9,7 +9,7 @@ A Hebrew, mobile-first marketplace that connects Israeli students and parents wi
 - Tutors can upload one profile photo (cropped to a square in the browser) and add a mobile phone, email and WhatsApp. All are optional and shown publicly on the approved profile.
 - After confirm, the student sees how the tutor asked to be paid (optional Bit/PayBox number, cash, and/or payment link). Payment happens outside the app.
 - After a confirmed lesson has ended, the student can rate the tutor once (1-5 and a short text). The tutor page shows reviews and the average.
-- Every tutor page has a share link (`/mifgash/tutor?id=...`) with a copy button.
+- Every tutor page has a share link (`/tutor?id=...`) with a copy button.
 - New tutors stay pending until an admin approves them.
 - Hebrew privacy policy and terms of use at `/privacy` and `/terms` (linked from the login screen and the menu). Users reach the operator through the in-app contact form at `/contact`.
 
@@ -17,16 +17,16 @@ All times are Israel time (Asia/Jerusalem), whatever the device's timezone.
 
 It is an Expo (SDK 58) + expo-router static web export, installable as a PWA, backed by Supabase (auth by email magic link, Postgres with RLS). The look comes from design tokens in `src/components/theme.ts` (brand colours, Heebo type, spacing, radii, shadows) and shared loading/empty/error states in `src/components/States.tsx`. Tab and UI icons use a subset Ionicons font via `src/components/Icon.tsx`; after adding an icon name, run `node scripts/build-icon-font.mjs` (requires [fonttools](https://fonttools.readthedocs.io/) `pyftsubset`).
 
-Live: https://k4vwm25nw7-code.github.io/mifgash/
+Live: https://mifgash-il.netlify.app/
 
 ## Run locally
 
 ```bash
 npm install          # also installs the pre-push secret check (.githooks)
-npm run web          # expo dev server; open http://localhost:8081/mifgash/
+npm run web          # expo dev server; open http://localhost:8081/
 ```
 
-Magic links redirect to the URL that requested them. The Supabase auth allow-list contains the GitHub Pages URL and `http://localhost:8081/**`.
+Magic links redirect to the URL that requested them. The Supabase auth allow-list contains the Netlify URL and `http://localhost:8081/**`.
 
 ## Build and deploy
 
@@ -34,15 +34,14 @@ Magic links redirect to the URL that requested them. The Supabase auth allow-lis
 npm run build:web    # static export to dist/ (+ 404.html fallback)
 ```
 
-Pushing to `main` runs `.github/workflows/deploy.yml`, which type-checks, lints, runs unit tests and the secret scan, builds, and deploys `dist/` to GitHub Pages with `upload-pages-artifact` + `deploy-pages`. In the repo settings, Pages source must be "GitHub Actions".
+Pushing to `main` runs `.github/workflows/deploy.yml`, which type-checks, lints, runs unit tests and the secret scan, builds, and deploys `dist/` to Netlify with the Netlify CLI (repo secrets NETLIFY_AUTH_TOKEN, NETLIFY_SITE_ID).
 
-Every four hours (and on demand) `.github/workflows/live-smoke.yml` runs `node scripts/live-smoke.mjs` against the live site and Supabase using only the public anon key from `src/lib/config.ts` (no secrets). It checks that the Pages bundle loads, that anon sees only demo approved tutors, and that `bookings` and outbox tables stay closed. On failure it opens or comments on a GitHub issue titled "Live smoke test failed". Run the same script locally with `node scripts/live-smoke.mjs`.
+Every four hours (and on demand) `.github/workflows/live-smoke.yml` runs `node scripts/live-smoke.mjs` against the live site and Supabase using only the public anon key from `src/lib/config.ts` (no secrets). It checks that the site bundle loads, that anon sees only demo approved tutors, and that `bookings` and outbox tables stay closed. On failure it opens or comments on a GitHub issue titled "Live smoke test failed". Run the same script locally with `node scripts/live-smoke.mjs`.
 
-To preview the export under the real base path:
+To preview the export locally:
 
 ```bash
-mkdir -p /tmp/site && rm -rf /tmp/site/mifgash && cp -r dist /tmp/site/mifgash
-npx serve /tmp/site -l 3000     # http://localhost:3000/mifgash/
+npx serve dist -l 3000     # http://localhost:3000/
 ```
 
 ## Native app (iOS/Android)
@@ -155,13 +154,13 @@ Migration `0021_cleanup_stale_test_users.sql` schedules an hourly `pg_cron` job 
 Screenshots (headless Chrome, 390x844 @2x; `v2-tutor-week` is grown to the full page so the pending strip and the week grid both show) of browse, tutor profile and admin list, plus the v2 shots `v2-tutor-slots`, `v2-booking-confirm`, `v2-tutor-week`, `v2-availability` and `v2-search-date`, `v3-tutor-edit` (the tutor form with photo, contact and the instrument groups, full page) and `v4-browse-music` (browse with מוזיקה selected, music demo cards only). The tutor profile shows a demo photo and contact; avatar images are served from `scripts/assets`. Signed-in sessions, role lookups and every table and RPC response come from local fixtures, so no users are created and nothing is written to the live database:
 
 ```bash
-node scripts/screenshots.mjs --url http://localhost:3000/mifgash/ [--out DIR]
+node scripts/screenshots.mjs --url http://localhost:3000/ [--out DIR]
 ```
 
 ## E2E tests
 
 ```bash
-npm run test:e2e         # builds the web export, serves it on http://localhost:8081/mifgash/, runs Playwright
+npm run test:e2e         # builds the web export, serves it on http://localhost:8081/, runs Playwright
 ```
 
 Playwright (`playwright.config.ts`, specs in `tests/e2e/`) drives the system Chrome at `/usr/bin/google-chrome` (no browser download), headless at 390x844, against the static export and the **live** Supabase project. `tests/e2e/serve.mjs` serves `dist/` the way GitHub Pages does (`/mifgash/<route>` is `<route>.html`). It needs the service role key file (see Secrets); the key is read at runtime and never printed.

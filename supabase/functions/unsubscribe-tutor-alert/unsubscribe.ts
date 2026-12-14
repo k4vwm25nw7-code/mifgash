@@ -1,6 +1,6 @@
 // Token and redirect helpers for unsubscribe-tutor-alert. Import-free for tests.
 
-export const APP_UNSUBSCRIBE_URL = 'https://k4vwm25nw7-code.github.io/mifgash/unsubscribe';
+export const APP_UNSUBSCRIBE_URL = 'https://mifgash-il.netlify.app/unsubscribe';
 
 export function unsubscribeRedirectUrl(token?: string | null): string {
   const trimmed = typeof token === 'string' ? token.trim() : '';

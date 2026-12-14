@@ -11,7 +11,7 @@
 // The script only reads demo tutors with the anon key; nothing is written to
 // the live database. Chrome is cleaned up on completion or interruption.
 //
-// Usage: node scripts/screenshots.mjs [--url http://localhost:3000/mifgash/] [--out DIR] [--store]
+// Usage: node scripts/screenshots.mjs [--url http://localhost:3000/] [--out DIR] [--store]
 import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -27,21 +27,21 @@ import { anonClient, SUPABASE_URL } from './lib/supabase-admin.mjs';
 
 const { values: args } = parseArgs({
   options: {
-    url: { type: 'string', default: 'http://localhost:3000/mifgash/' },
+    url: { type: 'string', default: 'http://localhost:3000/' },
     out: { type: 'string', default: '/workspace/apps/mifgash-screens' },
     chrome: { type: 'string', default: '/usr/bin/google-chrome' },
     store: { type: 'boolean', default: false },
   },
 });
 const BASE = args.url.endsWith('/') ? args.url : `${args.url}/`;
-// Local dev/preview servers and the GitHub Pages site (the auth redirect
+// Local dev/preview servers and the Netlify site (the auth redirect
 // allow-list), plus spare local ports for other checkouts' servers.
 const TRUSTED_ORIGINS = [
   'http://localhost:3000',
   'http://localhost:8081',
   'http://localhost:8124',
   'http://localhost:8141',
-  'https://k4vwm25nw7-code.github.io',
+  'https://mifgash-il.netlify.app',
 ];
 const ORIGIN = new URL(BASE).origin;
 if (!TRUSTED_ORIGINS.includes(ORIGIN)) {

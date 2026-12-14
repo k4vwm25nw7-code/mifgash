@@ -47,7 +47,7 @@ test('signed-out: filtered search shows the alert CTA and opens login', async ({
   const saveAlert = page.getByRole('button', { name: 'התראה על מורים חדשים', exact: true });
   await expect(saveAlert).toBeVisible();
   await saveAlert.click();
-  await expect(page).toHaveURL(/\/mifgash\/login/);
+  await expect(page).toHaveURL(/\/login/);
   await expect(page.getByRole('button', { name: 'שליחת קוד התחברות' })).toBeVisible();
 });
 
@@ -119,7 +119,7 @@ test('profile lists the alert, delete shows empty state', async ({ browser }) =>
     await page.goto('profile');
     await roleLoaded(page);
     await alertsLoaded;
-    await expect(page).toHaveURL(/\/mifgash\/profile$/);
+    await expect(page).toHaveURL(/\/profile$/);
     await expect(page.getByRole('heading', { name: 'ההתראות שלי', exact: true })).toBeVisible();
     await expect(page.getByText('מתמטיקה', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'מחיקת התראה', exact: true }).click();
