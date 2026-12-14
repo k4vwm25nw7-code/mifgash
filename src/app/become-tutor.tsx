@@ -11,6 +11,7 @@ import { LinkCard } from '@/components/LinkCard';
 import { LocalityCoverage, type Coverage } from '@/components/LocalityCoverage';
 import { PressableScale } from '@/components/PressableScale';
 import { ScreenShell } from '@/components/ScreenShell';
+import { AutoHideNotice } from '@/components/AutoHideNotice';
 import { Banner, GroupLabel, Section } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { ErrorState, LoadingState } from '@/components/States';
@@ -728,7 +729,11 @@ function TutorForm({ userId }: { userId: string }) {
         </Section>
       </Enter>
       {error ? <Banner tone="danger" message={error} /> : null}
-      {saved ? <Banner tone="success" message="נשמר." /> : null}
+      {saved ? (
+        <AutoHideNotice onHide={() => setSaved(false)}>
+          <Banner tone="success" message="נשמר." />
+        </AutoHideNotice>
+      ) : null}
     </Shell>
   );
 }

@@ -9,6 +9,7 @@ import { LinkCard } from '@/components/LinkCard';
 import { PressableScale } from '@/components/PressableScale';
 import { slop, TouchSlop } from '@/components/TouchSlop';
 import { ScreenShell } from '@/components/ScreenShell';
+import { AutoHideNotice } from '@/components/AutoHideNotice';
 import { Banner, Section } from '@/components/Section';
 import { Segmented } from '@/components/Segmented';
 import { SignInPrompt } from '@/components/SignInPrompt';
@@ -392,9 +393,11 @@ function TutorDashboard({ userId }: { userId: string }) {
       ) : null}
       {loadError ? <ErrorState message={loadError} onRetry={retry} /> : null}
       {successBanner ? (
-        <Enter>
-          <Banner tone="success" message={successBanner} />
-        </Enter>
+        <AutoHideNotice noticeKey={successBanner} onHide={() => setSuccessBanner(null)}>
+          <Enter>
+            <Banner tone="success" message={successBanner} />
+          </Enter>
+        </AutoHideNotice>
       ) : null}
       {error ? <Banner tone="danger" message={error} /> : null}
 

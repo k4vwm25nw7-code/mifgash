@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Extrapolation,
@@ -34,6 +34,7 @@ import { EmptyState, ErrorState } from '@/components/States';
 import { SortSheet } from '@/components/SortSheet';
 import { slop, TouchSlop } from '@/components/TouchSlop';
 import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
+import { AutoHideNotice } from '@/components/AutoHideNotice';
 import { Banner } from '@/components/Section';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
 import { availableOn, createTutorAlert, fetchLocalities, listApprovedTutors, listTutorStats } from '@/lib/api';
@@ -436,16 +437,27 @@ export default function Browse() {
     opacity: interpolate(scrollY.value, [COLLAPSE_DISTANCE * 0.55, COLLAPSE_DISTANCE], [0, 1], Extrapolation.CLAMP),
   }));
 
-  const showDeletedBanner = deleted === '1';
+  // Latch the one-shot notice, then drop ?deleted=1 from the URL so a refresh or
+  // back navigation does not show it again. The ref survives StrictMode re-runs.
+  const [showDeletedBanner, setShowDeletedBanner] = useState(false);
+  const deletedSeen = useRef(false);
+  useEffect(() => {
+    if (deleted !== '1' || deletedSeen.current) return;
+    deletedSeen.current = true;
+    setShowDeletedBanner(true);
+    router.setParams({ deleted: undefined });
+  }, [deleted]);
 
   return (
     <View style={styles.screen}>
       <PageTitle />
       {showDeletedBanner ? (
         // The header bar is absolutely positioned, so clear it (plus the safe area).
-        <View style={[styles.deletedBanner, { paddingTop: top + BAR_HEIGHT + space.sm }]}>
+        <AutoHideNotice
+          onHide={() => setShowDeletedBanner(false)}
+          style={[styles.deletedBanner, { paddingTop: top + BAR_HEIGHT + space.sm }]}>
           <Banner tone="success" message="החשבון נמחק. תודה שהשתמשת במפגש" />
-        </View>
+        </AutoHideNotice>
       ) : null}
       <Animated.ScrollView
         onScroll={onScroll}
@@ -531,7 +543,15 @@ export default function Browse() {
                     </Pressable>
                   </View>
                 ) : null}
-                {alertBanner ? <Banner tone={alertBanner.tone} message={alertBanner.message} /> : null}
+                {alertBanner ? (
+                  alertBanner.tone === 'success' ? (
+                    <AutoHideNotice noticeKey={alertBanner.message} onHide={() => setAlertBanner(null)}>
+                      <Banner tone={alertBanner.tone} message={alertBanner.message} />
+                    </AutoHideNotice>
+                  ) : (
+                    <Banner tone={alertBanner.tone} message={alertBanner.message} />
+                  )
+                ) : null}
               </View>
             ) : null}
             <View style={styles.results}>

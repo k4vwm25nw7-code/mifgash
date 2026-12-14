@@ -13,6 +13,7 @@ import { Field } from '@/components/Field';
 import { MoveLessonSheet } from '@/components/MoveLessonSheet';
 import { PressableScale } from '@/components/PressableScale';
 import { ScreenShell } from '@/components/ScreenShell';
+import { AutoHideNotice } from '@/components/AutoHideNotice';
 import { Banner } from '@/components/Section';
 import { Segmented } from '@/components/Segmented';
 import { SignInPrompt } from '@/components/SignInPrompt';
@@ -562,9 +563,11 @@ function StudentBookings() {
       />
       {loadErrorState}
       {successBanner ? (
-        <Enter>
-          <Banner tone="success" message={successBanner} />
-        </Enter>
+        <AutoHideNotice noticeKey={successBanner} onHide={() => setSuccessBanner(null)}>
+          <Enter>
+            <Banner tone="success" message={successBanner} />
+          </Enter>
+        </AutoHideNotice>
       ) : null}
       {error ? <Text style={ui.error}>{error}</Text> : null}
       {list.length === 0 ? (
