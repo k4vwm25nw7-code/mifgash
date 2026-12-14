@@ -14,7 +14,9 @@ import { sendContactMessage } from '@/lib/api';
 import {
   CONTACT_CATEGORIES,
   contactErrorText,
+  contactSubmitNoticeText,
   MESSAGE_MAX,
+  type ContactSubmitResult,
   messageLength,
   validateContact,
   type ContactCategory,
@@ -44,7 +46,7 @@ export default function Contact() {
   const [website, setWebsite] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
+  const [sentNotice, setSentNotice] = useState<ContactSubmitResult | false>(false);
   // Set after mount (not during the static render).
   const openedAt = useRef(0);
   useEffect(() => {
@@ -71,8 +73,8 @@ export default function Contact() {
     } finally {
       setBusy(false);
     }
-    if (code) setError(code);
-    else setSent(true);
+    if (code && code !== 'queued') setError(code);
+    else setSentNotice(code === 'queued' ? 'queued' : 'delivered');
   }
 
   const messageError = error === 'message_short' || error === 'message_long' ? contactErrorText(error) : undefined;
@@ -81,12 +83,12 @@ export default function Contact() {
 
   return (
     <ScreenShell title="יצירת קשר" subtitle="שאלה, בעיה או רעיון? נשמח לשמוע.">
-      {sent ? (
+      {sentNotice ? (
         <Reveal>
           <Section>
             <SuccessBurst celebrate={false} />
             <Text role="status" style={styles.done}>
-              הפנייה נשלחה, תודה!
+              {contactSubmitNoticeText(sentNotice)}
             </Text>
             <Button title="חזרה לעמוד הבית" variant="secondary" onPress={backToBrowse.onPress} block />
           </Section>
