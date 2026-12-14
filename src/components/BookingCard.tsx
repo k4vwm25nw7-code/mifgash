@@ -41,6 +41,7 @@ const CANCEL_REASON_LABEL: Record<NonNullable<Booking['cancel_reason']>, string>
   student_cancelled: 'בוטל בבקשה מצד מי שהזמין',
   tutor_cancelled: 'בוטל על ידי המורה',
   tutor_account_deleted: 'בוטל: חשבון המורה נמחק',
+  auto_declined: 'נסגרה אוטומטית - לא נענתה בזמן',
   rescheduled: movedToLabel(undefined),
 };
 

@@ -566,6 +566,14 @@ describe('privilege escalation', () => {
       'authenticated cleanup_stale_test_users',
     );
   });
+
+  it('anon and authenticated cannot execute auto_decline_stale_requests', async () => {
+    assert.ok((await anon.rpc('auto_decline_stale_requests')).error, 'anon auto_decline_stale_requests');
+    assert.ok(
+      (await studentA.client.rpc('auto_decline_stale_requests')).error,
+      'authenticated auto_decline_stale_requests',
+    );
+  });
 });
 
 describe('availability', () => {
@@ -3350,6 +3358,101 @@ describe('family leave', () => {
     assert.deepEqual(familyOutbox, [{ booking_id: booking, kind: 'tutor_account_deleted', channel: 'email' }]);
     assertHidden(await anon.from('family_booking_emails').select('booking_id'));
     assertHidden(await S.client.from('family_booking_emails').select('booking_id'));
+  });
+});
+
+describe('auto decline stale requests', () => {
+  let staleTutor;
+  const AD = addDays(today, 12);
+  const lt = () => staleTutor.lessonTypes[0].id;
+
+  const demoPendingCount = async () => {
+    const [{ count }] = await managementQuery(`
+      select count(*)::int as count
+      from public.bookings b
+      join public.tutors t on t.id = b.tutor_id
+      where t.is_demo and b.status = 'pending'`);
+    return count;
+  };
+
+  before(async () => {
+    staleTutor = await makeApprovedTutor({
+      rules: everyDay(['08:00', '20:00']),
+      settings: { min_notice_hours: 0, cancel_window_hours: 0 },
+    });
+  });
+
+  it('schema: security definer, no client execute, pg_cron job scheduled', async () => {
+    const [fn] = await managementQuery(`
+      select p.proname, p.prosecdef, p.proconfig,
+             has_function_privilege('anon', p.oid, 'execute') as anon_exec,
+             has_function_privilege('authenticated', p.oid, 'execute') as auth_exec
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.proname = 'auto_decline_stale_requests'`);
+    assert.ok(fn, 'auto_decline_stale_requests exists');
+    assert.equal(fn.prosecdef, true);
+    assert.ok((fn.proconfig ?? []).includes('search_path=""'));
+    assert.equal(fn.anon_exec, false);
+    assert.equal(fn.auth_exec, false);
+    const [job] = await managementQuery(
+      `select jobname, schedule from cron.job where jobname = 'auto-decline-stale-requests'`,
+    );
+    assert.ok(job);
+    assert.equal(job.schedule, '*/15 * * * *');
+  });
+
+  it('declines stale pending bookings and queues auto_declined; demo pending untouched', async () => {
+    const S = await makeUser('student');
+    const profile = await profileOf(S);
+    const futureStale = assertBooked(
+      await S.client
+        .rpc('book_slot', {
+          p_lesson_type: lt(),
+          p_starts_at: at(AD, '10:00'),
+          p_note: '',
+          p_student: profile,
+        })
+        .single(),
+      'pending',
+    );
+    assert.ifError(
+      (
+        await admin
+          .from('bookings')
+          .update({ created_at: new Date(Date.now() - 49 * HOUR).toISOString() })
+          .eq('id', futureStale)
+      ).error,
+    );
+
+    const pastStart = await fixtureBooking({
+      tutorId: staleTutor.id,
+      studentId: S.id,
+      studentProfileId: profile,
+      startsAt: new Date(Date.now() - 2 * HOUR).toISOString(),
+      status: 'pending',
+    });
+
+    const demoBefore = await demoPendingCount();
+    const { data: declinedCount, error: rpcError } = await admin.rpc('auto_decline_stale_requests');
+    assert.ifError(rpcError);
+    assert.ok(declinedCount >= 2, `expected at least 2 declines, got ${declinedCount}`);
+    assert.equal(await demoPendingCount(), demoBefore);
+
+    for (const id of [futureStale, pastStart]) {
+      const { data: row, error } = await admin
+        .from('bookings')
+        .select('status, cancel_reason')
+        .eq('id', id)
+        .single();
+      assert.ifError(error);
+      assert.deepEqual(row, { status: 'declined', cancel_reason: 'auto_declined' });
+      const { data: outbox, error: outboxError } = await admin
+        .from('family_booking_emails')
+        .select('booking_id, kind, channel')
+        .eq('booking_id', id);
+      assert.ifError(outboxError);
+      assert.deepEqual(outbox, [{ booking_id: id, kind: 'auto_declined', channel: 'email' }]);
+    }
   });
 });
 

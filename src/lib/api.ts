@@ -67,6 +67,7 @@ export type Booking = {
     | 'tutor_cancelled'
     | 'rescheduled'
     | 'tutor_account_deleted'
+    | 'auto_declined'
     | null;
   // The booking that replaced this one when it was moved (migration 0044).
   rescheduled_to: string | null;

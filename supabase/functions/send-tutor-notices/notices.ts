@@ -252,7 +252,8 @@ export type FamilyBookingKind =
   | 'declined'
   | 'tutor_cancelled'
   | 'tutor_rescheduled'
-  | 'tutor_account_deleted';
+  | 'tutor_account_deleted'
+  | 'auto_declined';
 
 const FAMILY_SUBJECTS: Record<FamilyBookingKind, string> = {
   confirmed: 'השיעור אושר',
@@ -260,6 +261,7 @@ const FAMILY_SUBJECTS: Record<FamilyBookingKind, string> = {
   tutor_cancelled: 'השיעור בוטל',
   tutor_rescheduled: 'השיעור הועבר',
   tutor_account_deleted: 'השיעור בוטל',
+  auto_declined: 'בקשת השיעור לא אושרה בזמן',
 };
 
 function formatTimeRangeIso(startIso: string, endIso: string): { plain: string; html: string } {
@@ -346,6 +348,9 @@ export function buildFamilyBookingEmail({
   } else if (kind === 'declined') {
     summary = `הבקשה לשיעור${tutorPart}${forStudent} לא אושרה.`;
     summaryHtml = `הבקשה לשיעור${tutorPartHtml}${forStudentHtml} לא אושרה.`;
+  } else if (kind === 'auto_declined') {
+    summary = `${tutorLabel} לא ענה בזמן לבקשה לשיעור${forStudent}. הבקשה נסגרה אוטומטית.`;
+    summaryHtml = `${tutorLabelHtml} לא ענה בזמן לבקשה לשיעור${forStudentHtml}. הבקשה נסגרה אוטומטית.`;
   } else if (kind === 'tutor_rescheduled') {
     const oldSlot = slotWhenLine(lessonName, startsAt, endsAt ?? startsAt);
     const newSlot = slotWhenLine(
@@ -370,9 +375,13 @@ export function buildFamilyBookingEmail({
 
   const RETRY_ANOTHER_TIME = 'אפשר לנסות לקבוע שיעור במועד אחר.';
   const RETRY_FIND_TUTOR = 'אפשר לחפש במפגש מורה אחר ולקבוע שיעור חדש.';
+  const RETRY_ANOTHER_TIME_OR_TUTOR =
+    'אפשר לקבוע שיעור במועד אחר או לחפש מורה אחר במפגש.';
   const retryLine =
     kind === 'declined' || kind === 'tutor_cancelled'
       ? RETRY_ANOTHER_TIME
+      : kind === 'auto_declined'
+        ? RETRY_ANOTHER_TIME_OR_TUTOR
       : kind === 'tutor_account_deleted'
         ? RETRY_FIND_TUTOR
         : '';
