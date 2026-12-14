@@ -8,14 +8,51 @@ import { AVATAR_MAX_BYTES, AVATAR_SIZE, AVATAR_TYPES, coverCrop, isAllowedImageT
 // A failure with a Hebrew message to show as is.
 export class AvatarError extends Error {}
 
-// Resolves with the chosen file, or null when the picker is cancelled.
+// How long after the page gets focus back a missing change counts as cancel.
+const CANCEL_GRACE_MS = 1000;
+
+// Resolves with the chosen file, or null when the picker is cancelled. The
+// input sits in the document (iOS Safari drops the events of a detached one)
+// and the page getting focus back without a change also counts as cancel,
+// since not every browser fires `cancel`.
 function pickFile(): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = AVATAR_TYPES.join(',');
-    input.addEventListener('change', () => resolve(input.files?.[0] ?? null), { once: true });
-    input.addEventListener('cancel', () => resolve(null), { once: true });
+    input.tabIndex = -1;
+    input.setAttribute('aria-hidden', 'true');
+    Object.assign(input.style, {
+      position: 'fixed',
+      top: '0',
+      left: '0',
+      width: '1px',
+      height: '1px',
+      opacity: '0',
+      pointerEvents: 'none',
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      clearTimeout(timer);
+      input.removeEventListener('change', settle);
+      input.removeEventListener('cancel', settle);
+      window.removeEventListener('focus', onReturn);
+      document.removeEventListener('visibilitychange', onReturn);
+      resolve(input.files?.[0] ?? null);
+      input.value = '';
+      input.remove();
+    };
+    // A late change still wins: the grace timer reads input.files.
+    function onReturn() {
+      if (document.visibilityState !== 'visible') return;
+      clearTimeout(timer);
+      timer = setTimeout(settle, CANCEL_GRACE_MS);
+    }
+    input.addEventListener('change', settle);
+    input.addEventListener('cancel', settle);
+    window.addEventListener('focus', onReturn);
+    document.addEventListener('visibilitychange', onReturn);
+    document.body.appendChild(input);
     input.click();
   });
 }
@@ -61,17 +98,19 @@ function toDataUrl(blob: Blob): Promise<string> {
 // and a local URI for the preview.
 export type PickedAvatar = { jpeg: Blob; uri: string };
 
-// Lets the tutor choose a photo without uploading it; null when no file was chosen.
-export async function chooseAvatar(): Promise<PickedAvatar | null> {
+// Lets the tutor choose a photo without uploading it; null when no file was
+// chosen. onChosen runs once a file was chosen, before it is processed.
+export async function chooseAvatar(onChosen?: () => void): Promise<PickedAvatar | null> {
   const file = await pickFile();
   if (!file) return null;
+  onChosen?.();
   const jpeg = await toJpeg(file);
   return { jpeg, uri: await toDataUrl(jpeg) };
 }
 
 // Lets the tutor choose a photo and uploads it; returns the new photo_url, or
 // null when no file was chosen.
-export async function chooseAndUploadAvatar(userId: string): Promise<string | null> {
-  const picked = await chooseAvatar();
+export async function chooseAndUploadAvatar(userId: string, onChosen?: () => void): Promise<string | null> {
+  const picked = await chooseAvatar(onChosen);
   return picked ? uploadAvatar(userId, picked.jpeg) : null;
 }

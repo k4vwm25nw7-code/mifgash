@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
@@ -168,34 +168,40 @@ function PhotoPicker({ userId, name, photoUrl, onChange, draft, onDraftChange }:
   draft?: PickedAvatar | null;
   onDraftChange?: (picked: PickedAvatar | null) => void;
 }) {
-  const [busy, setBusy] = useState(false);
+  // picking: the system picker is open, so the button is disabled but shows
+  // no spinner; busy starts once a file was chosen.
+  const [phase, setPhase] = useState<'idle' | 'picking' | 'busy'>('idle');
   const [error, setError] = useState<string | null>(null);
   const uri = photoPreviewUri(photoUrl, draft?.uri);
+  const busy = phase === 'busy';
 
-  async function run(action: () => Promise<void>) {
-    setBusy(true);
+  async function run(start: 'picking' | 'busy', action: () => Promise<void>) {
+    setPhase(start);
     setError(null);
     try {
       await action();
     } catch (e) {
       setError(e instanceof AvatarError ? e.message : 'עדכון התמונה נכשל. נסו שוב.');
     } finally {
-      setBusy(false);
+      setPhase('idle');
     }
   }
 
+  // The native picker covers the screen and does not report the choice, so
+  // native shows the spinner from the start as before.
   const replace = () =>
-    run(async () => {
+    run(Platform.OS === 'web' ? 'picking' : 'busy', async () => {
+      const chosen = () => setPhase('busy');
       if (onDraftChange) {
-        const picked = await chooseAvatar();
+        const picked = await chooseAvatar(chosen);
         if (picked) onDraftChange(picked);
         return;
       }
-      const url = await chooseAndUploadAvatar(userId);
+      const url = await chooseAndUploadAvatar(userId, chosen);
       if (url) onChange(url);
     });
   const remove = () =>
-    run(async () => {
+    run('busy', async () => {
       if (onDraftChange) {
         onDraftChange(null);
         return;
@@ -210,8 +216,8 @@ function PhotoPicker({ userId, name, photoUrl, onChange, draft, onDraftChange }:
       <View style={styles.photoRow}>
         <Avatar name={name || '?'} uri={uri} size={80} />
         <View style={styles.photoActions}>
-          <Button title="החלפת תמונה" variant="secondary" onPress={replace} busy={busy} />
-          {uri ? <Button title="הסרה" variant="ghost" onPress={remove} disabled={busy} /> : null}
+          <Button title="החלפת תמונה" variant="secondary" onPress={replace} busy={busy} disabled={phase === 'picking'} />
+          {uri ? <Button title="הסרה" variant="ghost" onPress={remove} disabled={phase !== 'idle'} /> : null}
         </View>
       </View>
       {error ? <Banner tone="danger" message={error} /> : null}

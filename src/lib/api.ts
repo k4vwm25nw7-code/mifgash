@@ -164,6 +164,7 @@ export async function saveTutor(
 // suffix makes the new photo a new URL for every cache.
 const AVATARS = 'avatars';
 const avatarPath = (userId: string) => `${userId}/avatar.jpg`;
+const AVATAR_UPLOAD_TIMEOUT_MS = 30_000;
 
 // Uploads the JPEG and points the tutor's photo_url at it; returns the URL.
 // If that update fails, a first upload is removed again so no orphan is left.
@@ -173,7 +174,17 @@ export async function uploadAvatar(userId: string, jpeg: Blob | ArrayBuffer): Pr
   const previous = check(
     await db.from('tutors').select('photo_url').eq('id', userId).single<{ photo_url: string | null }>(),
   ).photo_url;
-  check(await bucket.upload(avatarPath(userId), jpeg, { contentType: 'image/jpeg', upsert: true, cacheControl: '3600' }));
+  const upload = bucket.upload(avatarPath(userId), jpeg, { contentType: 'image/jpeg', upsert: true, cacheControl: '3600' });
+  // A hung upload ends in an error before photo_url changes.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('avatar upload timed out')), AVATAR_UPLOAD_TIMEOUT_MS);
+  });
+  try {
+    check(await Promise.race([upload, timeout]));
+  } finally {
+    clearTimeout(timer);
+  }
   const url = `${bucket.getPublicUrl(avatarPath(userId)).data.publicUrl}?v=${Date.now().toString(36)}`;
   // single() turns an update that matched no row into an error as well.
   const saved = await db.from('tutors').update({ photo_url: url }).eq('id', userId).select('id').single();
