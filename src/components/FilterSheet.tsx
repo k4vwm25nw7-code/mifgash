@@ -12,6 +12,7 @@ import {
   DOMAIN_KEYS,
   DOMAINS,
   domainTerms,
+  FITNESS_SUBJECT_GROUPS,
   hasActiveFilters,
   keepFilter,
   levelsOf,
@@ -203,6 +204,36 @@ function ChipWrap({
   );
 }
 
+// Fitness subjects sit under their group headers. Other domains stay a flat list.
+function SubjectGroups({
+  domain,
+  options,
+  picks,
+  onToggle,
+}: {
+  domain: Domain | undefined;
+  options: readonly string[];
+  picks: readonly string[] | undefined;
+  onToggle: (v: string) => void;
+}) {
+  if (domain !== 'fitness') return <ChipWrap options={options} picks={picks} onToggle={onToggle} />;
+  const allowed = new Set(options);
+  return (
+    <View style={styles.groups}>
+      {FITNESS_SUBJECT_GROUPS.map((group) => {
+        const groupOptions = group.subjects.filter((s) => allowed.has(s));
+        if (groupOptions.length === 0) return null;
+        return (
+          <View key={group.label} style={styles.groups}>
+            <Text style={styles.groupLabel}>{group.label}</Text>
+            <ChipWrap options={groupOptions} picks={picks} onToggle={onToggle} />
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 // Two big tiles for the domains, then a quieter "הכול" row.
 function DomainChoice({ value, onChange }: { value: Domain | undefined; onChange: (v: Domain | undefined) => void }) {
   const allSelected = value === undefined;
@@ -262,8 +293,19 @@ function SubjectPicker({
   onToggle: (v: string) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
-  if (domain) return <ChipWrap options={subjectsOf(domain)} picks={picks} onToggle={onToggle} />;
-  if (showAll) return <DomainGrouped domain={undefined} of={subjectsOf} picks={picks} onToggle={onToggle} />;
+  if (domain) return <SubjectGroups domain={domain} options={subjectsOf(domain)} picks={picks} onToggle={onToggle} />;
+  if (showAll) {
+    return (
+      <View style={styles.groups}>
+        {DOMAIN_KEYS.map((d) => (
+          <View key={d} style={styles.groups}>
+            <Text style={styles.groupLabel}>{DOMAINS[d]}</Text>
+            <SubjectGroups domain={d} options={subjectsOf(d)} picks={picks} onToggle={onToggle} />
+          </View>
+        ))}
+      </View>
+    );
+  }
   const popular: readonly string[] = POPULAR_SUBJECTS;
   // Chosen subjects outside the popular few stay visible, first.
   const options = [...(picks ?? []).filter((s) => !popular.includes(s)), ...popular];

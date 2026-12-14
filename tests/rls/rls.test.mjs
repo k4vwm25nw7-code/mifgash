@@ -4227,7 +4227,7 @@ describe('tutor students (0052)', () => {
 });
 
 describe('fitness category (0053)', () => {
-  const fitness = { subjects: ['פילאטיס', 'יוגה'], levels: ['מתחילים', 'גיל הזהב', 'אחרי לידה'] };
+  const fitness = { subjects: ['פילאטיס מזרן', 'יוגה'], levels: ['מתחילים', 'גיל הזהב', 'אחרי לידה'] };
 
   it('a tutor can save fitness subjects and levels; unknown ones are rejected with 23514', async () => {
     const tutor = await makeUser('tutor', fitness);
@@ -4239,7 +4239,7 @@ describe('fitness category (0053)', () => {
       .update({ subjects: ['אימון כוח', 'אימון פונקציונלי', 'ירידה במשקל', 'ריצה', 'שיקום אחרי פציעה', 'גיטרה'], levels: ['ממשיכים'] })
       .eq('id', tutor.id);
     assert.ifError(mixed.error);
-    for (const patch of [{ subjects: ['קרוספיט'] }, { levels: ['מקצוענים'] }, { subjects: ['יוגה', 'אשפה'] }]) {
+    for (const patch of [{ subjects: ['פילאטיס'] }, { levels: ['מקצוענים'] }, { subjects: ['יוגה', 'אשפה'] }]) {
       const { error } = await tutor.client.from('tutors').update(patch).eq('id', tutor.id);
       assert.equal(error?.code, '23514', JSON.stringify(patch));
     }
@@ -4279,7 +4279,7 @@ describe('fitness category (0053)', () => {
     assert.ifError(atHome.error);
     const higherEd = await insert({ levels: ['השכלה גבוהה'] });
     assert.ifError(higherEd.error);
-    for (const bad of [{ domain: 'care' }, { mode: 'studio' }, { subjects: ['קרוספיט'] }]) {
+    for (const bad of [{ domain: 'care' }, { mode: 'studio' }, { subjects: ['פילאטיס'] }]) {
       const { error } = await insert(bad);
       assert.equal(error?.code, '23514', JSON.stringify(bad));
     }
@@ -4292,5 +4292,55 @@ describe('fitness category (0053)', () => {
     assert.ifError((await admin.from('tutors').update({ at_home: false }).eq('id', fitTutor.id)).error);
     assert.equal(await matches(atHome.data.id, fitTutor.id), false, 'at_home off');
     assertHidden(await anon.from('tutor_alerts').select('id'));
+  });
+});
+
+describe('fitness subjects (0054)', () => {
+  const sample = {
+    subjects: ['קרוספיט', 'פילאטיס מזרן', 'טריאתלון', 'כדורגל', 'טיפוס/בולדרינג', "ג'יו-ג'יטסו ברזילאי"],
+    levels: ['מתחילים', 'גיל הזהב', 'אחרי לידה'],
+  };
+
+  it('saves one subject from each group and rejects the old pilates name', async () => {
+    const tutor = await makeUser('tutor', sample);
+    const saved = await tutor.client.from('tutors').select('subjects, levels').eq('id', tutor.id).single();
+    assert.ifError(saved.error);
+    assert.deepEqual(saved.data, sample);
+    for (const subjects of [['פילאטיס'], ['פולו']]) {
+      const { error } = await tutor.client.from('tutors').update({ subjects }).eq('id', tutor.id);
+      assert.equal(error?.code, '23514', subjects[0]);
+    }
+  });
+
+  it('renamed every stored pilates subject and records the migration', async () => {
+    const [row] = await managementQuery(`
+      select
+        (select count(*) from public.tutors where 'פילאטיס' = any (subjects))::int as tutors,
+        (select count(*) from public.tutor_alerts where subjects is not null and 'פילאטיס' = any (subjects))::int as alerts,
+        (select count(*) from supabase_migrations.schema_migrations where version = '0054')::int as applied`);
+    assert.deepEqual(row, { tutors: 0, alerts: 0, applied: 1 });
+  });
+
+  it('alerts accept the new vocabulary and tutor_alert_matches uses it', async () => {
+    const S = await makeUser('student');
+    const soccer = await makeUser('tutor', { subjects: ['כדורגל'], levels: ['מתחילים'], in_person: true });
+    const yoga = await makeUser('tutor', { subjects: ['יוגה'], levels: ['מתחילים'] });
+    const insert = (row) => S.client.from('tutor_alerts').insert(row).select('id').single();
+    const alert = await insert({ domain: 'fitness', subjects: ['כדורגל'] });
+    assert.ifError(alert.error);
+    const legacy = await insert({ subjects: ['פילאטיס'] });
+    assert.equal(legacy.error?.code, '23514');
+    const matches = async (alertId, tutorId) => {
+      const [{ m }] = await managementQuery(
+        `select public.tutor_alert_matches('${alertId}'::uuid, '${tutorId}'::uuid) as m`,
+      );
+      return m;
+    };
+    assert.equal(await matches(alert.data.id, soccer.id), true);
+    assert.equal(await matches(alert.data.id, yoga.id), false);
+    const domainAlert = await insert({ domain: 'fitness' });
+    assert.ifError(domainAlert.error);
+    assert.equal(await matches(domainAlert.data.id, soccer.id), true);
+    assert.equal(await matches(domainAlert.data.id, yoga.id), true);
   });
 });

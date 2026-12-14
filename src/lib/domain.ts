@@ -48,17 +48,23 @@ export const MUSIC_SUBJECTS = [
   'תאוריה מוזיקלית',
 ] as const;
 
-// Fitness is a third domain (personal training, pilates, yoga). Its levels are
-// who the training is for; מתחילים and ממשיכים are shared with music.
-export const FITNESS_SUBJECTS = [
-  'אימון כוח',
-  'אימון פונקציונלי',
-  'ירידה במשקל',
-  'ריצה',
-  'פילאטיס',
-  'יוגה',
-  'שיקום אחרי פציעה',
-] as const;
+// Fitness is a third domain (training and sports). Its levels are who the
+// training is for; מתחילים and ממשיכים are shared with music. Subjects are
+// shown under these group headers, in this order. The old subject פילאטיס
+// was renamed to פילאטיס מזרן (migration 0054).
+export const FITNESS_SUBJECT_GROUPS: readonly { label: string; subjects: readonly string[] }[] = [
+  {
+    label: 'כושר',
+    subjects: ['אימון כוח', 'אימון פונקציונלי', 'ירידה במשקל', 'קליסטניקס', 'קרוספיט', 'שיקום אחרי פציעה'],
+  },
+  { label: 'גוף ונפש', subjects: ['יוגה', 'פילאטיס מזרן', 'פילאטיס מכשירים'] },
+  { label: 'סיבולת', subjects: ['ריצה', 'שחייה', 'אופניים', 'טריאתלון'] },
+  { label: 'מחבט וכדור', subjects: ['טניס', 'פאדל', 'פיקלבול', 'כדורסל', 'כדורגל'] },
+  { label: 'טיפוס ואקסטרים', subjects: ['טיפוס/בולדרינג', 'גלישת גלים', 'סקייטבורד'] },
+  { label: 'לחימה', subjects: ['אגרוף', 'קיקבוקס', 'קרב מגע', "ג'יו-ג'יטסו ברזילאי"] },
+];
+
+export const FITNESS_SUBJECTS: readonly string[] = FITNESS_SUBJECT_GROUPS.flatMap((g) => g.subjects);
 
 export const FITNESS_LEVELS = ['מתחילים', 'ממשיכים', 'גיל הזהב', 'אחרי לידה'] as const;
 
@@ -189,7 +195,7 @@ export function bagrutUnitFilterChipLabel(token: string): string | null {
 export const DOMAINS = {
   academic: 'לימודים',
   music: 'מוזיקה',
-  fitness: 'כושר',
+  fitness: 'כושר וספורט',
 } as const;
 
 export type Domain = keyof typeof DOMAINS;
@@ -347,7 +353,7 @@ export const CATEGORY_TEMPLATES: Record<Domain, CategoryTemplate> = {
   },
   fitness: {
     terms: { pro: 'מאמן', pros: 'מאמנים', session: 'אימון', sessions: 'אימונים', client: 'מתאמן', clients: 'מתאמנים' },
-    hint: 'אימון אישי, פילאטיס, יוגה וריצה',
+    hint: 'אימון אישי, פילאטיס מזרן, יוגה וריצה',
     services: [
       { name: 'אימון אישי', minutes: 60, price_ils: 180 },
       { name: 'אימון זוגי', minutes: 60, price_ils: 250 },

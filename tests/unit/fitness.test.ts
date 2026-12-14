@@ -9,8 +9,10 @@ import {
   DAY_END_MIN,
   DAY_START_MIN,
   DOMAIN_KEYS,
+  DOMAINS,
   domainTerms,
   FITNESS_LEVELS,
+  FITNESS_SUBJECT_GROUPS,
   FITNESS_SUBJECTS,
   hasActiveFilters,
   LESSON_MINUTES,
@@ -19,6 +21,7 @@ import {
   MUSIC_LEVELS,
   MUSIC_SUBJECTS,
   parseDomain,
+  pgArrayLiteral,
   presetRules,
   rulesOverlap,
   shareMessage,
@@ -34,22 +37,29 @@ import {
 import { alertSummary, browseQueryToAlertPayload } from '../../src/lib/tutorAlerts.ts';
 
 describe('fitness vocabulary', () => {
-  it('lists the fitness subjects and levels and maps them to the fitness domain', () => {
-    assert.deepEqual(FITNESS_SUBJECTS, [
-      'אימון כוח',
-      'אימון פונקציונלי',
-      'ירידה במשקל',
-      'ריצה',
-      'פילאטיס',
-      'יוגה',
-      'שיקום אחרי פציעה',
-    ]);
+  it('lists the fitness subjects in groups and maps them to the fitness domain', () => {
+    assert.deepEqual(
+      FITNESS_SUBJECT_GROUPS.map((g) => [g.label, ...g.subjects]),
+      [
+        ['כושר', 'אימון כוח', 'אימון פונקציונלי', 'ירידה במשקל', 'קליסטניקס', 'קרוספיט', 'שיקום אחרי פציעה'],
+        ['גוף ונפש', 'יוגה', 'פילאטיס מזרן', 'פילאטיס מכשירים'],
+        ['סיבולת', 'ריצה', 'שחייה', 'אופניים', 'טריאתלון'],
+        ['מחבט וכדור', 'טניס', 'פאדל', 'פיקלבול', 'כדורסל', 'כדורגל'],
+        ['טיפוס ואקסטרים', 'טיפוס/בולדרינג', 'גלישת גלים', 'סקייטבורד'],
+        ['לחימה', 'אגרוף', 'קיקבוקס', 'קרב מגע', "ג'יו-ג'יטסו ברזילאי"],
+      ],
+    );
+    assert.deepEqual(FITNESS_SUBJECTS, FITNESS_SUBJECT_GROUPS.flatMap((g) => g.subjects));
+    assert.equal(new Set(FITNESS_SUBJECTS).size, FITNESS_SUBJECTS.length);
+    assert.equal(FITNESS_SUBJECTS.includes('פילאטיס'), false);
+    assert.equal(DOMAINS.fitness, 'כושר וספורט');
     assert.deepEqual(FITNESS_LEVELS, ['מתחילים', 'ממשיכים', 'גיל הזהב', 'אחרי לידה']);
     assert.deepEqual(DOMAIN_KEYS, ['academic', 'music', 'fitness']);
     assert.equal(subjectsOf('fitness'), FITNESS_SUBJECTS);
     assert.equal(levelsOf('fitness'), FITNESS_LEVELS);
     assert.deepEqual(tutorDomains(['יוגה', 'גיטרה', 'מתמטיקה']), ['academic', 'music', 'fitness']);
-    assert.deepEqual(tutorDomains(['פילאטיס']), ['fitness']);
+    assert.deepEqual(tutorDomains(['פילאטיס מזרן']), ['fitness']);
+    assert.equal(CATEGORY_TEMPLATES.fitness.hint, 'אימון אישי, פילאטיס מזרן, יוגה וריצה');
   });
 
   it('parses ?c= values and ignores anything else', () => {
@@ -64,7 +74,9 @@ describe('fitness vocabulary', () => {
 
 describe('subjectLevelError with three domains', () => {
   it('accepts a fitness pro with fitness levels, including the levels shared with music', () => {
-    assert.equal(subjectLevelError(['פילאטיס'], ['גיל הזהב']), null);
+    assert.equal(subjectLevelError(['פילאטיס מזרן'], ['גיל הזהב']), null);
+    assert.equal(subjectLevelError(['קרוספיט'], ['מתחילים']), null);
+    assert.equal(subjectLevelError(['פילאטיס'], ['מתחילים']), 'יש מקצוע שאינו ברשימה');
     assert.equal(subjectLevelError(['יוגה'], ['מתחילים']), null);
     assert.equal(subjectLevelError(['גיטרה'], ['מתחילים']), null);
     assert.equal(subjectLevelError(['גיטרה', 'ריצה'], ['ממשיכים']), null);
@@ -76,7 +88,7 @@ describe('subjectLevelError with three domains', () => {
     assert.equal(subjectLevelError(['ריצה', 'גיטרה'], ['גיל הזהב']), 'יש לבחור לפחות רמת נגינה אחת');
     assert.equal(subjectLevelError(['גיטרה'], ['מתחילים', 'אחרי לידה']), 'נבחר קהל יעד בלי תחום אימון');
     assert.equal(subjectLevelError(['מתמטיקה'], ['יסודי', 'מתקדמים']), 'נבחרה רמת נגינה בלי כלי נגינה');
-    assert.equal(subjectLevelError(['קרוספיט'], ['מתחילים']), 'יש מקצוע שאינו ברשימה');
+    assert.equal(subjectLevelError(['פולו'], ['מתחילים']), 'יש מקצוע שאינו ברשימה');
     assert.equal(subjectLevelError(['ריצה'], ['מקצוענים']), 'יש שלב שאינו ברשימה');
   });
 });
@@ -130,7 +142,7 @@ describe('category templates', () => {
   });
 
   it('fills the bio draft with the chosen subjects, or a blank', () => {
-    assert.match(CATEGORY_TEMPLATES.fitness.bio(['פילאטיס', 'יוגה']), /מתמחים בפילאטיס, יוגה/);
+    assert.match(CATEGORY_TEMPLATES.fitness.bio(['פילאטיס מזרן', 'יוגה']), /מתמחים בפילאטיס מזרן, יוגה/);
     assert.match(CATEGORY_TEMPLATES.fitness.bio([]), /מתמחים ב___/);
   });
 
@@ -167,11 +179,7 @@ describe('where and week filters', () => {
 
   it('filters the fitness domain by its subjects', () => {
     assert.deepEqual(tutorQueryFilters({ domain: 'fitness' }), [
-      {
-        column: 'subjects',
-        operator: 'ov',
-        value: '{"אימון כוח","אימון פונקציונלי","ירידה במשקל","ריצה","פילאטיס","יוגה","שיקום אחרי פציעה"}',
-      },
+      { column: 'subjects', operator: 'ov', value: pgArrayLiteral(FITNESS_SUBJECTS) },
     ]);
   });
 
@@ -183,7 +191,7 @@ describe('where and week filters', () => {
       domain: 'fitness',
       mode: 'at_home',
     });
-    assert.equal(alertSummary({ id: 'a', domain: 'fitness', mode: 'at_home' }), 'כושר · בבית בעל המקצוע');
+    assert.equal(alertSummary({ id: 'a', domain: 'fitness', mode: 'at_home' }), 'כושר וספורט · בבית בעל המקצוע');
   });
 });
 
@@ -200,7 +208,8 @@ describe('migration 0053', () => {
   }
 
   const allLevels = [...new Set([...LEVELS, ...MUSIC_LEVELS, ...FITNESS_LEVELS])];
-  const allSubjects = [...SUBJECTS, ...MUSIC_SUBJECTS, ...FITNESS_SUBJECTS];
+  const fitness0053 = ['אימון כוח', 'אימון פונקציונלי', 'ירידה במשקל', 'ריצה', 'פילאטיס', 'יוגה', 'שיקום אחרי פציעה'];
+  const allSubjects = [...SUBJECTS, ...MUSIC_SUBJECTS, ...fitness0053];
 
   it('checks the same subjects and levels as domain.ts on tutors and alerts', () => {
     assert.deepEqual(literals('tutors_subjects_check'), allSubjects);
@@ -218,5 +227,50 @@ describe('migration 0053', () => {
     assert.match(sql, /revoke all on function public\.tutors_available_week\(\) from public;/);
     assert.match(sql, /grant execute on function public\.tutors_available_week\(\) to anon, authenticated;/);
     assert.equal((sql.match(/grant /g) ?? []).length, 1);
+  });
+});
+
+describe('migration 0054', () => {
+  const sql = readFileSync(new URL('../../supabase/migrations/0054_fitness_sports_subjects.sql', import.meta.url), 'utf8');
+
+  function sqlLiterals(chunk: string): string[] {
+    return [...chunk.matchAll(/'(?:[^']|'')*'/g)].map((m) => m[0].slice(1, -1).replace(/''/g, "'"));
+  }
+
+  function constraintLiterals(name: string): string[] {
+    const addAt = sql.indexOf(`add constraint ${name}`);
+    assert.ok(addAt >= 0, name);
+    const arrayAt = sql.indexOf('array[', addAt);
+    const end = sql.indexOf(']::text[]', arrayAt);
+    assert.ok(arrayAt >= 0 && end > arrayAt, name);
+    return sqlLiterals(sql.slice(arrayAt, end));
+  }
+
+  const allSubjects = [...SUBJECTS, ...MUSIC_SUBJECTS, ...FITNESS_SUBJECTS];
+
+  it('renames pilates before the new check, and the checks match domain.ts', () => {
+    const drop = sql.indexOf('drop constraint if exists tutors_subjects_check');
+    const rename = sql.indexOf("array_replace(subjects, 'פילאטיס', 'פילאטיס מזרן')");
+    const add = sql.indexOf('add constraint tutors_subjects_check');
+    assert.ok(drop >= 0 && drop < rename && rename < add);
+    const alertDrop = sql.indexOf('drop constraint if exists tutor_alerts_subjects_check');
+    const alertAdd = sql.indexOf('add constraint tutor_alerts_subjects_check');
+    assert.ok(alertDrop > rename && alertDrop < alertAdd);
+    assert.deepEqual(constraintLiterals('tutors_subjects_check'), allSubjects);
+    assert.deepEqual(constraintLiterals('tutor_alerts_subjects_check'), allSubjects);
+    assert.equal(constraintLiterals('tutors_subjects_check').includes('פילאטיס'), false);
+    const fnAt = sql.indexOf('fitness_subjects text[] := array[');
+    const fnEnd = sql.indexOf('];', fnAt);
+    assert.deepEqual(sqlLiterals(sql.slice(fnAt, fnEnd)), [...FITNESS_SUBJECTS]);
+    assert.match(sql, /where is_demo/);
+    assert.match(sql, /position\('פילאטיס מזרן' in bio\) = 0/);
+  });
+
+  it('keeps tutor_alert_matches private and adds no policy or grant', () => {
+    assert.equal(/create policy|enable row level security|grant /i.test(sql), false);
+    assert.match(sql, /security definer/);
+    assert.match(sql, /set search_path = ''/);
+    assert.match(sql, /revoke all on function public\.tutor_alert_matches\(uuid, uuid\) from public, anon, authenticated;/);
+    assert.equal(/tutors_available_week|tutors_levels_check|tutor_alerts_domain_check/.test(sql), false);
   });
 });
