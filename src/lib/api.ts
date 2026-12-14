@@ -60,7 +60,7 @@ export type Booking = {
   cancel_window_hours: number;
   // Set by the tutor once a confirmed lesson is paid; null means unpaid.
   paid_via: PaidVia | null;
-  // Why the server cancelled it; null for a cancel by the tutor or the family.
+  // Why the server cancelled it; null only on legacy cancelled rows.
   cancel_reason:
     | 'student_account_deleted'
     | 'student_cancelled'
