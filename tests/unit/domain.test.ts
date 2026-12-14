@@ -40,6 +40,8 @@ import {
   subjectsOf,
   normalizeEmail,
   normalizeIsraeliPhone,
+  TUTOR_CONTACT_REQUIRED,
+  tutorContactError,
   normalizePaymentUrl,
   optionalPaymentUrl,
   parseTutorPayment,
@@ -784,6 +786,24 @@ describe('normalizeEmail', () => {
     }
     assert.ok('error' in normalizeEmail(`${'a'.repeat(243)}@example.com`));
     assert.ok('email' in normalizeEmail(`${'a'.repeat(242)}@example.com`));
+  });
+});
+
+describe('tutorContactError', () => {
+  it('accepts a phone, an email or both', () => {
+    assert.equal(tutorContactError({ phone: '050-1234567', email: '' }), null);
+    assert.equal(tutorContactError({ phone: '', email: 'tutor@example.com' }), null);
+    assert.equal(tutorContactError({ phone: '+972501234567', email: 'tutor@example.com' }), null);
+  });
+
+  it('requires a phone or an email; blanks and nulls count as missing', () => {
+    for (const contact of [{ phone: '', email: '' }, { phone: '  ', email: ' ' }, { phone: null, email: null }]) {
+      assert.equal(tutorContactError(contact), TUTOR_CONTACT_REQUIRED, JSON.stringify(contact));
+    }
+  });
+
+  it('a WhatsApp number alone does not count', () => {
+    assert.equal(tutorContactError({ phone: null, email: null, whatsapp: '+972521234567' }), TUTOR_CONTACT_REQUIRED);
   });
 });
 

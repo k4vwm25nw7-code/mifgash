@@ -27,6 +27,7 @@ test('the last login sees its profile names and the lesson count', async ({ brow
       regions: ['מרכז'],
       online: true,
       in_person: false,
+      email: 'e2e-tutor-contact@example.com',
       min_notice_hours: 1,
     }),
     'tutor',

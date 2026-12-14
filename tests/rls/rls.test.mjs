@@ -28,6 +28,7 @@ import {
   makeApprovedTutor,
   makeUser,
   makeUsers,
+  DEFAULT_TUTOR,
   TUTOR_PRIVATE as PRIVATE,
 } from '../helpers.mjs';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../../scripts/lib/supabase-admin.mjs';
@@ -516,6 +517,7 @@ describe('privilege escalation', () => {
     const { error } = await studentB.client.from('tutors').insert({
       id: studentB.id,
       display_name: 'x',
+      email: 'tutor@example.com',
       status: 'approved',
     });
     assert.equal(error?.code, '42501');
@@ -1817,6 +1819,63 @@ describe('public contact and photo', () => {
     const { data, error } = await tutor1.client.from('tutor_private').select('*').eq('tutor_id', tutor1.id);
     assert.ifError(error);
     assert.deepEqual(data, [{ tutor_id: tutor1.id, ...PRIVATE }]);
+  });
+});
+
+describe('tutor contact required (0047)', () => {
+  const NO_CONTACT = { phone: null, email: null, whatsapp: null };
+
+  it('a tutor row needs a phone or an email on insert and on contact updates', async () => {
+    const users = [];
+    try {
+      const [user] = await makeUsers([['student']]);
+      users.push(user);
+      const bare = await user.client
+        .from('tutors')
+        .insert({ id: user.id, ...DEFAULT_TUTOR, ...NO_CONTACT, whatsapp: '+972521234567' });
+      assert.equal(bare.error?.code, '23514', 'insert without phone or email');
+
+      const withEmail = await user.client.from('tutors').insert({ id: user.id, ...DEFAULT_TUTOR, ...NO_CONTACT, email: 'tutor@example.com' });
+      assert.ifError(withEmail.error);
+
+      const cleared = await user.client.from('tutors').update(NO_CONTACT).eq('id', user.id);
+      assert.equal(cleared.error?.code, '23514', 'update that clears phone and email');
+      const emptied = await user.client
+        .from('tutors')
+        .update({ phone: '', email: '', whatsapp: '' })
+        .eq('id', user.id);
+      assert.equal(emptied.error?.code, '23514', 'update that sets contact columns to empty strings');
+      const swapped = await user.client
+        .from('tutors')
+        .update({ phone: '+972501234567', email: null })
+        .eq('id', user.id)
+        .select('phone, email')
+        .single();
+      assert.ifError(swapped.error);
+      assert.deepEqual(swapped.data, { phone: '+972501234567', email: null });
+    } finally {
+      for (const u of users) assert.ifError((await admin.auth.admin.deleteUser(u.id)).error);
+    }
+  });
+
+  it('a legacy contact-less row still takes non-contact updates and admin status changes', async () => {
+    const users = [];
+    try {
+      const [legacy] = await makeUsers([['student']]);
+      users.push(legacy);
+      // Service-role writes are not checked, like rows created before 0047.
+      assert.ifError((await admin.from('tutors').insert({ id: legacy.id, ...DEFAULT_TUTOR, ...NO_CONTACT })).error);
+
+      assert.ifError((await legacy.client.from('tutors').update({ cancel_window_hours: 12 }).eq('id', legacy.id)).error);
+      assert.ifError((await adm.client.rpc('admin_set_tutor_status', { p_tutor_id: legacy.id, p_status: 'rejected' })).error);
+      const { data } = await admin.from('tutors').select('status, cancel_window_hours, phone, email').eq('id', legacy.id).single();
+      assert.deepEqual(data, { status: 'rejected', cancel_window_hours: 12, phone: null, email: null });
+
+      const whatsappOnly = await legacy.client.from('tutors').update({ whatsapp: '+972521234567' }).eq('id', legacy.id);
+      assert.equal(whatsappOnly.error?.code, '23514', 'a contact update must leave a phone or an email');
+    } finally {
+      for (const u of users) assert.ifError((await admin.auth.admin.deleteUser(u.id)).error);
+    }
   });
 });
 

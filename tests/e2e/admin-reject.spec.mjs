@@ -29,6 +29,7 @@ test.beforeAll(async () => {
     regions: ['מרכז'],
     online: true,
     in_person: false,
+    email: 'e2e-tutor-contact@example.com',
   });
   if (error) throw new Error(`tutor: ${error.message}`);
 });

@@ -212,6 +212,7 @@ async function fillJoinForm(page, run) {
 
   await page.getByLabel('שם לתצוגה').fill(`מורה חדש ${run}`);
   await page.getByRole('switch', { name: 'גם אונליין' }).click();
+  await page.getByLabel('מייל').fill('e2e-join@example.com');
   await page.getByRole('button', { name: 'יש קישור תשלום? להוספה' }).click();
   await page.getByLabel('קישור לתשלום (לא חובה)').fill('https://payboxapp.com/e2e-join');
 
@@ -272,6 +273,7 @@ test('Bit-only payment and empty payment both work for students', async ({ brows
     await page.getByRole('switch', { name: 'גם אונליין' }).click();
     await page.getByRole('checkbox', { name: 'Bit', exact: true }).click();
     await page.getByLabel('מספר נייד לקבלת תשלום').fill(phone);
+    await page.getByLabel('מייל').fill(`test-bit-${run}@example.com`);
     await page.getByRole('button', { name: 'שליחה לאישור' }).click();
     await expect(page.getByText('נשמר.', { exact: true })).toBeVisible();
 

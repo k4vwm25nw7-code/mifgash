@@ -97,6 +97,7 @@ test('l. a tutor sets a base locality and radius and sees how many localities th
         regions: [],
         online: true,
         in_person: false,
+        email: 'e2e-tutor-contact@example.com',
       }),
       'tutor row',
     );
