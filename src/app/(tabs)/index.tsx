@@ -822,7 +822,7 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   results: { paddingHorizontal: space.lg, gap: space.md, marginTop: space.xs },
-  resultsMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
+  resultsMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   sortChip: { ...type.caption, fontSize: 13, fontWeight: fonts.medium, color: colors.primary },
   barCompact: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   bar: { position: 'absolute', top: 0, left: 0, right: 0 },
