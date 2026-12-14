@@ -46,6 +46,7 @@ export default async function globalSetup() {
       regions: ['מרכז'],
       online: true,
       in_person: false,
+      email: 'e2e-tutor-contact@example.com',
       min_notice_hours: 1,
       cancel_window_hours: 0,
       horizon_days: 7,
@@ -79,6 +80,7 @@ export default async function globalSetup() {
         regions: ['אונליין'],
         online: true,
         in_person: false,
+        email: 'e2e-tutor-contact@example.com',
       }),
       'musician',
     );

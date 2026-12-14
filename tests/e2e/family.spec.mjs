@@ -87,6 +87,7 @@ test.beforeAll(async () => {
       regions: ['מרכז'],
       online: true,
       in_person: false,
+      email: 'e2e-tutor-contact@example.com',
       min_notice_hours: 1,
       cancel_window_hours: 0,
       auto_confirm: false,

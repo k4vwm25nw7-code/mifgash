@@ -18,6 +18,8 @@ export const DEFAULT_TUTOR = {
   regions: ['מרכז'],
   online: true,
   in_person: false,
+  // A phone or an email is required (migration 0047).
+  email: 'test-tutor@example.com',
 };
 
 export const TUTOR_PRIVATE = {

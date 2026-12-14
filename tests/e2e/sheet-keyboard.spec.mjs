@@ -91,6 +91,7 @@ test('b. the tutor base-locality search keeps focus while typing', async ({ brow
           regions: [],
           online: true,
           in_person: true,
+          email: 'e2e-tutor-contact@example.com',
         },
       ],
       ['tutor_private', { tutor_id: user.id, payment_url: 'https://payboxapp.com/e2e-keyboard' }],

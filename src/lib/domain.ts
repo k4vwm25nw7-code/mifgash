@@ -758,6 +758,18 @@ export function normalizeEmail(input: string): { email: string } | { error: stri
   return { email };
 }
 
+export const TUTOR_CONTACT_REQUIRED = 'יש להזין לפחות טלפון או מייל, כדי שתלמידים יוכלו ליצור קשר';
+
+// A tutor profile needs a phone or an email (trigger tutors_require_contact,
+// migration 0047). A separate WhatsApp number alone does not count.
+export function tutorContactError(contact: {
+  phone: string | null;
+  email: string | null;
+  whatsapp?: string | null;
+}): string | null {
+  return contact.phone?.trim() || contact.email?.trim() ? null : TUTOR_CONTACT_REQUIRED;
+}
+
 // After an upload whose photo_url update failed: a first upload is an orphan
 // and is removed; with an earlier photo the fixed path is still referenced.
 export function avatarCleanupOnFailedSave(previousPhotoUrl: string | null): boolean {

@@ -38,6 +38,7 @@ import {
   subjectLevelError,
   teachingModeError,
   toggleBagrutUnit,
+  tutorContactError,
   valuesIn,
   type TutorContact,
   type TutorStatus,
@@ -105,9 +106,10 @@ function validate(f: Form): string | null {
 }
 
 type Parsed = { payment_url: string | null } & TutorContact & TutorPaymentStored;
-type FieldErrors = Partial<Record<'payment_url' | 'payment_phone' | 'phone' | 'email' | 'whatsapp', string>>;
+type FieldErrors = Partial<Record<'payment_url' | 'payment_phone' | 'phone' | 'email' | 'whatsapp' | 'contact', string>>;
 
-// The values to save, or a message per invalid field. Contact fields are optional.
+// The values to save, or a message per invalid field. A phone or an email is
+// required; a separate WhatsApp number alone does not count.
 function parseFields(f: Form): { values: Parsed } | { errors: FieldErrors } {
   const errors: FieldErrors = {};
   const payment = optionalPaymentUrl(f.payment_url);
@@ -127,6 +129,8 @@ function parseFields(f: Form): { values: Parsed } | { errors: FieldErrors } {
   if (email && 'error' in email) errors.email = email.error;
   const whatsapp = !f.whatsapp_same && f.whatsapp.trim() ? normalizeIsraeliPhone(f.whatsapp) : null;
   if (whatsapp && 'error' in whatsapp) errors.whatsapp = whatsapp.error;
+  const contact = tutorContactError({ phone: f.phone, email: f.email });
+  if (contact) errors.contact = contact;
   if ('error' in payment || 'errors' in methods || Object.keys(errors).length > 0) return { errors };
   const phoneValue = phone && 'phone' in phone ? phone.phone : null;
   return {
@@ -646,7 +650,7 @@ function TutorForm({ userId }: { userId: string }) {
         </Section>
       </Enter>
       <Enter index={3}>
-        <Section title="פרטי קשר (יוצגו לכולם אחרי האישור)" hint="לא חובה.">
+        <Section title="פרטי קשר (יוצגו לכולם אחרי האישור)" hint="יש להזין לפחות טלפון או מייל.">
           <Field
             label="טלפון נייד"
             value={form.phone}
@@ -677,6 +681,11 @@ function TutorForm({ userId }: { userId: string }) {
             error={fieldErrors.email}
             style={styles.ltr}
           />
+          {fieldErrors.contact ? (
+            <Text role="alert" accessibilityLiveRegion="polite" style={styles.fieldError}>
+              {fieldErrors.contact}
+            </Text>
+          ) : null}
         </Section>
       </Enter>
       <Enter index={4}>
@@ -727,6 +736,7 @@ function TutorForm({ userId }: { userId: string }) {
 const styles = StyleSheet.create({
   group: { gap: space.sm },
   ltr: { textAlign: 'left' },
+  fieldError: { ...type.caption, fontSize: 13, color: colors.danger },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   photoActions: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   groupHeader: {

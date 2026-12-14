@@ -86,6 +86,7 @@ async function approvedTutor(admin, state, displayName, subjects, levels) {
       regions: ['מרכז'],
       online: true,
       in_person: false,
+      email: 'e2e-tutor-contact@example.com',
     }),
     'tutor row',
   );
@@ -245,6 +246,7 @@ test('f. sort sheet: default chip, price order and nearest only with a locality'
         regions: ['מרכז'],
         online: true,
         in_person: false,
+        email: 'e2e-tutor-contact@example.com',
         price_ils: price,
       }),
       'tutor row',
