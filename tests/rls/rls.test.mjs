@@ -3003,7 +3003,7 @@ describe('family leave', () => {
 
   it('a student cancelling an upcoming lesson sets cancel_reason and queues one email', async () => {
     const S = await makeUser('student');
-    const booking = assertBooked(await bookFor(S, at(LD, '08:30'), await profileOf(S)), 'pending');
+    const booking = assertBooked(await bookFor(S, at(LD, '18:00'), await profileOf(S)), 'pending');
     assert.ifError((await setStatus(S, booking, 'cancelled')).error);
     const { data } = await S.client.from('bookings').select('cancel_reason').eq('id', booking).single();
     assert.equal(data.cancel_reason, 'student_cancelled');
@@ -3018,7 +3018,7 @@ describe('family leave', () => {
     const [P, C] = await makeUsers([['student'], ['student']]);
     const profileC = await profileOf(P);
     await inviteAndAccept(P, C, { p_kind: 'child', p_student: profileC }, 'ילד');
-    const booking = assertBooked(await bookFor(P, at(LD, '09:30'), profileC), 'pending');
+    const booking = assertBooked(await bookFor(P, at(LD, '19:00'), profileC), 'pending');
     assert.ifError((await setStatus(P, booking, 'cancelled')).error);
     const { data } = await P.client.from('bookings').select('cancel_reason').eq('id', booking).single();
     assert.equal(data.cancel_reason, 'student_cancelled');
