@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts, radius, type } from './theme';
 
-type Tone = 'brand' | 'neutral' | 'onBrand';
+type Tone = 'brand' | 'neutral' | 'onBrand' | 'notice';
 
 // A small non-interactive fact: a subject, a region, "אונליין".
 export function Badge({ label, tone = 'neutral', clip = true }: { label: string; tone?: Tone; clip?: boolean }) {
@@ -27,6 +27,7 @@ const styles = StyleSheet.create({
   brand: { backgroundColor: colors.primaryTint },
   neutral: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   onBrand: { backgroundColor: colors.onBrandFill, borderWidth: 1, borderColor: colors.onBrandBorder },
+  notice: { backgroundColor: colors.warningTint },
   label: { ...type.caption, fontSize: 13, lineHeight: 18, fontWeight: fonts.medium },
 });
 
@@ -34,4 +35,5 @@ const labelTone = StyleSheet.create({
   brand: { color: colors.primary },
   neutral: { color: colors.muted },
   onBrand: { color: colors.onPrimary },
+  notice: { color: colors.warning, fontWeight: fonts.bold },
 });

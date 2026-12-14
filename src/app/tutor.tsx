@@ -65,6 +65,8 @@ import { useAuth } from '@/lib/auth';
 import {
   cancelAllowedPhrase,
   coverageDetail,
+  DEMO_TUTOR_LABEL,
+  DEMO_TUTOR_NOTE,
   extraLocalityCount,
   formatTutorSubjectLine,
   tutorShareUrl,
@@ -635,7 +637,8 @@ function TutorProfile({ id }: { id?: string }) {
 
   const calendar = data?.calendar;
   const lessonType = calendar?.lessonTypes.find((t) => t.id === typeId) ?? calendar?.lessonTypes[0];
-  const canBook = data ? data.tutor.status === 'approved' && !!lessonType : false;
+  const isDemo = data?.tutor.is_demo ?? false;
+  const canBook = data ? data.tutor.status === 'approved' && !isDemo && !!lessonType : false;
   const priceLabel = data && data.tutor.price_ils !== null ? `₪${data.tutor.price_ils}` : null;
   return (
     <View style={styles.screen}>
@@ -676,6 +679,11 @@ function TutorProfile({ id }: { id?: string }) {
                   </Animated.View>
                 </View>
                 <Animated.View style={heroExtraFade}>
+                  {heroTutor.is_demo ? (
+                    <View style={styles.heroDemo}>
+                      <Badge label={DEMO_TUTOR_LABEL} tone="notice" clip={false} />
+                    </View>
+                  ) : null}
                   <HeroSubjects tutor={heroTutor} />
                   {heroPriceLabel ? (
                     <View style={styles.heroPriceCol}>
@@ -739,6 +747,21 @@ function TutorProfile({ id }: { id?: string }) {
       </View>
 
       {loading ? <CtaSkeleton shimmer={shimmer} bottomInset={bottom} /> : null}
+      {!loading && isDemo && data?.tutor.status === 'approved' ? (
+        <View style={[styles.cta, { paddingBottom: bottom + space.md }]}>
+          <Glass tone="light" style={StyleSheet.absoluteFill} />
+          <View
+            accessible
+            accessibilityLabel={`${DEMO_TUTOR_LABEL}. ${DEMO_TUTOR_NOTE}`}
+            style={[styles.ctaButton, styles.ctaDemo]}>
+            <Icon name="school-outline" size={24} color={colors.muted} />
+            <View style={styles.ctaDemoCopy}>
+              <Text style={styles.ctaDemoTitle}>{DEMO_TUTOR_LABEL}</Text>
+              <Text style={styles.ctaDemoSub}>{DEMO_TUTOR_NOTE}</Text>
+            </View>
+          </View>
+        </View>
+      ) : null}
       {!loading && canBook && priceLabel ? (
         <View style={[styles.cta, { paddingBottom: bottom + space.md }]}>
           <Glass tone="light" style={StyleSheet.absoluteFill} />
@@ -944,6 +967,18 @@ const styles = StyleSheet.create({
     boxShadow: shadow.lifted,
   },
   ctaButtonHover: { backgroundColor: colors.primaryHover },
+  ctaDemo: {
+    justifyContent: 'flex-start',
+    gap: space.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    boxShadow: 'none',
+  },
+  ctaDemoCopy: { flex: 1, alignItems: 'flex-start' },
+  ctaDemoTitle: { ...type.heading, color: colors.text },
+  ctaDemoSub: { ...type.small, color: colors.muted, textAlign: 'right' },
+  heroDemo: { alignItems: 'center', marginTop: space.xs },
   ctaTitle: { ...type.heading, color: colors.onPrimary },
   ctaSub: { ...type.caption, color: colors.onBrandMuted },
   ctaPriceCol: { alignItems: 'flex-end' },

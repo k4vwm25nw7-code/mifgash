@@ -966,7 +966,12 @@ export function slotCountLabel(count: number): string {
 }
 
 /** Server booking RPC error text -> Hebrew UI copy. */
+// Demo tutors (tutors.is_demo) show the profile but take no bookings.
+export const DEMO_TUTOR_LABEL = 'מורה לדוגמה';
+export const DEMO_TUTOR_NOTE = 'זה פרופיל לדוגמה, אי אפשר להזמין שיעור.';
+
 export function mapBookingError(message: string, moving: boolean): string {
+  if (/demo tutor/.test(message)) return moving ? 'זה פרופיל לדוגמה, אי אפשר להעביר את השיעור.' : DEMO_TUTOR_NOTE;
   if (/not available|bookings_no_overlap/.test(message)) return 'המועד כבר לא פנוי. חזרו לבחור מועד אחר.';
   if (/choose a student/.test(message)) return 'יש לבחור בשביל מי השיעור.';
   if (/cancellation window/.test(message)) return 'עבר מועד הביטול, ולכן אי אפשר להעביר את השיעור.';
