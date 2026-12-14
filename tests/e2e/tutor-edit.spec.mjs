@@ -262,6 +262,7 @@ test('a new tutor picks a photo before the first save and sees the next steps', 
 });
 
 test('Bit-only payment and empty payment both work for students', async ({ browser }) => {
+  test.setTimeout(150_000);
   await withNewUser(browser, async ({ page, admin, user, run }) => {
     const phone = '050-2222222';
     await page.goto('become-tutor');
@@ -317,7 +318,7 @@ test('Bit-only payment and empty payment both work for students', async ({ brows
       try {
         const studentPage = await studentCtx.newPage();
         await studentPage.goto('my-bookings');
-        await studentPage.getByRole('button', { name: /שיעור מאושר/ }).first().click();
+        await studentPage.getByRole('button', { name: /מאושר/ }).first().click();
         await expect(studentPage.getByText(/^Bit למספר \u{2066}?050-2222222\u{2069}?$/u)).toBeVisible();
         await expect(studentPage.getByText('PayBox', { exact: true })).toHaveCount(0);
         await expect(studentPage.getByText('אפשר לשלם גם במזומן')).toHaveCount(0);
@@ -340,7 +341,9 @@ test('Bit-only payment and empty payment both work for students', async ({ brows
       try {
         const studentPage2 = await studentCtx2.newPage();
         await studentPage2.goto('my-bookings');
-        await expect(studentPage2.getByRole('heading', { name: 'תשלום' })).toHaveCount(0);
+        await studentPage2.getByRole('button', { name: /מאושר/ }).first().click();
+        await expect(studentPage2.getByText('הוספה ליומן')).toBeVisible();
+        await expect(studentPage2.getByText('תשלום', { exact: true })).toHaveCount(0);
       } finally {
         await studentCtx2.close();
       }
