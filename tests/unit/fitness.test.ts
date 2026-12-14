@@ -52,14 +52,14 @@ describe('fitness vocabulary', () => {
     assert.deepEqual(FITNESS_SUBJECTS, FITNESS_SUBJECT_GROUPS.flatMap((g) => g.subjects));
     assert.equal(new Set(FITNESS_SUBJECTS).size, FITNESS_SUBJECTS.length);
     assert.equal(FITNESS_SUBJECTS.includes('פילאטיס'), false);
-    assert.equal(DOMAINS.fitness, 'כושר וספורט');
-    assert.deepEqual(FITNESS_LEVELS, ['מתחילים', 'ממשיכים', 'גיל הזהב', 'אחרי לידה']);
+    assert.equal(DOMAINS.fitness, 'ספורט');
+    assert.deepEqual(FITNESS_LEVELS, ['מתחילים', 'מתקדמים', 'מקצוענים', 'גיל הזהב', 'אחרי לידה']);
     assert.deepEqual(DOMAIN_KEYS, ['academic', 'music', 'fitness']);
     assert.equal(subjectsOf('fitness'), FITNESS_SUBJECTS);
     assert.equal(levelsOf('fitness'), FITNESS_LEVELS);
     assert.deepEqual(tutorDomains(['יוגה', 'גיטרה', 'מתמטיקה']), ['academic', 'music', 'fitness']);
     assert.deepEqual(tutorDomains(['פילאטיס מזרן']), ['fitness']);
-    assert.equal(CATEGORY_TEMPLATES.fitness.hint, 'אימון אישי, פילאטיס מזרן, יוגה וריצה');
+    assert.equal(CATEGORY_TEMPLATES.fitness.hint, 'אימונים אישיים');
   });
 
   it('parses ?c= values and ignores anything else', () => {
@@ -79,7 +79,8 @@ describe('subjectLevelError with three domains', () => {
     assert.equal(subjectLevelError(['פילאטיס'], ['מתחילים']), 'יש מקצוע שאינו ברשימה');
     assert.equal(subjectLevelError(['יוגה'], ['מתחילים']), null);
     assert.equal(subjectLevelError(['גיטרה'], ['מתחילים']), null);
-    assert.equal(subjectLevelError(['גיטרה', 'ריצה'], ['ממשיכים']), null);
+    assert.equal(subjectLevelError(['גיטרה', 'ריצה'], ['מתקדמים', 'מקצוענים']), null);
+    assert.equal(subjectLevelError(['ריצה'], ['ממשיכים']), 'יש שלב שאינו ברשימה');
   });
 
   it('asks for a level of each chosen domain and refuses levels without their domain', () => {
@@ -89,7 +90,7 @@ describe('subjectLevelError with three domains', () => {
     assert.equal(subjectLevelError(['גיטרה'], ['מתחילים', 'אחרי לידה']), 'נבחר קהל יעד בלי תחום אימון');
     assert.equal(subjectLevelError(['מתמטיקה'], ['יסודי', 'מתקדמים']), 'נבחרה רמת נגינה בלי כלי נגינה');
     assert.equal(subjectLevelError(['פולו'], ['מתחילים']), 'יש מקצוע שאינו ברשימה');
-    assert.equal(subjectLevelError(['ריצה'], ['מקצוענים']), 'יש שלב שאינו ברשימה');
+    assert.equal(subjectLevelError(['ריצה'], ['מומחים']), 'יש שלב שאינו ברשימה');
   });
 });
 
@@ -191,7 +192,7 @@ describe('where and week filters', () => {
       domain: 'fitness',
       mode: 'at_home',
     });
-    assert.equal(alertSummary({ id: 'a', domain: 'fitness', mode: 'at_home' }), 'כושר וספורט · בבית בעל המקצוע');
+    assert.equal(alertSummary({ id: 'a', domain: 'fitness', mode: 'at_home' }), 'ספורט · בבית בעל המקצוע');
   });
 });
 
@@ -207,7 +208,8 @@ describe('migration 0053', () => {
     return [...sql.slice(arrayAt, end).matchAll(/'([^']*)'/g)].map((m) => m[1]);
   }
 
-  const allLevels = [...new Set([...LEVELS, ...MUSIC_LEVELS, ...FITNESS_LEVELS])];
+  // The levels as 0053 left them (0055 renamed ממשיכים and מתקדמים).
+  const allLevels = [...LEVELS, 'מתחילים', 'ממשיכים', 'מתקדמים', 'גיל הזהב', 'אחרי לידה'];
   const fitness0053 = ['אימון כוח', 'אימון פונקציונלי', 'ירידה במשקל', 'ריצה', 'פילאטיס', 'יוגה', 'שיקום אחרי פציעה'];
   const allSubjects = [...SUBJECTS, ...MUSIC_SUBJECTS, ...fitness0053];
 

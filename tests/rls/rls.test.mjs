@@ -1989,7 +1989,7 @@ describe('tutor payment methods', () => {
 });
 
 describe('subject and level vocabulary', () => {
-  const music = { subjects: ['גיטרה', 'יוקולילי'], levels: ['מתחילים', 'ממשיכים'] };
+  const music = { subjects: ['גיטרה', 'יוקולילי'], levels: ['מתחילים', 'מתקדמים'] };
 
   it('a tutor can save the higher-education academic level', async () => {
     const tutor = await makeUser('tutor', { subjects: ['מתמטיקה'], levels: ['השכלה גבוהה'] });
@@ -4236,10 +4236,10 @@ describe('fitness category (0053)', () => {
     assert.deepEqual(saved.data, fitness);
     const mixed = await tutor.client
       .from('tutors')
-      .update({ subjects: ['אימון כוח', 'אימון פונקציונלי', 'ירידה במשקל', 'ריצה', 'שיקום אחרי פציעה', 'גיטרה'], levels: ['ממשיכים'] })
+      .update({ subjects: ['אימון כוח', 'אימון פונקציונלי', 'ירידה במשקל', 'ריצה', 'שיקום אחרי פציעה', 'גיטרה'], levels: ['מתקדמים', 'מקצוענים'] })
       .eq('id', tutor.id);
     assert.ifError(mixed.error);
-    for (const patch of [{ subjects: ['פילאטיס'] }, { levels: ['מקצוענים'] }, { subjects: ['יוגה', 'אשפה'] }]) {
+    for (const patch of [{ subjects: ['פילאטיס'] }, { levels: ['ממשיכים'] }, { subjects: ['יוגה', 'אשפה'] }]) {
       const { error } = await tutor.client.from('tutors').update(patch).eq('id', tutor.id);
       assert.equal(error?.code, '23514', JSON.stringify(patch));
     }

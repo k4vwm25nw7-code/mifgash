@@ -29,6 +29,9 @@ import {
   LEVELS,
   levelsOf,
   MUSIC_LEVELS,
+  FITNESS_LEVELS,
+  LEGACY_LEVEL_RENAMES,
+  renameLegacyLevels,
   MUSIC_SUBJECTS,
   parseDay,
   parseTimeOfDay,
@@ -119,8 +122,8 @@ describe('constants', () => {
       'חליל',
       'תאוריה מוזיקלית',
     ]);
-    assert.deepEqual(MUSIC_LEVELS, ['מתחילים', 'ממשיכים', 'מתקדמים']);
-    assert.deepEqual(DOMAINS, { academic: 'לימודים', music: 'מוזיקה', fitness: 'כושר וספורט' });
+    assert.deepEqual(MUSIC_LEVELS, ['מתחילים', 'מתקדמים', 'מקצוענים']);
+    assert.deepEqual(DOMAINS, { academic: 'לימודים', music: 'מוזיקה', fitness: 'ספורט' });
     assert.equal(SUBJECTS.length, 15);
     assert.equal(LEVELS.length, 5);
   });
@@ -362,7 +365,8 @@ describe('subject vocabulary migration', () => {
 
   it('checks the same subjects and levels as domain.ts, and leaves RLS alone', () => {
     assert.deepEqual(literals(sql0019, 'tutors_subjects_check'), [...SUBJECTS, ...MUSIC_SUBJECTS]);
-    assert.deepEqual(literals(sql0011, 'tutors_levels_check'), [...LEVELS, ...MUSIC_LEVELS]);
+    // Music levels before 0055 renamed them (renameLegacyLevels).
+    assert.deepEqual(literals(sql0011, 'tutors_levels_check'), [...LEVELS, 'מתחילים', 'ממשיכים', 'מתקדמים']);
     assert.equal(/not valid/i.test(sql0019), false);
     assert.equal(/create policy|grant |enable row level security/i.test(sql0009), false);
     assert.equal(/create policy|grant |enable row level security/i.test(sql0011), false);
@@ -1172,5 +1176,42 @@ describe('reviewTargets', () => {
       existing: myReviews[0],
     });
     assert.deepEqual(targets.get('b2'), { studentProfileId: 'p2', tutorId: 't1', existing: null });
+  });
+});
+
+describe('level renames (migration 0055)', () => {
+  it('maps by position in one pass, never twice', () => {
+    assert.deepEqual(renameLegacyLevels(['מתחילים', 'ממשיכים', 'מתקדמים']), ['מתחילים', 'מתקדמים', 'מקצוענים']);
+    assert.deepEqual(renameLegacyLevels(['ממשיכים']), ['מתקדמים']);
+    assert.deepEqual(renameLegacyLevels(['מתקדמים', 'בגרויות']), ['מקצוענים', 'בגרויות']);
+    assert.deepEqual(renameLegacyLevels(['ממשיכים', 'גיל הזהב', 'אחרי לידה']), ['מתקדמים', 'גיל הזהב', 'אחרי לידה']);
+    assert.deepEqual(renameLegacyLevels(['יסודי', 'מתחילים']), ['יסודי', 'מתחילים']);
+    assert.deepEqual(renameLegacyLevels([]), []);
+  });
+
+  it('turns every old music and fitness option into a current one', () => {
+    const oldMusic = ['מתחילים', 'ממשיכים', 'מתקדמים'];
+    const oldFitness = ['מתחילים', 'ממשיכים', 'גיל הזהב', 'אחרי לידה'];
+    assert.deepEqual(renameLegacyLevels(oldMusic), [...MUSIC_LEVELS]);
+    for (const l of renameLegacyLevels(oldFitness)) assert.ok((FITNESS_LEVELS as readonly string[]).includes(l), l);
+  });
+
+  it('matches the CASE in the migration and the new checks', () => {
+    const sql = readFileSync('supabase/migrations/0055_level_renames.sql', 'utf8');
+    const cases = [...sql.matchAll(/case l((?: when '[^']+' then '[^']+')+) else l end/g)];
+    assert.equal(cases.length, 2, 'tutors and tutor_alerts');
+    for (const [, whens] of cases) {
+      const pairs = Object.fromEntries([...whens.matchAll(/when '([^']+)' then '([^']+)'/g)].map((m) => [m[1], m[2]]));
+      assert.deepEqual(pairs, LEGACY_LEVEL_RENAMES);
+    }
+    const allLevels = [...new Set([...LEVELS, ...MUSIC_LEVELS, ...FITNESS_LEVELS])];
+    for (const constraint of ['tutors_levels_check', 'tutor_alerts_levels_check']) {
+      const addAt = sql.indexOf(`add constraint ${constraint}`);
+      assert.ok(addAt >= 0, constraint);
+      const arrayAt = sql.indexOf('array[', addAt);
+      const found = [...sql.slice(arrayAt, sql.indexOf(']', arrayAt)).matchAll(/'([^']*)'/g)].map((m) => m[1]);
+      assert.deepEqual(found, allLevels, constraint);
+    }
+    assert.equal(/create policy|grant |enable row level security/i.test(sql), false);
   });
 });
