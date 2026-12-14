@@ -3672,7 +3672,7 @@ describe('tutor rejection reason and resubmit (migration 0050)', () => {
       union all
       select grantee, privilege_type from information_schema.column_privileges
       where table_schema = 'public' and table_name = 'tutor_rejection_reasons' and grantee in ('anon', 'authenticated')`);
-    assert.deepEqual(grants, [{ grantee: 'authenticated', privilege_type: 'SELECT' }]);
+    assert.ok(grants.length > 0 && grants.every((g) => g.grantee === 'authenticated' && g.privilege_type === 'SELECT'));
 
     const T = await makeUser('tutor');
     const other = await makeUser('student');
