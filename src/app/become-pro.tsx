@@ -25,6 +25,7 @@ import {
   digitsOnly,
   DOMAIN_KEYS,
   DOMAINS,
+  FITNESS_SUBJECT_GROUPS,
   levelsOf,
   parseDomain,
   parseTutorContact,
@@ -346,16 +347,34 @@ function Wizard({ userId }: { userId: string }) {
           {domain ? (
             <>
               <GroupLabel>{domain === 'fitness' ? 'תחומי אימון' : domain === 'music' ? 'כלי נגינה' : 'מקצועות'}</GroupLabel>
-              <View style={ui.row}>
-                {subjectsOf(domain).map((s) => (
-                  <Chip
-                    key={s}
-                    label={s}
-                    selected={draft.subjects.includes(s)}
-                    onPress={() => setSubjects(toggleIn(draft.subjects, s))}
-                  />
-                ))}
-              </View>
+              {domain === 'fitness' ? (
+                FITNESS_SUBJECT_GROUPS.map((group) => (
+                  <View key={group.label} style={styles.group}>
+                    <GroupLabel>{group.label}</GroupLabel>
+                    <View style={ui.row}>
+                      {group.subjects.map((s) => (
+                        <Chip
+                          key={s}
+                          label={s}
+                          selected={draft.subjects.includes(s)}
+                          onPress={() => setSubjects(toggleIn(draft.subjects, s))}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                ))
+              ) : (
+                <View style={ui.row}>
+                  {subjectsOf(domain).map((s) => (
+                    <Chip
+                      key={s}
+                      label={s}
+                      selected={draft.subjects.includes(s)}
+                      onPress={() => setSubjects(toggleIn(draft.subjects, s))}
+                    />
+                  ))}
+                </View>
+              )}
               <GroupLabel>{domain === 'fitness' ? 'למי' : domain === 'music' ? 'רמות' : 'שלבים'}</GroupLabel>
               <View style={ui.row}>
                 {levelsOf(domain).map((l) => (

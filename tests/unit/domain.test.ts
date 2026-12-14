@@ -120,7 +120,7 @@ describe('constants', () => {
       'תאוריה מוזיקלית',
     ]);
     assert.deepEqual(MUSIC_LEVELS, ['מתחילים', 'ממשיכים', 'מתקדמים']);
-    assert.deepEqual(DOMAINS, { academic: 'לימודים', music: 'מוזיקה', fitness: 'כושר' });
+    assert.deepEqual(DOMAINS, { academic: 'לימודים', music: 'מוזיקה', fitness: 'כושר וספורט' });
     assert.equal(SUBJECTS.length, 15);
     assert.equal(LEVELS.length, 5);
   });

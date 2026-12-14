@@ -23,7 +23,9 @@ import {
   bagrutSubjectsWithUnitChoice,
   bagrutUnitOptions,
   bagrutUnitToken,
+  DOMAINS,
   FITNESS_LEVELS,
+  FITNESS_SUBJECT_GROUPS,
   FITNESS_SUBJECTS,
   formatIsraeliPhone,
   LEVELS,
@@ -265,27 +267,35 @@ function NextSteps({ hasPhoto }: { hasPhoto: boolean }) {
 function MultiSelect({
   label,
   options,
+  groups,
   value,
   onChange,
 }: {
   label: string;
   options: readonly string[];
+  groups?: readonly { label: string; subjects: readonly string[] }[];
   value: string[];
   onChange: (v: string[]) => void;
 }) {
+  const blocks = groups ?? [{ label: '', subjects: options }];
   return (
     <View style={styles.group}>
       <GroupLabel>{label}</GroupLabel>
-      <View style={ui.row}>
-        {options.map((o) => (
-          <Chip
-            key={o}
-            label={o}
-            selected={value.includes(o)}
-            onPress={() => onChange(value.includes(o) ? value.filter((v) => v !== o) : [...value, o])}
-          />
-        ))}
-      </View>
+      {blocks.map((block) => (
+        <View key={block.label || label} style={styles.group}>
+          {block.label ? <GroupLabel>{block.label}</GroupLabel> : null}
+          <View style={ui.row}>
+            {block.subjects.map((o) => (
+              <Chip
+                key={o}
+                label={o}
+                selected={value.includes(o)}
+                onPress={() => onChange(value.includes(o) ? value.filter((v) => v !== o) : [...value, o])}
+              />
+            ))}
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -554,7 +564,7 @@ function TutorForm({ userId }: { userId: string }) {
           <Banner tone="info" message="כל פרופיל מורה נבדק ומאושר ידנית לפני שהוא מוצג באתר." />
           <LinkCard
             title="הצטרפות מהירה בארבעה צעדים"
-            hint="לבעלי מקצוע בכושר, במוזיקה ובלימודים: שירותים, שעות וקישור לשיתוף מתבנית מוכנה"
+            hint="לבעלי מקצוע בכושר וספורט, במוזיקה ובלימודים: שירותים, שעות וקישור לשיתוף מתבנית מוכנה"
             onPress={() => router.push('/become-pro')}
           />
         </>
@@ -635,13 +645,14 @@ function TutorForm({ userId }: { userId: string }) {
             />
           </SubjectGroup>
           <SubjectGroup
-            title="כושר"
+            title={DOMAINS.fitness}
             count={valuesIn(form.subjects, FITNESS_SUBJECTS).length}
             open={openGroups.fitness}
             onToggle={() => setOpenGroups((g) => ({ ...g, fitness: !g.fitness }))}>
             <MultiSelect
               label="תחומי אימון"
               options={FITNESS_SUBJECTS}
+              groups={FITNESS_SUBJECT_GROUPS}
               value={valuesIn(form.subjects, FITNESS_SUBJECTS)}
               onChange={(next) => update('subjects')(replaceGroup(form.subjects, FITNESS_SUBJECTS, next))}
             />
