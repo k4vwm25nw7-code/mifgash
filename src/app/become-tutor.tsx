@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
@@ -541,6 +541,11 @@ function TutorForm({ userId }: { userId: string }) {
       {status ? (
         <>
           <Banner tone={STATUS_TONE[status]} message={STATUS_COPY[status]} />
+          {status === 'rejected' ? (
+            <Link href="/contact" style={ui.link}>
+              פנייה למנהל האתר
+            </Link>
+          ) : null}
           {created ? (
             <NextSteps hasPhoto={photoUrl !== null} />
           ) : (
@@ -641,7 +646,7 @@ function TutorForm({ userId }: { userId: string }) {
         </Section>
       </Enter>
       <Enter index={3}>
-        <Section title="פרטי קשר (מוצגים לכולם)" hint="לא חובה. מוצגים בעמוד הפרופיל שלך לאחר אישורו.">
+        <Section title="פרטי קשר (יוצגו לכולם אחרי האישור)" hint="לא חובה.">
           <Field
             label="טלפון נייד"
             value={form.phone}

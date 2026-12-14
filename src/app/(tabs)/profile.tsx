@@ -9,7 +9,7 @@ import { LoginForm } from '@/components/LoginForm';
 import { ScreenShell } from '@/components/ScreenShell';
 import { Section } from '@/components/Section';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
-import { EmptyState, LoadingState } from '@/components/States';
+import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
 import { deleteTutorAlert, fetchLocalities, listTutorAlerts, type TutorAlert } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -51,7 +51,10 @@ function Row({ label, onPress, danger }: { label: string; onPress: () => void; d
 function TutorAlertsSection() {
   const [alerts, setAlerts] = useState<TutorAlert[] | null>(null);
   const [localities, setLocalities] = useState<Locality[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const byId = useCallback(
     (id: number | null) => (id != null ? localities?.find((l) => l.id === id)?.name_he : undefined),
     [localities],
@@ -67,19 +70,27 @@ function TutorAlertsSection() {
           setLocalities(locs);
         }
       } catch {
-        if (active) setAlerts([]);
+        if (active) setLoadFailed(true);
       }
     })();
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
+
+  const retry = () => {
+    setLoadFailed(false);
+    setAttempt((n) => n + 1);
+  };
 
   const remove = async (id: string) => {
     setBusyId(id);
+    setDeleteError(null);
     try {
       await deleteTutorAlert(id);
       setAlerts((prev) => prev?.filter((a) => a.id !== id) ?? []);
+    } catch {
+      setDeleteError('לא ניתן למחוק את ההתראה. נסו שוב.');
     } finally {
       setBusyId(null);
     }
@@ -87,7 +98,9 @@ function TutorAlertsSection() {
 
   return (
     <Section title="ההתראות שלי">
-      {alerts === null ? (
+      {loadFailed ? (
+        <ErrorState message="לא ניתן לטעון את ההתראות." onRetry={retry} />
+      ) : alerts === null ? (
         <LoadingState label="טוענים התראות">
           <SkeletonRows count={2} />
         </LoadingState>
@@ -109,6 +122,11 @@ function TutorAlertsSection() {
               </Pressable>
             </View>
           ))}
+          {deleteError ? (
+            <Text role="alert" style={[styles.danger, styles.alertError]}>
+              {deleteError}
+            </Text>
+          ) : null}
         </View>
       )}
     </Section>
@@ -205,6 +223,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
   },
   alertDelete: { paddingVertical: space.xs, paddingHorizontal: space.xs },
+  alertError: { ...type.small, paddingHorizontal: space.md, paddingBottom: space.sm },
   row: {
     minHeight: 52,
     paddingHorizontal: space.md,
