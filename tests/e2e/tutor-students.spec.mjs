@@ -99,7 +99,7 @@ test('regular student: weekly lesson in the calendar, cancel one, move one, note
   await page.getByRole('button', { name: 'העברה למועד הזה' }).click();
   await expect(page.getByText(/השיעור הועבר/)).toBeVisible();
   await page.getByRole('button', { name: 'הערה', exact: true }).click();
-  await page.getByLabel('הערה', { exact: true }).fill('שברים ועשרוניים');
+  await page.getByRole('textbox', { name: 'הערה', exact: true }).fill('שברים ועשרוניים');
   await page.getByRole('button', { name: 'שמירה' }).click();
   await expect(page.getByText('ההערה נשמרה')).toBeVisible();
 
