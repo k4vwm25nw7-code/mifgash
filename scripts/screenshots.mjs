@@ -1135,7 +1135,7 @@ try {
       await tap(cdp, 'מוזיקה');
       await sleep(400, undefined, { signal });
       await tap(cdp, 'הצגת');
-      await waitForText(cdp, ['התראה על מורים חדשים']);
+      await waitForText(cdp, ['יצירת התראה']);
     },
   });
   await shoot(cdp, 'v9-tutor-alerts-profile', {

@@ -507,20 +507,33 @@ export default function Browse() {
                 ))}
               </ScrollView>
             ) : null}
-            {storableAlert ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={saveAlert}
-                disabled={alertBusy}
-                style={[styles.alertLink, alertBusy && styles.alertLinkBusy]}>
-                {alertBusy ? (
-                  <Text style={styles.alertLinkLabel}>שומרים…</Text>
-                ) : (
-                  <Text style={styles.alertLinkLabel}>התראה על מורים חדשים</Text>
-                )}
-              </Pressable>
+            {storableAlert || alertBanner ? (
+              <View style={styles.alertArea}>
+                {storableAlert ? (
+                  <View style={styles.alertCard}>
+                    <View style={styles.alertIcon}>
+                      <Icon name="notifications-outline" size={20} color={colors.primary} />
+                    </View>
+                    <Text style={styles.alertText}>לעדכן כשמצטרף מורה שמתאים לחיפוש?</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="התראה על מורים חדשים"
+                      onPress={saveAlert}
+                      disabled={alertBusy}
+                      hitSlop={slop(6)}
+                      style={({ pressed }) => [
+                        styles.alertButton,
+                        pressed && styles.alertButtonPressed,
+                        alertBusy && styles.alertButtonBusy,
+                      ]}>
+                      <Text style={styles.alertButtonLabel}>{alertBusy ? 'שומרים…' : 'יצירת התראה'}</Text>
+                      <TouchSlop v={6} />
+                    </Pressable>
+                  </View>
+                ) : null}
+                {alertBanner ? <Banner tone={alertBanner.tone} message={alertBanner.message} /> : null}
+              </View>
             ) : null}
-            {alertBanner ? <Banner tone={alertBanner.tone} message={alertBanner.message} /> : null}
             <View style={styles.results}>
               {error ? <ErrorState message={error} onRetry={retry} /> : null}
               {!tutors && !error
@@ -744,9 +757,39 @@ const styles = StyleSheet.create({
   },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: space.md },
   // The padding (cancelled by the margin) keeps the chips' grown touch area inside the scroller.
-  alertLink: { alignSelf: 'flex-start', paddingVertical: space.xs },
-  alertLinkBusy: { opacity: 0.6 },
-  alertLinkLabel: { ...type.body, fontWeight: fonts.medium, color: colors.primary },
+  alertArea: { paddingHorizontal: space.lg, gap: space.sm },
+  alertCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: space.sm + 2,
+    paddingStart: space.md,
+    paddingEnd: space.sm + 2,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  alertIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primaryTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  alertText: { ...type.small, flex: 1, color: colors.text },
+  alertButton: {
+    minHeight: 34,
+    paddingHorizontal: space.md + 2,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  alertButtonPressed: { backgroundColor: colors.primaryHover },
+  alertButtonBusy: { opacity: 0.6 },
+  alertButtonLabel: { ...type.caption, fontSize: 13, lineHeight: 18, fontWeight: fonts.bold, color: colors.onPrimary },
   chipScroll: { marginVertical: -6 },
   chipRow: {
     flexDirection: 'row',
