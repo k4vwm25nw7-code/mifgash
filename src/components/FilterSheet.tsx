@@ -55,7 +55,7 @@ const DOMAIN_ICON_SIZE = 22;
 const MODES: readonly TeachingMode[] = ['online', 'in_person', 'at_home'];
 
 // "אצל המאמן" for fitness, "אצל המורה" otherwise.
-export function modeLabel(mode: TeachingMode, domain: Domain | undefined): string {
+function modeLabel(mode: TeachingMode, domain: Domain | undefined): string {
   if (mode === 'online') return 'אונליין';
   if (mode === 'in_person') return 'פרונטלי';
   return `אצל ה${domainTerms(domain).pro}`;
@@ -333,6 +333,7 @@ function DayStrip({
       key={key}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
+      aria-checked={selected}
       accessibilityLabel={label}
       onPress={onPress}
       style={[styles.day, selected && styles.daySelected]}>
