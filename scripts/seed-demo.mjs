@@ -80,10 +80,10 @@ const DEMO = [
     coverage: { base: 8300, radius: 10, at_home: false },
     calendar: { lessons: [45, 60, 90], hours: [['15:00', '17:00'], ['17:30', '21:00']], friday: null, buffer: 10 },
   },
-  { name: 'גל עדן', subjects: ['גיטרה', 'יוקולילי'], levels: ['מתחילים', 'ממשיכים'], regions: ['תל אביב'], online: false, in_person: true, price: 150, coverage: { base: 8600, radius: 10, at_home: true }, calendar: { lessons: [45, 60], hours: [['15:00', '18:00'], ['18:30', '21:00']], friday: ['09:00', '12:00'], buffer: 10 } },
+  { name: 'גל עדן', subjects: ['גיטרה', 'יוקולילי'], levels: ['מתחילים', 'מתקדמים'], regions: ['תל אביב'], online: false, in_person: true, price: 150, coverage: { base: 8600, radius: 10, at_home: true }, calendar: { lessons: [45, 60], hours: [['15:00', '18:00'], ['18:30', '21:00']], friday: ['09:00', '12:00'], buffer: 10 } },
   { name: 'מיכל ארד', subjects: ['פסנתר', 'תאוריה מוזיקלית'], levels: ['מתקדמים'], regions: ['אונליין'], online: true, in_person: false, price: 180, coverage: null, calendar: { lessons: [60, 90], hours: [['16:00', '19:00'], ['19:30', '22:00']], friday: null, buffer: 15 } },
   { name: 'יובל דהן', avatar: 2, subjects: ['תופים', 'גיטרה בס'], levels: ['מתחילים'], regions: ['מרכז'], online: true, in_person: true, price: 130, coverage: { base: 1200, radius: 20, at_home: true }, calendar: { lessons: [45, 60, 90], hours: [['14:00', '17:00'], ['17:30', '20:30']], friday: ['10:00', '13:00'], buffer: 0 } },
-  { name: 'הדר אלון', avatar: 1, subjects: ['שירה', 'כינור'], levels: ['ממשיכים', 'מתקדמים'], regions: ['חיפה'], online: false, in_person: true, price: 140, coverage: { base: 4000, radius: 20, at_home: true }, calendar: { lessons: [45, 60], hours: [['15:30', '18:30'], ['19:00', '21:30']], friday: null, buffer: 10 } },
+  { name: 'הדר אלון', avatar: 1, subjects: ['שירה', 'כינור'], levels: ['מתקדמים', 'מקצוענים'], regions: ['חיפה'], online: false, in_person: true, price: 140, coverage: { base: 4000, radius: 20, at_home: true }, calendar: { lessons: [45, 60], hours: [['15:30', '18:30'], ['19:00', '21:30']], friday: null, buffer: 10 } },
 ];
 
 const LESSON_NAMES = { 45: 'שיעור קצר', 60: 'שיעור פרטי', 90: 'שיעור כפול' };

@@ -33,7 +33,18 @@ export const SUBJECTS = [
 ] as const;
 
 // Music is a second domain. A tutor may list subjects from both.
-export const MUSIC_LEVELS = ['מתחילים', 'ממשיכים', 'מתקדמים'] as const;
+export const MUSIC_LEVELS = ['מתחילים', 'מתקדמים', 'מקצוענים'] as const;
+
+// Level renames of migration 0055, applied by position in one pass so a value
+// is never mapped twice: ממשיכים -> מתקדמים, then the old מתקדמים -> מקצוענים.
+export const LEGACY_LEVEL_RENAMES: Readonly<Record<string, string>> = {
+  ממשיכים: 'מתקדמים',
+  מתקדמים: 'מקצוענים',
+};
+
+export function renameLegacyLevels(levels: readonly string[]): string[] {
+  return levels.map((l) => LEGACY_LEVEL_RENAMES[l] ?? l);
+}
 
 export const MUSIC_SUBJECTS = [
   'גיטרה',
@@ -49,7 +60,7 @@ export const MUSIC_SUBJECTS = [
 ] as const;
 
 // Fitness is a third domain (training and sports). Its levels are who the
-// training is for; מתחילים and ממשיכים are shared with music. Subjects are
+// training is for; מתחילים, מתקדמים and מקצוענים are shared with music. Subjects are
 // shown under these group headers, in this order. The old subject פילאטיס
 // was renamed to פילאטיס מזרן (migration 0054).
 export const FITNESS_SUBJECT_GROUPS: readonly { label: string; subjects: readonly string[] }[] = [
@@ -66,7 +77,7 @@ export const FITNESS_SUBJECT_GROUPS: readonly { label: string; subjects: readonl
 
 export const FITNESS_SUBJECTS: readonly string[] = FITNESS_SUBJECT_GROUPS.flatMap((g) => g.subjects);
 
-export const FITNESS_LEVELS = ['מתחילים', 'ממשיכים', 'גיל הזהב', 'אחרי לידה'] as const;
+export const FITNESS_LEVELS = ['מתחילים', 'מתקדמים', 'מקצוענים', 'גיל הזהב', 'אחרי לידה'] as const;
 
 // Shown first when no domain is chosen; the rest wait behind "הצגת הכול".
 export const POPULAR_SUBJECTS = [
@@ -195,7 +206,7 @@ export function bagrutUnitFilterChipLabel(token: string): string | null {
 export const DOMAINS = {
   academic: 'לימודים',
   music: 'מוזיקה',
-  fitness: 'כושר וספורט',
+  fitness: 'ספורט',
 } as const;
 
 export type Domain = keyof typeof DOMAINS;
@@ -353,7 +364,7 @@ export const CATEGORY_TEMPLATES: Record<Domain, CategoryTemplate> = {
   },
   fitness: {
     terms: { pro: 'מאמן', pros: 'מאמנים', session: 'אימון', sessions: 'אימונים', client: 'מתאמן', clients: 'מתאמנים' },
-    hint: 'אימון אישי, פילאטיס מזרן, יוגה וריצה',
+    hint: 'אימונים אישיים',
     services: [
       { name: 'אימון אישי', minutes: 60, price_ils: 180 },
       { name: 'אימון זוגי', minutes: 60, price_ils: 250 },
