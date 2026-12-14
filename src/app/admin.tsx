@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { BookingCard, BookingCardSkeleton } from '@/components/BookingCard';
 import { Button } from '@/components/Button';
+import { ConfirmRejectSheet } from '@/components/ConfirmRejectSheet';
 import { Enter } from '@/components/Enter';
 import { PressableScale } from '@/components/PressableScale';
 import { ScreenShell } from '@/components/ScreenShell';
@@ -107,6 +108,9 @@ function AdminPanel() {
   const [readiness, setReadiness] = useState<Record<string, TutorReadinessFlags>>({});
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // The tutor the reject sheet asks about; kept while the sheet animates closed.
+  const [rejecting, setRejecting] = useState<{ tutor: Tutor; open: boolean; session: number } | null>(null);
+  const sheetSession = useRef(0);
   const mounted = useRef(true);
 
   const apply = (data: Awaited<ReturnType<typeof fetchAdminData>>) => {
@@ -158,6 +162,8 @@ function AdminPanel() {
           {pending.map((t, i) => {
             const flags = readiness[t.id] ?? { lessonTypes: false, hours: false };
             const labels = tutorReadinessLabels(flags);
+            // One decision at a time, and none for a tutor whose reject sheet is open.
+            const locked = busyId !== null || (rejecting?.open === true && rejecting.tutor.id === t.id);
             return (
             <Enter key={t.id} index={i}>
               <View style={styles.pending}>
@@ -175,14 +181,20 @@ function AdminPanel() {
                 </Link>
                 <View style={styles.decision}>
                   <View style={styles.flex}>
-                    <Button title="אישור" onPress={() => decide(t.id, 'approved')} busy={busyId === t.id} block />
+                    <Button
+                      title="אישור"
+                      onPress={() => decide(t.id, 'approved')}
+                      busy={busyId === t.id}
+                      disabled={locked && busyId !== t.id}
+                      block
+                    />
                   </View>
                   <View style={styles.flex}>
                     <Button
                       title="דחייה"
                       variant="destructive"
-                      onPress={() => decide(t.id, 'rejected')}
-                      disabled={busyId === t.id}
+                      onPress={() => setRejecting({ tutor: t, open: true, session: ++sheetSession.current })}
+                      disabled={locked}
                       block
                     />
                   </View>
@@ -201,6 +213,15 @@ function AdminPanel() {
             ))}
           </View>
         </>
+      ) : null}
+      {rejecting ? (
+        <ConfirmRejectSheet
+          key={rejecting.session}
+          open={rejecting.open}
+          onClose={() => setRejecting((r) => (r ? { ...r, open: false } : null))}
+          tutorName={rejecting.tutor.display_name}
+          onConfirm={() => decide(rejecting.tutor.id, 'rejected')}
+        />
       ) : null}
     </ScreenShell>
   );
