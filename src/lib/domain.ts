@@ -1442,3 +1442,199 @@ export function expandTutorId(input: string): string | null {
 export function shortTutorUrl(origin: string, baseUrl: string, tutorId: string): string {
   return `${origin}${baseUrl}/t?id=${shortTutorId(tutorId)}`;
 }
+
+// Regular students (migration 0052) ------------------------------------------
+// A tutor's private list of students from outside Mifgash, each with weekly
+// lessons (series). Occurrences are computed, not stored; an entry records a
+// touched occurrence (cancelled, moved or noted).
+
+export type TutorStudent = {
+  id: string;
+  tutor_id: string;
+  name: string;
+  phone: string | null;
+  parent_name: string;
+  parent_phone: string | null;
+  active: boolean;
+  created_at: string;
+};
+
+export type LessonSeries = {
+  id: string;
+  tutor_id: string;
+  tutor_student_id: string;
+  weekday: number;
+  start_min: number;
+  minutes: number;
+  lesson_type_id: string | null;
+  first_day: string;
+  last_day: string | null;
+};
+
+export type LessonEntry = {
+  id: string;
+  series_id: string;
+  occurrence_day: string;
+  cancelled: boolean;
+  moved_to: string | null;
+  note: string;
+};
+
+// One lesson of a series. `day` is the scheduled day (the key of its entry);
+// start and end are the actual times, after a move.
+export type Occurrence = {
+  seriesId: string;
+  studentId: string;
+  day: string;
+  start: string;
+  end: string;
+  minutes: number;
+  cancelled: boolean;
+  moved: boolean;
+  note: string;
+};
+
+export const STUDENT_NAME_MAX = 60;
+export const LESSON_NOTE_MAX = 500;
+
+export type TutorStudentInput = { name: string; phone: string; parent_name: string; parent_phone: string };
+export type TutorStudentFields = Pick<TutorStudent, 'name' | 'phone' | 'parent_name' | 'parent_phone'>;
+
+// Validates and normalizes the student form; phones are optional Israeli mobiles.
+export function tutorStudentError(
+  input: TutorStudentInput,
+): { fields: TutorStudentFields } | { error: string; field: keyof TutorStudentInput } {
+  const name = input.name.trim();
+  if (!name) return { error: 'יש להזין שם', field: 'name' };
+  if (name.length > STUDENT_NAME_MAX) return { error: `השם ארוך מדי (עד ${STUDENT_NAME_MAX} תווים)`, field: 'name' };
+  const parentName = input.parent_name.trim();
+  if (parentName.length > STUDENT_NAME_MAX) {
+    return { error: `השם ארוך מדי (עד ${STUDENT_NAME_MAX} תווים)`, field: 'parent_name' };
+  }
+  const phones: { phone: string | null; parent_phone: string | null } = { phone: null, parent_phone: null };
+  for (const field of ['phone', 'parent_phone'] as const) {
+    const raw = input[field].trim();
+    if (!raw) continue;
+    const result = normalizeIsraeliPhone(raw);
+    if ('error' in result) return { error: result.error, field };
+    phones[field] = result.phone;
+  }
+  return { fields: { name, parent_name: parentName, ...phones } };
+}
+
+function occurrenceAt(s: LessonSeries, day: string, start: Date, entry: LessonEntry | undefined): Occurrence {
+  return {
+    seriesId: s.id,
+    studentId: s.tutor_student_id,
+    day,
+    start: start.toISOString(),
+    end: new Date(start.getTime() + s.minutes * 60_000).toISOString(),
+    minutes: s.minutes,
+    cancelled: entry?.cancelled ?? false,
+    moved: !!entry?.moved_to,
+    note: entry?.note ?? '',
+  };
+}
+
+function inSeries(s: LessonSeries, day: string): boolean {
+  return day >= s.first_day && (s.last_day === null || day <= s.last_day) && weekdayOf(day) === s.weekday;
+}
+
+// The lessons of `series` whose actual local day lies in [from, to], sorted by
+// start: regular occurrences (skipping days off, cancelled ones included with
+// `cancelled`), and moved ones by the day they moved to. Mirrors
+// public.tutor_series_occurrences, which leaves the cancelled ones out.
+export function expandSeries(
+  series: readonly LessonSeries[],
+  entries: readonly LessonEntry[],
+  timeOff: readonly Pick<TimeOff, 'first_day' | 'last_day'>[],
+  from: string,
+  to: string,
+): Occurrence[] {
+  const entryOf = new Map(entries.map((e) => [`${e.series_id}|${e.occurrence_day}`, e]));
+  const out: Occurrence[] = [];
+  for (const s of series) {
+    const first = s.first_day > from ? s.first_day : from;
+    const last = s.last_day !== null && s.last_day < to ? s.last_day : to;
+    for (let day = first; day <= last; day = addDays(day, 1)) {
+      if (weekdayOf(day) !== s.weekday) continue;
+      if (timeOff.some((t) => t.first_day <= day && day <= t.last_day)) continue;
+      const entry = entryOf.get(`${s.id}|${day}`);
+      if (entry?.moved_to) continue;
+      out.push(occurrenceAt(s, day, zonedToUtc(day, s.start_min), entry));
+    }
+    for (const e of entries) {
+      if (e.series_id !== s.id || !e.moved_to || !inSeries(s, e.occurrence_day)) continue;
+      const movedDay = jerusalemDay(new Date(e.moved_to));
+      if (movedDay < from || movedDay > to) continue;
+      out.push(occurrenceAt(s, e.occurrence_day, new Date(e.moved_to), e));
+    }
+  }
+  return out.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+}
+
+// The busy range of an occurrence: [start, end + buffer), like bookings.blocked.
+export function occurrenceBlocked(o: Pick<Occurrence, 'start' | 'end'>, bufferMin: number): BusyRange {
+  return { start: o.start, end: new Date(Date.parse(o.end) + bufferMin * 60_000).toISOString() };
+}
+
+// The busy ranges a lesson at `start` for `minutes` (plus the buffer) would overlap.
+export function occurrenceConflicts(
+  candidate: { start: string; minutes: number },
+  bufferMin: number,
+  busy: readonly BusyRange[],
+): BusyRange[] {
+  const from = Date.parse(candidate.start);
+  const to = from + (candidate.minutes + bufferMin) * 60_000;
+  return busy.filter(
+    (b) => (!b.status || ACTIVE_STATUSES.includes(b.status)) && Date.parse(b.start) < to && from < Date.parse(b.end),
+  );
+}
+
+// True when a lesson on `weekday` from startMin for `minutes` is not inside
+// one weekly range (allowed, with a warning).
+export function outsideHours(
+  weekday: number,
+  startMin: number,
+  minutes: number,
+  rules: readonly Pick<AvailabilityRule, 'weekday' | 'start_min' | 'end_min'>[],
+): boolean {
+  return !rules.some((r) => r.weekday === weekday && r.start_min <= startMin && startMin + minutes <= r.end_min);
+}
+
+// A student's lessons: upcoming ones soonest first, past ones newest first.
+// Cancelled lessons stay in the lists, marked.
+export function studentLessons(
+  occurrences: readonly Occurrence[],
+  now: Date,
+): { upcoming: Occurrence[]; past: Occurrence[] } {
+  const t = now.getTime();
+  const sorted = [...occurrences].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  return {
+    upcoming: sorted.filter((o) => Date.parse(o.end) > t),
+    past: sorted.filter((o) => Date.parse(o.end) <= t).reverse(),
+  };
+}
+
+// last_day when a tutor ends a series now: today if today's lesson has
+// started, else yesterday (so the lesson today is not kept by accident).
+export function seriesEndDay(series: Pick<LessonSeries, 'weekday' | 'start_min'>, now: Date): string {
+  const today = jerusalemDay(now);
+  const started = weekdayOf(today) === series.weekday && now.getTime() >= zonedToUtc(today, series.start_min).getTime();
+  return started ? today : addDays(today, -1);
+}
+
+// Series still running on or after `day`.
+export function activeSeries<T extends Pick<LessonSeries, 'last_day'>>(series: readonly T[], day: string): T[] {
+  return series.filter((s) => s.last_day === null || s.last_day >= day);
+}
+
+/** Server lesson RPC error text -> Hebrew UI copy. */
+export function mapLessonError(message: string): string {
+  if (/lesson conflict/.test(message)) return 'השיעור חופף לשיעור אחר או להזמנה. כדאי לבחור זמן אחר.';
+  if (/only tutors/.test(message)) return 'רק מורים יכולים לעדכן שיעורים.';
+  if (/series ended/.test(message)) return 'השיעור הקבוע כבר הסתיים.';
+  if (/not found/.test(message)) return 'השיעור לא נמצא. כדאי לרענן את העמוד.';
+  if (/invalid lesson|not an occurrence/.test(message)) return 'המועד שנבחר לא תקין.';
+  return 'השמירה נכשלה. נסו שוב.';
+}

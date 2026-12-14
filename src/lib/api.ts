@@ -7,6 +7,8 @@ import {
   type AvailabilityRule,
   type BookingStatus,
   type BusyRange,
+  type LessonEntry,
+  type LessonSeries,
   type LessonType,
   type Locality,
   type MyReview,
@@ -16,6 +18,8 @@ import {
   type TutorContact,
   type TutorFilters,
   type TutorSettings,
+  type TutorStudent,
+  type TutorStudentFields,
   type TutorStats,
   type TutorStatus,
 } from './domain';
@@ -845,4 +849,126 @@ export async function unsubscribeTutorAlert(token: string): Promise<string | nul
   if (!error) return null;
   if (error instanceof FunctionsFetchError) return 'network';
   return 'server';
+}
+
+// Regular students (migration 0052): private to the tutor ----------------------
+
+const TUTOR_STUDENT_COLUMNS = 'id, tutor_id, name, phone, parent_name, parent_phone, active, created_at';
+const SERIES_COLUMNS = 'id, tutor_id, tutor_student_id, weekday, start_min, minutes, lesson_type_id, first_day, last_day';
+const ENTRY_COLUMNS = 'id, series_id, occurrence_day, cancelled, moved_to, note';
+
+export async function listTutorStudents(tutorId: string): Promise<TutorStudent[]> {
+  return check(
+    await getSupabase()
+      .from('tutor_students')
+      .select(TUTOR_STUDENT_COLUMNS)
+      .eq('tutor_id', tutorId)
+      .order('name')
+      .order('id')
+      .returns<TutorStudent[]>(),
+  );
+}
+
+export async function getTutorStudent(id: string): Promise<TutorStudent | null> {
+  return check(
+    await getSupabase().from('tutor_students').select(TUTOR_STUDENT_COLUMNS).eq('id', id).maybeSingle<TutorStudent>(),
+  );
+}
+
+export async function addTutorStudent(tutorId: string, fields: TutorStudentFields): Promise<void> {
+  check(await getSupabase().from('tutor_students').insert({ tutor_id: tutorId, ...fields }));
+}
+
+export async function updateTutorStudent(
+  id: string,
+  patch: Partial<TutorStudentFields> | { active: boolean },
+): Promise<void> {
+  check(await getSupabase().from('tutor_students').update(patch).eq('id', id));
+}
+
+export async function deleteTutorStudent(id: string): Promise<void> {
+  check(await getSupabase().from('tutor_students').delete().eq('id', id));
+}
+
+// The tutor's series, or one student's.
+export async function listLessonSeries(filter: { tutorId: string; studentId?: string }): Promise<LessonSeries[]> {
+  let query = getSupabase().from('tutor_lesson_series').select(SERIES_COLUMNS).eq('tutor_id', filter.tutorId);
+  if (filter.studentId) query = query.eq('tutor_student_id', filter.studentId);
+  return check(await query.order('first_day').order('id').returns<LessonSeries[]>());
+}
+
+// Every entry of the tutor's series (or of the given ones), paged.
+export async function listLessonEntries(filter: { tutorId: string; seriesIds?: string[] }): Promise<LessonEntry[]> {
+  if (filter.seriesIds?.length === 0) return [];
+  return fetchAll<LessonEntry>(async (offset, wantCount) => {
+    let query = getSupabase()
+      .from('tutor_lesson_entries')
+      .select(ENTRY_COLUMNS, wantCount ? { count: 'exact' } : undefined)
+      .eq('tutor_id', filter.tutorId);
+    if (filter.seriesIds) query = query.in('series_id', filter.seriesIds);
+    const res = await query.order('id').range(offset, offset + PAGE_SIZE - 1);
+    return { rows: check<LessonEntry[]>(res), total: wantCount ? (res.count ?? null) : null };
+  });
+}
+
+export type SeriesInput = {
+  id: string | null;
+  studentId: string;
+  weekday: number;
+  startMin: number;
+  minutes: number;
+  lessonTypeId: string | null;
+  firstDay: string;
+};
+
+export async function saveLessonSeries(input: SeriesInput): Promise<string> {
+  return check<string>(
+    await getSupabase().rpc('save_lesson_series', {
+      p_id: input.id,
+      p_student: input.studentId,
+      p_weekday: input.weekday,
+      p_start_min: input.startMin,
+      p_minutes: input.minutes,
+      p_lesson_type: input.lessonTypeId,
+      p_first_day: input.firstDay,
+    }),
+  );
+}
+
+export async function endLessonSeries(id: string, lastDay: string): Promise<void> {
+  check(await getSupabase().rpc('end_lesson_series', { p_id: id, p_last_day: lastDay }));
+}
+
+// Cancels one occurrence, moves it (movedTo), or restores it (neither).
+export async function setSeriesOccurrence(
+  seriesId: string,
+  day: string,
+  change: { cancelled: boolean; movedTo: string | null },
+): Promise<void> {
+  check(
+    await getSupabase().rpc('set_series_occurrence', {
+      p_series: seriesId,
+      p_day: day,
+      p_cancelled: change.cancelled,
+      p_moved_to: change.movedTo,
+    }),
+  );
+}
+
+// The note of one occurrence: update its entry, or create one. A concurrent
+// create (unique violation) falls back to the update.
+export async function saveLessonNote(tutorId: string, seriesId: string, day: string, note: string): Promise<void> {
+  const db = getSupabase();
+  const update = () =>
+    db.from('tutor_lesson_entries').update({ note }).eq('series_id', seriesId).eq('occurrence_day', day).select('id');
+  const updated = check(await update());
+  if (updated.length > 0) return;
+  const inserted = await db
+    .from('tutor_lesson_entries')
+    .insert({ tutor_id: tutorId, series_id: seriesId, occurrence_day: day, note });
+  if (inserted.error?.code === '23505') {
+    check(await update());
+    return;
+  }
+  check(inserted);
 }
