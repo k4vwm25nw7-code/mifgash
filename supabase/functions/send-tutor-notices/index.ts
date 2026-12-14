@@ -10,6 +10,7 @@ import nodemailer from 'npm:nodemailer@6';
 import {
   buildCancelEmail,
   buildNewTutorAlertEmail,
+  buildTutorApprovedEmail,
   type CancelReason,
   deliverable,
 } from './notices.ts';
@@ -143,6 +144,47 @@ Deno.serve(async (req) => {
       .from('tutor_alert_emails')
       .update({ sent_at: new Date().toISOString() })
       .eq('alert_id', row.alert_id)
+      .eq('tutor_id', row.tutor_id)
+      .eq('channel', channel);
+  }
+
+  const { data: approvalClaimed, error: approvalClaimError } = await db
+    .from('tutor_approval_emails')
+    .update({ claimed_at: new Date().toISOString() })
+    .is('claimed_at', null)
+    .eq('channel', channel)
+    .select('tutor_id');
+  if (approvalClaimError) return new Response(approvalClaimError.message, { status: 500 });
+
+  for (const row of approvalClaimed ?? []) {
+    if (!transport) {
+      transport = nodemailer.createTransport({
+        host: 'smtp.gmail.com',
+        port: 465,
+        secure: true,
+        auth: { user, pass },
+      });
+    }
+    const { data: tutorUser } = await db.auth.admin.getUserById(row.tutor_id);
+    const to = tutorUser?.user?.email;
+    if (!deliverable(to)) continue;
+    const { data: tutor } = await db
+      .from('tutors')
+      .select('display_name')
+      .eq('id', row.tutor_id)
+      .maybeSingle();
+    const { subject, text, html } = buildTutorApprovedEmail({
+      tutorName: tutor?.display_name ?? '',
+    });
+    try {
+      await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text, html });
+    } catch {
+      continue;
+    }
+    sent++;
+    await db
+      .from('tutor_approval_emails')
+      .update({ sent_at: new Date().toISOString() })
       .eq('tutor_id', row.tutor_id)
       .eq('channel', channel);
   }

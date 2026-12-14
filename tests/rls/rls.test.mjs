@@ -3106,6 +3106,28 @@ describe('tutor alerts', () => {
   });
 });
 
+describe('tutor approval emails', () => {
+  it('outbox: RLS on, no client grants; service_role can read', async () => {
+    const [table] = await managementQuery(
+      "select rowsecurity from pg_tables where schemaname = 'public' and tablename = 'tutor_approval_emails'",
+    );
+    assert.equal(table?.rowsecurity, true);
+    const grants = await managementQuery(`
+      select grantee, privilege_type from information_schema.role_table_grants
+      where table_schema = 'public' and table_name = 'tutor_approval_emails' and grantee in ('anon', 'authenticated')
+      union all
+      select grantee, privilege_type from information_schema.column_privileges
+      where table_schema = 'public' and table_name = 'tutor_approval_emails' and grantee in ('anon', 'authenticated')`);
+    assert.deepEqual(grants, []);
+    assertHidden(await anon.from('tutor_approval_emails').select('tutor_id'));
+    const T = await makeUser('tutor');
+    assertHidden(await T.client.from('tutor_approval_emails').select('tutor_id'));
+    assertHidden(await T.client.from('tutor_approval_emails').insert({ tutor_id: T.id }));
+    const { error } = await admin.from('tutor_approval_emails').select('tutor_id').limit(1);
+    assert.ifError(error);
+  });
+});
+
 describe('test tutors hidden from the live site (migration 0034)', () => {
   const LIVE = 'https://k4vwm25nw7-code.github.io';
   const withOrigin = (origin) =>

@@ -92,7 +92,7 @@ const EMPTY: Form = {
 const STATUS_TONE = { pending: 'warning', approved: 'success', rejected: 'danger' } as const;
 
 const STATUS_COPY: Record<TutorStatus, string> = {
-  pending: 'הפרופיל ממתין לאישור מנהל. עד לאישור הוא לא יוצג בחיפוש.',
+  pending: 'הפרופיל ממתין לאישור מנהל. לאחר האישור יישלח עדכון.',
   approved: 'הפרופיל אושר ומוצג בחיפוש.',
   rejected: 'הפרופיל לא אושר. לפרטים ניתן לפנות למנהל האתר.',
 };
