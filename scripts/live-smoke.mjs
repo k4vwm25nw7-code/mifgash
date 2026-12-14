@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Live smoke checks: GitHub Pages bundle, anon tutors visibility, blocked tables.
+ * Live smoke checks: Netlify bundle, anon tutors visibility, blocked tables.
  * Uses only the public anon key from src/lib/config.ts (no secrets).
  */
 import { readFileSync } from 'node:fs';
@@ -18,7 +18,7 @@ export const ANON_BLOCKED_TABLES = [
   { table: 'contact_messages', select: 'id' },
 ];
 
-const LIVE_APP_PATH = '/mifgash/';
+const LIVE_APP_PATH = '/';
 
 /** @param {string} source */
 export function readPublicConfig(source) {

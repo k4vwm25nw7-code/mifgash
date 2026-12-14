@@ -12,7 +12,7 @@ import { contactBody, contactBodyHtml, contactSubject, MIN_FILL_MS, validateCont
 const MAX_BODY_BYTES = 8 * 1024;
 const RATE_LIMIT = 5;
 const HOUR_MS = 3600 * 1000;
-const ALLOWED_ORIGIN = 'https://k4vwm25nw7-code.github.io';
+const ALLOWED_ORIGIN = 'https://mifgash-il.netlify.app';
 const LOCALHOST = /^http:\/\/localhost(:\d+)?$/;
 
 // No Origin: the native app (and server-side callers).

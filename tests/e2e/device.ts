@@ -3,7 +3,7 @@
 export const ORIGIN = 'http://localhost:' + (process.env.E2E_PORT ?? '8081');
 
 export const DEVICE = {
-  baseURL: `${ORIGIN}/mifgash/`,
+  baseURL: `${ORIGIN}/`,
   viewport: { width: 390, height: 844 },
   locale: 'he-IL',
   timezoneId: 'Asia/Jerusalem',

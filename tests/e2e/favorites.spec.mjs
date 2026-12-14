@@ -45,7 +45,7 @@ test('hearts a tutor, lists them in מועדפים, unhearts to empty', async ({
     await expect(heartOnCard(card, 'הסרה ממועדפים')).toBeVisible();
 
     await tab(page, 'מועדפים').click();
-    await expect(page).toHaveURL(/\/mifgash\/favorites$/);
+    await expect(page).toHaveURL(/\/favorites$/);
     await expect(page.getByText(tutorName)).toBeVisible();
 
     // The search tab stays mounted but inert, so its heart must not match.
@@ -83,7 +83,7 @@ test('tutor profile bottom favorites button syncs with header and מועדפים
     await expect(headerFav).toHaveAttribute('aria-pressed', 'true');
 
     await page.goto('favorites');
-    await expect(page).toHaveURL(/\/mifgash\/favorites$/);
+    await expect(page).toHaveURL(/\/favorites$/);
     await expect(page.getByText(tutorName)).toBeVisible();
 
     await page.goto(`tutor?id=${tutorId}`);
@@ -114,7 +114,7 @@ test('signed-out tutor profile favorites button opens the profile tab', async ({
   });
   await profileFav.scrollIntoViewIfNeeded();
   await profileFav.click();
-  await expect(page).toHaveURL(/\/mifgash\/profile$/);
+  await expect(page).toHaveURL(/\/profile$/);
   await expect(page.getByRole('button', { name: 'שליחת קוד התחברות' })).toBeVisible();
 });
 
@@ -127,7 +127,7 @@ test('card tap still opens the tutor profile', async ({ browser }) => {
     const card = page.locator(`a[href*="tutor?id=${tutorId}"]`).first();
     await card.scrollIntoViewIfNeeded();
     await card.click();
-    await expect(page).toHaveURL(new RegExp(`/mifgash/tutor\\?id=${tutorId}`));
+    await expect(page).toHaveURL(new RegExp(`/tutor\\?id=${tutorId}`));
     await expect(page.getByRole('heading', { name: tutorName })).toBeVisible();
   } finally {
     await context.close();
@@ -145,7 +145,7 @@ test('signed-out heart tap opens the profile tab', async ({ page }) => {
   const card = page.locator(`a[href*="tutor?id=${tutorId}"]`).first();
   await card.scrollIntoViewIfNeeded();
   await heartOnCard(card).click();
-  await expect(page).toHaveURL(/\/mifgash\/profile$/);
+  await expect(page).toHaveURL(/\/profile$/);
   await expect(page.getByRole('button', { name: 'שליחת קוד התחברות' })).toBeVisible();
 });
 

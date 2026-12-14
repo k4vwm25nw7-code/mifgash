@@ -92,7 +92,7 @@ test('profile delete-account flow removes the auth user', async ({ browser }) =>
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'מחיקת החשבון לצמיתות' }).click();
     // The home screen shows the notice once, then drops ?deleted=1 from the URL (#126).
-    await expect(page).toHaveURL(/\/mifgash\/(\?.*)?$/);
+    await expect(page).toHaveURL(/\/(\?.*)?$/);
     await expect(page.getByText('החשבון נמחק')).toBeVisible();
     const { data, error } = await admin.auth.admin.getUserById(user.id);
     expect(error?.status).toBe(404);

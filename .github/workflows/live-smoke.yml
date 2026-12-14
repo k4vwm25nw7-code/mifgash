@@ -31,7 +31,7 @@ jobs:
               '',
               `Workflow run: ${runUrl}`,
               '',
-              'See the job log for details (GitHub Pages bundle, anon tutors, blocked tables).',
+              'See the job log for details (Netlify bundle, anon tutors, blocked tables).',
             ].join('\n');
             const { data: issues } = await github.rest.issues.listForRepo({
               owner: context.repo.owner,

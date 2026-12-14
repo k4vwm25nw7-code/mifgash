@@ -9,7 +9,7 @@ const BASE = process.env.EXPO_BASE_URL ?? '';
 
 const DESCRIPTION =
   'מפגש מחברת תלמידים והורים למורים פרטיים בכל הארץ: מחפשים לפי מקצוע, יישוב ומחיר, ושולחים בקשה לשיעור בכמה הקשות.';
-const SITE_URL = 'https://k4vwm25nw7-code.github.io/mifgash/';
+const SITE_URL = 'https://mifgash-il.netlify.app/';
 const OG_IMAGE = `${SITE_URL}og-image.png`;
 const OG_IMAGE_ALT = 'מפגש – מורים פרטיים בישראל';
 

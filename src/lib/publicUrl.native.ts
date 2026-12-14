@@ -6,5 +6,5 @@ export function usePublicOrigin(): string | null {
 }
 
 export function publicBase(): string {
-  return '/mifgash';
+  return '';
 }

@@ -202,10 +202,10 @@ test('add-to-calendar links include lesson details', async () => {
   const icsHref = await ics.getAttribute('href');
   const googleHref = await google.getAttribute('href');
   expect(icsHref).toMatch(/^data:text\/calendar/);
-  expect(icsHref).not.toMatch(/^\/mifgash/);
+  expect(icsHref).not.toMatch(/^\/(?!\/)/);
   expect(decodeURIComponent(icsHref)).toContain(lessons.tutorName);
   expect(googleHref).toMatch(/^https:\/\/calendar\.google\.com\//);
-  expect(googleHref).not.toMatch(/^\/mifgash/);
+  expect(googleHref).not.toMatch(/^\/(?!\/)/);
   expect(decodeURIComponent(googleHref)).toContain(lessons.tutorName);
 
   const downloadPromise = page.waitForEvent('download');

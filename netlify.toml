@@ -1,9 +1,5 @@
-[build]
-  command = "WEB_BASE_PATH= npm run build:web && node scripts/netlify-root.mjs"
-  publish = "dist"
-
-# SPA fallback: unknown routes get the exported not-found page handling via index
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+# Build is done by .github/workflows/deploy.yml; Netlify only serves dist/.
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"

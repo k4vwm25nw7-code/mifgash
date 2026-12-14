@@ -25,7 +25,7 @@ export default defineConfig({
   },
   webServer: {
     command: 'node tests/e2e/serve.mjs',
-    url: `${ORIGIN}/mifgash/`,
+    url: `${ORIGIN}/`,
     reuseExistingServer: false,
     timeout: 20_000,
   },
