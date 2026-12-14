@@ -14,6 +14,8 @@ const LTR_FIELDS = new Set([
   'src/components/DateField.native.tsx',
   'src/components/LoginForm.tsx',
   'src/app/(tabs)/profile.tsx',
+  'src/components/MoveOccurrenceSheet.tsx',
+  'src/components/SeriesSheet.tsx',
 ]);
 
 const root = join(import.meta.dirname, '..', '..');

@@ -12,17 +12,21 @@ const SHORT_WEEKDAYS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
 const HOUR_HEIGHT = 28;
 const AXIS_WIDTH = 34;
 
+export type CalendarOccurrence = { key: string; start: string; end: string; label: string };
+
 type Props = {
   weekStart: string; // a Sunday, "YYYY-MM-DD"
   today: string;
   bookings: Booking[];
+  // Regular students' lessons, drawn outlined.
+  occurrences?: readonly CalendarOccurrence[];
   onSelectDay: (day: string) => void;
 };
 
 // Sunday-to-Saturday grid, 08:00-22:00 Israel time (wider if a lesson falls
 // outside), with the active bookings as blocks. Tapping a day header or a
-// booking opens that day.
-export function WeekCalendar({ weekStart, today, bookings, onSelectDay }: Props) {
+// booking opens that day. Regular lessons are outlined blocks.
+export function WeekCalendar({ weekStart, today, bookings, occurrences = [], onSelectDay }: Props) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const lessons = bookings
     .filter((b) => ACTIVE_STATUSES.includes(b.status))
@@ -32,7 +36,14 @@ export function WeekCalendar({ weekStart, today, bookings, onSelectDay }: Props)
       return { booking: b, day: p.day, startMin: p.hour * 60 + p.minute, minutes };
     })
     .filter((l) => days.includes(l.day));
-  const { first, last } = gridHours(lessons);
+  const regular = occurrences
+    .map((o) => {
+      const p = jerusalemParts(new Date(o.start));
+      const minutes = (Date.parse(o.end) - Date.parse(o.start)) / 60_000;
+      return { occurrence: o, day: p.day, startMin: p.hour * 60 + p.minute, minutes };
+    })
+    .filter((l) => days.includes(l.day));
+  const { first, last } = gridHours([...lessons, ...regular]);
   const hours = Array.from({ length: last - first }, (_, i) => first + i);
 
   return (
@@ -52,7 +63,7 @@ export function WeekCalendar({ weekStart, today, bookings, onSelectDay }: Props)
           </PressableScale>
         ))}
       </View>
-      {lessons.length === 0 ? <Text style={styles.emptyWeek}>אין שיעורים בשבוע הזה</Text> : null}
+      {lessons.length + regular.length === 0 ? <Text style={styles.emptyWeek}>אין שיעורים בשבוע הזה</Text> : null}
       <View style={styles.row}>
         <View style={{ width: AXIS_WIDTH }}>
           {hours.map((h) => (
@@ -89,6 +100,27 @@ export function WeekCalendar({ weekStart, today, bookings, onSelectDay }: Props)
                   </PressableScale>
                 );
               })}
+            {regular
+              .filter((l) => l.day === day)
+              .map(({ occurrence: o, startMin, minutes }) => (
+                <PressableScale
+                  key={o.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${formatTime(o.start)} ${o.label}`}
+                  onPress={() => onSelectDay(day)}
+                  style={[
+                    styles.block,
+                    styles.regularBlock,
+                    {
+                      top: ((startMin - first * 60) / 60) * HOUR_HEIGHT,
+                      height: Math.max((minutes / 60) * HOUR_HEIGHT - 2, 14),
+                    },
+                  ]}>
+                  <Text style={[styles.blockText, styles.regularText]} numberOfLines={2}>
+                    {formatTime(o.start)}
+                  </Text>
+                </PressableScale>
+              ))}
           </View>
         ))}
       </View>
@@ -118,5 +150,13 @@ const styles = StyleSheet.create({
   column: { flex: 1, borderStartWidth: 1, borderColor: colors.border },
   cell: { height: HOUR_HEIGHT, borderTopWidth: 1, borderColor: colors.surface },
   block: { position: 'absolute', left: 2, right: 2, borderRadius: radius.sm - 2, padding: 2, boxShadow: shadow.raised },
+  regularBlock: {
+    backgroundColor: colors.primaryTint,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.primary,
+    boxShadow: 'none',
+  },
+  regularText: { color: colors.primary },
   blockText: { ...type.caption, fontSize: 10, lineHeight: 12, color: colors.onPrimary, fontWeight: fonts.bold },
 });
