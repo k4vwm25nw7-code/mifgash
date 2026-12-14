@@ -41,11 +41,7 @@ export function LoginForm() {
       setCode('');
       setWait(RESEND_SECONDS);
     } catch {
-      setError(
-        active === 'phone'
-          ? 'לא הצלחנו לשלוח את הקוד. נסו שוב בעוד דקה.'
-          : 'לא הצלחנו לשלוח את הקוד. נסו שוב בעוד דקה.',
-      );
+      setError('לא הצלחנו לשלוח את הקוד. נסו שוב בעוד דקה.');
     } finally {
       setBusy(false);
     }

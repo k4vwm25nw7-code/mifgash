@@ -90,7 +90,11 @@ export function parseSendSmsPayload(rawBody: string): SendSmsPayload | null {
   if (typeof sms !== 'object' || sms === null || Array.isArray(sms)) return null;
   const userRecord = user as Record<string, unknown>;
   const smsRecord = sms as Record<string, unknown>;
-  const phoneRaw = smsRecord.sms_type === 'phone_change' ? userRecord.phone_change : userRecord.phone;
+  const smsPhone = smsRecord.phone;
+  const phoneRaw =
+    typeof smsPhone === 'string' && smsPhone !== ''
+      ? smsPhone
+      : userRecord.phone_change || userRecord.phone;
   const phone = normalizeHookPhone(phoneRaw);
   const otp = smsRecord.otp;
   if (!phone) return null;

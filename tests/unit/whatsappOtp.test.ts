@@ -45,18 +45,26 @@ describe('parseSendSmsPayload', () => {
     assert.deepEqual(parseSendSmsPayload(raw), { phone: '+972501234567', otp: '123456' });
   });
 
-  it('uses phone_change for sms_type phone_change', () => {
+  it('uses sms.phone for the delivery target (phone change)', () => {
     const raw = JSON.stringify({
-      user: { phone: '972500000000', phone_change: '972501234567' },
-      sms: { sms_type: 'phone_change', otp: '123456' },
+      user: { phone: '972500000000', phone_change: '972509999999' },
+      sms: { phone: '972501234567', otp: '123456' },
     });
     assert.deepEqual(parseSendSmsPayload(raw), { phone: '+972501234567', otp: '123456' });
   });
 
-  it('rejects phone_change OTP when phone_change is missing', () => {
+  it('falls back to user.phone_change when sms.phone is absent', () => {
     const raw = JSON.stringify({
-      user: { phone: '972501234567' },
-      sms: { sms_type: 'phone_change', otp: '123456' },
+      user: { phone: '', phone_change: '972501234567' },
+      sms: { otp: '123456' },
+    });
+    assert.deepEqual(parseSendSmsPayload(raw), { phone: '+972501234567', otp: '123456' });
+  });
+
+  it('rejects when no deliverable phone in payload', () => {
+    const raw = JSON.stringify({
+      user: { phone: '' },
+      sms: { otp: '123456' },
     });
     assert.equal(parseSendSmsPayload(raw), null);
   });
