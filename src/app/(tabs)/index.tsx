@@ -74,6 +74,7 @@ import { useToday } from '@/lib/useToday';
 
 const logo = require('@/assets/images/logo.webp');
 const handshake = require('@/assets/images/hq-shaded.webp');
+const headlineMark = require('@/assets/images/kal-likboa.webp');
 
 // Bar, the headline at 390px and the pill; the sheet-shaped body overlaps the hero bottom.
 const HERO_HEIGHT = 290;
@@ -479,9 +480,15 @@ export default function Browse() {
           <Animated.View style={[styles.stage, stageStyle]} />
           <View style={[styles.heroInner, { paddingTop: top + BAR_HEIGHT + space.xl }]}>
             <Animated.View style={[styles.heroText, titleStyle]}>
-              <Text role="heading" style={styles.headline}>
-                קל לקבוע
-              </Text>
+              <Image
+                source={headlineMark}
+                accessibilityRole="header"
+                accessibilityLabel="קל לקבוע"
+                alt="קל לקבוע"
+                resizeMode="contain"
+                accessibilityIgnoresInvertColors
+                style={styles.headline}
+              />
               <View
                 style={styles.handshakeBox}
                 aria-hidden
@@ -707,7 +714,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.md,
   },
-  headline: { ...type.display, color: colors.onPrimary, flexShrink: 0 },
+  // Same line box as the old 34/40 headline (190px at this aspect). Caps there
+  // and shrinks with the row; the asset is 2× that width.
+  headline: {
+    width: '56%',
+    maxWidth: 190,
+    minWidth: 0,
+    flexShrink: 1,
+    height: 'auto',
+    aspectRatio: 2682 / 564,
+  },
   // Sized from the row width so the static HTML fits every screen: 28% is about
   // 72px tall at 390px, capped near 92px tall on wide screens, and it shrinks into
   // the space left of the text on narrow ones. Zero height so the art, centred on
