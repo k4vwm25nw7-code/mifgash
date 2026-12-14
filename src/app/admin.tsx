@@ -162,6 +162,8 @@ function AdminPanel() {
           {pending.map((t, i) => {
             const flags = readiness[t.id] ?? { lessonTypes: false, hours: false };
             const labels = tutorReadinessLabels(flags);
+            // One decision at a time, and none for a tutor whose reject sheet is open.
+            const locked = busyId !== null || (rejecting?.open === true && rejecting.tutor.id === t.id);
             return (
             <Enter key={t.id} index={i}>
               <View style={styles.pending}>
@@ -179,14 +181,20 @@ function AdminPanel() {
                 </Link>
                 <View style={styles.decision}>
                   <View style={styles.flex}>
-                    <Button title="אישור" onPress={() => decide(t.id, 'approved')} busy={busyId === t.id} block />
+                    <Button
+                      title="אישור"
+                      onPress={() => decide(t.id, 'approved')}
+                      busy={busyId === t.id}
+                      disabled={locked && busyId !== t.id}
+                      block
+                    />
                   </View>
                   <View style={styles.flex}>
                     <Button
                       title="דחייה"
                       variant="destructive"
                       onPress={() => setRejecting({ tutor: t, open: true, session: ++sheetSession.current })}
-                      disabled={busyId === t.id}
+                      disabled={locked}
                       block
                     />
                   </View>
