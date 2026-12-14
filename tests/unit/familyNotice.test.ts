@@ -68,6 +68,21 @@ describe('buildFamilyBookingEmail', () => {
     assert.ok(!confirmed.text.includes('לקבוע שיעור במועד אחר'), confirmed.text);
   });
 
+  it('auto_declined: subject, tutor no-answer copy, auto-close and another time or tutor', () => {
+    const { subject, text, html } = buildFamilyBookingEmail({ ...base, kind: 'auto_declined' });
+    assert.equal(subject, 'בקשת השיעור לא אושרה בזמן');
+    assertRlmLines(text);
+    assert.ok(text.includes('דנה לא ענה בזמן'), text);
+    assert.ok(text.includes('נסגרה אוטומטית'), text);
+    assert.ok(text.includes('לקבוע שיעור במועד אחר או לחפש מורה אחר במפגש'), text);
+    assert.ok(text.includes(MY_LESSONS), text);
+    assert.ok(!text.includes('/ה'), text);
+    assert.ok(!text.includes('תשלום'), text);
+    assertRtlTableInBody(html);
+    assert.ok(html.includes('לא ענה בזמן'), html);
+    assert.ok(html.includes('נסגרה אוטומטית'), html);
+  });
+
   it('tutor_rescheduled: subject, old and new times, RTL and escaped', () => {
     const endsAt = '2026-12-15T16:30:00.000Z';
     const newStartsAt = '2026-12-16T13:30:00.000Z';

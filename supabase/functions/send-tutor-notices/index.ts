@@ -479,6 +479,7 @@ Deno.serve(async (req) => {
   const statusForKind: Partial<Record<FamilyBookingKind, string>> = {
     confirmed: 'confirmed',
     declined: 'declined',
+    auto_declined: 'declined',
     tutor_cancelled: 'cancelled',
     tutor_account_deleted: 'cancelled',
   };
@@ -569,6 +570,14 @@ Deno.serve(async (req) => {
       if (
         booking.status !== 'cancelled'
         || booking.cancel_reason !== 'tutor_account_deleted'
+      ) {
+        await markSent();
+        continue;
+      }
+    } else if (kind === 'auto_declined') {
+      if (
+        booking.status !== 'declined'
+        || booking.cancel_reason !== 'auto_declined'
       ) {
         await markSent();
         continue;
