@@ -70,6 +70,7 @@ import {
   hasActiveFilters,
   paidLabel,
   tutorReadinessLabels,
+  hiddenFromSearch,
   bayesRating,
   recommendScore,
   sortTutors,
@@ -881,6 +882,21 @@ describe('short tutor links', () => {
   });
   it('builds the short URL under the base path', () => {
     assert.equal(shortTutorUrl('https://x.github.io', '/mifgash', ids[0]), `https://x.github.io/mifgash/t?id=${'A'.repeat(22)}`);
+  });
+});
+
+describe('hiddenFromSearch', () => {
+  it('hides an approved tutor that lacks lesson types or weekly hours', () => {
+    assert.equal(hiddenFromSearch('approved', { lessonTypes: true, hours: true }), false);
+    assert.equal(hiddenFromSearch('approved', { lessonTypes: true, hours: false }), true);
+    assert.equal(hiddenFromSearch('approved', { lessonTypes: false, hours: true }), true);
+    assert.equal(hiddenFromSearch('approved', { lessonTypes: false, hours: false }), true);
+  });
+
+  it('says nothing for a pending or rejected profile (not listed anyway)', () => {
+    for (const status of ['pending', 'rejected'] as const) {
+      assert.equal(hiddenFromSearch(status, { lessonTypes: false, hours: false }), false);
+    }
   });
 });
 

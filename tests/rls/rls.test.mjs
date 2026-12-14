@@ -71,6 +71,9 @@ const everyDay = (...ranges) =>
     ranges.map(([from, to]) => ({ weekday, start_min: toMin(from), end_min: toMin(to) })),
   );
 
+// One weekly range (Saturday 22:00-23:00): with a lesson type it makes an approved tutor listed (0046).
+const LISTING_RULE = { weekday: 6, start_min: 1320, end_min: 1380 };
+
 const D = addDays(today, 5); // main booking day for tutor A
 const DAY_OFF = addDays(today, 6); // tutor A's day off
 const D_REVEAL = addDays(today, 7);
@@ -171,7 +174,7 @@ async function demoSnapshot() {
   return data;
 }
 
-// v1 users: tutor1/tutor3 approved without a calendar, tutor2 pending,
+// v1 users: tutor1/tutor3 approved with one lesson type and one weekly range (so they are listed), tutor2 pending,
 // tutor4 pending with valid private data so only the admin check can stop it.
 let adm, studentA, studentB, studentC, studentR, tutor1, tutor2, tutor3, tutor4;
 // Calendar tutors: A (manual, buffer 15, day off), B (auto-confirm, 72h notice),
@@ -247,6 +250,7 @@ before(async () => {
       .from('lesson_types')
       .insert({ tutor_id: t.id, name: 'שיעור', minutes: 60, price_ils: 100 });
     assert.ifError(ltError);
+    assert.ifError((await t.client.from('availability_rules').insert({ tutor_id: t.id, ...LISTING_RULE })).error);
     const { error: rpcError } = await adm.client.rpc('admin_set_tutor_status', {
       p_tutor_id: t.id,
       p_status: 'approved',
@@ -409,6 +413,92 @@ describe('tutor visibility', () => {
       data.map((p) => p.id),
       [studentA.id],
     );
+  });
+});
+
+describe('incomplete tutors (0046)', () => {
+  const listedBy = async (client) => {
+    const { data, error } = await client.from('tutors').select('id').eq('status', 'approved');
+    assert.ifError(error);
+    return new Set(data.map((t) => t.id));
+  };
+  const statsIds = async () => {
+    const { data, error } = await anon.rpc('tutor_stats');
+    assert.ifError(error);
+    return new Set(data.map((r) => r.tutor_id));
+  };
+  const seenBy = async (user, id) => {
+    const { data, error } = await user.client.from('tutors').select('id').eq('id', id);
+    assert.ifError(error);
+    return data.length === 1;
+  };
+  const addLessonType = async (tutor) => {
+    const { data, error } = await tutor.client
+      .from('lesson_types')
+      .insert({ tutor_id: tutor.id, name: 'שיעור', minutes: 60, price_ils: 100 })
+      .select('id')
+      .single();
+    assert.ifError(error);
+    return data.id;
+  };
+  const addHours = async (tutor) =>
+    assert.ifError((await tutor.client.from('availability_rules').insert({ tutor_id: tutor.id, ...LISTING_RULE })).error);
+  const approve = async (tutor) =>
+    assert.ifError(
+      (await adm.client.rpc('admin_set_tutor_status', { p_tutor_id: tutor.id, p_status: 'approved' })).error,
+    );
+
+  it('an approved tutor without weekly hours is not listed until it adds them; the owner and an admin still see it', async () => {
+    const tutor = await makeUser('tutor');
+    await addLessonType(tutor);
+    await approve(tutor);
+
+    assert.ok(!(await listedBy(anon)).has(tutor.id), 'anon listing');
+    assert.ok(!(await listedBy(studentA.client)).has(tutor.id), 'student listing');
+    assert.ok(!(await statsIds()).has(tutor.id), 'tutor_stats');
+    assert.ok(!(await seenBy(studentA, tutor.id)), 'direct read by a student');
+    assert.ok(await seenBy(tutor, tutor.id), 'owner');
+    assert.ok(await seenBy(adm, tutor.id), 'admin');
+
+    await addHours(tutor);
+    assert.ok((await listedBy(anon)).has(tutor.id), 'anon listing after hours');
+    assert.ok((await listedBy(studentA.client)).has(tutor.id), 'student listing after hours');
+    assert.ok((await statsIds()).has(tutor.id), 'tutor_stats after hours');
+  });
+
+  it('an approved tutor without lesson types is not listed; adding one lists it again', async () => {
+    const tutor = await makeUser('tutor');
+    const typeId = await addLessonType(tutor);
+    await addHours(tutor);
+    await approve(tutor);
+    assert.ok((await listedBy(anon)).has(tutor.id), 'complete tutor is listed');
+
+    assert.ifError((await tutor.client.from('lesson_types').delete().eq('id', typeId)).error);
+    assert.ok(!(await listedBy(anon)).has(tutor.id), 'anon listing without lesson types');
+    assert.ok(!(await statsIds()).has(tutor.id), 'tutor_stats without lesson types');
+    assert.ok(await seenBy(tutor, tutor.id), 'owner');
+
+    await addLessonType(tutor);
+    assert.ok((await listedBy(anon)).has(tutor.id), 'anon listing after a lesson type');
+  });
+
+  it('a family with a lesson still sees the hidden tutor; others and favorites do not', async () => {
+    const tutor = await makeUser('tutor');
+    await addLessonType(tutor);
+    await approve(tutor);
+    const [family, outsider] = await makeUsers([['student'], ['student']]);
+    await fixtureBooking({ tutorId: tutor.id, studentId: family.id, startsAt: at(addDays(today, -3), '10:00'), status: 'confirmed' });
+
+    assert.ok(await seenBy(family, tutor.id), 'family with a booking');
+    const { data: lessons, error } = await family.client.from('bookings').select('id, tutors(id)').eq('tutor_id', tutor.id);
+    assert.ifError(error);
+    assert.equal(lessons[0].tutors?.id, tutor.id, 'tutor embedded on the lesson');
+    assert.ok(!(await seenBy(outsider, tutor.id)), 'outsider');
+    assert.ok(!(await listedBy(anon)).has(tutor.id), 'anon listing');
+
+    const profile = await profileOf(outsider);
+    const fav = await outsider.client.from('favorites').insert({ student_profile_id: profile, tutor_id: tutor.id });
+    assert.ok(fav.error, 'a hidden tutor cannot be saved');
   });
 });
 
@@ -1633,6 +1723,7 @@ describe('admin', () => {
       .from('lesson_types')
       .insert({ tutor_id: tutor2.id, name: 'שיעור', minutes: 60, price_ils: 100 });
     assert.ifError(ltError);
+    assert.ifError((await tutor2.client.from('availability_rules').insert({ tutor_id: tutor2.id, ...LISTING_RULE })).error);
     // The payment link is optional: clear it before approval.
     assert.ifError((await tutor2.client.from('tutor_private').update({ payment_url: null }).eq('tutor_id', tutor2.id)).error);
     const { error } = await adm.client.rpc('admin_set_tutor_status', { p_tutor_id: tutor2.id, p_status: 'approved' });

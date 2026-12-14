@@ -35,6 +35,7 @@ import {
   addDays,
   bookingStudentName,
   canTransition,
+  hiddenFromSearch,
   jerusalemDay,
   lessonHistory,
   shortTutorUrl,
@@ -55,6 +56,8 @@ const STATUS_COPY = {
   approved: 'הפרופיל מאושר ומוצג בחיפוש.',
   rejected: 'הפרופיל לא אושר.',
 } as const;
+const HIDDEN_SUBTITLE = 'הפרופיל מאושר, אבל עדיין לא מוצג בחיפוש.';
+const HIDDEN_NOTICE = 'הפרופיל לא מוצג בחיפוש עד שיוגדרו סוגי שיעור ושעות פנויות.';
 
 type Data = { tutor: null } | { tutor: Tutor; bookings: Booking[]; calendar: Calendar };
 type SheetMount = { booking: Booking; open: boolean; session: number };
@@ -361,9 +364,14 @@ function TutorDashboard({ userId }: { userId: string }) {
   }
 
   const step = view === 'week' ? 7 : 1;
+  const hidden = hiddenFromSearch(tutor.status, {
+    lessonTypes: calendar.lessonTypes.length > 0,
+    hours: calendar.rules.length > 0,
+  });
 
   return (
-    <Shell subtitle={STATUS_COPY[tutor.status]}>
+    <Shell subtitle={hidden ? HIDDEN_SUBTITLE : STATUS_COPY[tutor.status]}>
+      {hidden ? <Banner tone="warning" message={HIDDEN_NOTICE} /> : null}
       <LinkCard
         title="זמינות ויומן"
         hint="שעות פעילות, ימי חופש וסוגי שיעורים"

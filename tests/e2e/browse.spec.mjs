@@ -61,6 +61,18 @@ test('b. filters: academic then music; the sheet count matches the list', async 
   }
 });
 
+// An approved tutor is listed only with a lesson type and weekly hours (migration 0046).
+async function makeListable(admin, tutorId, price = 100) {
+  assertOk(
+    await admin.from('lesson_types').insert({ tutor_id: tutorId, name: 'שיעור', minutes: 60, price_ils: price }),
+    'lesson type',
+  );
+  assertOk(
+    await admin.from('availability_rules').insert({ tutor_id: tutorId, weekday: 6, start_min: 1320, end_min: 1380 }),
+    'weekly hours',
+  );
+}
+
 // A throwaway approved tutor (deleted by the global teardown).
 async function approvedTutor(admin, state, displayName, subjects, levels) {
   const tutor = await createUser(admin, state, process.env.E2E_STATE_FILE);
@@ -81,6 +93,7 @@ async function approvedTutor(admin, state, displayName, subjects, levels) {
     await admin.from('tutor_private').insert({ tutor_id: tutor.id, payment_url: 'https://payboxapp.com/e2e-filter' }),
     'tutor private',
   );
+  await makeListable(admin, tutor.id);
   assertOk(await admin.from('tutors').update({ status: 'approved' }).eq('id', tutor.id), 'approve');
   return tutor;
 }
@@ -240,6 +253,7 @@ test('f. sort sheet: default chip, price order and nearest only with a locality'
       await admin.from('tutor_private').insert({ tutor_id: tutor.id, payment_url: 'https://payboxapp.com/e2e-sort' }),
       'tutor private',
     );
+    await makeListable(admin, tutor.id, price);
     assertOk(await admin.from('tutors').update({ status: 'approved' }).eq('id', tutor.id), 'approve');
   }
 
