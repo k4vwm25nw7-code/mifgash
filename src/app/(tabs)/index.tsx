@@ -19,15 +19,12 @@ import {
   clearedQuery,
   dayLabel,
   FilterSheet,
-  modeLabel,
   priceLabel,
   WEEK_LABEL,
   withDomain,
   type BrowseQuery,
 } from '@/components/FilterSheet';
 import { AmbientBackground } from '@/components/AmbientBackground';
-import { CategoryRow } from '@/components/CategoryRow';
-import { Chip } from '@/components/Chip';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
 import { COLLAPSE_DISTANCE, COLLAPSED_TITLE_SCALE, PARALLAX } from '@/components/motion';
@@ -64,7 +61,6 @@ import {
   toggleBagrutUnit,
   toggleFilter,
   type Locality,
-  type TeachingMode,
   type Tutor,
   type TutorSort,
   type TutorStats,
@@ -203,8 +199,6 @@ function AppliedChip({ label, onRemove }: { label: string; onRemove: () => void 
   );
 }
 
-const QUICK_MODES: readonly TeachingMode[] = ['online', 'in_person', 'at_home'];
-
 export default function Browse() {
   const { deleted, c } = useLocalSearchParams<{ deleted?: string; c?: string }>();
   const [query, setQuery] = useState<BrowseQuery>({});
@@ -329,9 +323,6 @@ export default function Browse() {
   const activeCount = activeFilterCount(query);
   const clearAll = () => setQuery(clearedQuery(query));
   const terms = domainTerms(query.domain);
-  const pickDomain = (d: typeof query.domain) => setQuery((q) => withDomain(q, d));
-  const toggleWeek = () => setQuery((q) => ({ ...q, week: q.week ? undefined : true, day: undefined }));
-  const toggleMode = (m: TeachingMode) => setQuery((q) => ({ ...q, mode: q.mode === m ? undefined : m }));
   const storableAlert = hasStorableAlertPayload(query);
   const clearEverything = () => {
     if (query.locality !== undefined) void saveStudentLocality(null);
@@ -517,18 +508,6 @@ export default function Browse() {
         <View style={styles.body}>
           <AmbientBackground />
           <View style={styles.column}>
-            <CategoryRow value={query.domain} onChange={pickDomain} />
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.chipScroll}
-              contentContainerStyle={styles.chipRow}
-              accessibilityLabel="סינון מהיר">
-              <Chip label={WEEK_LABEL} selected={!!query.week} onPress={toggleWeek} />
-              {QUICK_MODES.map((m) => (
-                <Chip key={m} label={modeLabel(m, query.domain)} selected={query.mode === m} onPress={() => toggleMode(m)} />
-              ))}
-            </ScrollView>
             {activeChips.length > 0 ? (
               <ScrollView
                 horizontal

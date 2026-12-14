@@ -1,6 +1,7 @@
-// Fitness category: /?c=fitness, the week and where chips, the services list
-// on the pro page, and the become-pro wizard end to end. Throwaway users are
-// deleted by the global teardown; demo tutors are never written.
+// Fitness category: /?c=fitness preselects the category in the search sheet,
+// week and at-home filters live there too, plus the services list on the pro
+// page and the become-pro wizard. Throwaway users are deleted by the global
+// teardown; demo tutors are never written.
 import { expect, test } from '@playwright/test';
 
 import { adminClient, createUser, readState, sessionFor, signedInContext } from './lib.mjs';
@@ -53,22 +54,41 @@ test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services b
 
   await page.goto('?c=fitness');
   await expect(page.getByRole('heading', { name: 'קל לקבוע', exact: true })).toBeVisible();
-  await expect(page.getByRole('radio', { name: 'כושר', exact: true })).toBeChecked();
+  const search = page.getByRole('button', { name: /^חיפוש מאמנים: כושר,/ });
+  await expect(search).toBeVisible();
   const card = cards(page).filter({ hasText: name });
   await expect(card).toBeVisible();
   await expect(page.getByText(/^(נמצא מאמן אחד|נמצאו \d+ מאמנים)$/)).toBeVisible();
 
-  await page.getByRole('checkbox', { name: 'פנוי השבוע', exact: true }).click();
-  await expect(page.getByRole('checkbox', { name: 'פנוי השבוע', exact: true })).toBeChecked();
-  await expect(card).toBeVisible();
-  await page.getByRole('checkbox', { name: 'אצל המאמן', exact: true }).click();
+  await search.click();
+  const filters = page.getByRole('dialog', { name: 'סינון' });
+  await expect(filters).toBeVisible();
+  await expect(filters.getByRole('button', { name: 'תחום: כושר', exact: true })).toBeVisible();
+  await filters.getByRole('button', { name: 'מתי: מתי שנוח', exact: true }).click();
+  const week = filters.getByRole('radio', { name: 'פנוי השבוע', exact: true });
+  await week.click();
+  await expect(week).toBeChecked();
+  await filters.getByRole('button', { name: 'איפה מתאמנים: הכול', exact: true }).click();
+  await filters.getByRole('radio', { name: 'אצל המאמן', exact: true }).click();
+  await filters.getByRole('button', { name: /^הצגת / }).click();
+  await expect(filters).toBeHidden();
   await expect(card).toBeVisible();
   await expect(page.getByRole('button', { name: /^חיפוש מאמנים: כושר, .*, פנוי השבוע, 3 מסננים פעילים$/ })).toBeVisible();
 
   // Music has no trainers: the fitness tutor leaves the list.
-  await page.getByRole('radio', { name: 'מוזיקה', exact: true }).click();
+  await search.click();
+  await expect(filters).toBeVisible();
+  await filters.getByRole('button', { name: 'תחום: כושר', exact: true }).click();
+  await filters.getByRole('radio', { name: 'מוזיקה', exact: true }).click();
+  await filters.getByRole('button', { name: /^(הצגת |אין מורים)/ }).click();
+  await expect(filters).toBeHidden();
   await expect(card).toHaveCount(0);
-  await page.getByRole('radio', { name: 'כושר', exact: true }).click();
+  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
+  await expect(filters).toBeVisible();
+  await filters.getByRole('button', { name: 'תחום: מוזיקה', exact: true }).click();
+  await filters.getByRole('radio', { name: 'כושר', exact: true }).click();
+  await filters.getByRole('button', { name: /^הצגת / }).click();
+  await expect(filters).toBeHidden();
   await card.click();
 
   await expect(page.getByRole('heading', { name: 'שירותים' })).toBeVisible();
