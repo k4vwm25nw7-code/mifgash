@@ -72,12 +72,13 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
 
 export const radius = { sm: 8, md: 12, lg: 16, xl: 24, sheet: 28, pill: 999 };
 
-// Heebo is loaded with weights 400/500/700 only (see _layout.tsx).
+// Heebo is loaded with weights 400/500/700/900 (see _layout.tsx).
 export const fonts = {
   family: 'Heebo, system-ui, sans-serif',
   regular: '400',
   medium: '500',
   bold: '700',
+  black: '900',
 } as const;
 
 export const type = {
