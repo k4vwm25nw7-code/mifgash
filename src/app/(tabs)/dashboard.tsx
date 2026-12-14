@@ -212,6 +212,8 @@ function TutorDashboard({ userId }: { userId: string }) {
 
   const weekStart = addDays(selectedDay, -weekdayOf(selectedDay));
   const now = clock.getTime();
+  const byId = new Map(bookings.map((b) => [b.id, b]));
+  const movedTo = (b: Booking) => (b.rescheduled_to ? byId.get(b.rescheduled_to) : undefined);
   const pending = bookings.filter((b) => b.status === 'pending' && Date.parse(b.starts_at) > now);
   const dayBookings = bookings.filter((b) => jerusalemDay(new Date(b.starts_at)) === selectedDay);
 
@@ -393,7 +395,7 @@ function TutorDashboard({ userId }: { userId: string }) {
           <ListTitle>{`ממתינות לאישור (${pending.length})`}</ListTitle>
           {pending.map((b, i) => (
             <Enter key={b.id} index={i}>
-              <BookingCard booking={b} showTutor={false}>
+              <BookingCard booking={b} movedTo={movedTo(b)} showTutor={false}>
                 {actions(b, false)}
               </BookingCard>
             </Enter>
@@ -428,7 +430,7 @@ function TutorDashboard({ userId }: { userId: string }) {
           {history.length === 0 ? <EmptyState title="אין עדיין שיעורים קודמים." /> : null}
           {history.map((b, i) => (
             <Enter key={b.id} index={i}>
-              <BookingCard booking={b} showTutor={false}>
+              <BookingCard booking={b} movedTo={movedTo(b)} showTutor={false}>
                 {lessonExtras(b)}
               </BookingCard>
             </Enter>
@@ -450,7 +452,7 @@ function TutorDashboard({ userId }: { userId: string }) {
           {dayBookings.length === 0 ? <EmptyState title="אין שיעורים ביום הזה." /> : null}
           {dayBookings.map((b, i) => (
             <Enter key={b.id} index={i}>
-              <BookingCard booking={b} showTutor={false}>
+              <BookingCard booking={b} movedTo={movedTo(b)} showTutor={false}>
                 {actions(b)}
                 {lessonExtras(b)}
               </BookingCard>

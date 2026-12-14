@@ -447,6 +447,8 @@ function StudentBookings() {
   }
 
   const { bookings, payments, reviews } = data;
+  const byId = new Map(bookings.map((b) => [b.id, b]));
+  const movedTo = (b: Booking) => (b.rescheduled_to ? byId.get(b.rescheduled_to) : undefined);
   const isUpcoming = (b: Booking) => ACTIVE_STATUSES.includes(b.status) && Date.parse(b.ends_at) > now.getTime();
   const upcoming = bookings
     .filter(isUpcoming)
@@ -461,6 +463,7 @@ function StudentBookings() {
     return (
       <BookingCard
         booking={b}
+        movedTo={movedTo(b)}
         expanded={expandedId === b.id}
         onToggle={() => toggle(b.id)}
         persistent={b.status === 'confirmed' ? <AddToCalendar booking={b} viewer="student" /> : null}>
@@ -500,6 +503,7 @@ function StudentBookings() {
     return (
       <BookingCard
         booking={b}
+        movedTo={movedTo(b)}
         hint={target && !target.existing ? 'אפשר לדרג ★' : undefined}
         expanded={details && expandedId === b.id}
         onToggle={details ? () => toggle(b.id) : undefined}>
