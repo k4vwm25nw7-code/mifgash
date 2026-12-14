@@ -381,6 +381,7 @@ const TUTOR_FIELDS = {
   bio: 'מורה למתמטיקה ולפיזיקה, 6 שנות ניסיון.',
   subjects: ['מתמטיקה', 'פיזיקה'],
   levels: ['חטיבת ביניים', 'בגרויות'],
+  bagrut_units: [],
   regions: ['תל אביב', 'אונליין'],
   online: true,
   in_person: true,
@@ -897,7 +898,7 @@ try {
   const { data: demos, error: demoError } = await anon
     .from('tutors')
     .select(
-      'id, display_name, photo_url, bio, subjects, levels, regions, online, in_person, price_ils, status, is_demo, ' +
+      'id, display_name, photo_url, bio, subjects, levels, bagrut_units, regions, online, in_person, price_ils, status, is_demo, ' +
         'phone, email, whatsapp, buffer_min, horizon_days, min_notice_hours, cancel_window_hours, auto_confirm, ' +
         'base_locality_id, radius_km, extra_locality_ids, excluded_locality_ids, coverage_locality_ids, at_home',
     )
