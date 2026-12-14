@@ -37,7 +37,7 @@ ${inner}
 </html>`;
 }
 
-function pRtl(content: string, align: 'right' | 'center' = 'right', extra = ''): string {
+export function pRtl(content: string, align: 'right' | 'center' = 'right', extra = ''): string {
   const style =
     align === 'center'
       ? `direction:rtl;text-align:center${extra ? `;${extra}` : ''}`
