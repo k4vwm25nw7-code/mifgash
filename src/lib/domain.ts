@@ -699,8 +699,8 @@ export function hasActiveFilters(q: TutorFilters & { day?: string }): boolean {
     !!q.units?.length;
 }
 
-// Matches the chips under the search bar: every subject and level, plus one each for
-// locality, domain, mode, day, week and maxPrice when set.
+// The number on the filter buttons: every subject, level and unit, plus one each
+// for locality, domain, mode, day, week and maxPrice when set.
 export function activeFilterCount(q: TutorFilters & { day?: string }): number {
   let n = (q.subjects?.length ?? 0) + (q.levels?.length ?? 0) + (q.units?.length ?? 0);
   if (q.locality !== undefined) n += 1;
@@ -974,8 +974,6 @@ export function tutorContactError(contact: {
   return contact.phone?.trim() || contact.email?.trim() ? null : TUTOR_CONTACT_REQUIRED;
 }
 
-// After an upload whose photo_url update failed: a first upload is an orphan
-// and is removed; with an earlier photo the fixed path is still referenced.
 export type ContactInput = { phone: string; email: string; whatsapp: string; whatsapp_same: boolean };
 export type ContactErrors = Partial<Record<'phone' | 'email' | 'whatsapp' | 'contact', string>>;
 
@@ -1002,6 +1000,8 @@ export function parseTutorContact(f: ContactInput): { values: TutorContact } | {
   };
 }
 
+// After an upload whose photo_url update failed: a first upload is an orphan
+// and is removed; with an earlier photo the fixed path is still referenced.
 export function avatarCleanupOnFailedSave(previousPhotoUrl: string | null): boolean {
   return previousPhotoUrl === null;
 }

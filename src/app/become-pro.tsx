@@ -272,10 +272,11 @@ function Wizard({ userId }: { userId: string }) {
           price_ils: servicePrice(s) as number,
         });
       }
-      if (calendar.rules.length === 0) {
-        for (const rule of presetRules(draft.hours, CATEGORY_TEMPLATES[draft.domain].hours)) {
-          await addRule({ tutor_id: userId, ...rule });
-        }
+      const ruleKey = (r: { weekday: number; start_min: number; end_min: number }) =>
+        `${r.weekday}:${r.start_min}:${r.end_min}`;
+      const haveRules = new Set(calendar.rules.map(ruleKey));
+      for (const rule of presetRules(draft.hours, CATEGORY_TEMPLATES[draft.domain].hours)) {
+        if (!haveRules.has(ruleKey(rule))) await addRule({ tutor_id: userId, ...rule });
       }
       let failed = false;
       if (photo) {
