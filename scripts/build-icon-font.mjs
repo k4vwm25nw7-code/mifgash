@@ -15,6 +15,7 @@ export const USED_ICON_NAMES = [
   'add',
   'add-circle-outline',
   'arrow-undo',
+  'barbell-outline',
   'calendar',
   'calendar-outline',
   'call-outline',

@@ -8,6 +8,7 @@ const glyphMap = {
   'add': 61699,
   'add-circle-outline': 61701,
   'arrow-undo': 61759,
+  'barbell-outline': 61811,
   'calendar': 61903,
   'calendar-outline': 61910,
   'call-outline': 61913,

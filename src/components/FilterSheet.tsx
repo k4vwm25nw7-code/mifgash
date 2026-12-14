@@ -8,17 +8,16 @@ import {
   bagrutSubjectsWithUnitChoice,
   bagrutUnitOptions,
   bagrutUnitToken,
+  CATEGORY_TEMPLATES,
+  DOMAIN_KEYS,
   DOMAINS,
+  domainTerms,
   hasActiveFilters,
   keepFilter,
-  LEVELS,
   levelsOf,
-  MUSIC_LEVELS,
-  MUSIC_SUBJECTS,
   pickSummary,
   POPULAR_SUBJECTS,
   pruneBagrutUnits,
-  SUBJECTS,
   subjectsOf,
   toggleBagrutUnit,
   toggleFilter,
@@ -26,6 +25,7 @@ import {
   WEEKDAYS,
   type Domain,
   type Locality,
+  type TeachingMode,
   type TutorFilters,
 } from '@/lib/domain';
 import { formatDayLabel, formatShortDay } from '@/lib/format';
@@ -45,17 +45,25 @@ export type BrowseQuery = TutorFilters & { day?: string };
 export const DAYS_AHEAD = 7;
 export const PRICE_CAPS = [100, 150, 200] as const;
 
-const DOMAIN_TILES: { value: Domain; icon: IconName; hint: string }[] = [
-  { value: 'academic', icon: 'school-outline', hint: 'מקצועות, בגרויות ופסיכומטרי' },
-  { value: 'music', icon: 'musical-notes-outline', hint: 'כלי נגינה, שירה ותאוריה' },
-];
+export const DOMAIN_ICONS: Record<Domain, IconName> = {
+  academic: 'school-outline',
+  music: 'musical-notes-outline',
+  fitness: 'barbell-outline',
+};
 
 const DOMAIN_ICON_SIZE = 22;
-const MODE_OPTIONS = [
-  { value: 'all', label: 'הכול' },
-  { value: 'online', label: 'אונליין' },
-  { value: 'in_person', label: 'פרונטלי' },
-] as const;
+const MODES: readonly TeachingMode[] = ['online', 'in_person', 'at_home'];
+
+// "אצל המאמן" for fitness, "אצל המורה" otherwise.
+export function modeLabel(mode: TeachingMode, domain: Domain | undefined): string {
+  if (mode === 'online') return 'אונליין';
+  if (mode === 'in_person') return 'פרונטלי';
+  return `אצל ה${domainTerms(domain).pro}`;
+}
+
+function modeOptions(domain: Domain | undefined) {
+  return [{ value: 'all' as const, label: 'הכול' }, ...MODES.map((m) => ({ value: m, label: modeLabel(m, domain) }))];
+}
 const PRICE_OPTIONS = [
   { value: 'all', label: 'ללא הגבלה' },
   ...PRICE_CAPS.map((p) => ({ value: String(p), label: `עד ₪${p}` })),
@@ -64,6 +72,7 @@ const PRICE_OPTIONS = [
 // The pill's place when no locality is chosen.
 export const ANYWHERE = 'כל הארץ';
 export const ANY_TIME = 'מתי שנוח';
+export const WEEK_LABEL = 'פנוי השבוע';
 
 // "היום", "מחר", then "יום שלישי 14/1".
 export function dayLabel(day: string, today: string | null): string {
@@ -72,7 +81,8 @@ export function dayLabel(day: string, today: string | null): string {
   return formatDayLabel(day);
 }
 
-export const modeFilterLabel = (mode: BrowseQuery['mode']) => MODE_OPTIONS.find((o) => o.value === (mode ?? 'all'))!.label;
+export const modeFilterLabel = (mode: BrowseQuery['mode'], domain: Domain | undefined) =>
+  mode ? modeLabel(mode, domain) : 'הכול';
 
 export const priceLabel = (maxPrice: number | undefined) =>
   maxPrice === undefined ? 'ללא הגבלה' : `עד ₪${maxPrice}`;
@@ -199,7 +209,8 @@ function DomainChoice({ value, onChange }: { value: Domain | undefined; onChange
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel="תחום" style={styles.groups}>
       <View style={styles.domainRow}>
-        {DOMAIN_TILES.map((t) => {
+        {DOMAIN_KEYS.map((d) => {
+          const t = { value: d, icon: DOMAIN_ICONS[d], hint: CATEGORY_TEMPLATES[d].hint };
           const selected = value === t.value;
           return (
             <PressableScale
@@ -252,9 +263,7 @@ function SubjectPicker({
 }) {
   const [showAll, setShowAll] = useState(false);
   if (domain) return <ChipWrap options={subjectsOf(domain)} picks={picks} onToggle={onToggle} />;
-  if (showAll) {
-    return <DomainGrouped domain={undefined} academic={SUBJECTS} music={MUSIC_SUBJECTS} picks={picks} onToggle={onToggle} />;
-  }
+  if (showAll) return <DomainGrouped domain={undefined} of={subjectsOf} picks={picks} onToggle={onToggle} />;
   const popular: readonly string[] = POPULAR_SUBJECTS;
   // Chosen subjects outside the popular few stay visible, first.
   const options = [...(picks ?? []).filter((s) => !popular.includes(s)), ...popular];
@@ -265,45 +274,58 @@ function SubjectPicker({
         accessibilityRole="button"
         onPress={() => setShowAll(true)}
         style={({ pressed }) => [styles.more, pressed && styles.sectionHeaderPressed]}>
-        <Text style={styles.moreLabel}>הצגת הכול ({SUBJECTS.length + MUSIC_SUBJECTS.length})</Text>
+        <Text style={styles.moreLabel}>הצגת הכול ({DOMAIN_KEYS.reduce((n, d) => n + subjectsOf(d).length, 0)})</Text>
       </Pressable>
     </View>
   );
 }
 
-// With no domain chosen, both vocabularies show under their domain names.
+// With no domain chosen, every vocabulary shows under its domain name; a value
+// shared by two domains (מתחילים) shows once, under the first.
 function DomainGrouped({
   domain,
-  academic,
-  music,
+  of,
   picks,
   onToggle,
 }: {
   domain: Domain | undefined;
-  academic: readonly string[];
-  music: readonly string[];
+  of: (d: Domain) => readonly string[];
   picks: readonly string[] | undefined;
   onToggle: (v: string) => void;
 }) {
-  if (domain) return <ChipWrap options={domain === 'academic' ? academic : music} picks={picks} onToggle={onToggle} />;
+  if (domain) return <ChipWrap options={of(domain)} picks={picks} onToggle={onToggle} />;
+  const seen = new Set<string>();
   return (
     <View style={styles.groups}>
-      <Text style={styles.groupLabel}>{DOMAINS.academic}</Text>
-      <ChipWrap options={academic} picks={picks} onToggle={onToggle} />
-      <Text style={styles.groupLabel}>{DOMAINS.music}</Text>
-      <ChipWrap options={music} picks={picks} onToggle={onToggle} />
+      {DOMAIN_KEYS.map((d) => {
+        const options = of(d).filter((v) => !seen.has(v));
+        for (const v of options) seen.add(v);
+        return (
+          <View key={d} style={styles.groups}>
+            <Text style={styles.groupLabel}>{DOMAINS[d]}</Text>
+            <ChipWrap options={options} picks={picks} onToggle={onToggle} />
+          </View>
+        );
+      })}
     </View>
   );
 }
 
+const SUBJECT_TITLE: Record<Domain, string> = { academic: 'מקצוע', music: 'כלי נגינה', fitness: 'תחום אימון' };
+const LEVEL_TITLE: Record<Domain, string> = { academic: 'שלב', music: 'רמה', fitness: 'למי' };
+
 function DayStrip({
   today,
   value,
+  week,
   onChange,
+  onWeek,
 }: {
   today: string;
   value: string | undefined;
+  week: boolean;
   onChange: (v: string | undefined) => void;
+  onWeek: () => void;
 }) {
   const days = Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(today, i));
   const tile = (key: string, top: string, bottom: string, selected: boolean, onPress: () => void, label: string) => (
@@ -320,7 +342,8 @@ function DayStrip({
   );
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-      {tile('any', 'כל', 'יום', value === undefined, () => onChange(undefined), ANY_TIME)}
+      {tile('any', 'כל', 'יום', value === undefined && !week, () => onChange(undefined), ANY_TIME)}
+      {tile('week', 'פנוי', 'השבוע', week, onWeek, WEEK_LABEL)}
       {days.map((d, i) =>
         tile(
           d,
@@ -402,6 +425,8 @@ export function FilterSheet({
   const counting = count === null && !failed;
   const anyFilter = hasActiveFilters(query);
   const storableAlert = hasStorableAlertPayload(query);
+  const modeTitle = domain === 'fitness' ? 'איפה מתאמנים' : 'אופן הלימוד';
+  const priceTitle = `מחיר ל${domainTerms(domain).session}`;
 
   return (
     <BottomSheet
@@ -456,7 +481,7 @@ export function FilterSheet({
           />
         </Section>
         <Section
-          title={domain === 'music' ? 'כלי נגינה' : domain === 'academic' ? 'מקצוע' : 'מקצוע או כלי'}
+          title={domain ? SUBJECT_TITLE[domain] : 'מקצוע או תחום'}
           value={query.subjects ? pickSummary(query.subjects) : 'הכול'}
           active={!!query.subjects}
           open={section === 'subject'}
@@ -464,31 +489,25 @@ export function FilterSheet({
           <SubjectPicker domain={domain} picks={query.subjects} onToggle={pick('subjects')} />
         </Section>
         <Section
-          title={domain === 'music' ? 'רמה' : domain === 'academic' ? 'שלב' : 'שלב או רמה'}
+          title={domain ? LEVEL_TITLE[domain] : 'שלב או רמה'}
           value={query.levels ? pickSummary(query.levels) : 'הכול'}
           active={!!query.levels}
           open={section === 'level'}
           onToggle={toggle('level')}>
-          <DomainGrouped
-            domain={domain}
-            academic={LEVELS}
-            music={MUSIC_LEVELS}
-            picks={query.levels}
-            onToggle={pick('levels')}
-          />
+          <DomainGrouped domain={domain} of={levelsOf} picks={query.levels} onToggle={pick('levels')} />
           {query.levels?.includes('בגרויות') ? (
             <BagrutUnitPicker subjects={query.subjects ?? []} units={query.units} onToggle={pickUnit} />
           ) : null}
         </Section>
         <Section
-          title="אופן הלימוד"
-          value={modeFilterLabel(query.mode)}
+          title={modeTitle}
+          value={modeFilterLabel(query.mode, domain)}
           active={!!query.mode}
           open={section === 'mode'}
           onToggle={toggle('mode')}>
           <Segmented
-            label="אופן הלימוד"
-            options={MODE_OPTIONS}
+            label={modeTitle}
+            options={modeOptions(domain)}
             value={query.mode ?? 'all'}
             onChange={(v) => set('mode')(v === 'all' ? undefined : v)}
           />
@@ -496,21 +515,27 @@ export function FilterSheet({
         {today ? (
           <Section
             title="מתי"
-            value={query.day ? dayLabel(query.day, today) : ANY_TIME}
-            active={!!query.day}
+            value={query.day ? dayLabel(query.day, today) : query.week ? WEEK_LABEL : ANY_TIME}
+            active={!!query.day || !!query.week}
             open={section === 'day'}
             onToggle={toggle('day')}>
-            <DayStrip today={today} value={query.day} onChange={set('day')} />
+            <DayStrip
+              today={today}
+              value={query.day}
+              week={!!query.week}
+              onChange={(day) => onChange((prev) => (prev.day === day && !prev.week ? prev : { ...prev, day, week: undefined }))}
+              onWeek={() => onChange((prev) => ({ ...prev, day: undefined, week: prev.week ? undefined : true }))}
+            />
           </Section>
         ) : null}
         <Section
-          title="מחיר לשיעור"
+          title={priceTitle}
           value={priceLabel(query.maxPrice)}
           active={query.maxPrice !== undefined}
           open={section === 'price'}
           onToggle={toggle('price')}>
           <Segmented
-            label="מחיר לשיעור"
+            label={priceTitle}
             options={PRICE_OPTIONS}
             value={query.maxPrice === undefined ? 'all' : String(query.maxPrice)}
             onChange={(v) => set('maxPrice')(v === 'all' ? undefined : Number(v))}
