@@ -28,21 +28,32 @@ const activeLabel = (page) =>
   page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName);
 
 // Opens the keyboard on the focused input, types the word one letter at a time and, after every
-// letter, checks that the same input still has focus with all the text typed so far.
+// letter, checks that the same input still has focus with all the text typed so far, and that
+// the sheet keeps its top and height while the result list shrinks.
 async function typeKeepingFocus(page, picker, word) {
   const input = picker.getByLabel(SEARCH);
   await input.focus();
   await simulateKeyboard(page);
+  const keyboardTop = await page.evaluate(() => window.visualViewport.height);
+  // Wait until the opening animation has brought the sheet down onto the keyboard.
+  await expect
+    .poll(async () => {
+      const box = await picker.boundingBox();
+      return Math.round(box.y + box.height);
+    }, { message: 'sheet settled above the keyboard' })
+    .toBe(Math.round(keyboardTop));
+  const before = await picker.boundingBox();
   let typed = '';
   for (const char of word) {
     await page.keyboard.type(char);
     typed += char;
     await expect(input).toHaveValue(typed);
     expect(await activeLabel(page), 'focus after "' + typed + '"').toBe(SEARCH);
+    const box = await picker.boundingBox();
+    expect(Math.round(box.y), 'sheet top after "' + typed + '"').toBe(Math.round(before.y));
+    expect(Math.round(box.height), 'sheet height after "' + typed + '"').toBe(Math.round(before.height));
   }
-  // The sheet sits above the keyboard, not under it.
-  const keyboardTop = await page.evaluate(() => window.visualViewport.height);
-  // Polled: the sheet may still be finishing its opening animation.
+  // The sheet still sits above the keyboard, not under it.
   await expect
     .poll(async () => {
       const box = await picker.boundingBox();
@@ -63,7 +74,8 @@ test('a. the student locality search keeps focus while typing, and the filter sh
   const picker = page.getByRole('dialog', { name: 'היישוב שלי' });
   await expect(picker).toBeVisible();
 
-  await typeKeepingFocus(page, picker, 'בית');
+  // "בית שמש" narrows the long list down to one row.
+  await typeKeepingFocus(page, picker, 'בית שמש');
   await expect(filter).toBeVisible();
   await expect(filter).toHaveCSS('opacity', '1');
   await expect(picker.getByRole('button', { name: 'בית שמש', exact: true })).toBeVisible();

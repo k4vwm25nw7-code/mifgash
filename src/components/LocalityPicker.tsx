@@ -35,6 +35,8 @@ export function LocalityPicker({ open, onClose, title, localities, onSelect, sel
       open={open}
       onClose={close}
       title={title}
+      // Fixed height: only the result list shrinks while typing, the sheet does not drop.
+      tall
       footer={<Text style={styles.credit}>נתוני יישובים: הלשכה המרכזית לסטטיסטיקה, data.gov.il</Text>}>
       <View style={styles.search}>
         <Icon name="search" size={20} color={colors.muted} />
