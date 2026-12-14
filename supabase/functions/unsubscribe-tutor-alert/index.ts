@@ -2,6 +2,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import {
+  isOneClickPost,
   resolvePostToken,
   tokenFromSearchParams,
   unsubscribeRedirectUrl,
@@ -23,11 +24,16 @@ function corsHeaders(origin: string | null): Record<string, string> {
   };
 }
 
-async function disableByToken(token: string): Promise<void> {
+async function disableByToken(token: string): Promise<boolean> {
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false },
   });
-  await db.from('tutor_alerts').update({ active: false }).eq('unsubscribe_token', token).eq('active', true);
+  const { error } = await db
+    .from('tutor_alerts')
+    .update({ active: false })
+    .eq('unsubscribe_token', token)
+    .eq('active', true);
+  return !error;
 }
 
 Deno.serve(async (req) => {
@@ -41,18 +47,29 @@ Deno.serve(async (req) => {
     });
   }
 
+  if (req.method === 'OPTIONS') {
+    const origin = req.headers.get('origin');
+    const allowed = originAllowed(origin);
+    const headers = corsHeaders(allowed ? origin : null);
+    if (!allowed) return Response.json({ error: 'forbidden' }, { status: 403, headers });
+    return new Response(null, { status: 204, headers });
+  }
+  if (req.method !== 'POST') return new Response(null, { status: 405 });
+
+  const contentType = req.headers.get('content-type') ?? '';
+  const bodyText = await req.text();
+  const oneClick = isOneClickPost(contentType, bodyText);
   const origin = req.headers.get('origin');
-  const allowed = originAllowed(origin);
+  const allowed = oneClick || originAllowed(origin);
   const headers = corsHeaders(allowed ? origin : null);
   const json = (status: number, body: Record<string, unknown>) => Response.json(body, { status, headers });
 
   if (!allowed) return json(403, { error: 'forbidden' });
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
-  if (req.method !== 'POST') return new Response(null, { status: 405, headers });
 
-  const contentType = req.headers.get('content-type') ?? '';
-  const bodyText = await req.text();
   const token = resolvePostToken(url, contentType, bodyText);
-  if (token) await disableByToken(token);
+  if (token) {
+    const ok = await disableByToken(token);
+    if (!ok) return json(500, { error: 'server' });
+  }
   return json(200, { ok: true });
 });
