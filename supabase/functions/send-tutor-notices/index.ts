@@ -135,7 +135,11 @@ Deno.serve(async (req) => {
         continue;
       }
       const reason = b.cancel_reason as CancelReason | null;
-      if (reason !== 'student_account_deleted' && reason !== 'student_cancelled') {
+      if (
+        reason !== 'student_account_deleted' &&
+        reason !== 'student_cancelled' &&
+        reason !== 'tutor_cancelled'
+      ) {
         await markDone();
         continue;
       }
@@ -157,6 +161,7 @@ Deno.serve(async (req) => {
         lessonName: (b.lesson_types as any)?.name ?? '',
         cancelReason: reason,
         studentName: reason === 'student_cancelled' ? (b.student_name ?? '') : '',
+        dashboardUrl: reason === 'tutor_cancelled' ? `${PUBLIC_APP_BASE}/dashboard` : '',
       });
       try {
         await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text, html });

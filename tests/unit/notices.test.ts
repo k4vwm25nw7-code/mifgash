@@ -58,6 +58,27 @@ describe('buildCancelEmail', () => {
     assert.ok(html.includes('<bdi dir="ltr">17:30</bdi>'), html);
   });
 
+  it('tutor_cancelled: admin cancel uses a fixed subject, lesson time and dashboard link', () => {
+    const dashboardUrl = `${PUBLIC_APP_BASE}/dashboard`;
+    const { subject, text, html } = buildCancelEmail({
+      tutorName: 'דנה',
+      startsAt: WINTER,
+      lessonName: 'שיעור פרטי',
+      cancelReason: 'tutor_cancelled',
+      dashboardUrl,
+    });
+    assert.equal(subject, 'שיעור בוטל על ידי הנהלת מפגש');
+    assertRlmLines(text);
+    assert.ok(text.includes('"שיעור פרטי"'), text);
+    assert.ok(text.includes('⁦17:30⁩'), text);
+    assert.ok(text.includes('בוטל על ידי הנהלת מפגש.'), text);
+    assert.ok(text.includes(dashboardUrl), text);
+    assert.ok(!text.includes('תשלום'), text);
+    assert.ok(!text.includes('תלמיד/ה'), text);
+    assertRtlTableInBody(html);
+    assert.ok(html.includes(escapeHtml(dashboardUrl)), html);
+  });
+
   it('student_cancelled: includes the student display name, lesson and Jerusalem date/time', () => {
     const { subject, text, html } = buildCancelEmail({
       tutorName: 'דנה',

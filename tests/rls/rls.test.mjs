@@ -3239,14 +3239,17 @@ describe('family leave', () => {
     assert.deepEqual(outbox, []);
   });
 
-  it('an admin cancelling a lesson sets tutor_cancelled and queues no tutor email', async () => {
+  it('an admin cancelling a lesson sets tutor_cancelled and queues family and tutor emails', async () => {
     const S = await makeUser('student');
     const booking = assertBooked(await bookFor(S, at(FD, '08:00'), await profileOf(S)), 'pending');
     assert.ifError((await setStatus(adm, booking, 'cancelled')).error);
     const { data } = await S.client.from('bookings').select('cancel_reason').eq('id', booking).single();
     assert.equal(data.cancel_reason, 'tutor_cancelled');
-    const { data: outbox } = await admin.from('tutor_cancel_emails').select('booking_id').eq('booking_id', booking);
-    assert.deepEqual(outbox, []);
+    const { data: outbox } = await admin
+      .from('tutor_cancel_emails')
+      .select('booking_id, channel')
+      .eq('booking_id', booking);
+    assert.deepEqual(outbox, [{ booking_id: booking, channel: 'email' }]);
     const { data: familyOutbox } = await admin
       .from('family_booking_emails')
       .select('booking_id, kind, channel')
@@ -3267,6 +3270,18 @@ describe('family leave', () => {
       .select('booking_id, kind, channel')
       .eq('booking_id', booking);
     assert.deepEqual(familyOutbox, [{ booking_id: booking, kind: 'tutor_cancelled', channel: 'email' }]);
+  });
+
+  it('an admin can unlist an approved tutor to pending; non-admins cannot change status', async () => {
+    const tutor = await makeApprovedTutor({ rules: everyDay(['08:00', '09:00']) });
+    assert.ifError(
+      (await adm.client.rpc('admin_set_tutor_status', { p_tutor_id: tutor.id, p_status: 'pending' })).error,
+    );
+    const { data } = await admin.from('tutors').select('status').eq('id', tutor.id).single();
+    assert.equal(data.status, 'pending');
+    const denied = await tutor.client.rpc('admin_set_tutor_status', { p_tutor_id: tutor.id, p_status: 'approved' });
+    assert.equal(denied.error?.code, '42501');
+    assert.ifError((await adm.client.rpc('admin_set_tutor_status', { p_tutor_id: tutor.id, p_status: 'approved' })).error);
   });
 
   it('a tutor confirming a pending booking queues one family confirmed row', async () => {

@@ -4,7 +4,10 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { BookingCard, BookingCardSkeleton } from '@/components/BookingCard';
 import { Button } from '@/components/Button';
+import { ConfirmApproveSheet } from '@/components/ConfirmApproveSheet';
+import { ConfirmCancelSheet } from '@/components/ConfirmCancelSheet';
 import { ConfirmRejectSheet } from '@/components/ConfirmRejectSheet';
+import { ConfirmUnlistSheet } from '@/components/ConfirmUnlistSheet';
 import { Enter } from '@/components/Enter';
 import { PressableScale } from '@/components/PressableScale';
 import { ScreenShell } from '@/components/ScreenShell';
@@ -14,21 +17,33 @@ import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
 import { colors, fonts, radius, shadow, space, type } from '@/components/theme';
 import {
   adminSetTutorStatus,
-  listBookings,
+  listAdminUpcomingBookings,
   listPendingTutors,
   listTutorReadiness,
+  listTutorsByStatus,
   type Booking,
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { tutorReadinessLabels, type Tutor, type TutorReadinessFlags, type TutorStatus } from '@/lib/domain';
+import {
+  bookingStudentName,
+  tutorReadinessLabels,
+  type Tutor,
+  type TutorReadinessFlags,
+  type TutorStatus,
+} from '@/lib/domain';
 
 async function fetchAdminData() {
-  const [tutors, bookings] = await Promise.all([listPendingTutors(), listBookings({})]);
-  const readiness = await listTutorReadiness(tutors.map((t) => t.id));
-  return { tutors, bookings, readiness };
+  const [pending, approved, rejected, upcoming] = await Promise.all([
+    listPendingTutors(),
+    listTutorsByStatus(['approved']),
+    listTutorsByStatus(['rejected']),
+    listAdminUpcomingBookings(),
+  ]);
+  const readiness = await listTutorReadiness([...pending, ...approved, ...rejected].map((t) => t.id));
+  return { pending, approved, rejected, upcoming, readiness };
 }
 
-const SUBTITLE = 'אישור מורים חדשים וכל ההזמנות';
+const SUBTITLE = 'אישור מורים, הסרה מהחיפוש וביטול שיעורים';
 
 function AdminSkeleton() {
   return (
@@ -65,8 +80,6 @@ export default function Admin() {
       </ScreenShell>
     );
   }
-  // Mounted only while the current user is a confirmed admin and keyed by session,
-  // so losing the role, signing out or switching accounts discards all admin data.
   return <AdminPanel key={sessionVersion} />;
 }
 
@@ -96,27 +109,34 @@ function SectionTitle({ title, count }: { title: string; count?: number }) {
   );
 }
 
-// Why an approval was refused, by the message adminSetTutorStatus throws.
 const APPROVAL_ERRORS: Record<string, string> = {
   'tutor has no lesson types':
     'אי אפשר לאשר מורה בלי סוג שיעור. צריך להוסיף סוג שיעור ומחיר בעמוד הזמינות של המורה.',
 };
 
+type SheetMount<T> = { item: T; open: boolean; session: number };
+
 function AdminPanel() {
   const [pending, setPending] = useState<Tutor[] | null>(null);
-  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [approved, setApproved] = useState<Tutor[]>([]);
+  const [rejected, setRejected] = useState<Tutor[]>([]);
+  const [upcoming, setUpcoming] = useState<Booking[]>([]);
   const [readiness, setReadiness] = useState<Record<string, TutorReadinessFlags>>({});
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  // The tutor the reject sheet asks about; kept while the sheet animates closed.
-  const [rejecting, setRejecting] = useState<{ tutor: Tutor; open: boolean; session: number } | null>(null);
+  const [rejecting, setRejecting] = useState<SheetMount<Tutor> | null>(null);
+  const [unlisting, setUnlisting] = useState<SheetMount<Tutor> | null>(null);
+  const [approving, setApproving] = useState<SheetMount<Tutor> | null>(null);
+  const [cancelling, setCancelling] = useState<SheetMount<Booking> | null>(null);
   const sheetSession = useRef(0);
   const mounted = useRef(true);
 
   const apply = (data: Awaited<ReturnType<typeof fetchAdminData>>) => {
     if (!mounted.current) return;
-    setPending(data.tutors);
-    setBookings(data.bookings);
+    setPending(data.pending);
+    setApproved(data.approved);
+    setRejected(data.rejected);
+    setUpcoming(data.upcoming);
     setReadiness(data.readiness);
   };
 
@@ -128,7 +148,6 @@ function AdminPanel() {
     };
   }, []);
 
-  // Retry is offered only while the lists have not loaded.
   function retry() {
     setError(null);
     fetchAdminData().then(apply, () => mounted.current && setError('הטעינה נכשלה'));
@@ -150,6 +169,104 @@ function AdminPanel() {
     }
   }
 
+  function onBookingCancelled(id: string) {
+    setUpcoming((rows) => rows.filter((b) => b.id !== id));
+    setCancelling((c) => (c ? { ...c, open: false } : null));
+  }
+
+  const sheetBusy =
+    busyId !== null ||
+    rejecting?.open === true ||
+    unlisting?.open === true ||
+    approving?.open === true ||
+    cancelling?.open === true;
+
+  function renderPendingCard(t: Tutor, i: number) {
+    const flags = readiness[t.id] ?? { lessonTypes: false, hours: false };
+    const labels = tutorReadinessLabels(flags);
+    const locked = sheetBusy || (rejecting?.open === true && rejecting.item.id === t.id);
+    return (
+      <Enter key={t.id} index={i}>
+        <View style={styles.pending}>
+          <TutorCard tutor={t} favorite={false} />
+          <View style={styles.readiness}>
+            <ReadinessChip ok={flags.lessonTypes} label={labels.lessonTypes} />
+            <ReadinessChip ok={flags.hours} label={labels.hours} />
+          </View>
+          {labels.approveHint ? <Text style={styles.approveHint}>{labels.approveHint}</Text> : null}
+          <Link href={{ pathname: '/tutor', params: { id: t.id } }} asChild>
+            <PressableScale accessibilityRole="link">
+              <Text style={styles.profileLink}>צפייה בפרופיל</Text>
+            </PressableScale>
+          </Link>
+          <View style={styles.decision}>
+            <View style={styles.flex}>
+              <Button
+                title="אישור"
+                onPress={() => decide(t.id, 'approved')}
+                busy={busyId === t.id}
+                disabled={locked && busyId !== t.id}
+                block
+              />
+            </View>
+            <View style={styles.flex}>
+              <Button
+                title="דחייה"
+                variant="destructive"
+                onPress={() => setRejecting({ item: t, open: true, session: ++sheetSession.current })}
+                disabled={locked}
+                block
+              />
+            </View>
+          </View>
+        </View>
+      </Enter>
+    );
+  }
+
+  function renderListedTutor(t: Tutor, i: number, action: 'unlist' | 'approve') {
+    const locked = sheetBusy;
+    const flags = readiness[t.id] ?? { lessonTypes: false, hours: false };
+    const labels = tutorReadinessLabels(flags);
+    return (
+      <Enter key={t.id} index={i}>
+        <View style={styles.pending}>
+          <TutorCard tutor={t} favorite={false} />
+          {action === 'approve' ? (
+            <View style={styles.readiness}>
+              <ReadinessChip ok={flags.lessonTypes} label={labels.lessonTypes} />
+              <ReadinessChip ok={flags.hours} label={labels.hours} />
+            </View>
+          ) : null}
+          {t.is_demo ? <Text style={styles.demoLabel}>מורה לדוגמה</Text> : null}
+          <Link href={{ pathname: '/tutor', params: { id: t.id } }} asChild>
+            <PressableScale accessibilityRole="link">
+              <Text style={styles.profileLink}>צפייה בפרופיל</Text>
+            </PressableScale>
+          </Link>
+          {action === 'unlist' && !t.is_demo ? (
+            <Button
+              title="הסרה מהחיפוש"
+              variant="destructive"
+              onPress={() => setUnlisting({ item: t, open: true, session: ++sheetSession.current })}
+              disabled={locked}
+              block
+            />
+          ) : null}
+          {action === 'approve' ? (
+            <Button
+              title="אישור מחדש"
+              onPress={() => setApproving({ item: t, open: true, session: ++sheetSession.current })}
+              busy={busyId === t.id}
+              disabled={locked && busyId !== t.id}
+              block
+            />
+          ) : null}
+        </View>
+      </Enter>
+    );
+  }
+
   return (
     <ScreenShell title="ניהול" subtitle={SUBTITLE}>
       {error ? <ErrorState message={error} onRetry={pending ? undefined : retry} /> : null}
@@ -160,56 +277,31 @@ function AdminPanel() {
           {pending.length === 0 ? (
             <EmptyState title="אין מורים ממתינים." hint="מורים חדשים שנרשמים יופיעו כאן לאישור." />
           ) : null}
-          {pending.map((t, i) => {
-            const flags = readiness[t.id] ?? { lessonTypes: false, hours: false };
-            const labels = tutorReadinessLabels(flags);
-            // One decision at a time, and none for a tutor whose reject sheet is open.
-            const locked = busyId !== null || (rejecting?.open === true && rejecting.tutor.id === t.id);
-            return (
-            <Enter key={t.id} index={i}>
-              <View style={styles.pending}>
-                {/* Pending tutors cannot be saved. */}
-                <TutorCard tutor={t} favorite={false} />
-                <View style={styles.readiness}>
-                  <ReadinessChip ok={flags.lessonTypes} label={labels.lessonTypes} />
-                  <ReadinessChip ok={flags.hours} label={labels.hours} />
-                </View>
-                {labels.approveHint ? <Text style={styles.approveHint}>{labels.approveHint}</Text> : null}
-                <Link href={{ pathname: '/tutor', params: { id: t.id } }} asChild>
-                  <PressableScale accessibilityRole="link">
-                    <Text style={styles.profileLink}>צפייה בפרופיל</Text>
-                  </PressableScale>
-                </Link>
-                <View style={styles.decision}>
-                  <View style={styles.flex}>
-                    <Button
-                      title="אישור"
-                      onPress={() => decide(t.id, 'approved')}
-                      busy={busyId === t.id}
-                      disabled={locked && busyId !== t.id}
-                      block
-                    />
-                  </View>
-                  <View style={styles.flex}>
-                    <Button
-                      title="דחייה"
-                      variant="destructive"
-                      onPress={() => setRejecting({ tutor: t, open: true, session: ++sheetSession.current })}
-                      disabled={locked}
-                      block
-                    />
-                  </View>
-                </View>
-              </View>
-            </Enter>
-            );
-          })}
-          <SectionTitle title="כל ההזמנות" count={bookings.length} />
-          {bookings.length === 0 ? <EmptyState title="אין עדיין הזמנות." /> : null}
+          {pending.map((t, i) => renderPendingCard(t, i))}
+
+          <SectionTitle title="מורים מאושרים בחיפוש" count={approved.length} />
+          {approved.length === 0 ? <EmptyState title="אין מורים מאושרים." /> : null}
+          {approved.map((t, i) => renderListedTutor(t, i, 'unlist'))}
+
+          <SectionTitle title="מורים שלא אושרו" count={rejected.length} />
+          {rejected.length === 0 ? <EmptyState title="אין מורים שנדחו." /> : null}
+          {rejected.map((t, i) => renderListedTutor(t, i, 'approve'))}
+
+          <SectionTitle title="שיעורים קרובים לביטול" count={upcoming.length} />
+          {upcoming.length === 0 ? <EmptyState title="אין שיעורים קרובים לביטול." /> : null}
           <View style={styles.list}>
-            {bookings.map((b, i) => (
+            {upcoming.map((b, i) => (
               <Enter key={b.id} index={i}>
-                <BookingCard booking={b} />
+                <View style={styles.bookingRow}>
+                  <BookingCard booking={b} showTutor />
+                  <Button
+                    title="ביטול השיעור"
+                    variant="destructive"
+                    onPress={() => setCancelling({ item: b, open: true, session: ++sheetSession.current })}
+                    disabled={sheetBusy}
+                    block
+                  />
+                </View>
               </Enter>
             ))}
           </View>
@@ -220,8 +312,36 @@ function AdminPanel() {
           key={rejecting.session}
           open={rejecting.open}
           onClose={() => setRejecting((r) => (r ? { ...r, open: false } : null))}
-          tutorName={rejecting.tutor.display_name}
-          onConfirm={(reason) => decide(rejecting.tutor.id, 'rejected', reason)}
+          tutorName={rejecting.item.display_name}
+          onConfirm={(reason) => decide(rejecting.item.id, 'rejected', reason)}
+        />
+      ) : null}
+      {unlisting ? (
+        <ConfirmUnlistSheet
+          key={unlisting.session}
+          open={unlisting.open}
+          onClose={() => setUnlisting((r) => (r ? { ...r, open: false } : null))}
+          tutorName={unlisting.item.display_name}
+          onConfirm={() => decide(unlisting.item.id, 'pending')}
+        />
+      ) : null}
+      {approving ? (
+        <ConfirmApproveSheet
+          key={approving.session}
+          open={approving.open}
+          onClose={() => setApproving((r) => (r ? { ...r, open: false } : null))}
+          tutorName={approving.item.display_name}
+          onConfirm={() => decide(approving.item.id, 'approved')}
+        />
+      ) : null}
+      {cancelling ? (
+        <ConfirmCancelSheet
+          key={cancelling.session}
+          open={cancelling.open}
+          onClose={() => setCancelling((c) => (c ? { ...c, open: false } : null))}
+          booking={cancelling.item}
+          partyName={bookingStudentName(cancelling.item.student_name)}
+          onCancelled={() => onBookingCancelled(cancelling.item.id)}
         />
       ) : null}
     </ScreenShell>
@@ -230,6 +350,7 @@ function AdminPanel() {
 
 const styles = StyleSheet.create({
   list: { gap: space.md },
+  bookingRow: { gap: space.sm },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
   sectionHeading: { ...type.heading, color: colors.text },
   count: {
@@ -261,6 +382,7 @@ const styles = StyleSheet.create({
   chipDot: { width: 6, height: 6, borderRadius: 3 },
   chipLabel: { ...type.caption, fontSize: 13, lineHeight: 18, fontWeight: fonts.medium },
   approveHint: { ...type.small, color: colors.muted },
+  demoLabel: { ...type.caption, color: colors.muted },
   profileLink: { ...type.caption, fontSize: 13, fontWeight: fonts.medium, color: colors.primary },
   decision: { flexDirection: 'row', gap: space.sm },
   flex: { flex: 1 },

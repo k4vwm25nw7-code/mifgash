@@ -38,6 +38,7 @@ import {
   bookingStudentName,
   canTransition,
   hiddenFromSearch,
+  shareProfileLinkHint,
   jerusalemDay,
   lessonHistory,
   shortTutorUrl,
@@ -388,7 +389,9 @@ function TutorDashboard({ userId }: { userId: string }) {
         hint="שעות פעילות, ימי חופש וסוגי שיעורים"
         onPress={() => router.push('/availability')}
       />
-      {shareUrl ? <ShareProfile url={shareUrl} approved={tutor.status === 'approved'} /> : null}
+      {shareUrl ? (
+        <ShareProfile url={shareUrl} hint={shareProfileLinkHint(tutor.status, hidden)} />
+      ) : null}
       <MonthStats students={monthStats.students} lessons={monthStats.lessons} />
       {reminder ? (
         <LessonReminder
@@ -506,7 +509,7 @@ function TutorDashboard({ userId }: { userId: string }) {
   );
 }
 
-function ShareProfile({ url, approved }: { url: string; approved: boolean }) {
+function ShareProfile({ url, hint }: { url: string; hint: string }) {
   const [result, setResult] = useState<ShareResult>(null);
   const canShare = Platform.OS !== 'web' || typeof navigator.share === 'function';
 
@@ -520,11 +523,7 @@ function ShareProfile({ url, approved }: { url: string; approved: boolean }) {
   }
 
   return (
-    <Section
-      title="הקישור לפרופיל שלי"
-      hint={
-        approved ? 'תלמידים שמקבלים את הקישור יכולים לקבוע שיעור איתך' : 'הקישור יעבוד אחרי שהפרופיל יאושר.'
-      }>
+    <Section title="הקישור לפרופיל שלי" hint={hint}>
       <View style={styles.shareRow}>
         <PressableScale
           accessibilityRole="button"
