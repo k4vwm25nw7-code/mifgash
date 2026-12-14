@@ -283,6 +283,9 @@ export type DomainTerms = {
   pros: string;
   session: string;
   sessions: string;
+  // "תלמיד", "תלמידים" (or מתאמן, מתאמנים)
+  client: string;
+  clients: string;
 };
 
 export type ServiceDraft = { name: string; minutes: number; price_ils: number };
@@ -317,7 +320,7 @@ const listing = (subjects: readonly string[]) => (subjects.length ? subjects.joi
 
 export const CATEGORY_TEMPLATES: Record<Domain, CategoryTemplate> = {
   academic: {
-    terms: { pro: 'מורה', pros: 'מורים', session: 'שיעור', sessions: 'שיעורים' },
+    terms: { pro: 'מורה', pros: 'מורים', session: 'שיעור', sessions: 'שיעורים', client: 'תלמיד', clients: 'תלמידים' },
     hint: 'מקצועות, בגרויות ופסיכומטרי',
     services: [
       { name: 'שיעור פרטי', minutes: 60, price_ils: 150 },
@@ -330,7 +333,7 @@ export const CATEGORY_TEMPLATES: Record<Domain, CategoryTemplate> = {
       'ניסיון קודם: ___.',
   },
   music: {
-    terms: { pro: 'מורה', pros: 'מורים', session: 'שיעור', sessions: 'שיעורים' },
+    terms: { pro: 'מורה', pros: 'מורים', session: 'שיעור', sessions: 'שיעורים', client: 'תלמיד', clients: 'תלמידים' },
     hint: 'כלי נגינה, שירה ותאוריה',
     services: [
       { name: 'שיעור נגינה', minutes: 45, price_ils: 140 },
@@ -343,7 +346,7 @@ export const CATEGORY_TEMPLATES: Record<Domain, CategoryTemplate> = {
       'הופעות והרכבים: ___.',
   },
   fitness: {
-    terms: { pro: 'מאמן', pros: 'מאמנים', session: 'אימון', sessions: 'אימונים' },
+    terms: { pro: 'מאמן', pros: 'מאמנים', session: 'אימון', sessions: 'אימונים', client: 'מתאמן', clients: 'מתאמנים' },
     hint: 'אימון אישי, פילאטיס, יוגה וריצה',
     services: [
       { name: 'אימון אישי', minutes: 60, price_ils: 180 },
@@ -946,6 +949,11 @@ export function whatsappLink(phone: string): string {
   return `https://wa.me/${phone.slice(1)}`;
 }
 
+// A WhatsApp link that opens the chat picker with the message filled in.
+export function whatsappShareLink(text: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
 export function normalizeEmail(input: string): { email: string } | { error: string } {
   const email = input.trim();
   if (email.length > EMAIL_MAX || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -968,6 +976,32 @@ export function tutorContactError(contact: {
 
 // After an upload whose photo_url update failed: a first upload is an orphan
 // and is removed; with an earlier photo the fixed path is still referenced.
+export type ContactInput = { phone: string; email: string; whatsapp: string; whatsapp_same: boolean };
+export type ContactErrors = Partial<Record<'phone' | 'email' | 'whatsapp' | 'contact', string>>;
+
+// The contact details to save, or a message per invalid field. A phone or an
+// email is required; a separate WhatsApp number alone does not count.
+export function parseTutorContact(f: ContactInput): { values: TutorContact } | { errors: ContactErrors } {
+  const errors: ContactErrors = {};
+  const phone = f.phone.trim() ? normalizeIsraeliPhone(f.phone) : null;
+  if (phone && 'error' in phone) errors.phone = phone.error;
+  const email = f.email.trim() ? normalizeEmail(f.email) : null;
+  if (email && 'error' in email) errors.email = email.error;
+  const whatsapp = !f.whatsapp_same && f.whatsapp.trim() ? normalizeIsraeliPhone(f.whatsapp) : null;
+  if (whatsapp && 'error' in whatsapp) errors.whatsapp = whatsapp.error;
+  const contact = tutorContactError({ phone: f.phone, email: f.email });
+  if (contact) errors.contact = contact;
+  if (Object.keys(errors).length > 0) return { errors };
+  const phoneValue = phone && 'phone' in phone ? phone.phone : null;
+  return {
+    values: {
+      phone: phoneValue,
+      email: email && 'email' in email ? email.email : null,
+      whatsapp: f.whatsapp_same ? phoneValue : whatsapp && 'phone' in whatsapp ? whatsapp.phone : null,
+    },
+  };
+}
+
 export function avatarCleanupOnFailedSave(previousPhotoUrl: string | null): boolean {
   return previousPhotoUrl === null;
 }

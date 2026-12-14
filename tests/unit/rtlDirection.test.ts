@@ -6,6 +6,7 @@ import { describe, it } from 'node:test';
 // textAlign 'left' is physical: in the RTL layout it pushes Hebrew lines to the
 // left edge. It is only allowed on fields that hold Latin text, digits or URLs.
 const LTR_FIELDS = new Set([
+  'src/app/become-pro.tsx',
   'src/app/become-tutor.tsx',
   'src/app/family.tsx',
   'src/app/(tabs)/availability.tsx',

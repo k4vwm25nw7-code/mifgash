@@ -23,13 +23,14 @@ import {
   bagrutSubjectsWithUnitChoice,
   bagrutUnitOptions,
   bagrutUnitToken,
+  FITNESS_LEVELS,
+  FITNESS_SUBJECTS,
   formatIsraeliPhone,
   LEVELS,
   MUSIC_LEVELS,
   MUSIC_SUBJECTS,
-  normalizeEmail,
-  normalizeIsraeliPhone,
   optionalPaymentUrl,
+  parseTutorContact,
   pruneBagrutUnits,
   parseTutorPayment,
   pruneCoverageEdits,
@@ -39,8 +40,8 @@ import {
   subjectLevelError,
   teachingModeError,
   toggleBagrutUnit,
-  tutorContactError,
   valuesIn,
+  type ContactErrors,
   type TutorContact,
   type TutorStatus,
 } from '@/lib/domain';
@@ -107,10 +108,9 @@ function validate(f: Form): string | null {
 }
 
 type Parsed = { payment_url: string | null } & TutorContact & TutorPaymentStored;
-type FieldErrors = Partial<Record<'payment_url' | 'payment_phone' | 'phone' | 'email' | 'whatsapp' | 'contact', string>>;
+type FieldErrors = Partial<Record<'payment_url' | 'payment_phone', string>> & ContactErrors;
 
-// The values to save, or a message per invalid field. A phone or an email is
-// required; a separate WhatsApp number alone does not count.
+// The values to save, or a message per invalid field (contact rules in parseTutorContact).
 function parseFields(f: Form): { values: Parsed } | { errors: FieldErrors } {
   const errors: FieldErrors = {};
   const payment = optionalPaymentUrl(f.payment_url);
@@ -124,25 +124,12 @@ function parseFields(f: Form): { values: Parsed } | { errors: FieldErrors } {
   if ('errors' in methods && methods.errors.payment_phone) {
     errors.payment_phone = methods.errors.payment_phone;
   }
-  const phone = f.phone.trim() ? normalizeIsraeliPhone(f.phone) : null;
-  if (phone && 'error' in phone) errors.phone = phone.error;
-  const email = f.email.trim() ? normalizeEmail(f.email) : null;
-  if (email && 'error' in email) errors.email = email.error;
-  const whatsapp = !f.whatsapp_same && f.whatsapp.trim() ? normalizeIsraeliPhone(f.whatsapp) : null;
-  if (whatsapp && 'error' in whatsapp) errors.whatsapp = whatsapp.error;
-  const contact = tutorContactError({ phone: f.phone, email: f.email });
-  if (contact) errors.contact = contact;
-  if ('error' in payment || 'errors' in methods || Object.keys(errors).length > 0) return { errors };
-  const phoneValue = phone && 'phone' in phone ? phone.phone : null;
-  return {
-    values: {
-      payment_url: payment.url,
-      ...methods.values,
-      phone: phoneValue,
-      email: email && 'email' in email ? email.email : null,
-      whatsapp: f.whatsapp_same ? phoneValue : whatsapp && 'phone' in whatsapp ? whatsapp.phone : null,
-    },
-  };
+  const contact = parseTutorContact(f);
+  if ('errors' in contact) Object.assign(errors, contact.errors);
+  if ('error' in payment || 'errors' in methods || 'errors' in contact || Object.keys(errors).length > 0) {
+    return { errors };
+  }
+  return { values: { payment_url: payment.url, ...methods.values, ...contact.values } };
 }
 
 function Checkbox({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
@@ -391,7 +378,7 @@ function TutorForm({ userId }: { userId: string }) {
   const [draftPhoto, setDraftPhoto] = useState<PickedAvatar | null>(null);
   // Set by the first save of a new tutor; shows the next-steps checklist.
   const [created, setCreated] = useState(false);
-  const [openGroups, setOpenGroups] = useState({ study: false, music: false });
+  const [openGroups, setOpenGroups] = useState({ study: false, music: false, fitness: false });
   const [paymentLinkOpen, setPaymentLinkOpen] = useState(false);
 
   useEffect(() => {
@@ -404,6 +391,7 @@ function TutorForm({ userId }: { userId: string }) {
         setOpenGroups({
           study: groupStartsOpen(!!tutor, valuesIn(tutor?.subjects ?? [], SUBJECTS).length),
           music: groupStartsOpen(!!tutor, valuesIn(tutor?.subjects ?? [], MUSIC_SUBJECTS).length),
+          fitness: groupStartsOpen(!!tutor, valuesIn(tutor?.subjects ?? [], FITNESS_SUBJECTS).length),
         });
         setPaymentLinkOpen(!!priv?.payment_url);
         setForm(
@@ -562,7 +550,14 @@ function TutorForm({ userId }: { userId: string }) {
           )}
         </>
       ) : (
-        <Banner tone="info" message="כל פרופיל מורה נבדק ומאושר ידנית לפני שהוא מוצג באתר." />
+        <>
+          <Banner tone="info" message="כל פרופיל מורה נבדק ומאושר ידנית לפני שהוא מוצג באתר." />
+          <LinkCard
+            title="הצטרפות מהירה בארבעה צעדים"
+            hint="לבעלי מקצוע בכושר, במוזיקה ובלימודים: שירותים, שעות וקישור לשיתוף מתבנית מוכנה"
+            onPress={() => router.push('/become-pro')}
+          />
+        </>
       )}
       <Enter>
         <Section
@@ -584,7 +579,7 @@ function TutorForm({ userId }: { userId: string }) {
         </Section>
       </Enter>
       <Enter index={1}>
-        <Section title="מה מלמדים" hint="אפשר לבחור גם מקצועות וגם כלי נגינה.">
+        <Section title="מה מלמדים" hint="אפשר לבחור מכמה תחומים.">
           <SubjectGroup
             title="לימודים"
             count={valuesIn(form.subjects, SUBJECTS).length}
@@ -637,6 +632,24 @@ function TutorForm({ userId }: { userId: string }) {
               options={MUSIC_LEVELS}
               value={valuesIn(form.levels, MUSIC_LEVELS)}
               onChange={(next) => update('levels')(replaceGroup(form.levels, MUSIC_LEVELS, next))}
+            />
+          </SubjectGroup>
+          <SubjectGroup
+            title="כושר"
+            count={valuesIn(form.subjects, FITNESS_SUBJECTS).length}
+            open={openGroups.fitness}
+            onToggle={() => setOpenGroups((g) => ({ ...g, fitness: !g.fitness }))}>
+            <MultiSelect
+              label="תחומי אימון"
+              options={FITNESS_SUBJECTS}
+              value={valuesIn(form.subjects, FITNESS_SUBJECTS)}
+              onChange={(next) => update('subjects')(replaceGroup(form.subjects, FITNESS_SUBJECTS, next))}
+            />
+            <MultiSelect
+              label="למי"
+              options={FITNESS_LEVELS}
+              value={valuesIn(form.levels, FITNESS_LEVELS)}
+              onChange={(next) => update('levels')(replaceGroup(form.levels, FITNESS_LEVELS, next))}
             />
           </SubjectGroup>
         </Section>

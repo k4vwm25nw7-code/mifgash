@@ -13,12 +13,14 @@ import {
   coveredLocalities,
   DEFAULT_RADIUS_KM,
   distanceKm,
+  domainTerms,
   excludeLocality,
   formatKm,
   includeLocality,
   isWithinRadius,
   localityNamesPreview,
   type CoverageEdits,
+  type DomainTerms,
   type Locality,
 } from '@/lib/domain';
 
@@ -33,6 +35,8 @@ export type Coverage = CoverageEdits & {
 type Props = {
   value: Coverage;
   onChange: (patch: Partial<Coverage>) => void;
+  // Category wording (אימונים, מתאמנים); lessons and students by default.
+  terms?: DomainTerms;
   // Shown under the base locality button (e.g. "missing" on save).
   error?: string | null;
 };
@@ -43,22 +47,22 @@ const PREVIEW_DELAY_MS = 250;
 // Where the tutor teaches: in person (base locality, travel radius, a live
 // preview of the covered localities with manual add/remove, "at my home")
 // and online.
-export function LocalityCoverage({ value, onChange, error }: Props) {
+export function LocalityCoverage({ value, onChange, error, terms = domainTerms(undefined) }: Props) {
   return (
     <View style={styles.wrap}>
       <ToggleRow
         icon="people-outline"
-        title="שיעורים פרונטליים"
-        hint="פגישה פנים אל פנים, אצל התלמיד או אצלך"
+        title={`${terms.sessions} פרונטליים`}
+        hint={`פגישה פנים אל פנים, אצל ה${terms.client} או אצלך`}
         value={value.in_person}
         onChange={(in_person) => onChange({ in_person })}
       />
-      {value.in_person ? <InPerson value={value} onChange={onChange} error={error} /> : null}
+      {value.in_person ? <InPerson value={value} onChange={onChange} error={error} terms={terms} /> : null}
       <View style={styles.divider} />
       <ToggleRow
         icon="videocam-outline"
         title="גם אונליין"
-        hint="שיעורים בשיחת וידאו, מכל מקום"
+        hint={`${terms.sessions} בשיחת וידאו, מכל מקום`}
         value={value.online}
         onChange={(online) => onChange({ online })}
       />
@@ -66,7 +70,7 @@ export function LocalityCoverage({ value, onChange, error }: Props) {
   );
 }
 
-function InPerson({ value, onChange, error }: Props) {
+function InPerson({ value, onChange, error, terms }: Props & { terms: DomainTerms }) {
   const [localities, setLocalities] = useState<Locality[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [picking, setPicking] = useState<'base' | 'extra' | null>(null);
@@ -133,7 +137,7 @@ function InPerson({ value, onChange, error }: Props) {
         {error ? (
           <Text style={styles.errorText}>{error}</Text>
         ) : (
-          <Text style={styles.hint}>היישוב שממנו יוצאים לשיעורים. לא מוצגת כתובת.</Text>
+          <Text style={styles.hint}>היישוב שממנו יוצאים ל{terms.sessions}. לא מוצגת כתובת.</Text>
         )}
       </View>
 
@@ -154,7 +158,7 @@ function InPerson({ value, onChange, error }: Props) {
       <ToggleRow
         icon="home-outline"
         title="אצלי בבית"
-        hint="תלמידים יכולים להגיע אליך"
+        hint={`${terms.clients} יכולים להגיע אליך`}
         value={value.at_home}
         onChange={(at_home) => onChange({ at_home })}
       />

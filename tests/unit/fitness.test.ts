@@ -29,6 +29,7 @@ import {
   tutorDomains,
   tutorQueryFilters,
   tutorTerms,
+  whatsappShareLink,
 } from '../../src/lib/domain.ts';
 import { alertSummary, browseQueryToAlertPayload } from '../../src/lib/tutorAlerts.ts';
 
@@ -147,6 +148,7 @@ describe('category templates', () => {
     assert.equal(tutorTerms(['יוגה', 'ריצה']).pros, 'מאמנים');
     assert.equal(tutorTerms(['יוגה', 'גיטרה']).pro, 'מורה');
     assert.equal(tutorTerms([]).session, 'שיעור');
+    assert.equal(whatsappShareLink('שלום & a=b'), 'https://wa.me/?text=%D7%A9%D7%9C%D7%95%D7%9D%20%26%20a%3Db');
     assert.equal(
       shareMessage('fitness', 'https://x.test/t?id=a'),
       'שלום! אפשר לראות את הפרופיל שלי ולקבוע אימון במפגש: https://x.test/t?id=a',
