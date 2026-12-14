@@ -52,7 +52,7 @@ test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services b
   assertOk(await admin.from('tutors').update({ status: 'approved' }).eq('id', trainer.id), 'approve');
 
   await page.goto('?c=fitness');
-  await expect(page.getByRole('heading', { name: 'מאמן אישי במרחק לחיצה', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'קל לקבוע', exact: true })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'כושר', exact: true })).toBeChecked();
   const card = cards(page).filter({ hasText: name });
   await expect(card).toBeVisible();

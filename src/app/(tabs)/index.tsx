@@ -75,7 +75,7 @@ import { useToday } from '@/lib/useToday';
 const logo = require('@/assets/images/logo.webp');
 const handshake = require('@/assets/images/hq-shaded.webp');
 
-// Bar, a two-line headline at 390px and the pill; the sheet-shaped body overlaps the hero bottom.
+// Bar, the headline at 390px and the pill; the sheet-shaped body overlaps the hero bottom.
 const HERO_HEIGHT = 290;
 const BAR_HEIGHT = 60;
 const SKELETON_CARDS = 4;
@@ -480,7 +480,7 @@ export default function Browse() {
           <View style={[styles.heroInner, { paddingTop: top + BAR_HEIGHT + space.xl }]}>
             <Animated.View style={[styles.heroText, titleStyle]}>
               <Text role="heading" style={styles.headline}>
-                {query.domain === 'fitness' ? 'מאמן אישי\nבמרחק לחיצה' : 'מורה פרטי\nבמרחק לחיצה'}
+                קל לקבוע
               </Text>
               <View
                 style={styles.handshakeBox}
