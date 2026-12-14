@@ -654,14 +654,36 @@ export async function listTutorReadiness(
   return out;
 }
 
-export async function adminSetTutorStatus(tutorId: string, status: TutorStatus): Promise<void> {
-  const { error } = await getSupabase().rpc('admin_set_tutor_status', { p_tutor_id: tutorId, p_status: status });
+export async function adminSetTutorStatus(
+  tutorId: string,
+  status: TutorStatus,
+  rejectionReason?: string | null,
+): Promise<void> {
+  const { error } = await getSupabase().rpc('admin_set_tutor_status', {
+    p_tutor_id: tutorId,
+    p_status: status,
+    p_rejection_reason: rejectionReason ?? null,
+  });
   if (error) {
     if (error.code === '23514' && error.message.includes('lesson types')) {
       throw new Error('tutor has no lesson types');
     }
+    if (error.code === '22023' && error.message.includes('rejection reason')) {
+      throw new Error('rejection reason too long');
+    }
     throw new Error(error.message);
   }
+}
+
+export async function getTutorRejectionReason(tutorId: string): Promise<string | null> {
+  const row = check(
+    await getSupabase()
+      .from('tutor_rejection_reasons')
+      .select('reason')
+      .eq('tutor_id', tutorId)
+      .maybeSingle<{ reason: string }>(),
+  );
+  return row?.reason ?? null;
 }
 
 // Family -----------------------------------------------------------------------
