@@ -84,7 +84,7 @@ test('g. tutor uploads a photo and saves contacts; both show publicly', async ({
   }
 });
 
-test('the menu and tabs show placeholders, not student items, until the role is known', async ({ browser }) => {
+test('the profile rows and tabs show placeholders, not student items, until the role is known', async ({ browser }) => {
   const { tutor } = readState().users;
   const context = await signedInContext(browser, tutor.session);
   try {
@@ -95,27 +95,26 @@ test('the menu and tabs show placeholders, not student items, until the role is 
       await held;
       await route.continue();
     });
-    // Not search: a tutor landing there is sent on to the dashboard.
-    await page.goto('my-bookings');
+    await page.goto('profile');
     const tabs = page.getByRole('tablist', { name: 'ניווט ראשי' });
     await expect(tabs).toHaveAttribute('aria-busy', 'true');
     await expect(tabs.getByRole('tab')).toHaveCount(1);
     await expect(tabs.getByRole('tab', { name: 'פרופיל' })).toBeVisible();
-    await page.getByRole('button', { name: 'תפריט' }).click();
-    const menu = page.getByRole('dialog', { name: 'תפריט' });
-    await expect(menu.getByRole('progressbar', { name: 'טוענים את התפריט' })).toBeVisible();
-    await expect(menu.getByText('הצטרפות כמורה')).toHaveCount(0);
+    const rows = page.getByRole('progressbar', { name: 'טוענים את התפריט' });
+    await expect(rows).toBeVisible();
+    await expect(page.getByText('הצטרפות כמורה')).toHaveCount(0);
     release();
-    await expect(menu.getByText('פרופיל המורה שלי')).toBeVisible();
-    await expect(menu.getByText('חיפוש מורים')).toBeVisible();
-    await expect(menu.getByText('השיעורים שלי')).toBeVisible();
-    await expect(menu.getByRole('progressbar')).toHaveCount(0);
-    await expect(menu.getByText('הצטרפות כמורה')).toHaveCount(0);
-    await expect(menu.getByText('לוח מורה')).toHaveCount(0);
+    await expect(page.getByText('פרופיל המורה שלי')).toBeVisible();
+    await expect(page.getByText('חיפוש מורים')).toBeVisible();
+    await expect(page.getByText('השיעורים שלי')).toBeVisible();
+    await expect(rows).toHaveCount(0);
+    await expect(page.getByText('הצטרפות כמורה')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'תפריט' })).toHaveCount(0);
   } finally {
     await context.close();
   }
 });
+
 
 test('a failed dashboard load offers a retry and the profile form', async ({ browser }) => {
   const { tutor } = readState().users;

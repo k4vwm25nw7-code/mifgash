@@ -26,8 +26,8 @@ import {
 } from '@/components/FilterSheet';
 import { AmbientBackground } from '@/components/AmbientBackground';
 import { Glass } from '@/components/Glass';
+import { Icon } from '@/components/Icon';
 import { COLLAPSE_DISTANCE, COLLAPSED_TITLE_SCALE, PARALLAX } from '@/components/motion';
-import { NavMenu } from '@/components/NavMenu';
 import { PageTitle } from '@/components/PageTitle';
 import { PressableScale } from '@/components/PressableScale';
 import { EmptyState, ErrorState } from '@/components/States';
@@ -107,15 +107,9 @@ function SortButton({ onPress, onBrand, hidden }: { onPress: () => void; onBrand
   );
 }
 
-// The search magnifier.
+// The search magnifier: the icon font glyph, which RTL layout cannot shift or skew.
 function LensGlyph({ onBrand }: { onBrand?: boolean }) {
-  const tone = onBrand ? colors.onPrimary : colors.text;
-  return (
-    <View style={styles.lens}>
-      <View style={[styles.lensRing, { borderColor: tone }]} />
-      <View style={[styles.lensHandle, { backgroundColor: tone }]} />
-    </View>
-  );
+  return <Icon name="search" size={20} color={onBrand ? colors.onPrimary : colors.text} />;
 }
 
 // The number of applied filters; nothing when none is applied.
@@ -599,7 +593,6 @@ export default function Browse() {
               <SortButton onPress={openSort} onBrand hidden={!collapsed} />
               <SearchButton count={activeCount} onPress={openSheet} hidden={!collapsed} />
             </Animated.View>
-            <NavMenu />
           </View>
         </View>
       </View>
@@ -692,17 +685,6 @@ const styles = StyleSheet.create({
     boxShadow: shadow.lifted,
     overflow: 'visible',
     position: 'relative',
-  },
-  lens: { width: 18, height: 18 },
-  lensRing: { width: 13, height: 13, borderRadius: 7, borderWidth: 2 },
-  lensHandle: {
-    position: 'absolute',
-    width: 2,
-    height: 7,
-    borderRadius: 1,
-    left: 13,
-    top: 10,
-    transform: [{ rotate: '-45deg' }],
   },
   pillText: { flex: 1, alignItems: 'flex-start' },
   pillWhat: { ...type.label, fontWeight: fonts.bold, color: colors.text, alignSelf: 'stretch' },

@@ -115,10 +115,10 @@ test('a tutor gets the tutor tabs and lands on the dashboard', async ({ browser 
     await expect(page).toHaveURL(/\/mifgash\/availability$/);
     await expectSelected(page, 'זמינות');
 
-    // Search stays reachable from the menu, without being sent back. Earlier
+    // Search stays reachable from the profile tab, without being sent back. Earlier
     // tabs stay mounted but inert, which Playwright's role queries ignore.
-    await page.getByRole('button', { name: 'תפריט' }).and(page.locator(':not([inert] *)')).click();
-    await page.getByRole('dialog', { name: 'תפריט' }).getByText('חיפוש מורים').click();
+    await tab(page, 'פרופיל').click();
+    await page.getByText('חיפוש מורים').and(page.locator(':not([inert] *)')).click();
     await expect(page).toHaveURL(/\/mifgash\/$/);
     await expect(page.getByText(/נמצאו \d+ מורים/)).toBeVisible();
     await expect(page).toHaveURL(/\/mifgash\/$/);

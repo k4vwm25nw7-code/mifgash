@@ -4,7 +4,6 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass } from './Glass';
-import { NavMenu } from './NavMenu';
 import { PageTitle } from './PageTitle';
 import { PressableScale } from './PressableScale';
 import { Skeleton, useShimmer } from './Skeleton';
@@ -64,7 +63,6 @@ export function ScreenShell({ title, subtitle, summary, back = backToBrowse, foo
                 ) : (
                   <View />
                 )}
-                <NavMenu />
               </View>
               {title === undefined ? (
                 <TitleSkeleton />
