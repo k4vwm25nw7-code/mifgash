@@ -1,5 +1,5 @@
--- Rollback-only check of student cancellation tutor notices (see AGENTS.md). Run before applying 0026:
---   (echo "begin;"; cat supabase/migrations/0026_cancel_notices.sql; cat scripts/cancel-notices-check.sql; echo "rollback;") > /tmp/check.sql
+-- Rollback-only check of cancellation notices and cancel reasons (see AGENTS.md). Run before applying 0043 (0040 must be applied):
+--   (echo "begin;"; cat supabase/migrations/0043_cancel_reason_tutor_rescheduled.sql; cat scripts/cancel-notices-check.sql; echo "rollback;") > /tmp/check.sql
 -- and post /tmp/check.sql to the Management API database/query endpoint. HTTP 201 = every assertion held.
 
 -- Throwaway auth user (handle_new_user gives it a family of one); rolled back.
