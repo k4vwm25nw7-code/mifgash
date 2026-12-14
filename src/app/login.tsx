@@ -9,12 +9,18 @@ import { EmptyState, LoadingState } from '@/components/States';
 import { useAuth } from '@/lib/auth';
 import { internalPath } from '@/lib/nav';
 import { useMagicLinkCallback } from '@/lib/useMagicLinkCallback';
+import { whatsappAuthEnabled } from '@/lib/whatsappAuth';
+
+function loginSubtitle(): string {
+  return whatsappAuthEnabled() ? 'קוד בוואטסאפ או במייל, בלי סיסמה' : 'קוד למייל, בלי סיסמה';
+}
 
 // The magic link's landing page (`emailRedirectTo`); the form also lives in the profile tab.
 export default function Login() {
   const { session, loading } = useAuth();
   const { next } = useLocalSearchParams<{ next?: string | string[] }>();
   const callbackError = useMagicLinkCallback();
+  const subtitle = loginSubtitle();
 
   const target = internalPath(next);
   useEffect(() => {
@@ -23,7 +29,7 @@ export default function Login() {
 
   if (loading) {
     return (
-      <ScreenShell title="התחברות" subtitle="קוד למייל, בלי סיסמה">
+      <ScreenShell title="התחברות" subtitle={subtitle}>
         <LoadingState label="טוענים" sections={1} />
       </ScreenShell>
     );
@@ -41,7 +47,7 @@ export default function Login() {
   }
 
   return (
-    <ScreenShell title="התחברות" subtitle="קוד למייל, בלי סיסמה">
+    <ScreenShell title="התחברות" subtitle={subtitle}>
       {callbackError ? <Banner tone="danger" message={callbackError} /> : null}
       <LoginForm />
       <LegalLinks />
