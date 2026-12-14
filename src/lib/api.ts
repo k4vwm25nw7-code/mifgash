@@ -780,3 +780,16 @@ export async function sendContactMessage(input: ContactRequest): Promise<string 
   }
   return 'server';
 }
+
+// Turns off one tutor-alert subscription by its unsubscribe token (signed-out OK).
+export async function unsubscribeTutorAlert(token: string): Promise<string | null> {
+  const trimmed = token.trim();
+  if (!trimmed) return 'server';
+  const { error } = await getSupabase().functions.invoke('unsubscribe-tutor-alert', {
+    method: 'POST',
+    body: { token: trimmed },
+  });
+  if (!error) return null;
+  if (error instanceof FunctionsFetchError) return 'network';
+  return 'server';
+}
