@@ -355,8 +355,11 @@ export function buildFamilyBookingEmail({
     );
     summary = `השיעור${forStudent} עם ${tutorLabel} הועבר למועד חדש.`;
     summaryHtml = `השיעור${forStudentHtml} עם ${tutorLabelHtml} הועבר למועד חדש.`;
-    extraPlain = [`מ${oldSlot.plain}`, `ל${newSlot.plain}`];
-    extraHtml = [pRtl(`מ${oldSlot.html}`), pRtl(`ל${newSlot.html}`)];
+    extraPlain = [`המועד הקודם: ${oldSlot.plain}`, `המועד החדש: ${newSlot.plain}`];
+    extraHtml = [
+      pRtl(`המועד הקודם: ${oldSlot.html}`),
+      pRtl(`המועד החדש: ${newSlot.html}`),
+    ];
   } else if (kind === 'tutor_account_deleted') {
     summary = `השיעור עם ${tutorLabel}${forStudent} בוטל, כי החשבון של המורה נמחק ממפגש.`;
     summaryHtml = `השיעור עם ${tutorLabelHtml}${forStudentHtml} בוטל, כי החשבון של המורה נמחק ממפגש.`;
@@ -365,12 +368,18 @@ export function buildFamilyBookingEmail({
     summaryHtml = `השיעור${tutorPartHtml}${forStudentHtml} בוטל.`;
   }
 
-  const suggestRetry = kind !== 'confirmed' && kind !== 'tutor_rescheduled';
-  const retryHtml = suggestRetry ? pRtl('אפשר לנסות לקבוע שיעור במועד אחר.') : '';
+  const RETRY_ANOTHER_TIME = 'אפשר לנסות לקבוע שיעור במועד אחר.';
+  const RETRY_FIND_TUTOR = 'אפשר לחפש במפגש מורה אחר ולקבוע שיעור חדש.';
+  const retryLine =
+    kind === 'declined' || kind === 'tutor_cancelled'
+      ? RETRY_ANOTHER_TIME
+      : kind === 'tutor_account_deleted'
+        ? RETRY_FIND_TUTOR
+        : '';
 
   const plainLines = ['שלום,', '', summary, ...extraPlain];
   if (kind !== 'tutor_rescheduled') plainLines.push(when);
-  if (suggestRetry) plainLines.push('', 'אפשר לנסות לקבוע שיעור במועד אחר.');
+  if (retryLine) plainLines.push('', retryLine);
   plainLines.push('', `לצפייה בשיעורים: ${myLessonsUrl}`, '', 'מפגש');
   const plain = plainLines.join('\n');
 
@@ -382,7 +391,7 @@ export function buildFamilyBookingEmail({
       pRtl('שלום,'),
       pRtl(summaryHtml),
       ...(kind === 'tutor_rescheduled' ? extraHtml : [pRtl(whenHtml)]),
-      retryHtml,
+      retryLine ? pRtl(retryLine) : '',
       pCenter(`<a href="${escapeHtml(myLessonsUrl)}" style="${btn}">לשיעורים שלי</a>`),
       pRtl('מפגש'),
     ]

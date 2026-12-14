@@ -58,8 +58,8 @@ describe('buildFamilyBookingEmail', () => {
     });
   }
 
-  it('declined, tutor_cancelled and tutor_account_deleted suggest booking another time', () => {
-    for (const kind of ['declined', 'tutor_cancelled', 'tutor_account_deleted'] as const) {
+  it('declined and tutor_cancelled suggest booking another time', () => {
+    for (const kind of ['declined', 'tutor_cancelled'] as const) {
       const { text, html } = buildFamilyBookingEmail({ ...base, kind });
       assert.ok(text.includes('לקבוע שיעור במועד אחר'), text);
       assert.ok(html.includes('לקבוע שיעור במועד אחר'), html);
@@ -86,13 +86,17 @@ describe('buildFamilyBookingEmail', () => {
     assert.ok(text.includes('יובל'), text);
     assert.ok(text.includes('⁦17:30–18:30⁩'), text);
     assert.ok(text.includes('⁦15:30–16:30⁩'), text);
+    assert.ok(text.includes('המועד הקודם:'), text);
+    assert.ok(text.includes('המועד החדש:'), text);
     assert.ok(!text.includes('/ה'), text);
+    assert.ok(html.includes('המועד הקודם:'), html);
+    assert.ok(html.includes('המועד החדש:'), html);
     assertRtlTableInBody(html);
     assert.ok(html.includes('<bdi dir="ltr">17:30–18:30</bdi>'), html);
     assert.ok(!html.includes('<script>'), html);
   });
 
-  it('tutor_account_deleted: subject, uses המורה without a tutor name', () => {
+  it('tutor_account_deleted: subject, uses המורה without a tutor name, suggests another tutor', () => {
     const { subject, text, html } = buildFamilyBookingEmail({
       ...base,
       kind: 'tutor_account_deleted',
@@ -101,9 +105,13 @@ describe('buildFamilyBookingEmail', () => {
     assert.equal(subject, 'השיעור בוטל');
     assert.ok(text.includes('המורה'), text);
     assert.ok(text.includes('החשבון של המורה נמחק'), text);
+    assert.ok(text.includes('לחפש במפגש מורה אחר ולקבוע שיעור חדש'), text);
+    assert.ok(!text.includes('לקבוע שיעור במועד אחר'), text);
     assert.ok(!text.includes('/ה'), text);
     assertRtlTableInBody(html);
     assert.ok(html.includes('החשבון של המורה נמחק'), html);
+    assert.ok(html.includes('לחפש במפגש מורה אחר ולקבוע שיעור חדש'), html);
+    assert.ok(!html.includes('לקבוע שיעור במועד אחר'), html);
   });
 
   it('escapes "<" in user-provided strings', () => {

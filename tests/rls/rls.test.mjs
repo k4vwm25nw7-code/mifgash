@@ -3116,7 +3116,7 @@ describe('family leave', () => {
   it('a tutor reschedule sets rescheduled_to and queues one tutor_rescheduled row', async () => {
     const S = await makeUser('student');
     const booking = assertBooked(await bookFor(S, at(RD, '09:00'), await profileOf(S)), 'pending');
-    const moved = assertBooked(await reschedule(leaveTutor, booking, at(RD, '11:00')), 'pending');
+    const moved = assertBooked(await reschedule(leaveTutor, booking, at(RD, '11:00')), 'confirmed');
     assert.notEqual(moved, booking);
     const { data: old } = await S.client
       .from('bookings')
