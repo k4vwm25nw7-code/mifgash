@@ -78,6 +78,7 @@ const HERO_HEIGHT = 272;
 const HERO_AVATAR = 104;
 const HERO_NAME_HEIGHT = 34; // lineHeight of type.title
 const BAR_HEIGHT = 56;
+const DETAIL_LABEL_WIDTH = 72;
 const CTA_BAR = 56 + space.md * 2;
 const SCROLL_BOTTOM_PAD = CTA_BAR + space.xxl + space.lg;
 const webScrollHide = { scrollbarWidth: 'none' };
@@ -226,11 +227,17 @@ function ProfileDetails({ tutor }: { tutor: Tutor }) {
         </View>
       ))}
       {badges.length > 0 ? (
-        <View style={styles.detailBadges}>
-          {badges.map((label) => (
-            <Badge key={label} label={label} tone="brand" clip={false} />
-          ))}
-        </View>
+        <>
+          {rows.length > 0 ? <View style={styles.hairline} /> : null}
+          <View style={styles.detailRow}>
+            <View style={styles.detailLabelCol} />
+            <View style={styles.detailBadges}>
+              {badges.map((label) => (
+                <Badge key={label} label={label} tone="brand" clip={false} />
+              ))}
+            </View>
+          </View>
+        </>
       ) : null}
     </View>
   );
@@ -270,7 +277,9 @@ function ProfileBodySkeleton({ shimmer }: { shimmer: SharedValue<number> }) {
           <View key={i}>
             {i > 0 ? <View style={styles.hairline} /> : null}
             <View style={styles.detailRow}>
-              <Skeleton shimmer={shimmer} style={styles.skeletonDetailLabel} />
+              <View style={styles.detailLabelCol}>
+                <Skeleton shimmer={shimmer} style={styles.skeletonDetailLabel} />
+              </View>
               <Skeleton shimmer={shimmer} style={styles.skeletonDetailValue} />
             </View>
           </View>
@@ -822,16 +831,25 @@ const styles = StyleSheet.create({
   bioText: { ...type.body, color: colors.text },
   detailsCard: { ...ui.card, gap: 0, paddingVertical: space.md },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginHorizontal: space.lg },
-  detailBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.xs },
+  detailBadges: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   detailRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    justifyContent: 'space-between',
     gap: space.md,
     paddingVertical: space.md,
     paddingHorizontal: space.lg,
   },
-  detailLabel: { ...type.caption, color: colors.muted, flexShrink: 0 },
+  // Fixed column wide enough for the longest label ("אופן לימוד"), so every value starts at the same x.
+  detailLabelCol: { width: DETAIL_LABEL_WIDTH, flexShrink: 0 },
+  // The value's line height, so the label sits on the value's first line.
+  detailLabel: {
+    ...type.caption,
+    lineHeight: type.small.lineHeight,
+    color: colors.muted,
+    width: DETAIL_LABEL_WIDTH,
+    flexShrink: 0,
+    textAlign: 'right',
+  },
   detailValue: { ...type.small, color: colors.text, flex: 1, textAlign: 'right' },
   loadedBody: { gap: space.xl },
   heroPriceCol: { alignItems: 'center', marginTop: space.xs, gap: 2 },
@@ -844,8 +862,8 @@ const styles = StyleSheet.create({
   skeletonSectionTitle: { width: 72, height: 14 },
   skeletonBioLine: { width: '100%', height: 14 },
   skeletonBioLineShort: { width: '72%', height: 14 },
-  skeletonDetailLabel: { width: 56, height: 12 },
-  skeletonDetailValue: { flex: 1, height: 14, maxWidth: '70%' },
+  skeletonDetailLabel: { width: 56, height: 12, marginVertical: 4 },
+  skeletonDetailValue: { flex: 1, height: 14, maxWidth: '70%', marginVertical: 3 },
   skeletonReview: { width: '100%', height: 72, borderRadius: radius.lg },
   ctaSkeletonButton: { backgroundColor: colors.background },
   ctaSkeletonCopy: { flex: 1, gap: space.xs },
