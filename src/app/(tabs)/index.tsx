@@ -549,10 +549,10 @@ export default function Browse() {
                     <View style={styles.alertIcon}>
                       <Icon name="notifications-outline" size={20} color={colors.primary} />
                     </View>
-                    <Text style={styles.alertText}>לעדכן כשמצטרף מורה שמתאים לחיפוש?</Text>
+                    <Text style={styles.alertText}>לעדכן כשמצטרף {terms.pro} שמתאים לחיפוש?</Text>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="התראה על מורים חדשים"
+                      accessibilityLabel={`התראה על ${terms.pros} חדשים`}
                       onPress={saveAlert}
                       disabled={alertBusy}
                       hitSlop={slop(6)}
