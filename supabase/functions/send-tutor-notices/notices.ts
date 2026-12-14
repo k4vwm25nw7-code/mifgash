@@ -247,6 +247,99 @@ function pCenter(content: string): string {
   return pRtl(content, 'center');
 }
 
+export type FamilyBookingKind = 'confirmed' | 'declined' | 'tutor_cancelled';
+
+const FAMILY_SUBJECTS: Record<FamilyBookingKind, string> = {
+  confirmed: 'השיעור אושר',
+  declined: 'הבקשה לשיעור לא אושרה',
+  tutor_cancelled: 'השיעור בוטל',
+};
+
+export function familyRecipientIds(
+  members: { user_id: string; role: string; student_profile_id: string | null }[],
+  studentProfileId: string,
+): string[] {
+  const ids = new Set<string>();
+  for (const m of members) {
+    if (m.role === 'parent') ids.add(m.user_id);
+    else if (m.role === 'child' && m.student_profile_id === studentProfileId) ids.add(m.user_id);
+  }
+  return [...ids];
+}
+
+function lessonWhenParts(lessonName: string, startsAt: string) {
+  const date = dateFormat.format(new Date(startsAt));
+  const timeRaw = timeFormat.format(new Date(startsAt));
+  const time = `⁦${timeRaw}⁩`;
+  const timeHtml = `<bdi dir="ltr">${escapeHtml(timeRaw)}</bdi>`;
+  const lesson = lessonName ? `השיעור "${lessonName}"` : 'השיעור';
+  const when = `${lesson} ב${date} בשעה ${time}`;
+  const whenHtml = `${lessonName ? `השיעור &quot;${escapeHtml(lessonName)}&quot;` : 'השיעור'} ב${escapeHtml(date)} בשעה ${timeHtml}`;
+  return { when, whenHtml };
+}
+
+export function buildFamilyBookingEmail({
+  kind,
+  tutorName,
+  startsAt,
+  lessonName,
+  studentName,
+  myLessonsUrl,
+}: {
+  kind: FamilyBookingKind;
+  tutorName: string;
+  startsAt: string;
+  lessonName: string;
+  studentName: string;
+  myLessonsUrl: string;
+}): { subject: string; text: string; html: string } {
+  const tutor = tutorName.trim();
+  const student = studentName.trim();
+  const { when, whenHtml } = lessonWhenParts(lessonName, startsAt);
+  const forStudent = student ? ` עבור ${student}` : '';
+  const forStudentHtml = student ? ` עבור ${escapeHtml(student)}` : '';
+  const tutorPart = tutor ? ` עם ${tutor}` : '';
+  const tutorPartHtml = tutor ? ` עם ${escapeHtml(tutor)}` : '';
+
+  let summary: string;
+  let summaryHtml: string;
+  if (kind === 'confirmed') {
+    summary = `השיעור${tutorPart}${forStudent} אושר.`;
+    summaryHtml = `השיעור${tutorPartHtml}${forStudentHtml} אושר.`;
+  } else if (kind === 'declined') {
+    summary = `הבקשה לשיעור${tutorPart}${forStudent} לא אושרה.`;
+    summaryHtml = `הבקשה לשיעור${tutorPartHtml}${forStudentHtml} לא אושרה.`;
+  } else {
+    summary = `השיעור${tutorPart}${forStudent} בוטל.`;
+    summaryHtml = `השיעור${tutorPartHtml}${forStudentHtml} בוטל.`;
+  }
+
+  const retryHtml = kind === 'confirmed' ? '' : pRtl('אפשר לנסות לקבוע שיעור במועד אחר.');
+
+  const plainLines = ['שלום,', '', summary, when];
+  if (kind !== 'confirmed') plainLines.push('', 'אפשר לנסות לקבוע שיעור במועד אחר.');
+  plainLines.push('', `לצפייה בשיעורים: ${myLessonsUrl}`, '', 'מפגש');
+  const plain = plainLines.join('\n');
+
+  const btn =
+    'display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;' +
+    'text-decoration:none;border-radius:6px;font-weight:bold;';
+  const html = wrapRtlEmailHtml(
+  [
+    pRtl('שלום,'),
+    pRtl(summaryHtml),
+    pRtl(whenHtml),
+    retryHtml,
+    pCenter(`<a href="${escapeHtml(myLessonsUrl)}" style="${btn}">לשיעורים שלי</a>`),
+    pRtl('מפגש'),
+  ]
+      .filter(Boolean)
+      .join('\n'),
+  );
+
+  return { subject: FAMILY_SUBJECTS[kind], text: rlmPlainText(plain), html };
+}
+
 export function buildTutorApprovedEmail({
   tutorName,
 }: {

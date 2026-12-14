@@ -10,11 +10,14 @@ import nodemailer from 'npm:nodemailer@6';
 import { buildAdminNewTutorEmail } from './adminNotice.ts';
 import {
   buildCancelEmail,
+  buildFamilyBookingEmail,
   buildNewBookingEmail,
   buildNewTutorAlertEmail,
   buildTutorApprovedEmail,
   type CancelReason,
+  type FamilyBookingKind,
   deliverable,
+  familyRecipientIds,
   PUBLIC_APP_BASE,
 } from './notices.ts';
 
@@ -350,6 +353,122 @@ Deno.serve(async (req) => {
         .eq('tutor_id', row.tutor_id)
         .eq('channel', channel);
     }
+  }
+
+  const statusForKind: Record<FamilyBookingKind, string> = {
+    confirmed: 'confirmed',
+    declined: 'declined',
+    tutor_cancelled: 'cancelled',
+  };
+
+  const { data: familyClaimed, error: familyClaimError } = await db
+    .from('family_booking_emails')
+    .update({ claimed_at: new Date().toISOString() })
+    .is('claimed_at', null)
+    .eq('channel', channel)
+    .select('booking_id, kind');
+  if (familyClaimError) return new Response(familyClaimError.message, { status: 500 });
+
+  const myLessonsUrl = `${PUBLIC_APP_BASE}/my-bookings`;
+
+  for (const row of familyClaimed ?? []) {
+    if (!transport) {
+      transport = nodemailer.createTransport({
+        host: 'smtp.gmail.com',
+        port: 465,
+        secure: true,
+        auth: { user, pass },
+      });
+    }
+    const kind = row.kind as FamilyBookingKind;
+    const markSent = async () => {
+      await db
+        .from('family_booking_emails')
+        .update({ sent_at: new Date().toISOString() })
+        .eq('booking_id', row.booking_id)
+        .eq('kind', kind)
+        .eq('channel', channel);
+    };
+    const releaseClaim = async () => {
+      await db
+        .from('family_booking_emails')
+        .update({ claimed_at: null })
+        .eq('booking_id', row.booking_id)
+        .eq('kind', kind)
+        .eq('channel', channel);
+    };
+
+    const { data: booking } = await db
+      .from('bookings')
+      .select(
+        'id, status, starts_at, student_profile_id, student_name, tutors(display_name), lesson_types(name)',
+      )
+      .eq('id', row.booking_id)
+      .maybeSingle();
+
+    if (
+      !booking
+      || !booking.student_profile_id
+      || new Date(booking.starts_at) <= new Date()
+      || booking.status !== statusForKind[kind]
+    ) {
+      await markSent();
+      continue;
+    }
+
+    const { data: profile } = await db
+      .from('student_profiles')
+      .select('family_id')
+      .eq('id', booking.student_profile_id)
+      .maybeSingle();
+    if (!profile?.family_id) {
+      await markSent();
+      continue;
+    }
+
+    const { data: members } = await db
+      .from('family_members')
+      .select('user_id, role, student_profile_id')
+      .eq('family_id', profile.family_id);
+    const recipientIds = familyRecipientIds(members ?? [], booking.student_profile_id);
+
+    const { subject, text, html } = buildFamilyBookingEmail({
+      kind,
+      // deno-lint-ignore no-explicit-any
+      tutorName: (booking.tutors as any)?.display_name ?? '',
+      startsAt: booking.starts_at,
+      // deno-lint-ignore no-explicit-any
+      lessonName: (booking.lesson_types as any)?.name ?? '',
+      studentName: booking.student_name ?? '',
+      myLessonsUrl,
+    });
+
+    const targets: string[] = [];
+    for (const uid of recipientIds) {
+      const { data: recipient } = await db.auth.admin.getUserById(uid);
+      const to = recipient?.user?.email;
+      if (deliverable(to)) targets.push(to!);
+    }
+    if (targets.length === 0) {
+      await markSent();
+      continue;
+    }
+
+    let sendFailed = false;
+    for (const to of targets) {
+      try {
+        await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text, html });
+      } catch {
+        sendFailed = true;
+        break;
+      }
+    }
+    if (sendFailed) {
+      await releaseClaim();
+      continue;
+    }
+    sent++;
+    await markSent();
   }
 
   return Response.json({ sent });
