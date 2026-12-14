@@ -330,7 +330,7 @@ test('Bit-only payment and empty payment both work for students', async ({ brows
       try {
         const tutorPage = await tutorCtx.newPage();
         await tutorPage.goto('become-tutor');
-        await tutorPage.getByRole('checkbox', { name: 'Bit', exact: true }).click();
+        await tutorPage.getByRole('checkbox', { name: /Bit$/ }).click();
         await tutorPage.getByRole('button', { name: 'שמירה' }).click();
         await expect(tutorPage.getByText('נשמר.', { exact: true })).toBeVisible();
       } finally {
