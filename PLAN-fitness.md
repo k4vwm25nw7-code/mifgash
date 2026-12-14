@@ -41,11 +41,11 @@ a WhatsApp message and a QR code.
    Saved alerts accept `domain = 'fitness'`, fitness subjects and levels and `mode = 'at_home'`, and
    `tutor_alert_matches` honours them.
 6. Pro page: a "שירותים" section lists every lesson type (name, minutes, price) with a "לקביעה" button that opens
-   the booking sheet on that service; no buttons for demo, unapproved or own profiles. A fitness pro's CTA reads
+   the booking sheet on that service; buttons follow the CTA rule (approved, not demo, has a service). A fitness pro's CTA reads
    "הזמנת אימון".
 7. `/become-pro`: a 4-step wizard (מה / איפה / שירותים ושעות / תמונה וקשר) for logged-in users without a tutor row
    (others go to `/become-tutor`, signed-out users get the sign-in prompt). Step 1 category and subjects/levels;
-   step 2 `LocalityCoverage`; step 3 template services (edit price, remove) and hour presets; step 4 name, photo,
+   step 2 `LocalityCoverage` (with category wording); step 3 template services (edit price, remove) and hour presets; step 4 name, photo,
    phone or email (`tutorContactError`), optional WhatsApp, bio prefilled from the template. No payment method is
    asked or required. A preview "כך הלקוחות רואים אותך" precedes "שליחה לאישור". Submitting creates the tutor
    row, empty `tutor_private`, the services and the weekly hours; a retry after a partial failure does not
