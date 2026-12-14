@@ -3530,6 +3530,54 @@ describe('tutor alerts', () => {
   });
 });
 
+describe('lesson reminder emails', () => {
+  it('outbox: RLS on, no client grants; enqueue queues one row ~20h ahead and is idempotent', async () => {
+    const [table] = await managementQuery(
+      "select rowsecurity from pg_tables where schemaname = 'public' and tablename = 'lesson_reminder_emails'",
+    );
+    assert.equal(table?.rowsecurity, true);
+    const grants = await managementQuery(`
+      select grantee, privilege_type from information_schema.role_table_grants
+      where table_schema = 'public' and table_name = 'lesson_reminder_emails' and grantee in ('anon', 'authenticated')
+      union all
+      select grantee, privilege_type from information_schema.column_privileges
+      where table_schema = 'public' and table_name = 'lesson_reminder_emails' and grantee in ('anon', 'authenticated')`);
+    assert.deepEqual(grants, []);
+    assertHidden(await anon.from('lesson_reminder_emails').select('booking_id'));
+
+    const reminderTutor = await makeApprovedTutor({
+      rules: everyDay(['08:00', '20:00']),
+      settings: { min_notice_hours: 0, cancel_window_hours: 0 },
+    });
+    const reminderStudent = await makeUser('student');
+    assertHidden(await reminderStudent.client.from('lesson_reminder_emails').select('booking_id'));
+
+    const startsAt = new Date(Math.ceil((Date.now() + 20 * HOUR) / (15 * 60_000)) * 15 * 60_000).toISOString();
+    const bookingId = await fixtureBooking({
+      tutorId: reminderTutor.id,
+      studentId: reminderStudent.id,
+      startsAt,
+      status: 'confirmed',
+    });
+
+    await managementQuery('select public.enqueue_lesson_reminder_emails()');
+    const { data: outbox, error } = await admin
+      .from('lesson_reminder_emails')
+      .select('booking_id, channel')
+      .eq('booking_id', bookingId);
+    assert.ifError(error);
+    assert.deepEqual(outbox, [{ booking_id: bookingId, channel: 'email' }]);
+
+    await managementQuery('select public.enqueue_lesson_reminder_emails()');
+    const { data: again, error: againError } = await admin
+      .from('lesson_reminder_emails')
+      .select('booking_id')
+      .eq('booking_id', bookingId);
+    assert.ifError(againError);
+    assert.equal(again.length, 1);
+  });
+});
+
 describe('tutor booking emails', () => {
   it('outbox: RLS on, no client grants; booking inserts one row', async () => {
     const [table] = await managementQuery(

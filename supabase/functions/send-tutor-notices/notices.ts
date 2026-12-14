@@ -411,6 +411,131 @@ export function buildFamilyBookingEmail({
   return { subject: FAMILY_SUBJECTS[kind], text: rlmPlainText(plain), html };
 }
 
+export const LESSON_REMINDER_ENQUEUE_MS = 24 * 3600 * 1000;
+
+const israelDayKeyFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone: TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+function israelDayKey(instant: Date | string): string {
+  return israelDayKeyFormat.format(new Date(instant));
+}
+
+/** Mirrors enqueue_lesson_reminder_emails() row filter (demo flag is on tutors). */
+export function shouldEnqueueLessonReminder(
+  row: {
+    status: string;
+    tutor_id: string | null;
+    starts_at: string;
+    is_demo: boolean;
+  },
+  now: Date,
+): boolean {
+  if (row.status !== 'confirmed' || !row.tutor_id || row.is_demo) return false;
+  const start = new Date(row.starts_at).getTime();
+  const t = now.getTime();
+  if (start <= t || start > t + LESSON_REMINDER_ENQUEUE_MS) return false;
+  return true;
+}
+
+export function lessonReminderDayWord(startsAt: string, now: Date): 'היום' | 'מחר' {
+  return israelDayKey(startsAt) === israelDayKey(now) ? 'היום' : 'מחר';
+}
+
+export function formatLessonLocationForEmail({
+  online,
+  in_person,
+  regions,
+  baseLocalityName,
+}: {
+  online: boolean;
+  in_person: boolean;
+  regions: string[];
+  baseLocalityName?: string;
+}): string {
+  const place = baseLocalityName
+    ? `${baseLocalityName} והסביבה`
+    : regions.filter((r) => r !== 'אונליין').join(', ');
+  const inPerson = place ? `פרונטלי (${place})` : 'פרונטלי';
+  if (online && in_person) return `אונליין או ${inPerson}, בתיאום עם המורה`;
+  if (in_person) return inPerson;
+  return online ? 'אונליין' : '';
+}
+
+export function buildLessonReminderEmail({
+  tutorName,
+  startsAt,
+  endsAt,
+  lessonName,
+  studentName,
+  locationLine,
+  myLessonsUrl,
+  now = new Date(),
+}: {
+  tutorName: string;
+  startsAt: string;
+  endsAt: string;
+  lessonName: string;
+  studentName?: string;
+  locationLine?: string;
+  myLessonsUrl: string;
+  now?: Date;
+}): { subject: string; text: string; html: string } {
+  const tutor = tutorName.trim();
+  const dayWord = lessonReminderDayWord(startsAt, now);
+  const subject = tutor
+    ? `תזכורת: שיעור ${dayWord} עם ${tutor}`
+    : `תזכורת: שיעור ${dayWord}`;
+  const date = dateFormat.format(new Date(startsAt));
+  const { plain: range, html: rangeHtml } = formatTimeRangeIso(startsAt, endsAt);
+  const lesson = lessonName ? `השיעור "${lessonName}"` : 'השיעור';
+  const lessonHtml = lessonName ? `השיעור &quot;${escapeHtml(lessonName)}&quot;` : 'השיעור';
+  const trimmed = studentName?.trim() ?? '';
+  const student = trimmed === 'תלמיד/ה' || trimmed === 'ללא שם' ? '' : trimmed;
+  const forStudent = student ? ` עבור ${student}` : '';
+  const forStudentHtml = student ? ` עבור ${escapeHtml(student)}` : '';
+  const tutorPart = tutor ? ` עם ${tutor}` : '';
+  const tutorPartHtml = tutor ? ` עם ${escapeHtml(tutor)}` : '';
+  const summary = `מחר יש לך שיעור${tutorPart}${forStudent}.`;
+  const summaryToday = `היום יש לך שיעור${tutorPart}${forStudent}.`;
+  const summaryLine = dayWord === 'היום' ? summaryToday : summary;
+  const summaryHtml =
+    dayWord === 'היום'
+      ? `היום יש לך שיעור${tutorPartHtml}${forStudentHtml}.`
+      : `מחר יש לך שיעור${tutorPartHtml}${forStudentHtml}.`;
+  const whenPlain = `${lesson} ב${date} בשעות ${range}`;
+  const whenHtml = `${lessonHtml} ב${escapeHtml(date)} בשעות ${rangeHtml}`;
+  const location = locationLine?.trim() ?? '';
+  const locationPlain = location ? `מיקום: ${location}` : '';
+  const locationHtml = location ? pRtl(`מיקום: ${escapeHtml(location)}`) : '';
+
+  const plainLines = ['שלום,', '', summaryLine, whenPlain];
+  if (locationPlain) plainLines.push(locationPlain);
+  plainLines.push('', `לצפייה בשיעורים: ${myLessonsUrl}`, '', 'מפגש');
+  const plain = plainLines.join('\n');
+
+  const btn =
+    'display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;' +
+    'text-decoration:none;border-radius:6px;font-weight:bold;';
+  const html = wrapRtlEmailHtml(
+    [
+      pRtl('שלום,'),
+      pRtl(summaryHtml),
+      pRtl(whenHtml),
+      locationHtml,
+      pCenter(`<a href="${escapeHtml(myLessonsUrl)}" style="${btn}">לשיעורים שלי</a>`),
+      pRtl('מפגש'),
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  );
+
+  return { subject, text: rlmPlainText(plain), html };
+}
+
 export function buildTutorApprovedEmail({
   tutorName,
 }: {
