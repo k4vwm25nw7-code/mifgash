@@ -2684,6 +2684,7 @@ describe('family leave', () => {
   // Every case makes its own family; leaveTutor's calendar takes the lessons.
   let leaveTutor;
   const LD = addDays(today, 9);
+  const FD = addDays(today, 10); // family_booking_emails cases only (avoid LD slot collisions)
   const lt = () => leaveTutor.lessonTypes[0].id;
   const bookFor = (user, startsAt, student) =>
     user.client
@@ -3015,17 +3016,22 @@ describe('family leave', () => {
 
   it('an admin cancelling a lesson leaves no cancel_reason and queues no email', async () => {
     const S = await makeUser('student');
-    const booking = assertBooked(await bookFor(S, at(LD, '19:00'), await profileOf(S)), 'pending');
+    const booking = assertBooked(await bookFor(S, at(FD, '08:00'), await profileOf(S)), 'pending');
     assert.ifError((await setStatus(adm, booking, 'cancelled')).error);
     const { data } = await S.client.from('bookings').select('cancel_reason').eq('id', booking).single();
     assert.equal(data.cancel_reason, null);
     const { data: outbox } = await admin.from('tutor_cancel_emails').select('booking_id').eq('booking_id', booking);
     assert.deepEqual(outbox, []);
+    const { data: familyOutbox } = await admin
+      .from('family_booking_emails')
+      .select('booking_id, kind, channel')
+      .eq('booking_id', booking);
+    assert.deepEqual(familyOutbox, [{ booking_id: booking, kind: 'tutor_cancelled', channel: 'email' }]);
   });
 
   it('a tutor cancelling a lesson leaves no cancel_reason and queues no tutor email', async () => {
     const S = await makeUser('student');
-    const booking = assertBooked(await bookFor(S, at(LD, '18:00'), await profileOf(S)), 'pending');
+    const booking = assertBooked(await bookFor(S, at(FD, '11:00'), await profileOf(S)), 'pending');
     assert.ifError((await setStatus(leaveTutor, booking, 'cancelled')).error);
     const { data } = await S.client.from('bookings').select('cancel_reason').eq('id', booking).single();
     assert.equal(data.cancel_reason, null);
@@ -3040,7 +3046,7 @@ describe('family leave', () => {
 
   it('a tutor confirming a pending booking queues one family confirmed row', async () => {
     const S = await makeUser('student');
-    const booking = assertBooked(await bookFor(S, at(LD, '07:00'), await profileOf(S)), 'pending');
+    const booking = assertBooked(await bookFor(S, at(FD, '14:00'), await profileOf(S)), 'pending');
     assert.ifError((await setStatus(leaveTutor, booking, 'confirmed')).error);
     const { data: familyOutbox } = await admin
       .from('family_booking_emails')
@@ -3053,7 +3059,7 @@ describe('family leave', () => {
 
   it('a student cancel and a reschedule queue no family row', async () => {
     const S = await makeUser('student');
-    const cancelBooking = assertBooked(await bookFor(S, at(LD, '12:00'), await profileOf(S)), 'pending');
+    const cancelBooking = assertBooked(await bookFor(S, at(FD, '19:00'), await profileOf(S)), 'pending');
     assert.ifError((await setStatus(S, cancelBooking, 'cancelled')).error);
     const { data: cancelOutbox } = await admin
       .from('family_booking_emails')
@@ -3061,8 +3067,8 @@ describe('family leave', () => {
       .eq('booking_id', cancelBooking);
     assert.deepEqual(cancelOutbox, []);
 
-    const rescheduleBooking = assertBooked(await bookFor(S, at(LD, '12:30'), await profileOf(S)), 'pending');
-    const rescheduled = assertBooked(await reschedule(S, rescheduleBooking, at(LD, '13:30')), 'pending');
+    const rescheduleBooking = assertBooked(await bookFor(S, at(FD, '08:00'), await profileOf(S)), 'pending');
+    const rescheduled = assertBooked(await reschedule(S, rescheduleBooking, at(FD, '17:00')), 'pending');
     assert.notEqual(rescheduled, rescheduleBooking);
     const { data: reschedOutbox } = await admin
       .from('family_booking_emails')
