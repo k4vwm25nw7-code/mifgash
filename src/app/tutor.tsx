@@ -70,6 +70,8 @@ import {
   extraLocalityCount,
   formatTutorSubjectLine,
   tutorShareUrl,
+  tutorTerms,
+  type LessonType,
   type Locality,
   type Tutor,
 } from '@/lib/domain';
@@ -146,6 +148,49 @@ function HeroSubjects({ tutor }: { tutor: Tutor }) {
       {labels.map((label) => (
         <Badge key={label} label={label} tone="onBrand" clip={false} />
       ))}
+    </View>
+  );
+}
+
+// Every lesson type on its own row; "לקביעה" opens the booking sheet on it.
+function Services({
+  types,
+  canBook,
+  onBook,
+}: {
+  types: readonly LessonType[];
+  canBook: boolean;
+  onBook: (id: string) => void;
+}) {
+  return (
+    <View style={styles.services}>
+      <Text role="heading" aria-level={2} style={styles.sectionHeading}>
+        שירותים
+      </Text>
+      <View style={styles.servicesCard}>
+        {types.map((t, i) => (
+          <View key={t.id}>
+            {i > 0 ? <View style={styles.hairline} /> : null}
+            <View style={styles.serviceRow}>
+              <View style={styles.serviceText}>
+                <Text style={styles.serviceName}>{t.name}</Text>
+                <Text style={ui.muted}>
+                  {t.minutes} דק׳ · ₪{t.price_ils}
+                </Text>
+              </View>
+              {canBook ? (
+                <PressableScale
+                  accessibilityRole="button"
+                  accessibilityLabel={`לקביעה: ${t.name}`}
+                  onPress={() => onBook(t.id)}
+                  style={styles.serviceBook}>
+                  <Text style={styles.serviceBookLabel}>לקביעה</Text>
+                </PressableScale>
+              ) : null}
+            </View>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -640,6 +685,7 @@ function TutorProfile({ id }: { id?: string }) {
   const isDemo = data?.tutor.is_demo ?? false;
   const canBook = data ? data.tutor.status === 'approved' && !isDemo && !!lessonType : false;
   const priceLabel = data && data.tutor.price_ils !== null ? `₪${data.tutor.price_ils}` : null;
+  const terms = tutorTerms(heroTutor?.subjects ?? []);
   return (
     <View style={styles.screen}>
       <PageTitle title={displayName || 'פרופיל מורה'} />
@@ -711,6 +757,16 @@ function TutorProfile({ id }: { id?: string }) {
                   <Text style={styles.bioText}>{data.tutor.bio}</Text>
                 </View>
               ) : null}
+              {data.calendar.lessonTypes.length > 0 ? (
+                <Services
+                  types={data.calendar.lessonTypes}
+                  canBook={canBook}
+                  onBook={(id) => {
+                    setTypeId(id);
+                    setBookingOpen(true);
+                  }}
+                />
+              ) : null}
               <ProfileDetails tutor={data.tutor} />
               <View style={styles.contactGroup}>
                 <ContactBlock contact={data.tutor} />
@@ -771,8 +827,8 @@ function TutorProfile({ id }: { id?: string }) {
             {...ctaHoverHandlers}
             style={[styles.ctaButton, ctaHovered && styles.ctaButtonHover]}>
             <View>
-              <Text style={styles.ctaTitle}>הזמנת שיעור</Text>
-              <Text style={styles.ctaSub}>בחירת סוג שיעור ומועד</Text>
+              <Text style={styles.ctaTitle}>הזמנת {terms.session}</Text>
+              <Text style={styles.ctaSub}>בחירת סוג {terms.session} ומועד</Text>
             </View>
             <View style={styles.ctaPriceCol}>
               <Text style={styles.ctaPriceCaption}>החל מ-</Text>
@@ -854,6 +910,26 @@ const styles = StyleSheet.create({
   bioText: { ...type.body, color: colors.text },
   detailsCard: { ...ui.card, gap: 0, paddingVertical: space.md },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginHorizontal: space.lg },
+  services: { gap: space.sm },
+  servicesCard: { ...ui.card, gap: 0, paddingVertical: space.xs },
+  serviceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm + 2,
+  },
+  serviceText: { flex: 1, gap: 2 },
+  serviceName: { ...type.body, fontWeight: fonts.medium, color: colors.text },
+  serviceBook: {
+    minHeight: 40,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primaryTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  serviceBookLabel: { ...type.small, fontWeight: fonts.bold, color: colors.primary },
   detailBadges: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   detailRow: {
     flexDirection: 'row',
