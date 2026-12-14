@@ -2661,8 +2661,8 @@ describe('delete_my_account', () => {
     assert.ifError((await tutor.client.rpc('delete_my_account')).error);
     const { data: t } = await admin.from('tutors').select('id').eq('id', tutor.id);
     assert.deepEqual(t, []);
-    const { data: b } = await admin.from('bookings').select('status, tutor_id').eq('id', bookingId).single();
-    assert.deepEqual(b, { status: 'cancelled', tutor_id: null });
+    const { data: b } = await admin.from('bookings').select('status, tutor_id, cancel_reason').eq('id', bookingId).single();
+    assert.deepEqual(b, { status: 'cancelled', tutor_id: null, cancel_reason: 'tutor_account_deleted' });
     const { data: seen, error: seenError } = await student.client
       .from('bookings')
       .select('status, tutors(id)')
@@ -2695,6 +2695,7 @@ describe('family leave', () => {
   let leaveTutor;
   const LD = addDays(today, 9);
   const FD = addDays(today, 10); // family_booking_emails cases only (avoid LD slot collisions)
+  const RD = addDays(today, 11); // reschedule link and tutor-deletion family notices
   const lt = () => leaveTutor.lessonTypes[0].id;
   const bookFor = (user, startsAt, student) =>
     user.client
@@ -3033,8 +3034,12 @@ describe('family leave', () => {
     const booking = assertBooked(await bookFor(S, at(LD, '11:00'), await profileOf(S)), 'pending');
     const rescheduled = assertBooked(await reschedule(S, booking, at(LD, '13:00')), 'pending');
     assert.notEqual(rescheduled, booking);
-    const { data: old } = await S.client.from('bookings').select('status, cancel_reason').eq('id', booking).single();
-    assert.deepEqual(old, { status: 'cancelled', cancel_reason: 'rescheduled' });
+    const { data: old } = await S.client
+      .from('bookings')
+      .select('status, cancel_reason, rescheduled_to')
+      .eq('id', booking)
+      .single();
+    assert.deepEqual(old, { status: 'cancelled', cancel_reason: 'rescheduled', rescheduled_to: rescheduled });
     const { data: outbox } = await admin.from('tutor_cancel_emails').select('booking_id').eq('booking_id', booking);
     assert.deepEqual(outbox, []);
   });
@@ -3095,11 +3100,70 @@ describe('family leave', () => {
     const rescheduleBooking = assertBooked(await bookFor(S, at(FD, '08:00'), await profileOf(S)), 'pending');
     const rescheduled = assertBooked(await reschedule(S, rescheduleBooking, at(FD, '17:00')), 'pending');
     assert.notEqual(rescheduled, rescheduleBooking);
+    const { data: oldLink } = await S.client
+      .from('bookings')
+      .select('rescheduled_to')
+      .eq('id', rescheduleBooking)
+      .single();
+    assert.equal(oldLink.rescheduled_to, rescheduled);
     const { data: reschedOutbox } = await admin
       .from('family_booking_emails')
       .select('booking_id')
       .eq('booking_id', rescheduleBooking);
     assert.deepEqual(reschedOutbox, []);
+  });
+
+  it('a tutor reschedule sets rescheduled_to and queues one tutor_rescheduled row', async () => {
+    const S = await makeUser('student');
+    const booking = assertBooked(await bookFor(S, at(RD, '09:00'), await profileOf(S)), 'pending');
+    const moved = assertBooked(await reschedule(leaveTutor, booking, at(RD, '11:00')), 'pending');
+    assert.notEqual(moved, booking);
+    const { data: old } = await S.client
+      .from('bookings')
+      .select('rescheduled_to, cancel_reason')
+      .eq('id', booking)
+      .single();
+    assert.deepEqual(old, { rescheduled_to: moved, cancel_reason: 'rescheduled' });
+    const { data: familyOutbox } = await admin
+      .from('family_booking_emails')
+      .select('booking_id, kind, channel')
+      .eq('booking_id', booking);
+    assert.deepEqual(familyOutbox, [{ booking_id: booking, kind: 'tutor_rescheduled', channel: 'email' }]);
+  });
+
+  it('deleting a tutor account cancels upcoming lessons with tutor_account_deleted and queues family mail', async () => {
+    const S = await makeUser('student');
+    const tutor = await makeApprovedTutor({
+      rules: everyDay(['08:00', '20:00']),
+      settings: { min_notice_hours: 0, cancel_window_hours: 0 },
+    });
+    const lt = tutor.lessonTypes[0].id;
+    const profile = await profileOf(S);
+    const booking = assertBooked(
+      await S.client
+        .rpc('book_slot', { p_lesson_type: lt, p_starts_at: at(RD, '14:00'), p_note: '', p_student: profile })
+        .single(),
+      'pending',
+    );
+    assert.ifError((await tutor.client.rpc('delete_my_account')).error);
+    const { data: row } = await S.client
+      .from('bookings')
+      .select('status, cancel_reason, tutor_id, rescheduled_to')
+      .eq('id', booking)
+      .single();
+    assert.deepEqual(row, {
+      status: 'cancelled',
+      cancel_reason: 'tutor_account_deleted',
+      tutor_id: null,
+      rescheduled_to: null,
+    });
+    const { data: familyOutbox } = await admin
+      .from('family_booking_emails')
+      .select('booking_id, kind, channel')
+      .eq('booking_id', booking);
+    assert.deepEqual(familyOutbox, [{ booking_id: booking, kind: 'tutor_account_deleted', channel: 'email' }]);
+    assertHidden(await anon.from('family_booking_emails').select('booking_id'));
+    assertHidden(await S.client.from('family_booking_emails').select('booking_id'));
   });
 });
 

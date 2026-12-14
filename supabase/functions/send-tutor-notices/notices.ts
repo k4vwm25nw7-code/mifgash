@@ -247,13 +247,40 @@ function pCenter(content: string): string {
   return pRtl(content, 'center');
 }
 
-export type FamilyBookingKind = 'confirmed' | 'declined' | 'tutor_cancelled';
+export type FamilyBookingKind =
+  | 'confirmed'
+  | 'declined'
+  | 'tutor_cancelled'
+  | 'tutor_rescheduled'
+  | 'tutor_account_deleted';
 
 const FAMILY_SUBJECTS: Record<FamilyBookingKind, string> = {
   confirmed: 'השיעור אושר',
   declined: 'הבקשה לשיעור לא אושרה',
   tutor_cancelled: 'השיעור בוטל',
+  tutor_rescheduled: 'השיעור הועבר',
+  tutor_account_deleted: 'השיעור בוטל',
 };
+
+function formatTimeRangeIso(startIso: string, endIso: string): { plain: string; html: string } {
+  const startRaw = timeFormat.format(new Date(startIso));
+  const endRaw = timeFormat.format(new Date(endIso));
+  return {
+    plain: `⁦${startRaw}–${endRaw}⁩`,
+    html: `<bdi dir="ltr">${escapeHtml(`${startRaw}–${endRaw}`)}</bdi>`,
+  };
+}
+
+function slotWhenLine(lessonName: string, startsAt: string, endsAt: string) {
+  const date = dateFormat.format(new Date(startsAt));
+  const { plain: range, html: rangeHtml } = formatTimeRangeIso(startsAt, endsAt);
+  const lesson = lessonName ? `השיעור "${lessonName}"` : 'השיעור';
+  const lessonHtml = lessonName ? `השיעור &quot;${escapeHtml(lessonName)}&quot;` : 'השיעור';
+  return {
+    plain: `${lesson} ב${date} בשעות ${range}`,
+    html: `${lessonHtml} ב${escapeHtml(date)} בשעות ${rangeHtml}`,
+  };
+}
 
 export function familyRecipientIds(
   members: { user_id: string; role: string; student_profile_id: string | null }[],
@@ -282,6 +309,9 @@ export function buildFamilyBookingEmail({
   kind,
   tutorName,
   startsAt,
+  endsAt,
+  newStartsAt,
+  newEndsAt,
   lessonName,
   studentName,
   myLessonsUrl,
@@ -289,12 +319,17 @@ export function buildFamilyBookingEmail({
   kind: FamilyBookingKind;
   tutorName: string;
   startsAt: string;
+  endsAt?: string;
+  newStartsAt?: string;
+  newEndsAt?: string;
   lessonName: string;
   studentName: string;
   myLessonsUrl: string;
 }): { subject: string; text: string; html: string } {
   const tutor = tutorName.trim();
   const student = studentName.trim();
+  const tutorLabel = tutor || 'המורה';
+  const tutorLabelHtml = tutor ? escapeHtml(tutor) : 'המורה';
   const { when, whenHtml } = lessonWhenParts(lessonName, startsAt);
   const forStudent = student ? ` עבור ${student}` : '';
   const forStudentHtml = student ? ` עבור ${escapeHtml(student)}` : '';
@@ -303,21 +338,39 @@ export function buildFamilyBookingEmail({
 
   let summary: string;
   let summaryHtml: string;
+  let extraPlain: string[] = [];
+  let extraHtml: string[] = [];
   if (kind === 'confirmed') {
     summary = `השיעור${tutorPart}${forStudent} אושר.`;
     summaryHtml = `השיעור${tutorPartHtml}${forStudentHtml} אושר.`;
   } else if (kind === 'declined') {
     summary = `הבקשה לשיעור${tutorPart}${forStudent} לא אושרה.`;
     summaryHtml = `הבקשה לשיעור${tutorPartHtml}${forStudentHtml} לא אושרה.`;
+  } else if (kind === 'tutor_rescheduled') {
+    const oldSlot = slotWhenLine(lessonName, startsAt, endsAt ?? startsAt);
+    const newSlot = slotWhenLine(
+      lessonName,
+      newStartsAt ?? startsAt,
+      newEndsAt ?? newStartsAt ?? startsAt,
+    );
+    summary = `השיעור${forStudent} עם ${tutorLabel} הועבר למועד חדש.`;
+    summaryHtml = `השיעור${forStudentHtml} עם ${tutorLabelHtml} הועבר למועד חדש.`;
+    extraPlain = [`מ${oldSlot.plain}`, `ל${newSlot.plain}`];
+    extraHtml = [pRtl(`מ${oldSlot.html}`), pRtl(`ל${newSlot.html}`)];
+  } else if (kind === 'tutor_account_deleted') {
+    summary = `השיעור עם ${tutorLabel}${forStudent} בוטל, כי החשבון של המורה נמחק ממפגש.`;
+    summaryHtml = `השיעור עם ${tutorLabelHtml}${forStudentHtml} בוטל, כי החשבון של המורה נמחק ממפגש.`;
   } else {
     summary = `השיעור${tutorPart}${forStudent} בוטל.`;
     summaryHtml = `השיעור${tutorPartHtml}${forStudentHtml} בוטל.`;
   }
 
-  const retryHtml = kind === 'confirmed' ? '' : pRtl('אפשר לנסות לקבוע שיעור במועד אחר.');
+  const suggestRetry = kind !== 'confirmed' && kind !== 'tutor_rescheduled';
+  const retryHtml = suggestRetry ? pRtl('אפשר לנסות לקבוע שיעור במועד אחר.') : '';
 
-  const plainLines = ['שלום,', '', summary, when];
-  if (kind !== 'confirmed') plainLines.push('', 'אפשר לנסות לקבוע שיעור במועד אחר.');
+  const plainLines = ['שלום,', '', summary, ...extraPlain];
+  if (kind !== 'tutor_rescheduled') plainLines.push(when);
+  if (suggestRetry) plainLines.push('', 'אפשר לנסות לקבוע שיעור במועד אחר.');
   plainLines.push('', `לצפייה בשיעורים: ${myLessonsUrl}`, '', 'מפגש');
   const plain = plainLines.join('\n');
 
@@ -325,14 +378,14 @@ export function buildFamilyBookingEmail({
     'display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;' +
     'text-decoration:none;border-radius:6px;font-weight:bold;';
   const html = wrapRtlEmailHtml(
-  [
-    pRtl('שלום,'),
-    pRtl(summaryHtml),
-    pRtl(whenHtml),
-    retryHtml,
-    pCenter(`<a href="${escapeHtml(myLessonsUrl)}" style="${btn}">לשיעורים שלי</a>`),
-    pRtl('מפגש'),
-  ]
+    [
+      pRtl('שלום,'),
+      pRtl(summaryHtml),
+      ...(kind === 'tutor_rescheduled' ? extraHtml : [pRtl(whenHtml)]),
+      retryHtml,
+      pCenter(`<a href="${escapeHtml(myLessonsUrl)}" style="${btn}">לשיעורים שלי</a>`),
+      pRtl('מפגש'),
+    ]
       .filter(Boolean)
       .join('\n'),
   );

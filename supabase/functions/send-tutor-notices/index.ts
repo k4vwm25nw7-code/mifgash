@@ -476,10 +476,11 @@ Deno.serve(async (req) => {
     }
   }
 
-  const statusForKind: Record<FamilyBookingKind, string> = {
+  const statusForKind: Partial<Record<FamilyBookingKind, string>> = {
     confirmed: 'confirmed',
     declined: 'declined',
     tutor_cancelled: 'cancelled',
+    tutor_account_deleted: 'cancelled',
   };
 
   const { data: familyClaimed, error: familyClaimError } = await db
@@ -523,7 +524,7 @@ Deno.serve(async (req) => {
     const { data: booking, error: bookingError } = await db
       .from('bookings')
       .select(
-        'id, status, starts_at, student_profile_id, student_name, tutors(display_name), lesson_types(name)',
+        'id, status, cancel_reason, starts_at, ends_at, rescheduled_to, student_profile_id, student_name, tutors(display_name), lesson_types(name)',
       )
       .eq('id', row.booking_id)
       .maybeSingle();
@@ -532,14 +533,54 @@ Deno.serve(async (req) => {
       continue;
     }
 
-    if (
-      !booking
-      || !booking.student_profile_id
-      || new Date(booking.starts_at) <= new Date()
-      || booking.status !== statusForKind[kind]
-    ) {
+    if (!booking || !booking.student_profile_id) {
       await markSent();
       continue;
+    }
+
+    let newStartsAt: string | undefined;
+    let newEndsAt: string | undefined;
+    if (kind === 'tutor_rescheduled') {
+      if (booking.status !== 'cancelled' || !booking.rescheduled_to) {
+        await markSent();
+        continue;
+      }
+      const { data: replacement, error: replacementError } = await db
+        .from('bookings')
+        .select('starts_at, ends_at, status')
+        .eq('id', booking.rescheduled_to)
+        .maybeSingle();
+      if (replacementError) {
+        await releaseClaim();
+        continue;
+      }
+      if (
+        !replacement
+        || replacement.status === 'cancelled'
+        || replacement.status === 'declined'
+        || new Date(replacement.starts_at) <= new Date()
+      ) {
+        await markSent();
+        continue;
+      }
+      newStartsAt = replacement.starts_at;
+      newEndsAt = replacement.ends_at;
+    } else if (kind === 'tutor_account_deleted') {
+      if (
+        booking.status !== 'cancelled'
+        || booking.cancel_reason !== 'tutor_account_deleted'
+      ) {
+        await markSent();
+        continue;
+      }
+    } else {
+      if (
+        new Date(booking.starts_at) <= new Date()
+        || booking.status !== statusForKind[kind]
+      ) {
+        await markSent();
+        continue;
+      }
     }
 
     const { data: profile, error: profileError } = await db
@@ -571,6 +612,9 @@ Deno.serve(async (req) => {
       // deno-lint-ignore no-explicit-any
       tutorName: (booking.tutors as any)?.display_name ?? '',
       startsAt: booking.starts_at,
+      endsAt: booking.ends_at,
+      newStartsAt,
+      newEndsAt,
       // deno-lint-ignore no-explicit-any
       lessonName: (booking.lesson_types as any)?.name ?? '',
       studentName: booking.student_name ?? '',
