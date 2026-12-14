@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
   const channel = 'email';
 
   // Claim before sending: overlapping runs never send the same notice twice.
-  // Cancel and alert rows release the claim on transport or auth lookup failure for retry.
+  // A failed send or auth lookup releases the claim, so the next run retries that row.
   const { data: claimed, error: claimError } = await db
     .from('tutor_cancel_emails')
     .update({ claimed_at: new Date().toISOString() })
