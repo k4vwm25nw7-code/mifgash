@@ -1,0 +1,9 @@
+[build]
+  command = "WEB_BASE_PATH= npm run build:web && node scripts/netlify-root.mjs"
+  publish = "dist"
+
+# SPA fallback: unknown routes get the exported not-found page handling via index
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
