@@ -1,0 +1,144 @@
+// Fitness category: /?c=fitness, the week and where chips, the services list
+// on the pro page, and the become-pro wizard end to end. Throwaway users are
+// deleted by the global teardown; demo tutors are never written.
+import { expect, test } from '@playwright/test';
+
+import { adminClient, createUser, readState, sessionFor, signedInContext } from './lib.mjs';
+
+test.describe.configure({ mode: 'serial' });
+
+function assertOk({ error }, what) {
+  if (error) throw new Error(`${what}: ${error.message}`);
+}
+
+const ALL_WEEK = Array.from({ length: 7 }, (_, weekday) => ({ weekday, start_min: 6 * 60, end_min: 24 * 60 }));
+const cards = (page) => page.locator('a[href*="tutor?id="]');
+
+let state;
+let admin;
+
+test.beforeAll(() => {
+  state = readState();
+  admin = adminClient();
+});
+
+test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services book per service', async ({ page }) => {
+  const name = `מאמנת כושר ${state.run}-FIT`;
+  const trainer = await createUser(admin, state, process.env.E2E_STATE_FILE);
+  assertOk(
+    await admin.from('tutors').insert({
+      id: trainer.id,
+      display_name: name,
+      bio: 'פרופיל אוטומטי של בדיקת קטגוריית כושר.',
+      subjects: ['פילאטיס', 'יוגה'],
+      levels: ['מתחילים', 'גיל הזהב'],
+      regions: [],
+      online: true,
+      in_person: true,
+      at_home: true,
+      email: 'e2e-tutor-contact@example.com',
+      min_notice_hours: 0,
+    }),
+    'tutor row',
+  );
+  assertOk(
+    await admin.from('lesson_types').insert([
+      { tutor_id: trainer.id, name: 'אימון אישי', minutes: 60, price_ils: 180 },
+      { tutor_id: trainer.id, name: 'שיחת היכרות', minutes: 30, price_ils: 50 },
+    ]),
+    'lesson types',
+  );
+  assertOk(await admin.from('availability_rules').insert(ALL_WEEK.map((r) => ({ tutor_id: trainer.id, ...r }))), 'hours');
+  assertOk(await admin.from('tutors').update({ status: 'approved' }).eq('id', trainer.id), 'approve');
+
+  await page.goto('?c=fitness');
+  await expect(page.getByRole('heading', { name: 'מאמן אישי במרחק לחיצה', exact: true })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'כושר', exact: true })).toBeChecked();
+  const card = cards(page).filter({ hasText: name });
+  await expect(card).toBeVisible();
+  await expect(page.getByText(/^(נמצא מאמן אחד|נמצאו \d+ מאמנים)$/)).toBeVisible();
+
+  await page.getByRole('checkbox', { name: 'פנוי השבוע', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'פנוי השבוע', exact: true })).toBeChecked();
+  await expect(card).toBeVisible();
+  await page.getByRole('checkbox', { name: 'אצל המאמן', exact: true }).click();
+  await expect(card).toBeVisible();
+  await expect(page.getByRole('button', { name: /^חיפוש מאמנים: כושר, .*, פנוי השבוע, 3 מסננים פעילים$/ })).toBeVisible();
+
+  // Music has no trainers: the fitness tutor leaves the list.
+  await page.getByRole('radio', { name: 'מוזיקה', exact: true }).click();
+  await expect(card).toHaveCount(0);
+  await page.getByRole('radio', { name: 'כושר', exact: true }).click();
+  await card.click();
+
+  await expect(page.getByRole('heading', { name: 'שירותים' })).toBeVisible();
+  await expect(page.getByText('הזמנת אימון', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'לקביעה: שיחת היכרות' }).click();
+  const sheet = page.getByRole('dialog', { name: 'בחירת מועד' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('checkbox', { name: 'שיחת היכרות · 30 דק׳ · ₪50' })).toBeChecked();
+});
+
+test('b. become-pro: four steps from the fitness template create the profile, services and hours', async ({ browser }) => {
+  const user = await createUser(admin, state, process.env.E2E_STATE_FILE);
+  const context = await signedInContext(browser, await sessionFor(admin, user.email));
+  try {
+    const page = await context.newPage();
+    await page.goto('become-pro?c=fitness');
+    await expect(page.getByRole('radio', { name: 'כושר', exact: true })).toBeChecked();
+    await page.getByRole('button', { name: 'הבא' }).click();
+    await expect(page.getByText('יש לבחור לפחות מקצוע אחד')).toBeVisible();
+    await page.getByRole('checkbox', { name: 'פילאטיס', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'גיל הזהב', exact: true }).click();
+    await page.getByRole('button', { name: 'הבא' }).click();
+
+    await expect(page.getByText('צעד 2 מתוך 4: איפה')).toBeVisible();
+    await page.getByRole('switch', { name: /גם אונליין/ }).click();
+    await page.getByRole('button', { name: 'הבא' }).click();
+
+    await expect(page.getByText('צעד 3 מתוך 4: שירותים ושעות')).toBeVisible();
+    await page.getByLabel('מחיר בשקלים: אימון זוגי').fill('260');
+    await page.getByRole('button', { name: 'הסרה: שיחת היכרות' }).click();
+    await page.getByRole('checkbox', { name: 'ערבים א׳-ה׳ 17:00-21:00' }).click();
+    await page.getByRole('button', { name: 'הבא' }).click();
+
+    await expect(page.getByText('צעד 4 מתוך 4: תמונה וקשר')).toBeVisible();
+    await expect(page.getByLabel('כמה מילים עליך')).toHaveValue(/מתמחים בפילאטיס/);
+    await page.getByLabel('שם לתצוגה').fill(`מאמנת אשף ${state.run}`);
+    await page.getByLabel('טלפון נייד').fill('050-1234567');
+    await expect(page.getByText('מ-₪180 ל-60 דק׳')).toBeVisible();
+    await page.getByRole('button', { name: 'שליחה לאישור' }).click();
+
+    await expect(page.getByText('הפרופיל נשלח לאישור.', { exact: false })).toBeVisible();
+    await expect(page.getByText(/\/t\?id=[A-Za-z0-9_-]{22}$/)).toBeVisible();
+    await expect(page.getByRole('img', { name: /^קוד QR לקישור / })).toBeVisible();
+
+    const tutor = await admin.from('tutors').select('status, subjects, levels, online, phone').eq('id', user.id).single();
+    assertOk(tutor, 'tutor read');
+    expect(tutor.data).toEqual({
+      status: 'pending',
+      subjects: ['פילאטיס'],
+      levels: ['גיל הזהב'],
+      online: true,
+      phone: '+972501234567',
+    });
+    const types = await admin.from('lesson_types').select('name, minutes, price_ils').eq('tutor_id', user.id).order('price_ils');
+    assertOk(types, 'lesson types');
+    expect(types.data).toEqual([
+      { name: 'אימון אישי', minutes: 60, price_ils: 180 },
+      { name: 'אימון זוגי', minutes: 60, price_ils: 260 },
+    ]);
+    const rules = await admin.from('availability_rules').select('weekday, start_min, end_min').eq('tutor_id', user.id);
+    assertOk(rules, 'rules');
+    expect(rules.data).toHaveLength(10);
+    const priv = await admin.from('tutor_private').select('payment_url, accepts_bit, accepts_paybox, accepts_cash').eq('tutor_id', user.id).single();
+    assertOk(priv, 'tutor_private');
+    expect(priv.data).toEqual({ payment_url: null, accepts_bit: false, accepts_paybox: false, accepts_cash: false });
+
+    // An existing profile is edited on become-tutor.
+    await page.goto('become-pro');
+    await expect(page).toHaveURL(/\/become-tutor$/);
+  } finally {
+    await context.close();
+  }
+});
