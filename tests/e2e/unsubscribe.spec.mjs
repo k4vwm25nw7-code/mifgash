@@ -1,9 +1,10 @@
 // Tutor-alert unsubscribe: GET only redirects; the app confirm page POSTs to disable.
+import { createClient } from '@supabase/supabase-js';
 import { expect, test } from '@playwright/test';
 
-import { SUPABASE_URL } from '../../scripts/lib/supabase-admin.mjs';
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../../scripts/lib/supabase-admin.mjs';
 
-import { adminClient, createUser, deleteUsers, readState } from './lib.mjs';
+import { adminClient, createUser, deleteUsers, readState, sessionFor } from './lib.mjs';
 
 const FN = `${SUPABASE_URL}/functions/v1/unsubscribe-tutor-alert`;
 const APP_UNSUB = 'https://k4vwm25nw7-code.github.io/mifgash/unsubscribe';
@@ -20,10 +21,18 @@ test.beforeAll(async () => {
   admin = adminClient();
   stateFile = process.env.E2E_STATE_FILE;
   student = await createUser(admin, readState(), stateFile);
+  // The insert trigger needs auth.uid(), so the alert is created as the student.
+  const session = await sessionFor(admin, student.email);
+  const asStudent = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false },
+    global: { headers: { Authorization: 'Bearer ' + session.access_token } },
+  });
+  const created = await asStudent.from('tutor_alerts').insert({ subjects: ['מתמטיקה'] });
+  if (created.error) throw created.error;
   const { data, error } = await admin
     .from('tutor_alerts')
-    .insert({ user_id: student.id, subjects: ['מתמטיקה'] })
-    .select('id, unsubscribe_token, active')
+    .select('id, unsubscribe_token')
+    .eq('user_id', student.id)
     .single();
   if (error) throw error;
   alertId = data.id;
