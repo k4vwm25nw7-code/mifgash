@@ -167,7 +167,17 @@ Deno.serve(async (req) => {
       .from('bookings')
       .select('id, status, tutor_id, starts_at, student_name, tutors(display_name), lesson_types(name)')
       .in('id', bookingClaimed.map((c) => c.booking_id));
-    if (bookingRowsError) return new Response(bookingRowsError.message, { status: 500 });
+    if (bookingRowsError) {
+      await db
+        .from('tutor_booking_emails')
+        .update({ claimed_at: null })
+        .in(
+          'booking_id',
+          bookingClaimed.map((c) => c.booking_id),
+        )
+        .eq('channel', channel);
+      return new Response(bookingRowsError.message, { status: 500 });
+    }
 
     const byId = new Map((bookingRows ?? []).map((b) => [b.id, b]));
 
@@ -192,7 +202,15 @@ Deno.serve(async (req) => {
         await markDone();
         continue;
       }
-      const { data: tutorUser } = await db.auth.admin.getUserById(b.tutor_id);
+      const { data: tutorUser, error: tutorUserError } = await db.auth.admin.getUserById(b.tutor_id);
+      if (tutorUserError) {
+        await db
+          .from('tutor_booking_emails')
+          .update({ claimed_at: null })
+          .eq('booking_id', row.booking_id)
+          .eq('channel', channel);
+        continue;
+      }
       const to = tutorUser?.user?.email;
       if (!deliverable(to)) {
         await markDone();

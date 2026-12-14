@@ -3121,9 +3121,9 @@ describe('tutor booking emails', () => {
     assert.deepEqual(grants, []);
     assertHidden(await anon.from('tutor_booking_emails').select('booking_id'));
     const S = await makeUser('student');
-    const T = await makeUser('tutor');
+    const T = await makeApprovedTutor({ rules: everyDay(['08:00', '20:00']), settings: { min_notice_hours: 0 } });
     assertHidden(await T.client.from('tutor_booking_emails').select('booking_id'));
-    const booking = assertBooked(await book(S, tutorA.lessonTypes[0].id, at(D, '08:00')), 'pending');
+    const booking = assertBooked(await book(S, T.lessonTypes[0].id, at(D, '08:00')), 'pending');
     const { data: outbox, error } = await admin
       .from('tutor_booking_emails')
       .select('booking_id, channel')

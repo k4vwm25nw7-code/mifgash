@@ -51,6 +51,22 @@ describe('buildNewBookingEmail', () => {
     assert.ok(html.includes(escapeHtml(DASHBOARD)), html);
   });
 
+  it('anonymous default student name adds no "/ה" in subject, text or html', () => {
+    const { subject, text, html } = buildNewBookingEmail({
+      tutorName: 'דנה',
+      startsAt: WINTER,
+      lessonName: 'מתמטיקה',
+      studentName: 'תלמיד/ה',
+      confirmed: false,
+      dashboardUrl: DASHBOARD,
+    });
+    assert.equal(subject, 'בקשה חדשה לשיעור');
+    assert.ok(!text.includes('/ה'), text);
+    assert.ok(!html.includes('/ה'), html);
+    assert.ok(text.includes('התקבלה בקשה חדשה לשיעור.'), text);
+    assert.ok(!text.includes('תלמיד'), text);
+  });
+
   it('confirmed: different subject and no pending-only approval copy', () => {
     const { subject, text, html } = buildNewBookingEmail({
       tutorName: 'דנה',
