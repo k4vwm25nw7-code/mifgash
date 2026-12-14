@@ -1,5 +1,5 @@
--- Rollback-only check of student cancellation tutor notices (see AGENTS.md). Run before applying 0026:
---   (echo "begin;"; cat supabase/migrations/0026_cancel_notices.sql; cat scripts/cancel-notices-check.sql; echo "rollback;") > /tmp/check.sql
+-- Rollback-only check of cancellation notices and cancel reasons (see AGENTS.md). Run before applying 0043 (0040 must be applied):
+--   (echo "begin;"; cat supabase/migrations/0043_cancel_reason_tutor_rescheduled.sql; cat scripts/cancel-notices-check.sql; echo "rollback;") > /tmp/check.sql
 -- and post /tmp/check.sql to the Management API database/query endpoint. HTTP 201 = every assertion held.
 
 -- Throwaway auth user (handle_new_user gives it a family of one); rolled back.
@@ -131,7 +131,7 @@ begin
 end;
 $$;
 
--- Tutor cancel: no cancel_reason, no outbox row.
+-- Tutor cancel: cancel_reason = 'tutor_cancelled', no outbox row.
 do $$
 declare
   v_student uuid := pg_temp.check_user('st');
@@ -153,8 +153,10 @@ begin
   perform public.set_booking_status(v_booking, 'cancelled');
   reset role;
 
-  if exists (select 1 from public.bookings b where b.id = v_booking and b.cancel_reason is not null) then
-    raise exception 'tutor cancel set cancel_reason';
+  if not exists (
+    select 1 from public.bookings b where b.id = v_booking and b.cancel_reason = 'tutor_cancelled'
+  ) then
+    raise exception 'tutor cancel did not set cancel_reason';
   end if;
   if exists (select 1 from public.tutor_cancel_emails e where e.booking_id = v_booking) then
     raise exception 'tutor cancel queued an email';
@@ -162,7 +164,7 @@ begin
 end;
 $$;
 
--- Reschedule: no cancel_reason on the old booking, no outbox row.
+-- Reschedule: old booking cancelled with cancel_reason = 'rescheduled', no outbox row.
 do $$
 declare
   v_student uuid := pg_temp.check_user('r');
@@ -184,9 +186,10 @@ begin
   reset role;
 
   if not exists (
-    select 1 from public.bookings b where b.id = v_booking and b.status = 'cancelled' and b.cancel_reason is null
+    select 1 from public.bookings b
+    where b.id = v_booking and b.status = 'cancelled' and b.cancel_reason = 'rescheduled'
   ) then
-    raise exception 'reschedule left cancel_reason on the old booking';
+    raise exception 'reschedule did not set cancel_reason on the old booking';
   end if;
   if exists (select 1 from public.tutor_cancel_emails e where e.booking_id = v_booking) then
     raise exception 'reschedule queued a tutor email';
