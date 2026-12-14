@@ -7,6 +7,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6';
 
+import { buildAdminNewTutorEmail } from './adminNotice.ts';
 import {
   buildCancelEmail,
   buildNewTutorAlertEmail,
@@ -187,6 +188,68 @@ Deno.serve(async (req) => {
       .update({ sent_at: new Date().toISOString() })
       .eq('tutor_id', row.tutor_id)
       .eq('channel', channel);
+  }
+
+  const contactTo = Deno.env.get('CONTACT_TO') ?? '';
+  if (deliverable(contactTo)) {
+    const { data: adminClaimed, error: adminClaimError } = await db
+      .from('admin_tutor_notice_emails')
+      .update({ claimed_at: new Date().toISOString() })
+      .is('claimed_at', null)
+      .eq('channel', channel)
+      .select('tutor_id');
+    if (adminClaimError) return new Response(adminClaimError.message, { status: 500 });
+
+    for (const row of adminClaimed ?? []) {
+      if (!transport) {
+        transport = nodemailer.createTransport({
+          host: 'smtp.gmail.com',
+          port: 465,
+          secure: true,
+          auth: { user, pass },
+        });
+      }
+      const { data: tutor } = await db
+        .from('tutors')
+        .select('display_name, subjects, price_ils')
+        .eq('id', row.tutor_id)
+        .maybeSingle();
+      if (!tutor) {
+        await db
+          .from('admin_tutor_notice_emails')
+          .update({ claimed_at: null })
+          .eq('tutor_id', row.tutor_id)
+          .eq('channel', channel);
+        continue;
+      }
+      const { subject, text, html } = buildAdminNewTutorEmail({
+        tutorName: tutor.display_name ?? '',
+        subjects: tutor.subjects ?? [],
+        priceIls: tutor.price_ils ?? 0,
+      });
+      try {
+        await transport.sendMail({
+          from: `מפגש <${user}>`,
+          to: contactTo,
+          subject,
+          text,
+          html,
+        });
+      } catch {
+        await db
+          .from('admin_tutor_notice_emails')
+          .update({ claimed_at: null })
+          .eq('tutor_id', row.tutor_id)
+          .eq('channel', channel);
+        continue;
+      }
+      sent++;
+      await db
+        .from('admin_tutor_notice_emails')
+        .update({ sent_at: new Date().toISOString() })
+        .eq('tutor_id', row.tutor_id)
+        .eq('channel', channel);
+    }
   }
 
   return Response.json({ sent });
