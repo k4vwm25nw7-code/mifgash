@@ -197,11 +197,15 @@ Deno.serve(async (req) => {
         .eq('alert_id', row.alert_id)
         .eq('tutor_id', row.tutor_id)
         .eq('channel', channel);
-    const { data: alert } = await db
+    const { data: alert, error: alertError } = await db
       .from('tutor_alerts')
       .select('user_id, unsubscribe_token, active')
       .eq('id', row.alert_id)
       .maybeSingle();
+    if (alertError) {
+      await releaseClaim();
+      continue;
+    }
     if (!alert || !alert.active) {
       await markDone();
       continue;
@@ -516,13 +520,17 @@ Deno.serve(async (req) => {
         .eq('channel', channel);
     };
 
-    const { data: booking } = await db
+    const { data: booking, error: bookingError } = await db
       .from('bookings')
       .select(
         'id, status, starts_at, student_profile_id, student_name, tutors(display_name), lesson_types(name)',
       )
       .eq('id', row.booking_id)
       .maybeSingle();
+    if (bookingError) {
+      await releaseClaim();
+      continue;
+    }
 
     if (
       !booking
@@ -534,20 +542,28 @@ Deno.serve(async (req) => {
       continue;
     }
 
-    const { data: profile } = await db
+    const { data: profile, error: profileError } = await db
       .from('student_profiles')
       .select('family_id')
       .eq('id', booking.student_profile_id)
       .maybeSingle();
+    if (profileError) {
+      await releaseClaim();
+      continue;
+    }
     if (!profile?.family_id) {
       await markSent();
       continue;
     }
 
-    const { data: members } = await db
+    const { data: members, error: membersError } = await db
       .from('family_members')
       .select('user_id, role, student_profile_id')
       .eq('family_id', profile.family_id);
+    if (membersError) {
+      await releaseClaim();
+      continue;
+    }
     const recipientIds = familyRecipientIds(members ?? [], booking.student_profile_id);
 
     const { subject, text, html } = buildFamilyBookingEmail({
@@ -562,10 +578,19 @@ Deno.serve(async (req) => {
     });
 
     const targets: string[] = [];
+    let recipientLookupFailed = false;
     for (const uid of recipientIds) {
-      const { data: recipient } = await db.auth.admin.getUserById(uid);
+      const { data: recipient, error: recipientError } = await db.auth.admin.getUserById(uid);
+      if (recipientError) {
+        recipientLookupFailed = true;
+        break;
+      }
       const to = recipient?.user?.email;
       if (deliverable(to)) targets.push(to!);
+    }
+    if (recipientLookupFailed) {
+      await releaseClaim();
+      continue;
     }
     if (targets.length === 0) {
       await markSent();
