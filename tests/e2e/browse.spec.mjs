@@ -23,7 +23,7 @@ async function shownCount(sheet) {
 
 test('a. signed-out browse shows the hero and loads tutors', async ({ page }) => {
   await page.goto('');
-  await expect(page.getByRole('heading', { name: 'מורה פרטי במרחק לחיצה', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'קל לקבוע', exact: true })).toBeVisible();
   await expect(page.getByText('רואים מועדים פנויים וקובעים שיעור בכמה הקשות.')).toHaveCount(0);
   await expect(cards(page).first()).toBeVisible();
   await expect(page.getByText(/^נמצאו \d+ מורים$/)).toBeVisible();
@@ -47,7 +47,7 @@ test('b. filters: academic then music; the sheet count matches the list', async 
     ['הכול', 'לימודים'],
     ['לימודים', 'מוזיקה'],
   ]) {
-    await sheet.getByRole('button', { name: `תחום: ${from}` }).click();
+    await sheet.getByRole('button', { name: `תחום: ${from}`, exact: true }).click();
     await sheet.getByRole('radio', { name: domain, exact: true }).click();
     const { button, count } = await shownCount(sheet);
     expect(count).toBeGreaterThan(0);
@@ -185,7 +185,7 @@ test('d. several subjects or several levels show the union of their tutors', asy
   // Two subjects: either one matches (OR).
   const subjects = ['מתמטיקה', 'פיזיקה'];
   const subjectsBefore = await unionIds('subjects', subjects);
-  await pickAndShow('מקצוע או כלי: הכול', subjects);
+  await pickAndShow('מקצוע או תחום: הכול', subjects);
   const pill = page.getByRole('button', { name: /^חיפוש מורים:/ });
   const bothPicked = /^חיפוש מורים: מתמטיקה \u2066?\+1\u2069?, /;
   await expect(pill).toHaveAccessibleName(bothPicked);
@@ -204,12 +204,12 @@ test('d. several subjects or several levels show the union of their tutors', asy
   await expect(page.getByRole('button', { name: 'ניקוי הכול' })).toHaveCount(0);
   await expect(pill).toHaveAccessibleName(/^חיפוש מורים: כל המקצועות, /);
 
-  await pickAndShow('מקצוע או כלי: הכול', subjects);
+  await pickAndShow('מקצוע או תחום: הכול', subjects);
 
   // The sheet's clear drops both subject picks.
   await pill.click();
   await sheet.getByRole('button', { name: 'ניקוי', exact: true }).click();
-  await expect(sheet.getByRole('button', { name: 'מקצוע או כלי: הכול' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'מקצוע או תחום: הכול' })).toBeVisible();
   await (await shownCount(sheet)).button.click();
   await expect(sheet).toBeHidden();
   await expect(pill).toHaveAccessibleName(/^חיפוש מורים: כל המקצועות, /);

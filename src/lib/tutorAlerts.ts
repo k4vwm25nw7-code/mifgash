@@ -1,6 +1,6 @@
 // Saved new-tutor alert filters and Hebrew summaries. Import-free for unit tests.
 
-import type { Domain, TutorFilters } from './domain.ts';
+import type { Domain, TeachingMode, TutorFilters } from './domain.ts';
 import { DOMAINS, pickSummary } from './domain.ts';
 
 export type TutorAlertRow = {
@@ -9,7 +9,7 @@ export type TutorAlertRow = {
   subjects?: string[] | null;
   levels?: string[] | null;
   locality?: number | null;
-  mode?: 'online' | 'in_person' | null;
+  mode?: TeachingMode | null;
   max_price?: number | null;
   active?: boolean;
   created_at?: string;
@@ -20,11 +20,11 @@ export type TutorAlertInsert = {
   subjects?: string[];
   levels?: string[];
   locality?: number;
-  mode?: 'online' | 'in_person';
+  mode?: TeachingMode;
   max_price?: number;
 };
 
-// Browse filters without day / sort (not stored on alerts).
+// Browse filters without day / week / sort (not stored on alerts).
 export function browseQueryToAlertPayload(q: TutorFilters & { day?: string }): TutorAlertInsert {
   const payload: TutorAlertInsert = {};
   if (q.domain) payload.domain = q.domain;
@@ -40,9 +40,10 @@ export function hasStorableAlertPayload(q: TutorFilters & { day?: string }): boo
   return Object.keys(browseQueryToAlertPayload(q)).length > 0;
 }
 
-const MODE_LABELS: Record<'online' | 'in_person', string> = {
+const MODE_LABELS: Record<TeachingMode, string> = {
   online: 'אונליין בלבד',
   in_person: 'פרונטלי בלבד',
+  at_home: 'בבית בעל המקצוע',
 };
 
 export function priceSummary(maxPrice: number | null | undefined): string {

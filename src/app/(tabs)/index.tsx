@@ -19,12 +19,15 @@ import {
   clearedQuery,
   dayLabel,
   FilterSheet,
-  modeFilterLabel,
+  modeLabel,
   priceLabel,
+  WEEK_LABEL,
   withDomain,
   type BrowseQuery,
 } from '@/components/FilterSheet';
 import { AmbientBackground } from '@/components/AmbientBackground';
+import { CategoryRow } from '@/components/CategoryRow';
+import { Chip } from '@/components/Chip';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
 import { COLLAPSE_DISTANCE, COLLAPSED_TITLE_SCALE, PARALLAX } from '@/components/motion';
@@ -37,7 +40,7 @@ import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
 import { AutoHideNotice } from '@/components/AutoHideNotice';
 import { Banner } from '@/components/Section';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
-import { availableOn, createTutorAlert, fetchLocalities, listApprovedTutors, listTutorStats } from '@/lib/api';
+import { availableOn, availableThisWeek, createTutorAlert, fetchLocalities, listApprovedTutors, listTutorStats } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
   ALERT_ERROR_MESSAGE,
@@ -51,8 +54,9 @@ import {
   bagrutUnitFilterChipLabel,
   countLabel,
   DOMAINS,
-  hasActiveFilters,
+  domainTerms,
   localityMatch,
+  parseDomain,
   pickSummary,
   pruneBagrutUnits,
   SORT_LABELS,
@@ -60,6 +64,7 @@ import {
   toggleBagrutUnit,
   toggleFilter,
   type Locality,
+  type TeachingMode,
   type Tutor,
   type TutorSort,
   type TutorStats,
@@ -70,7 +75,7 @@ import { useToday } from '@/lib/useToday';
 const logo = require('@/assets/images/logo.webp');
 const handshake = require('@/assets/images/hq-shaded.webp');
 
-// Bar, a two-line headline at 390px and the pill; the sheet-shaped body overlaps the hero bottom.
+// Bar, the headline at 390px and the pill; the sheet-shaped body overlaps the hero bottom.
 const HERO_HEIGHT = 290;
 const BAR_HEIGHT = 60;
 const SKELETON_CARDS = 4;
@@ -157,12 +162,12 @@ function SummaryPill({
 }) {
   const what = query.subjects ? pickSummary(query.subjects) : (query.domain ? DOMAINS[query.domain] : 'כל המקצועות');
   const where = query.locality === undefined ? ANYWHERE : (place ?? 'היישוב שלי');
-  const when = query.day ? dayLabel(query.day, today) : ANY_TIME;
+  const when = query.day ? dayLabel(query.day, today) : query.week ? WEEK_LABEL : ANY_TIME;
   const active = count > 0 ? `, ${count} מסננים פעילים` : '';
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={`חיפוש מורים: ${what}, ${where}, ${when}${active}`}
+      accessibilityLabel={`חיפוש ${domainTerms(query.domain).pros}: ${what}, ${where}, ${when}${active}`}
       accessibilityHint="פתיחת החיפוש והסינון"
       focusable={!hidden}
       onPress={onPress}
@@ -197,9 +202,21 @@ function AppliedChip({ label, onRemove }: { label: string; onRemove: () => void 
   );
 }
 
+const QUICK_MODES: readonly TeachingMode[] = ['online', 'in_person', 'at_home'];
+
 export default function Browse() {
-  const { deleted } = useLocalSearchParams<{ deleted?: string }>();
+  const { deleted, c } = useLocalSearchParams<{ deleted?: string; c?: string }>();
   const [query, setQuery] = useState<BrowseQuery>({});
+  // /?c=fitness opens on that category (links in ads and shares). Applied in an
+  // effect: query params are not known to the static render.
+  // The ref survives StrictMode re-runs, so each link value applies once.
+  const linkDomain = parseDomain(c);
+  const appliedLink = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!linkDomain || appliedLink.current === linkDomain) return;
+    appliedLink.current = linkDomain;
+    setQuery((q) => withDomain(q, linkDomain));
+  }, [linkDomain]);
   // Dates depend on the current day, so they appear only after hydration.
   const today = useToday();
   // Results are tagged with the query they answer; anything else counts as loading.
@@ -268,8 +285,9 @@ export default function Browse() {
     const controller = new AbortController();
     const { signal } = controller;
     const timer = setTimeout(() => {
-      const tutorsP = query.day
-        ? availableOn(query.day, signal).then((ids) => listApprovedTutors(query, signal, ids))
+      const ids = query.day ? availableOn(query.day, signal) : query.week ? availableThisWeek(signal) : null;
+      const tutorsP = ids
+        ? ids.then((list) => listApprovedTutors(query, signal, list))
         : listApprovedTutors(query, signal);
       Promise.all([tutorsP, listTutorStats()])
         .then(([list, stats]) => {
@@ -309,7 +327,10 @@ export default function Browse() {
   const clearLocality = () => setLocality(undefined);
   const activeCount = activeFilterCount(query);
   const clearAll = () => setQuery(clearedQuery(query));
-  const filtered = hasActiveFilters(query);
+  const terms = domainTerms(query.domain);
+  const pickDomain = (d: typeof query.domain) => setQuery((q) => withDomain(q, d));
+  const toggleWeek = () => setQuery((q) => ({ ...q, week: q.week ? undefined : true, day: undefined }));
+  const toggleMode = (m: TeachingMode) => setQuery((q) => ({ ...q, mode: q.mode === m ? undefined : m }));
   const storableAlert = hasStorableAlertPayload(query);
   const clearEverything = () => {
     if (query.locality !== undefined) void saveStudentLocality(null);
@@ -364,13 +385,6 @@ export default function Browse() {
       clear: clearLocality,
     });
   }
-  if (query.domain) {
-    activeChips.push({
-      key: 'domain',
-      label: DOMAINS[query.domain],
-      clear: () => setQuery((q) => withDomain(q, undefined)),
-    });
-  }
   if (query.day) {
     activeChips.push({ key: 'day', label: dayLabel(query.day, today), clear: () => set('day', undefined) });
   }
@@ -383,9 +397,6 @@ export default function Browse() {
   for (const token of query.units ?? []) {
     const label = bagrutUnitFilterChipLabel(token);
     if (label) activeChips.push({ key: `unit-${token}`, label, clear: () => toggleUnit(token) });
-  }
-  if (query.mode) {
-    activeChips.push({ key: 'mode', label: modeFilterLabel(query.mode), clear: () => set('mode', undefined) });
   }
   if (query.maxPrice !== undefined) {
     activeChips.push({ key: 'price', label: priceLabel(query.maxPrice), clear: () => set('maxPrice', undefined) });
@@ -469,7 +480,7 @@ export default function Browse() {
           <View style={[styles.heroInner, { paddingTop: top + BAR_HEIGHT + space.xl }]}>
             <Animated.View style={[styles.heroText, titleStyle]}>
               <Text role="heading" style={styles.headline}>
-                {'מורה פרטי\nבמרחק לחיצה'}
+                קל לקבוע
               </Text>
               <View
                 style={styles.handshakeBox}
@@ -499,7 +510,19 @@ export default function Browse() {
         <View style={styles.body}>
           <AmbientBackground />
           <View style={styles.column}>
-            {filtered ? (
+            <CategoryRow value={query.domain} onChange={pickDomain} />
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.chipScroll}
+              contentContainerStyle={styles.chipRow}
+              accessibilityLabel="סינון מהיר">
+              <Chip label={WEEK_LABEL} selected={!!query.week} onPress={toggleWeek} />
+              {QUICK_MODES.map((m) => (
+                <Chip key={m} label={modeLabel(m, query.domain)} selected={query.mode === m} onPress={() => toggleMode(m)} />
+              ))}
+            </ScrollView>
+            {activeChips.length > 0 ? (
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -526,10 +549,10 @@ export default function Browse() {
                     <View style={styles.alertIcon}>
                       <Icon name="notifications-outline" size={20} color={colors.primary} />
                     </View>
-                    <Text style={styles.alertText}>לעדכן כשמצטרף מורה שמתאים לחיפוש?</Text>
+                    <Text style={styles.alertText}>לעדכן כשמצטרף {terms.pro} שמתאים לחיפוש?</Text>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="התראה על מורים חדשים"
+                      accessibilityLabel={`התראה על ${terms.pros} חדשים`}
                       onPress={saveAlert}
                       disabled={alertBusy}
                       hitSlop={slop(6)}
@@ -563,8 +586,8 @@ export default function Browse() {
                 <EmptyState
                   title={
                     studentLocality
-                      ? `לא נמצאו מורים שמגיעים ל${studentLocality.name_he} או מלמדים אונליין.`
-                      : 'לא נמצאו מורים ביישוב שלך.'
+                      ? `לא נמצאו ${terms.pros} שמגיעים ל${studentLocality.name_he} או עובדים אונליין.`
+                      : `לא נמצאו ${terms.pros} ביישוב שלך.`
                   }
                   hint={
                     activeCount > 0
@@ -576,14 +599,16 @@ export default function Browse() {
               ) : null}
               {tutors?.length === 0 && query.locality === undefined ? (
                 <EmptyState
-                  title="לא נמצאו מורים מתאימים."
+                  title={`לא נמצאו ${terms.pros} מתאימים.`}
                   hint={activeCount > 0 ? 'אפשר להרחיב את הסינון ולנסות שוב.' : undefined}
                   action={activeCount > 0 ? { title: 'ניקוי הסינון', onPress: clearAll } : undefined}
                 />
               ) : null}
               {tutors?.length ? (
                 <View style={styles.resultsMeta}>
-                  <Text style={ui.muted}>{countLabel(tutors.length, 'נמצא מורה אחד', 'נמצאו # מורים')}</Text>
+                  <Text style={ui.muted}>
+                    {countLabel(tutors.length, `נמצא ${terms.pro} אחד`, `נמצאו # ${terms.pros}`)}
+                  </Text>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`מיון: ${SORT_LABELS[sort]}`}

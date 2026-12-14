@@ -4225,3 +4225,72 @@ describe('tutor students (0052)', () => {
     assert.deepEqual(tableGrants, []);
   });
 });
+
+describe('fitness category (0053)', () => {
+  const fitness = { subjects: ['פילאטיס', 'יוגה'], levels: ['מתחילים', 'גיל הזהב', 'אחרי לידה'] };
+
+  it('a tutor can save fitness subjects and levels; unknown ones are rejected with 23514', async () => {
+    const tutor = await makeUser('tutor', fitness);
+    const saved = await tutor.client.from('tutors').select('subjects, levels').eq('id', tutor.id).single();
+    assert.ifError(saved.error);
+    assert.deepEqual(saved.data, fitness);
+    const mixed = await tutor.client
+      .from('tutors')
+      .update({ subjects: ['אימון כוח', 'אימון פונקציונלי', 'ירידה במשקל', 'ריצה', 'שיקום אחרי פציעה', 'גיטרה'], levels: ['ממשיכים'] })
+      .eq('id', tutor.id);
+    assert.ifError(mixed.error);
+    for (const patch of [{ subjects: ['קרוספיט'] }, { levels: ['מקצוענים'] }, { subjects: ['יוגה', 'אשפה'] }]) {
+      const { error } = await tutor.client.from('tutors').update(patch).eq('id', tutor.id);
+      assert.equal(error?.code, '23514', JSON.stringify(patch));
+    }
+  });
+
+  it('tutors_available_week: anon may call it; it is the union of tutors_available_on over the next 7 days', async () => {
+    const noHours = await makeApprovedTutor();
+    const { data: week, error } = await anon.rpc('tutors_available_week');
+    assert.ifError(error);
+    assert.ok(week.includes(tutorA.id), 'free on day 5');
+    assert.ok(!week.includes(tutorP.id), 'pending tutors never show');
+    assert.ok(!week.includes(noHours.id), 'no weekly hours, no free slot');
+    const union = new Set();
+    for (let i = 0; i < 7; i++) {
+      const { data, error: dayError } = await anon.rpc('tutors_available_on', { p_day: addDays(today, i) });
+      assert.ifError(dayError);
+      for (const id of data) union.add(id);
+    }
+    for (const id of [tutorA.id, tutorB.id, tutorO.id, tutorP.id, noHours.id]) {
+      assert.equal(week.includes(id), union.has(id), id);
+    }
+    const [grants] = await managementQuery(`
+      select has_function_privilege('anon', 'public.tutors_available_week()', 'execute') as anon,
+             has_function_privilege('authenticated', 'public.tutors_available_week()', 'execute') as authed,
+             has_function_privilege('anon', 'public.tutor_alert_matches(uuid, uuid)', 'execute') as anon_matches,
+             has_function_privilege('authenticated', 'public.tutor_alert_matches(uuid, uuid)', 'execute') as authed_matches,
+             (select prosecdef from pg_proc where oid = 'public.tutors_available_week()'::regprocedure) as definer`);
+    assert.deepEqual(grants, { anon: true, authed: true, anon_matches: false, authed_matches: false, definer: false });
+  });
+
+  it('alerts accept the fitness domain, fitness vocabulary and at_home; tutor_alert_matches honours them', async () => {
+    const S = await makeUser('student');
+    const fitTutor = await makeUser('tutor', { ...fitness, in_person: true, at_home: true });
+    const mathTutor = await makeUser('tutor');
+    const insert = (row) => S.client.from('tutor_alerts').insert(row).select('id').single();
+    const atHome = await insert({ domain: 'fitness', mode: 'at_home', levels: ['גיל הזהב'] });
+    assert.ifError(atHome.error);
+    const higherEd = await insert({ levels: ['השכלה גבוהה'] });
+    assert.ifError(higherEd.error);
+    for (const bad of [{ domain: 'care' }, { mode: 'studio' }, { subjects: ['קרוספיט'] }]) {
+      const { error } = await insert(bad);
+      assert.equal(error?.code, '23514', JSON.stringify(bad));
+    }
+    const matches = async (alertId, tutorId) => {
+      const [{ m }] = await managementQuery(`select public.tutor_alert_matches('${alertId}'::uuid, '${tutorId}'::uuid) as m`);
+      return m;
+    };
+    assert.equal(await matches(atHome.data.id, fitTutor.id), true);
+    assert.equal(await matches(atHome.data.id, mathTutor.id), false);
+    assert.ifError((await admin.from('tutors').update({ at_home: false }).eq('id', fitTutor.id)).error);
+    assert.equal(await matches(atHome.data.id, fitTutor.id), false, 'at_home off');
+    assertHidden(await anon.from('tutor_alerts').select('id'));
+  });
+});

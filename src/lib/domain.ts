@@ -48,6 +48,20 @@ export const MUSIC_SUBJECTS = [
   'תאוריה מוזיקלית',
 ] as const;
 
+// Fitness is a third domain (personal training, pilates, yoga). Its levels are
+// who the training is for; מתחילים and ממשיכים are shared with music.
+export const FITNESS_SUBJECTS = [
+  'אימון כוח',
+  'אימון פונקציונלי',
+  'ירידה במשקל',
+  'ריצה',
+  'פילאטיס',
+  'יוגה',
+  'שיקום אחרי פציעה',
+] as const;
+
+export const FITNESS_LEVELS = ['מתחילים', 'ממשיכים', 'גיל הזהב', 'אחרי לידה'] as const;
+
 // Shown first when no domain is chosen; the rest wait behind "הצגת הכול".
 export const POPULAR_SUBJECTS = [
   'מתמטיקה',
@@ -175,16 +189,25 @@ export function bagrutUnitFilterChipLabel(token: string): string | null {
 export const DOMAINS = {
   academic: 'לימודים',
   music: 'מוזיקה',
+  fitness: 'כושר',
 } as const;
 
 export type Domain = keyof typeof DOMAINS;
+
+export const DOMAIN_KEYS = Object.keys(DOMAINS) as Domain[];
+
+// The domain named by a `?c=` link parameter, or undefined.
+export function parseDomain(value: string | string[] | undefined): Domain | undefined {
+  const v = Array.isArray(value) ? value[0] : value;
+  return DOMAIN_KEYS.find((d) => d === v);
+}
 
 // True when the value is one of the list's items (typed lists accept any string).
 export function inList(list: readonly string[], value: string | undefined): boolean {
   return value !== undefined && list.some((item) => item === value);
 }
 
-// A tutor stores one subjects list and one levels list spanning both domains.
+// A tutor stores one subjects list and one levels list spanning every domain.
 // These read or replace only one group's values and keep the others in place.
 export function valuesIn(all: readonly string[], group: readonly string[]): string[] {
   return all.filter((v) => inList(group, v));
@@ -194,40 +217,190 @@ export function replaceGroup(all: readonly string[], group: readonly string[], n
   return [...all.filter((v) => !inList(group, v)), ...next];
 }
 
+const DOMAIN_SUBJECTS: Record<Domain, readonly string[]> = {
+  academic: SUBJECTS,
+  music: MUSIC_SUBJECTS,
+  fitness: FITNESS_SUBJECTS,
+};
+
+const DOMAIN_LEVELS: Record<Domain, readonly string[]> = {
+  academic: LEVELS,
+  music: MUSIC_LEVELS,
+  fitness: FITNESS_LEVELS,
+};
+
 export function subjectsOf(domain: Domain): readonly string[] {
-  return domain === 'academic' ? SUBJECTS : MUSIC_SUBJECTS;
+  return DOMAIN_SUBJECTS[domain];
 }
 
 export function levelsOf(domain: Domain): readonly string[] {
-  return domain === 'academic' ? LEVELS : MUSIC_LEVELS;
+  return DOMAIN_LEVELS[domain];
 }
 
-// Academic first, then music, when the tutor teaches both.
+// In DOMAINS order (academic, music, fitness), the domains the subjects belong to.
 export function tutorDomains(subjects: readonly string[]): Domain[] {
-  const domains: Domain[] = [];
-  if (subjects.some((s) => inList(SUBJECTS, s))) domains.push('academic');
-  if (subjects.some((s) => inList(MUSIC_SUBJECTS, s))) domains.push('music');
-  return domains;
+  return DOMAIN_KEYS.filter((d) => subjects.some((s) => inList(DOMAIN_SUBJECTS[d], s)));
 }
 
-function levelDomain(level: string): Domain | null {
-  if (inList(LEVELS, level)) return 'academic';
-  if (inList(MUSIC_LEVELS, level)) return 'music';
-  return null;
+// A level may belong to two domains (מתחילים: music and fitness).
+function levelDomains(level: string): Domain[] {
+  return DOMAIN_KEYS.filter((d) => inList(DOMAIN_LEVELS[d], level));
 }
+
+const MISSING_LEVEL: Record<Domain, string> = {
+  academic: 'יש לבחור לפחות שלב אחד',
+  music: 'יש לבחור לפחות רמת נגינה אחת',
+  fitness: 'יש לבחור לפחות קהל יעד אחד לאימונים',
+};
+
+const LEVEL_WITHOUT_SUBJECT: Record<Domain, string> = {
+  academic: 'נבחר שלב בלי מקצוע',
+  music: 'נבחרה רמת נגינה בלי כלי נגינה',
+  fitness: 'נבחר קהל יעד בלי תחום אימון',
+};
 
 // Hebrew error, or null when every selected subject has a level of its domain
-// and every selected level has a subject of its domain.
+// and every selected level has a subject of one of its domains.
 export function subjectLevelError(subjects: readonly string[], levels: readonly string[]): string | null {
   if (subjects.length === 0) return 'יש לבחור לפחות מקצוע אחד';
-  if (subjects.some((s) => !inList(SUBJECTS, s) && !inList(MUSIC_SUBJECTS, s))) return 'יש מקצוע שאינו ברשימה';
-  if (levels.some((l) => levelDomain(l) === null)) return 'יש שלב שאינו ברשימה';
+  if (subjects.some((s) => !DOMAIN_KEYS.some((d) => inList(DOMAIN_SUBJECTS[d], s)))) return 'יש מקצוע שאינו ברשימה';
+  if (levels.some((l) => levelDomains(l).length === 0)) return 'יש שלב שאינו ברשימה';
   const domains = tutorDomains(subjects);
-  if (domains.includes('academic') && !levels.some((l) => inList(LEVELS, l))) return 'יש לבחור לפחות שלב אחד';
-  if (domains.includes('music') && !levels.some((l) => inList(MUSIC_LEVELS, l))) return 'יש לבחור לפחות רמת נגינה אחת';
-  if (levels.some((l) => levelDomain(l) === 'academic') && !domains.includes('academic')) return 'נבחר שלב בלי מקצוע';
-  if (levels.some((l) => levelDomain(l) === 'music') && !domains.includes('music')) return 'נבחרה רמת נגינה בלי כלי נגינה';
+  for (const d of domains) {
+    if (!levels.some((l) => inList(DOMAIN_LEVELS[d], l))) return MISSING_LEVEL[d];
+  }
+  for (const l of levels) {
+    const own = levelDomains(l);
+    if (!own.some((d) => domains.includes(d))) return LEVEL_WITHOUT_SUBJECT[own[0]];
+  }
   return null;
+}
+
+// Category templates for the join wizard (become-pro) and per-category wording.
+export type DomainTerms = {
+  // "מורה", "מורים", "שיעור", "שיעורים"
+  pro: string;
+  pros: string;
+  session: string;
+  sessions: string;
+  // "תלמיד", "תלמידים" (or מתאמן, מתאמנים)
+  client: string;
+  clients: string;
+};
+
+export type ServiceDraft = { name: string; minutes: number; price_ils: number };
+export type HoursPreset = { key: string; label: string; rules: { weekday: number; start_min: number; end_min: number }[] };
+
+export type CategoryTemplate = {
+  terms: DomainTerms;
+  // Hint under the category tile in the wizard.
+  hint: string;
+  services: readonly ServiceDraft[];
+  hours: readonly HoursPreset[];
+  // Bio draft with blanks to fill in ("___").
+  bio: (subjects: readonly string[]) => string;
+};
+
+const SUNDAY_TO_THURSDAY = [0, 1, 2, 3, 4];
+
+function weekdayRange(start: string, end: string): HoursPreset['rules'] {
+  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  return SUNDAY_TO_THURSDAY.map((weekday) => ({ weekday, start_min: toMin(start), end_min: toMin(end) }));
+}
+
+const MORNINGS: HoursPreset = { key: 'mornings', label: 'בקרים א׳-ה׳ 06:00-10:00', rules: weekdayRange('06:00', '10:00') };
+const AFTERNOONS: HoursPreset = {
+  key: 'afternoons',
+  label: 'אחר הצהריים א׳-ה׳ 14:00-17:00',
+  rules: weekdayRange('14:00', '17:00'),
+};
+const EVENINGS: HoursPreset = { key: 'evenings', label: 'ערבים א׳-ה׳ 17:00-21:00', rules: weekdayRange('17:00', '21:00') };
+
+const listing = (subjects: readonly string[]) => (subjects.length ? subjects.join(', ') : '___');
+
+export const CATEGORY_TEMPLATES: Record<Domain, CategoryTemplate> = {
+  academic: {
+    terms: { pro: 'מורה', pros: 'מורים', session: 'שיעור', sessions: 'שיעורים', client: 'תלמיד', clients: 'תלמידים' },
+    hint: 'מקצועות, בגרויות ופסיכומטרי',
+    services: [
+      { name: 'שיעור פרטי', minutes: 60, price_ils: 150 },
+      { name: 'שיעור כפול', minutes: 90, price_ils: 220 },
+    ],
+    hours: [AFTERNOONS, EVENINGS],
+    bio: (subjects) =>
+      `מלמדים ${listing(subjects)} כבר ___ שנים. ` +
+      'השיעורים מותאמים לקצב של כל תלמיד ותלמידה, עם תרגול ממוקד לקראת מבחנים. ' +
+      'ניסיון קודם: ___.',
+  },
+  music: {
+    terms: { pro: 'מורה', pros: 'מורים', session: 'שיעור', sessions: 'שיעורים', client: 'תלמיד', clients: 'תלמידים' },
+    hint: 'כלי נגינה, שירה ותאוריה',
+    services: [
+      { name: 'שיעור נגינה', minutes: 45, price_ils: 140 },
+      { name: 'שיעור נגינה ארוך', minutes: 60, price_ils: 180 },
+    ],
+    hours: [AFTERNOONS, EVENINGS],
+    bio: (subjects) =>
+      `מלמדים ${listing(subjects)} כבר ___ שנים. ` +
+      'מתחילים מהשירים שאוהבים לנגן, ובונים טכניקה צעד אחר צעד. ' +
+      'הופעות והרכבים: ___.',
+  },
+  fitness: {
+    terms: { pro: 'מאמן', pros: 'מאמנים', session: 'אימון', sessions: 'אימונים', client: 'מתאמן', clients: 'מתאמנים' },
+    hint: 'אימון אישי, פילאטיס, יוגה וריצה',
+    services: [
+      { name: 'אימון אישי', minutes: 60, price_ils: 180 },
+      { name: 'אימון זוגי', minutes: 60, price_ils: 250 },
+      { name: 'שיחת היכרות', minutes: 30, price_ils: 50 },
+    ],
+    hours: [MORNINGS, EVENINGS],
+    bio: (subjects) =>
+      `מאמנים כבר ___ שנים, ומתמחים ב${listing(subjects)}. ` +
+      'כל תוכנית אימון נבנית לפי המטרה, הכושר והזמן שיש לך. ' +
+      'הכשרה ותעודות: ___.',
+  },
+};
+
+const DEFAULT_TERMS = CATEGORY_TEMPLATES.academic.terms;
+
+// The wording for one category, or the default (מורה, שיעור) when none is chosen.
+export function domainTerms(domain: Domain | undefined): DomainTerms {
+  return domain ? CATEGORY_TEMPLATES[domain].terms : DEFAULT_TERMS;
+}
+
+// A tutor's wording: their category's when all their subjects are in one category.
+export function tutorTerms(subjects: readonly string[]): DomainTerms {
+  const domains = tutorDomains(subjects);
+  return domainTerms(domains.length === 1 ? domains[0] : undefined);
+}
+
+// The weekly rules of the chosen presets, without exact duplicates.
+export function presetRules(keys: readonly string[], presets: readonly HoursPreset[]): HoursPreset['rules'] {
+  const seen = new Set<string>();
+  const out: HoursPreset['rules'] = [];
+  for (const p of presets) {
+    if (!keys.includes(p.key)) continue;
+    for (const r of p.rules) {
+      const id = `${r.weekday}:${r.start_min}:${r.end_min}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push(r);
+    }
+  }
+  return out;
+}
+
+// True when two weekly ranges of the same day overlap.
+export function rulesOverlap(rules: HoursPreset['rules']): boolean {
+  return rules.some((a, i) =>
+    rules.some((b, j) => j > i && a.weekday === b.weekday && a.start_min < b.end_min && b.start_min < a.end_min),
+  );
+}
+
+// "שלום! אפשר לקבוע איתי אימון במפגש: <url>"
+export function shareMessage(domain: Domain | undefined, url: string): string {
+  const { session } = domainTerms(domain);
+  return `שלום! אפשר לראות את הפרופיל שלי ולקבוע ${session} במפגש: ${url}`;
 }
 
 // Israeli localities (CBS). Pure helpers for distance, coverage preview and search.
@@ -508,26 +681,33 @@ export type TutorFilters = {
   subjects?: string[];
   /** Selected bagrut unit tokens when filtering בגרויות. */
   units?: string[];
-  mode?: 'online' | 'in_person';
+  // Online, in person in the student's area, or at the tutor's place (at_home).
+  mode?: TeachingMode;
   maxPrice?: number;
+  // Tutors with a free slot in the next 7 days (tutors_available_week).
+  week?: boolean;
 };
+
+export type TeachingMode = 'online' | 'in_person' | 'at_home';
 
 // Whether the search has any filter at all, the locality included ("ניקוי הכול").
 export function hasActiveFilters(q: TutorFilters & { day?: string }): boolean {
   return [q.domain, q.locality, q.mode, q.maxPrice, q.day].some((v) => v !== undefined) ||
+    !!q.week ||
     !!q.levels?.length ||
     !!q.subjects?.length ||
     !!q.units?.length;
 }
 
-// Matches the chips under the search bar: every subject and level, plus one each for
-// locality, domain, mode, day, and maxPrice when set.
+// The number on the filter buttons: every subject, level and unit, plus one each
+// for locality, domain, mode, day, week and maxPrice when set.
 export function activeFilterCount(q: TutorFilters & { day?: string }): number {
   let n = (q.subjects?.length ?? 0) + (q.levels?.length ?? 0) + (q.units?.length ?? 0);
   if (q.locality !== undefined) n += 1;
   if (q.domain) n += 1;
   if (q.mode) n += 1;
   if (q.day) n += 1;
+  if (q.week) n += 1;
   if (q.maxPrice !== undefined) n += 1;
   return n;
 }
@@ -546,7 +726,8 @@ export function pgArrayLiteral(values: readonly string[]): string {
 }
 
 // Server-side browse filters for the tutors table. With a locality, in-person
-// tutors must cover it; "online" ignores it, and no mode also admits online tutors.
+// and at-home tutors must cover it; "online" ignores it, and no mode also admits
+// online tutors. `week` and `day` are applied by id lists, not here.
 export function tutorQueryFilters(f: TutorFilters): QueryFilter[] {
   const out: QueryFilter[] = [];
   if (f.domain) out.push({ column: 'subjects', operator: 'ov', value: pgArrayLiteral(subjectsOf(f.domain)) });
@@ -571,7 +752,8 @@ export function tutorQueryFilters(f: TutorFilters): QueryFilter[] {
   if (f.mode) out.push({ column: f.mode, operator: 'eq', value: 'true' });
   if (f.locality !== undefined && f.mode !== 'online') {
     const covers = `coverage_locality_ids.cs.{${f.locality}}`;
-    if (f.mode === 'in_person') out.push({ column: 'coverage_locality_ids', operator: 'cs', value: `{${f.locality}}` });
+    // at_home tutors teach in person (the form requires it), so their area is the coverage.
+    if (f.mode === 'in_person' || f.mode === 'at_home') out.push({ column: 'coverage_locality_ids', operator: 'cs', value: `{${f.locality}}` });
     else out.push({ or: `online.is.true,and(in_person.is.true,${covers})` });
   }
   if (f.maxPrice !== undefined) out.push({ column: 'price_ils', operator: 'lte', value: String(f.maxPrice) });
@@ -767,6 +949,11 @@ export function whatsappLink(phone: string): string {
   return `https://wa.me/${phone.slice(1)}`;
 }
 
+// A WhatsApp link that opens the chat picker with the message filled in.
+export function whatsappShareLink(text: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
 export function normalizeEmail(input: string): { email: string } | { error: string } {
   const email = input.trim();
   if (email.length > EMAIL_MAX || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -785,6 +972,32 @@ export function tutorContactError(contact: {
   whatsapp?: string | null;
 }): string | null {
   return contact.phone?.trim() || contact.email?.trim() ? null : TUTOR_CONTACT_REQUIRED;
+}
+
+export type ContactInput = { phone: string; email: string; whatsapp: string; whatsapp_same: boolean };
+export type ContactErrors = Partial<Record<'phone' | 'email' | 'whatsapp' | 'contact', string>>;
+
+// The contact details to save, or a message per invalid field. A phone or an
+// email is required; a separate WhatsApp number alone does not count.
+export function parseTutorContact(f: ContactInput): { values: TutorContact } | { errors: ContactErrors } {
+  const errors: ContactErrors = {};
+  const phone = f.phone.trim() ? normalizeIsraeliPhone(f.phone) : null;
+  if (phone && 'error' in phone) errors.phone = phone.error;
+  const email = f.email.trim() ? normalizeEmail(f.email) : null;
+  if (email && 'error' in email) errors.email = email.error;
+  const whatsapp = !f.whatsapp_same && f.whatsapp.trim() ? normalizeIsraeliPhone(f.whatsapp) : null;
+  if (whatsapp && 'error' in whatsapp) errors.whatsapp = whatsapp.error;
+  const contact = tutorContactError({ phone: f.phone, email: f.email });
+  if (contact) errors.contact = contact;
+  if (Object.keys(errors).length > 0) return { errors };
+  const phoneValue = phone && 'phone' in phone ? phone.phone : null;
+  return {
+    values: {
+      phone: phoneValue,
+      email: email && 'email' in email ? email.email : null,
+      whatsapp: f.whatsapp_same ? phoneValue : whatsapp && 'phone' in whatsapp ? whatsapp.phone : null,
+    },
+  };
 }
 
 // After an upload whose photo_url update failed: a first upload is an orphan

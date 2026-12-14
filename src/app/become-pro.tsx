@@ -1,0 +1,664 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
+
+import { Avatar } from '@/components/Avatar';
+import { Button } from '@/components/Button';
+import { Chip } from '@/components/Chip';
+import { Field } from '@/components/Field';
+import { DOMAIN_ICONS } from '@/components/FilterSheet';
+import { Icon } from '@/components/Icon';
+import { LinkCard } from '@/components/LinkCard';
+import { LocalityCoverage, type Coverage } from '@/components/LocalityCoverage';
+import { PressableScale } from '@/components/PressableScale';
+import { QrCode } from '@/components/QrCode';
+import { ScreenShell } from '@/components/ScreenShell';
+import { Banner, GroupLabel, Section } from '@/components/Section';
+import { SignInPrompt } from '@/components/SignInPrompt';
+import { ErrorState, LoadingState } from '@/components/States';
+import { colors, fonts, radius, space, type, ui } from '@/components/theme';
+import { addLessonType, addRule, fetchLocalities, getCalendar, getTutor, saveTutor, uploadAvatar } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { AvatarError, chooseAvatar, type PickedAvatar } from '@/lib/avatar';
+import {
+  CATEGORY_TEMPLATES,
+  digitsOnly,
+  DOMAIN_KEYS,
+  DOMAINS,
+  levelsOf,
+  parseDomain,
+  parseTutorContact,
+  presetRules,
+  pruneCoverageEdits,
+  shareMessage,
+  shortTutorUrl,
+  subjectLevelError,
+  subjectsOf,
+  teachingModeError,
+  whatsappShareLink,
+  type ContactErrors,
+  type Domain,
+} from '@/lib/domain';
+import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
+import { copyText, shareLink, type ShareResult } from '@/lib/share';
+
+const STEPS = ['מה', 'איפה', 'שירותים ושעות', 'תמונה וקשר'] as const;
+const PRICE_MAX = 100000;
+
+type Service = { name: string; minutes: number; price: string; on: boolean };
+
+type Draft = Coverage & {
+  domain: Domain | null;
+  subjects: string[];
+  levels: string[];
+  services: Service[];
+  hours: string[];
+  display_name: string;
+  bio: string;
+  // The bio still holds the generated draft, so it follows the chosen subjects.
+  bioDrafted: boolean;
+  phone: string;
+  email: string;
+  whatsapp: string;
+  whatsapp_same: boolean;
+};
+
+const EMPTY: Draft = {
+  domain: null,
+  subjects: [],
+  levels: [],
+  services: [],
+  hours: [],
+  display_name: '',
+  bio: '',
+  bioDrafted: true,
+  online: false,
+  in_person: false,
+  at_home: false,
+  base_locality_id: null,
+  radius_km: null,
+  extra_locality_ids: [],
+  excluded_locality_ids: [],
+  phone: '',
+  email: '',
+  whatsapp: '',
+  whatsapp_same: true,
+};
+
+// A new category starts from its template: services, the first hours preset and the bio draft.
+function withCategory(d: Draft, domain: Domain): Draft {
+  const t = CATEGORY_TEMPLATES[domain];
+  return {
+    ...d,
+    domain,
+    subjects: [],
+    levels: [],
+    services: t.services.map((s) => ({ name: s.name, minutes: s.minutes, price: String(s.price_ils), on: true })),
+    hours: [t.hours[0].key],
+    bio: d.bioDrafted ? t.bio([]) : d.bio,
+  };
+}
+
+function servicePrice(s: Service): number | null {
+  const n = Number(s.price);
+  return s.price !== '' && Number.isInteger(n) && n >= 1 && n <= PRICE_MAX ? n : null;
+}
+
+// Hebrew error for the step, or null when it may move on.
+function stepError(step: number, d: Draft): string | null {
+  if (step === 0) {
+    if (!d.domain) return 'יש לבחור קטגוריה';
+    return subjectLevelError(d.subjects, d.levels);
+  }
+  if (step === 1) return teachingModeError(d);
+  if (step === 2) {
+    const on = d.services.filter((s) => s.on);
+    if (on.length === 0) return 'יש להשאיר לפחות שירות אחד';
+    if (on.some((s) => servicePrice(s) === null)) return 'יש להזין מחיר בשקלים לכל שירות';
+    if (d.hours.length === 0) return 'יש לבחור לפחות טווח שעות אחד';
+    return null;
+  }
+  if (!d.display_name.trim()) return 'יש להזין שם';
+  return null;
+}
+
+export default function BecomePro() {
+  const { session, loading } = useAuth();
+  if (loading) {
+    return (
+      <Shell>
+        <LoadingState label="טוענים" sections={2} />
+      </Shell>
+    );
+  }
+  if (!session) {
+    return (
+      <Shell>
+        <SignInPrompt message="כדי להצטרף יש להתחבר." next="/become-pro" />
+      </Shell>
+    );
+  }
+  // Keyed by user so switching accounts drops the previous draft.
+  return <Wizard key={session.user.id} userId={session.user.id} />;
+}
+
+function Shell({ subtitle, footer, children }: { subtitle?: string; footer?: ReactNode; children: ReactNode }) {
+  return (
+    <ScreenShell title="הצטרפות בעלי מקצוע" subtitle={subtitle ?? 'ארבעה צעדים קצרים, ומתחילים לקבל הזמנות'} footer={footer}>
+      {children}
+    </ScreenShell>
+  );
+}
+
+function Wizard({ userId }: { userId: string }) {
+  const { c } = useLocalSearchParams<{ c?: string }>();
+  const { refreshRole } = useAuth();
+  const [phase, setPhase] = useState<'checking' | 'ready' | 'failed' | 'done'>('checking');
+  const [step, setStep] = useState(0);
+  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [photo, setPhoto] = useState<PickedAvatar | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [contactErrors, setContactErrors] = useState<ContactErrors>({});
+  const [busy, setBusy] = useState(false);
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  // A link like /become-pro?c=fitness starts on that category.
+  const linkDomain = parseDomain(c);
+
+  // An existing profile is edited on become-tutor.
+  useEffect(() => {
+    let active = true;
+    getTutor(userId).then(
+      (tutor) => {
+        if (!active) return;
+        if (tutor) {
+          router.replace('/become-tutor');
+          return;
+        }
+        if (linkDomain) setDraft((d) => (d.domain ? d : withCategory(d, linkDomain)));
+        setPhase('ready');
+      },
+      () => active && setPhase('failed'),
+    );
+    return () => {
+      active = false;
+    };
+  }, [userId, linkDomain, attempt]);
+
+  if (phase === 'checking') {
+    return (
+      <Shell>
+        <LoadingState label="טוענים" sections={2} />
+      </Shell>
+    );
+  }
+  if (phase === 'failed') {
+    return (
+      <Shell>
+        <ErrorState
+          message="לא הצלחנו לטעון את הפרופיל"
+          onRetry={() => {
+            setPhase('checking');
+            setAttempt((n) => n + 1);
+          }}
+        />
+      </Shell>
+    );
+  }
+  if (phase === 'done' && draft.domain) {
+    return <Done userId={userId} domain={draft.domain} photoFailed={photoFailed} />;
+  }
+
+  const patch = (changes: Partial<Draft>) => {
+    setError(null);
+    setDraft((d) => ({ ...d, ...changes }));
+  };
+  const domain = draft.domain;
+  const terms = CATEGORY_TEMPLATES[domain ?? 'academic'].terms;
+  const toggleIn = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const setSubjects = (subjects: string[]) =>
+    setDraft((d) => ({
+      ...d,
+      subjects,
+      bio: d.bioDrafted && d.domain ? CATEGORY_TEMPLATES[d.domain].bio(subjects) : d.bio,
+    }));
+
+  async function submit() {
+    const invalid = stepError(3, draft);
+    const contact = parseTutorContact(draft);
+    setContactErrors('errors' in contact ? contact.errors : {});
+    setError(invalid ?? ('errors' in contact ? 'יש לתקן את השדות המסומנים' : null));
+    if (invalid || 'errors' in contact || !draft.domain) return;
+    setBusy(true);
+    try {
+      const coverage = draft.in_person
+        ? await (async () => {
+            const all = await fetchLocalities();
+            const base = all.find((l) => l.id === draft.base_locality_id);
+            return {
+              base_locality_id: draft.base_locality_id,
+              radius_km: draft.radius_km,
+              at_home: draft.at_home,
+              ...pruneCoverageEdits(draft, base, draft.radius_km, all),
+            };
+          })()
+        : { base_locality_id: null, radius_km: null, at_home: false, extra_locality_ids: [], excluded_locality_ids: [] };
+      // No payment method is asked for; the tutor may add one later on become-tutor.
+      await saveTutor(
+        userId,
+        {
+          display_name: draft.display_name.trim(),
+          bio: draft.bio.trim(),
+          subjects: draft.subjects,
+          levels: draft.levels,
+          bagrut_units: [],
+          regions: [],
+          online: draft.online,
+          in_person: draft.in_person,
+          ...coverage,
+          ...contact.values,
+        },
+        { payment_url: null, payment_phone: null, accepts_bit: false, accepts_paybox: false, accepts_cash: false },
+      );
+      // A retry after a partial failure adds only what is still missing.
+      const calendar = await getCalendar(userId);
+      const have = new Set(calendar.lessonTypes.map((t) => t.name));
+      for (const s of draft.services) {
+        if (!s.on || have.has(s.name.trim())) continue;
+        await addLessonType({
+          tutor_id: userId,
+          name: s.name.trim(),
+          minutes: s.minutes,
+          price_ils: servicePrice(s) as number,
+        });
+      }
+      const ruleKey = (r: { weekday: number; start_min: number; end_min: number }) =>
+        `${r.weekday}:${r.start_min}:${r.end_min}`;
+      const haveRules = new Set(calendar.rules.map(ruleKey));
+      for (const rule of presetRules(draft.hours, CATEGORY_TEMPLATES[draft.domain].hours)) {
+        if (!haveRules.has(ruleKey(rule))) await addRule({ tutor_id: userId, ...rule });
+      }
+      let failed = false;
+      if (photo) {
+        try {
+          await uploadAvatar(userId, photo.jpeg);
+        } catch {
+          failed = true;
+        }
+      }
+      await refreshRole();
+      setPhotoFailed(failed);
+      setPhase('done');
+    } catch {
+      setError('השליחה נכשלה. בדקו את הפרטים ונסו שוב.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const next = () => {
+    const invalid = stepError(step, draft);
+    setError(invalid);
+    if (!invalid) setStep((s) => s + 1);
+  };
+  const back = () => {
+    setError(null);
+    setStep((s) => s - 1);
+  };
+  const last = step === STEPS.length - 1;
+
+  return (
+    <Shell
+      subtitle={`צעד ${step + 1} מתוך ${STEPS.length}: ${STEPS[step]}`}
+      footer={
+        <View style={styles.footer}>
+          {step > 0 ? <Button title="הקודם" variant="ghost" onPress={back} /> : null}
+          <View style={styles.footerMain}>
+            <Button title={last ? 'שליחה לאישור' : 'הבא'} onPress={last ? submit : next} busy={busy} block />
+          </View>
+        </View>
+      }>
+      <Progress step={step} />
+      {step === 0 ? (
+        <Section title="במה עוסקים?" hint="בוחרים קטגוריה, ואז תחומים וקהל יעד.">
+          <View accessibilityRole="radiogroup" accessibilityLabel="קטגוריה" style={styles.tiles}>
+            {DOMAIN_KEYS.map((d) => {
+              const selected = domain === d;
+              return (
+                <PressableScale
+                  key={d}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected }}
+                  aria-checked={selected}
+                  accessibilityLabel={DOMAINS[d]}
+                  onPress={() => {
+                    if (!selected) setDraft((x) => withCategory(x, d));
+                    setError(null);
+                  }}
+                  style={[styles.tile, selected && styles.tileSelected]}>
+                  <Icon name={DOMAIN_ICONS[d]} size={22} color={selected ? colors.primary : colors.muted} />
+                  <Text style={[styles.tileLabel, selected && styles.tileLabelSelected]}>{DOMAINS[d]}</Text>
+                  <Text style={styles.tileHint}>{CATEGORY_TEMPLATES[d].hint}</Text>
+                </PressableScale>
+              );
+            })}
+          </View>
+          {domain ? (
+            <>
+              <GroupLabel>{domain === 'fitness' ? 'תחומי אימון' : domain === 'music' ? 'כלי נגינה' : 'מקצועות'}</GroupLabel>
+              <View style={ui.row}>
+                {subjectsOf(domain).map((s) => (
+                  <Chip
+                    key={s}
+                    label={s}
+                    selected={draft.subjects.includes(s)}
+                    onPress={() => setSubjects(toggleIn(draft.subjects, s))}
+                  />
+                ))}
+              </View>
+              <GroupLabel>{domain === 'fitness' ? 'למי' : domain === 'music' ? 'רמות' : 'שלבים'}</GroupLabel>
+              <View style={ui.row}>
+                {levelsOf(domain).map((l) => (
+                  <Chip
+                    key={l}
+                    label={l}
+                    selected={draft.levels.includes(l)}
+                    onPress={() => patch({ levels: toggleIn(draft.levels, l) })}
+                  />
+                ))}
+              </View>
+            </>
+          ) : null}
+        </Section>
+      ) : null}
+      {step === 1 ? (
+        <Section title={`איפה ה${terms.sessions}?`} hint={`${terms.clients} מוצאים אותך לפי היישוב שלהם.`}>
+          <LocalityCoverage
+            value={draft}
+            onChange={patch}
+            terms={terms}
+            error={draft.in_person && draft.base_locality_id == null && error ? 'יש לבחור יישוב בסיס' : null}
+          />
+        </Section>
+      ) : null}
+      {step === 2 ? (
+        <>
+          <Section title="שירותים" hint="טיוטה מוכנה לפי הקטגוריה. אפשר לשנות מחיר או להסיר שירות.">
+            {draft.services.map((s, i) => (
+              <View key={s.name} style={[styles.service, !s.on && styles.serviceOff]}>
+                <View style={styles.serviceHead}>
+                  <Text style={styles.serviceName}>
+                    {s.name} · {s.minutes} דק׳
+                  </Text>
+                  <Button
+                    title={s.on ? 'הסרה' : 'החזרה'}
+                    accessibilityLabel={`${s.on ? 'הסרה' : 'החזרה'}: ${s.name}`}
+                    variant="ghost"
+                    onPress={() =>
+                      patch({ services: draft.services.map((x, j) => (j === i ? { ...x, on: !x.on } : x)) })
+                    }
+                  />
+                </View>
+                {s.on ? (
+                  <Field
+                    label={`מחיר בשקלים: ${s.name}`}
+                    value={s.price}
+                    onChangeText={(v) =>
+                      patch({ services: draft.services.map((x, j) => (j === i ? { ...x, price: digitsOnly(v) } : x)) })
+                    }
+                    inputMode="numeric"
+                    maxLength={6}
+                    style={styles.ltr}
+                  />
+                ) : null}
+              </View>
+            ))}
+          </Section>
+          <Section title="שעות פעילות" hint="אפשר לבחור יותר מאחד, ולשנות אחר כך ביומן.">
+            <View style={ui.row}>
+              {(domain ? CATEGORY_TEMPLATES[domain].hours : []).map((h) => (
+                <Chip
+                  key={h.key}
+                  label={h.label}
+                  selected={draft.hours.includes(h.key)}
+                  onPress={() => patch({ hours: toggleIn(draft.hours, h.key) })}
+                />
+              ))}
+            </View>
+          </Section>
+        </>
+      ) : null}
+      {step === 3 ? (
+        <>
+          <Section title="עליך">
+            <Field
+              label="שם לתצוגה"
+              value={draft.display_name}
+              onChangeText={(display_name) => patch({ display_name })}
+              maxLength={80}
+            />
+            <PhotoChoice name={draft.display_name} photo={photo} onChange={setPhoto} />
+            <Field
+              label="כמה מילים עליך"
+              hint="טיוטה לפי הקטגוריה: משלימים את החסר ומשנים כרצונך."
+              value={draft.bio}
+              onChangeText={(bio) => patch({ bio, bioDrafted: false })}
+              multiline
+              maxLength={2000}
+            />
+          </Section>
+          <Section title="פרטי קשר (יוצגו לכולם אחרי האישור)" hint="יש להזין לפחות טלפון או מייל.">
+            <Field
+              label="טלפון נייד"
+              value={draft.phone}
+              onChangeText={(phone) => patch({ phone })}
+              inputMode="tel"
+              placeholder="050-1234567"
+              error={contactErrors.phone}
+              style={styles.ltr}
+            />
+            <Chip
+              label="זה גם מספר הוואטסאפ שלי"
+              selected={draft.whatsapp_same}
+              onPress={() => patch({ whatsapp_same: !draft.whatsapp_same })}
+            />
+            {draft.whatsapp_same ? null : (
+              <Field
+                label="וואטסאפ (לא חובה)"
+                value={draft.whatsapp}
+                onChangeText={(whatsapp) => patch({ whatsapp })}
+                inputMode="tel"
+                placeholder="050-1234567"
+                error={contactErrors.whatsapp}
+                style={styles.ltr}
+              />
+            )}
+            <Field
+              label="מייל"
+              value={draft.email}
+              onChangeText={(email) => patch({ email })}
+              inputMode="email"
+              autoCapitalize="none"
+              error={contactErrors.email}
+              style={styles.ltr}
+            />
+            {contactErrors.contact ? (
+              <Text role="alert" accessibilityLiveRegion="polite" style={styles.fieldError}>
+                {contactErrors.contact}
+              </Text>
+            ) : null}
+          </Section>
+          <Preview draft={draft} photo={photo} />
+          <Banner tone="info" message="כל פרופיל נבדק ומאושר ידנית לפני שהוא מוצג באתר. אמצעי תשלום אפשר להוסיף אחר כך, לא חובה." />
+        </>
+      ) : null}
+      {error ? <Banner tone="danger" message={error} /> : null}
+    </Shell>
+  );
+}
+
+function Progress({ step }: { step: number }) {
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={`צעד ${step + 1} מתוך ${STEPS.length}`}
+      style={styles.progress}>
+      {STEPS.map((label, i) => (
+        <View key={label} style={[styles.progressBar, i <= step && styles.progressBarOn]} />
+      ))}
+    </View>
+  );
+}
+
+function PhotoChoice({
+  name,
+  photo,
+  onChange,
+}: {
+  name: string;
+  photo: PickedAvatar | null;
+  onChange: (p: PickedAvatar | null) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function pick() {
+    setBusy(true);
+    setError(null);
+    try {
+      const picked = await chooseAvatar();
+      if (picked) onChange(picked);
+    } catch (e) {
+      setError(e instanceof AvatarError ? e.message : 'בחירת התמונה נכשלה. נסו שוב.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <View style={styles.group}>
+      <GroupLabel>תמונת פרופיל (לא חובה)</GroupLabel>
+      <View style={styles.photoRow}>
+        <Avatar name={name || '?'} uri={photo?.uri ?? null} size={72} />
+        <Button title={photo ? 'החלפת תמונה' : 'בחירת תמונה'} variant="secondary" onPress={pick} busy={busy} />
+        {photo ? <Button title="הסרה" variant="ghost" onPress={() => onChange(null)} /> : null}
+      </View>
+      {error ? <Banner tone="danger" message={error} /> : null}
+    </View>
+  );
+}
+
+// "כך הלקוחות רואים אותך": the card shape of the search results.
+function Preview({ draft, photo }: { draft: Draft; photo: PickedAvatar | null }) {
+  const prices = draft.services.filter((s) => s.on).map((s) => ({ s, price: servicePrice(s) }));
+  const cheapest = prices
+    .filter((p): p is { s: Service; price: number } => p.price !== null)
+    .sort((a, b) => a.price - b.price)[0];
+  return (
+    <Section title="כך הלקוחות רואים אותך">
+      <View style={styles.preview}>
+        <Avatar name={draft.display_name || '?'} uri={photo?.uri ?? null} size={56} />
+        <View style={styles.previewText}>
+          <Text style={styles.previewName}>{draft.display_name.trim() || 'השם שלך'}</Text>
+          <Text style={ui.muted} numberOfLines={1}>
+            {draft.subjects.slice(0, 2).join(' · ')}
+          </Text>
+          {cheapest ? (
+            <Text style={styles.previewPrice}>
+              מ-₪{cheapest.price} ל-{cheapest.s.minutes} דק׳
+            </Text>
+          ) : null}
+        </View>
+      </View>
+      {draft.bio.trim() ? (
+        <Text style={ui.text} numberOfLines={3}>
+          {draft.bio.trim()}
+        </Text>
+      ) : null}
+    </Section>
+  );
+}
+
+function Done({ userId, domain, photoFailed }: { userId: string; domain: Domain; photoFailed: boolean }) {
+  const origin = usePublicOrigin();
+  const [result, setResult] = useState<ShareResult>(null);
+  const url = origin ? shortTutorUrl(origin, publicBase(), userId) : null;
+  const message = url ? shareMessage(domain, url) : '';
+  const canShare = Platform.OS !== 'web' || typeof navigator.share === 'function';
+
+  return (
+    <Shell subtitle="נשלח לאישור">
+      <Banner tone="success" message="הפרופיל נשלח לאישור. אחרי האישור הוא יופיע בחיפוש, ונשלח לך מייל." />
+      {photoFailed ? (
+        <Banner tone="warning" message="התמונה לא הועלתה. אפשר להוסיף אותה מעריכת הפרופיל." />
+      ) : null}
+      {url ? (
+        <Section title="הקישור לדף שלך" hint="לשיתוף עם לקוחות קבועים, בסטטוס או בקבוצות. הדף נפתח לכולם אחרי האישור.">
+          <Text selectable style={styles.url}>
+            {url}
+          </Text>
+          <View style={styles.shareRow}>
+            <Button
+              title="העתקת קישור"
+              variant="secondary"
+              onPress={async () => setResult((await copyText(url)) ? 'copied' : 'failed')}
+            />
+            {canShare ? (
+              <Button title="שיתוף" variant="secondary" onPress={async () => setResult(await shareLink('הדף שלי במפגש', url))} />
+            ) : null}
+            <Button title="שליחה בוואטסאפ" onPress={() => void Linking.openURL(whatsappShareLink(message))} />
+          </View>
+          {result === 'copied' ? <Text style={styles.ok}>הקישור הועתק</Text> : null}
+          {result === 'shared' ? <Text style={styles.ok}>הקישור שותף</Text> : null}
+          {result === 'failed' ? <Text style={ui.error}>ההעתקה נכשלה. נסו שוב.</Text> : null}
+          <GroupLabel>קוד QR להדפסה</GroupLabel>
+          <QrCode value={url} fileName="mifgash-qr.svg" />
+        </Section>
+      ) : null}
+      <LinkCard title="היומן והשעות" hint="שירותים, מחירים, שעות וימי חופש" onPress={() => router.replace('/availability')} />
+      <LinkCard
+        title="עריכת הפרופיל"
+        hint="תמונה, פרטי קשר ואמצעי תשלום (לא חובה)"
+        onPress={() => router.replace('/become-tutor')}
+      />
+    </Shell>
+  );
+}
+
+const styles = StyleSheet.create({
+  footer: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  footerMain: { flex: 1 },
+  progress: { flexDirection: 'row', gap: space.xs },
+  progressBar: { flex: 1, height: 4, borderRadius: radius.pill, backgroundColor: colors.border },
+  progressBarOn: { backgroundColor: colors.primary },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  tile: {
+    flexGrow: 1,
+    flexBasis: 100,
+    minHeight: 104,
+    padding: space.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+    gap: 2,
+  },
+  tileSelected: { borderColor: colors.primary, backgroundColor: colors.primaryTint },
+  tileLabel: { ...type.body, fontWeight: fonts.bold, color: colors.text },
+  tileLabelSelected: { color: colors.primary },
+  tileHint: { ...type.caption, color: colors.muted },
+  service: { gap: space.xs, paddingBottom: space.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
+  serviceOff: { opacity: 0.6 },
+  serviceHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  serviceName: { ...type.label, color: colors.text, flex: 1 },
+  ltr: { textAlign: 'left' },
+  group: { gap: space.sm },
+  photoRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.md },
+  fieldError: { ...type.caption, fontSize: 13, color: colors.danger },
+  preview: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  previewText: { flex: 1, gap: 2 },
+  previewName: { ...type.label, fontWeight: fonts.bold, color: colors.text },
+  previewPrice: { ...type.small, fontWeight: fonts.medium, color: colors.primary },
+  url: { ...type.small, color: colors.text, textAlign: 'left', writingDirection: 'ltr' },
+  shareRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  ok: { ...type.small, color: colors.success },
+});
