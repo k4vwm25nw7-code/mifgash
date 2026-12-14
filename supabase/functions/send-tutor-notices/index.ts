@@ -21,11 +21,41 @@ import {
   familyRecipientIds,
   PUBLIC_APP_BASE,
 } from './notices.ts';
+import { STALE_OUTBOX_TABLES, staleClaimCutoffIso } from './staleClaims.ts';
 
 const UNSUBSCRIBE_BASE =
   'https://splafkvueovbfavyllfd.supabase.co/functions/v1/unsubscribe-tutor-alert';
 
 const MAX_ATTEMPTS = 8;
+
+type NoticeDb = ReturnType<typeof createClient>;
+
+async function releaseStaleClaims(db: NoticeDb) {
+  const cutoff = staleClaimCutoffIso(Date.now());
+  for (const { table, keys } of STALE_OUTBOX_TABLES) {
+    const selectCols = [...keys, 'claimed_at', 'attempts'].join(', ');
+    const { data, error } = await db
+      .from(table)
+      .select(selectCols)
+      .is('sent_at', null)
+      .lt('claimed_at', cutoff)
+      .lt('attempts', MAX_ATTEMPTS);
+    if (error) {
+      console.error('send-tutor-notices: stale claim select failed');
+      continue;
+    }
+    for (const row of data ?? []) {
+      // deno-lint-ignore no-explicit-any
+      const r = row as any;
+      let q = db.from(table).update({ claimed_at: null, attempts: r.attempts + 1 });
+      for (const key of keys) {
+        q = q.eq(key, r[key]);
+      }
+      const { error: releaseError } = await q.eq('claimed_at', r.claimed_at);
+      if (releaseError) console.error('send-tutor-notices: stale claim release failed');
+    }
+  }
+}
 
 Deno.serve(async (req) => {
   const secret = Deno.env.get('CRON_SECRET');
@@ -38,6 +68,8 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false },
   });
+
+  await releaseStaleClaims(db);
 
   const channel = 'email';
 
@@ -54,14 +86,22 @@ Deno.serve(async (req) => {
 
   let sent = 0;
   let transport: ReturnType<typeof nodemailer.createTransport> | null = null;
-  const cancelAttempts = new Map((claimed ?? []).map((c) => [c.booking_id, c.attempts]));
 
   if (claimed && claimed.length > 0) {
     const { data: bookings, error: bookingError } = await db
       .from('bookings')
       .select('id, tutor_id, starts_at, cancel_reason, student_name, tutors(display_name), lesson_types(name)')
       .in('id', claimed.map((c) => c.booking_id));
-    if (bookingError) return new Response(bookingError.message, { status: 500 });
+    if (bookingError) {
+      for (const c of claimed) {
+        await db
+          .from('tutor_cancel_emails')
+          .update({ claimed_at: null, attempts: c.attempts + 1 })
+          .eq('booking_id', c.booking_id)
+          .eq('channel', channel);
+      }
+      return new Response(bookingError.message, { status: 500 });
+    }
 
     transport = nodemailer.createTransport({
       host: 'smtp.gmail.com',
@@ -70,21 +110,42 @@ Deno.serve(async (req) => {
       auth: { user, pass },
     });
 
-    for (const b of bookings ?? []) {
-      if (!b.tutor_id) continue;
+    const cancelById = new Map((bookings ?? []).map((b) => [b.id, b]));
+
+    for (const row of claimed) {
+      const markDone = () =>
+        db
+          .from('tutor_cancel_emails')
+          .update({ sent_at: new Date().toISOString() })
+          .eq('booking_id', row.booking_id)
+          .eq('channel', channel);
+      const releaseClaim = () =>
+        db
+          .from('tutor_cancel_emails')
+          .update({ claimed_at: null, attempts: row.attempts + 1 })
+          .eq('booking_id', row.booking_id)
+          .eq('channel', channel);
+
+      const b = cancelById.get(row.booking_id);
+      if (!b || !b.tutor_id) {
+        await markDone();
+        continue;
+      }
       const reason = b.cancel_reason as CancelReason | null;
-      if (reason !== 'student_account_deleted' && reason !== 'student_cancelled') continue;
+      if (reason !== 'student_account_deleted' && reason !== 'student_cancelled') {
+        await markDone();
+        continue;
+      }
       const { data: tutorUser, error: tutorUserError } = await db.auth.admin.getUserById(b.tutor_id);
       if (tutorUserError) {
-        await db
-          .from('tutor_cancel_emails')
-          .update({ claimed_at: null, attempts: (cancelAttempts.get(b.id) ?? 0) + 1 })
-          .eq('booking_id', b.id)
-          .eq('channel', channel);
+        await releaseClaim();
         continue;
       }
       const to = tutorUser?.user?.email;
-      if (!deliverable(to)) continue;
+      if (!deliverable(to)) {
+        await markDone();
+        continue;
+      }
       const { subject, text, html } = buildCancelEmail({
         // deno-lint-ignore no-explicit-any
         tutorName: (b.tutors as any)?.display_name ?? '',
@@ -97,19 +158,11 @@ Deno.serve(async (req) => {
       try {
         await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text, html });
       } catch {
-        await db
-          .from('tutor_cancel_emails')
-          .update({ claimed_at: null, attempts: (cancelAttempts.get(b.id) ?? 0) + 1 })
-          .eq('booking_id', b.id)
-          .eq('channel', channel);
+        await releaseClaim();
         continue;
       }
       sent++;
-      await db
-        .from('tutor_cancel_emails')
-        .update({ sent_at: new Date().toISOString() })
-        .eq('booking_id', b.id)
-        .eq('channel', channel);
+      await markDone();
     }
   }
   const { data: alertClaimed, error: alertClaimError } = await db
@@ -130,30 +183,52 @@ Deno.serve(async (req) => {
         auth: { user, pass },
       });
     }
-    const { data: alert } = await db
-      .from('tutor_alerts')
-      .select('user_id, unsubscribe_token, active')
-      .eq('id', row.alert_id)
-      .maybeSingle();
-    if (!alert || !alert.active) continue;
-    const { data: tutorUser, error: tutorUserError } = await db.auth.admin.getUserById(alert.user_id);
-    if (tutorUserError) {
-      await db
+    const markDone = () =>
+      db
+        .from('tutor_alert_emails')
+        .update({ sent_at: new Date().toISOString() })
+        .eq('alert_id', row.alert_id)
+        .eq('tutor_id', row.tutor_id)
+        .eq('channel', channel);
+    const releaseClaim = () =>
+      db
         .from('tutor_alert_emails')
         .update({ claimed_at: null, attempts: row.attempts + 1 })
         .eq('alert_id', row.alert_id)
         .eq('tutor_id', row.tutor_id)
         .eq('channel', channel);
+    const { data: alert, error: alertError } = await db
+      .from('tutor_alerts')
+      .select('user_id, unsubscribe_token, active')
+      .eq('id', row.alert_id)
+      .maybeSingle();
+    if (alertError) {
+      await releaseClaim();
+      continue;
+    }
+    if (!alert || !alert.active) {
+      await markDone();
+      continue;
+    }
+    const { data: tutorUser, error: tutorUserError } = await db.auth.admin.getUserById(alert.user_id);
+    if (tutorUserError) {
+      await releaseClaim();
       continue;
     }
     const to = tutorUser?.user?.email;
-    if (!deliverable(to)) continue;
+    if (!deliverable(to)) {
+      await markDone();
+      continue;
+    }
     const { data: tutor } = await db
       .from('tutors')
       .select('display_name, subjects, price_ils')
       .eq('id', row.tutor_id)
       .maybeSingle();
-    if (!tutor) continue;
+    if (!tutor) {
+      await releaseClaim();
+      continue;
+    }
     const unsubscribeUrl = `${UNSUBSCRIBE_BASE}?token=${encodeURIComponent(alert.unsubscribe_token)}`;
     const { subject, text, html } = buildNewTutorAlertEmail({
       tutorName: tutor.display_name ?? '',
@@ -175,21 +250,11 @@ Deno.serve(async (req) => {
         },
       });
     } catch {
-      await db
-        .from('tutor_alert_emails')
-        .update({ claimed_at: null, attempts: row.attempts + 1 })
-        .eq('alert_id', row.alert_id)
-        .eq('tutor_id', row.tutor_id)
-        .eq('channel', channel);
+      await releaseClaim();
       continue;
     }
     sent++;
-    await db
-      .from('tutor_alert_emails')
-      .update({ sent_at: new Date().toISOString() })
-      .eq('alert_id', row.alert_id)
-      .eq('tutor_id', row.tutor_id)
-      .eq('channel', channel);
+    await markDone();
   }
 
   const dashboardUrl = `${PUBLIC_APP_BASE}/dashboard`;
@@ -308,9 +373,28 @@ Deno.serve(async (req) => {
         auth: { user, pass },
       });
     }
-    const { data: tutorUser } = await db.auth.admin.getUserById(row.tutor_id);
+    const markDone = () =>
+      db
+        .from('tutor_approval_emails')
+        .update({ sent_at: new Date().toISOString() })
+        .eq('tutor_id', row.tutor_id)
+        .eq('channel', channel);
+    const releaseClaim = () =>
+      db
+        .from('tutor_approval_emails')
+        .update({ claimed_at: null, attempts: row.attempts + 1 })
+        .eq('tutor_id', row.tutor_id)
+        .eq('channel', channel);
+    const { data: tutorUser, error: tutorUserError } = await db.auth.admin.getUserById(row.tutor_id);
+    if (tutorUserError) {
+      await releaseClaim();
+      continue;
+    }
     const to = tutorUser?.user?.email;
-    if (!deliverable(to)) continue;
+    if (!deliverable(to)) {
+      await markDone();
+      continue;
+    }
     const { data: tutor } = await db
       .from('tutors')
       .select('display_name')
@@ -322,19 +406,11 @@ Deno.serve(async (req) => {
     try {
       await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text, html });
     } catch {
-      await db
-        .from('tutor_approval_emails')
-        .update({ claimed_at: null, attempts: row.attempts + 1 })
-        .eq('tutor_id', row.tutor_id)
-        .eq('channel', channel);
+      await releaseClaim();
       continue;
     }
     sent++;
-    await db
-      .from('tutor_approval_emails')
-      .update({ sent_at: new Date().toISOString() })
-      .eq('tutor_id', row.tutor_id)
-      .eq('channel', channel);
+    await markDone();
   }
 
   const contactTo = Deno.env.get('CONTACT_TO') ?? '';
@@ -444,13 +520,17 @@ Deno.serve(async (req) => {
         .eq('channel', channel);
     };
 
-    const { data: booking } = await db
+    const { data: booking, error: bookingError } = await db
       .from('bookings')
       .select(
         'id, status, starts_at, student_profile_id, student_name, tutors(display_name), lesson_types(name)',
       )
       .eq('id', row.booking_id)
       .maybeSingle();
+    if (bookingError) {
+      await releaseClaim();
+      continue;
+    }
 
     if (
       !booking
@@ -462,20 +542,28 @@ Deno.serve(async (req) => {
       continue;
     }
 
-    const { data: profile } = await db
+    const { data: profile, error: profileError } = await db
       .from('student_profiles')
       .select('family_id')
       .eq('id', booking.student_profile_id)
       .maybeSingle();
+    if (profileError) {
+      await releaseClaim();
+      continue;
+    }
     if (!profile?.family_id) {
       await markSent();
       continue;
     }
 
-    const { data: members } = await db
+    const { data: members, error: membersError } = await db
       .from('family_members')
       .select('user_id, role, student_profile_id')
       .eq('family_id', profile.family_id);
+    if (membersError) {
+      await releaseClaim();
+      continue;
+    }
     const recipientIds = familyRecipientIds(members ?? [], booking.student_profile_id);
 
     const { subject, text, html } = buildFamilyBookingEmail({
@@ -490,10 +578,19 @@ Deno.serve(async (req) => {
     });
 
     const targets: string[] = [];
+    let recipientLookupFailed = false;
     for (const uid of recipientIds) {
-      const { data: recipient } = await db.auth.admin.getUserById(uid);
+      const { data: recipient, error: recipientError } = await db.auth.admin.getUserById(uid);
+      if (recipientError) {
+        recipientLookupFailed = true;
+        break;
+      }
       const to = recipient?.user?.email;
       if (deliverable(to)) targets.push(to!);
+    }
+    if (recipientLookupFailed) {
+      await releaseClaim();
+      continue;
     }
     if (targets.length === 0) {
       await markSent();
