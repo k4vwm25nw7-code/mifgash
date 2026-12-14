@@ -71,3 +71,15 @@ Critical 1 · High 8 · Medium 13 · Low 7 (29 items, plus 3 known).
 - #4 partly fixed by #99 (the reschedule's new booking now emails the tutor). Old/new linking and the "הועבר" label are still open.
 - #8 bug part, #12, #21 fixed: PR #102 (f3c48c4). Writer Claude, reviewer Cursor.
 - #10 fixed: PR #103 (89e4025), function deployed. Writer Cursor, reviewer Claude.
+- #9 fixed: PR #105 (c6277c9) confirmation sheet before rejecting a tutor. Writer Claude, reviewer Cursor (2 rounds).
+- #7 fixed: PR #106 (402b22b), migration 0041. Contact form says "saved, will be sent soon" when delivery failed, cron retries unsent messages. Writer Cursor, reviewer Claude (2 rounds).
+- #11 fixed: PR #107 (f720599) + #108 (ecb8db8, CORS x-client-info). GET only redirects to /unsubscribe, button POSTs; List-Unsubscribe headers. Writer Cursor, reviewer Claude (2 rounds); e2e 2/2 on live.
+- Retry cap fixed: PR #110 (f8ddae9), migration 0042. Outbox rows stop after 8 failed attempts (failed = attempts >= 8 and sent_at is null). Writer Cursor, reviewer Claude.
+- #20 fixed: PR #109 (b150e8a) booking success text no longer promises payment/contact details (copy only).
+- #3 wording and #4 partial: PR #111 (48bf405), migration 0043. cancel_reason tutor_cancelled / rescheduled, card labels "בוטל על ידי המורה" / "הועבר למועד אחר". Writer Cursor, reviewer Claude (2 rounds).
+
+### Still open
+- #3: no family email on tutor reschedule or tutor account deletion.
+- #4: old lesson is not linked to the new one (no rescheduled_to column / "הועבר ל..." with the new time).
+- #15 decision, #18 (pending tutor not told approval needs a lesson type; copy was just chosen by Gilad, left), #19 (native push registration fails silently, needs a device), and all items marked "needs Gilad's product decision".
+- Known weak spots: a row claimed by a function that is killed mid-send stays claimed (no stale-claim reclaim); the cancel and approval blocks of send-tutor-notices still return/skip without releasing claims on a bookings-fetch or getUserById error.
