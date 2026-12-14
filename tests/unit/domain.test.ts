@@ -106,7 +106,7 @@ describe('constants', () => {
       'אמירנט',
     ]);
   });
-  it('adds 10 instruments, 3 music levels and two domains', () => {
+  it('adds 10 instruments, 3 music levels and the music domain', () => {
     assert.deepEqual(MUSIC_SUBJECTS, [
       'גיטרה',
       'פסנתר',
@@ -120,7 +120,7 @@ describe('constants', () => {
       'תאוריה מוזיקלית',
     ]);
     assert.deepEqual(MUSIC_LEVELS, ['מתחילים', 'ממשיכים', 'מתקדמים']);
-    assert.deepEqual(DOMAINS, { academic: 'לימודים', music: 'מוזיקה' });
+    assert.deepEqual(DOMAINS, { academic: 'לימודים', music: 'מוזיקה', fitness: 'כושר' });
     assert.equal(SUBJECTS.length, 15);
     assert.equal(LEVELS.length, 5);
   });
