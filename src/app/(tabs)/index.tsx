@@ -26,6 +26,7 @@ import {
 } from '@/components/FilterSheet';
 import { AmbientBackground } from '@/components/AmbientBackground';
 import { Glass } from '@/components/Glass';
+import { Icon } from '@/components/Icon';
 import { COLLAPSE_DISTANCE, COLLAPSED_TITLE_SCALE, PARALLAX } from '@/components/motion';
 import { NavMenu } from '@/components/NavMenu';
 import { PageTitle } from '@/components/PageTitle';
@@ -513,20 +514,6 @@ export default function Browse() {
                 ))}
               </ScrollView>
             ) : null}
-            {storableAlert ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={saveAlert}
-                disabled={alertBusy}
-                style={[styles.alertLink, alertBusy && styles.alertLinkBusy]}>
-                {alertBusy ? (
-                  <Text style={styles.alertLinkLabel}>שומרים…</Text>
-                ) : (
-                  <Text style={styles.alertLinkLabel}>התראה על מורים חדשים</Text>
-                )}
-              </Pressable>
-            ) : null}
-            {alertBanner ? <Banner tone={alertBanner.tone} message={alertBanner.message} /> : null}
             <View style={styles.results}>
               {error ? <ErrorState message={error} onRetry={retry} /> : null}
               {!tutors && !error
@@ -570,6 +557,32 @@ export default function Browse() {
               {sorted?.map(({ tutor, match }, i) => (
                 <TutorCard key={tutor.id} tutor={tutor} index={i} match={match} stats={statsMap?.get(tutor.id)} />
               ))}
+              {storableAlert && tutors ? (
+                <View style={styles.alertCard}>
+                  <View style={styles.alertIcon}>
+                    <Icon name="notifications-outline" size={22} color={colors.primary} />
+                  </View>
+                  <View style={styles.alertBody}>
+                    <Text style={styles.alertTitle}>לא נמצא המורה המתאים?</Text>
+                    <Text style={styles.alertHint}>אפשר לקבל מייל כשמצטרף מורה מתאים.</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="התראה על מורים חדשים"
+                      onPress={saveAlert}
+                      disabled={alertBusy}
+                      hitSlop={slop(6)}
+                      style={({ pressed }) => [
+                        styles.alertButton,
+                        pressed && styles.alertButtonPressed,
+                        alertBusy && styles.alertButtonBusy,
+                      ]}>
+                      <Text style={styles.alertButtonLabel}>{alertBusy ? 'שומרים…' : 'יצירת התראה'}</Text>
+                      <TouchSlop v={6} />
+                    </Pressable>
+                  </View>
+                </View>
+              ) : null}
+              {alertBanner ? <Banner tone={alertBanner.tone} message={alertBanner.message} /> : null}
             </View>
           </View>
         </View>
@@ -762,9 +775,6 @@ const styles = StyleSheet.create({
   },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: space.md },
   // The padding (cancelled by the margin) keeps the chips' grown touch area inside the scroller.
-  alertLink: { alignSelf: 'flex-start', paddingVertical: space.xs },
-  alertLinkBusy: { opacity: 0.6 },
-  alertLinkLabel: { ...type.body, fontWeight: fonts.medium, color: colors.primary },
   chipScroll: { marginVertical: -6 },
   chipRow: {
     flexDirection: 'row',
@@ -797,6 +807,41 @@ const styles = StyleSheet.create({
   },
   results: { paddingHorizontal: space.lg, gap: space.md, marginTop: space.xs },
   resultsMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
+  // Same shell as TutorCard, so it reads as the last item of the list.
+  alertCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: space.md + 2,
+    padding: space.lg,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+    boxShadow: shadow.lifted,
+  },
+  alertIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primaryTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  alertBody: { flex: 1, alignItems: 'flex-start', gap: 2 },
+  alertTitle: { ...type.body, fontWeight: fonts.bold, color: colors.text },
+  alertHint: { ...type.small, color: colors.muted },
+  alertButton: {
+    marginTop: space.sm + 2,
+    minHeight: 36,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  alertButtonPressed: { backgroundColor: colors.primaryHover },
+  alertButtonBusy: { opacity: 0.6 },
+  alertButtonLabel: { ...type.label, fontWeight: fonts.bold, color: colors.onPrimary },
   sortChip: { ...type.caption, fontSize: 13, fontWeight: fonts.medium, color: colors.primary },
   barCompact: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   bar: { position: 'absolute', top: 0, left: 0, right: 0 },
