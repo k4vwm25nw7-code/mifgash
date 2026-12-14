@@ -10,10 +10,12 @@ import nodemailer from 'npm:nodemailer@6';
 import { buildAdminNewTutorEmail } from './adminNotice.ts';
 import {
   buildCancelEmail,
+  buildNewBookingEmail,
   buildNewTutorAlertEmail,
   buildTutorApprovedEmail,
   type CancelReason,
   deliverable,
+  PUBLIC_APP_BASE,
 } from './notices.ts';
 
 const UNSUBSCRIBE_BASE =
@@ -147,6 +149,86 @@ Deno.serve(async (req) => {
       .eq('alert_id', row.alert_id)
       .eq('tutor_id', row.tutor_id)
       .eq('channel', channel);
+  }
+
+  const dashboardUrl = `${PUBLIC_APP_BASE}/dashboard`;
+  const nowIso = new Date().toISOString();
+
+  const { data: bookingClaimed, error: bookingClaimError } = await db
+    .from('tutor_booking_emails')
+    .update({ claimed_at: nowIso })
+    .is('claimed_at', null)
+    .eq('channel', channel)
+    .select('booking_id');
+  if (bookingClaimError) return new Response(bookingClaimError.message, { status: 500 });
+
+  if (bookingClaimed && bookingClaimed.length > 0) {
+    const { data: bookingRows, error: bookingRowsError } = await db
+      .from('bookings')
+      .select('id, status, tutor_id, starts_at, student_name, tutors(display_name), lesson_types(name)')
+      .in('id', bookingClaimed.map((c) => c.booking_id));
+    if (bookingRowsError) return new Response(bookingRowsError.message, { status: 500 });
+
+    const byId = new Map((bookingRows ?? []).map((b) => [b.id, b]));
+
+    for (const row of bookingClaimed) {
+      const markDone = () =>
+        db
+          .from('tutor_booking_emails')
+          .update({ sent_at: new Date().toISOString() })
+          .eq('booking_id', row.booking_id)
+          .eq('channel', channel);
+
+      const b = byId.get(row.booking_id);
+      if (!b || !b.tutor_id) {
+        await markDone();
+        continue;
+      }
+      if (b.status !== 'pending' && b.status !== 'confirmed') {
+        await markDone();
+        continue;
+      }
+      if (b.starts_at <= nowIso) {
+        await markDone();
+        continue;
+      }
+      const { data: tutorUser } = await db.auth.admin.getUserById(b.tutor_id);
+      const to = tutorUser?.user?.email;
+      if (!deliverable(to)) {
+        await markDone();
+        continue;
+      }
+      if (!transport) {
+        transport = nodemailer.createTransport({
+          host: 'smtp.gmail.com',
+          port: 465,
+          secure: true,
+          auth: { user, pass },
+        });
+      }
+      const { subject, text, html } = buildNewBookingEmail({
+        // deno-lint-ignore no-explicit-any
+        tutorName: (b.tutors as any)?.display_name ?? '',
+        startsAt: b.starts_at,
+        // deno-lint-ignore no-explicit-any
+        lessonName: (b.lesson_types as any)?.name ?? '',
+        studentName: b.student_name ?? '',
+        confirmed: b.status === 'confirmed',
+        dashboardUrl,
+      });
+      try {
+        await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text, html });
+      } catch {
+        await db
+          .from('tutor_booking_emails')
+          .update({ claimed_at: null })
+          .eq('booking_id', row.booking_id)
+          .eq('channel', channel);
+        continue;
+      }
+      sent++;
+      await markDone();
+    }
   }
 
   const { data: approvalClaimed, error: approvalClaimError } = await db

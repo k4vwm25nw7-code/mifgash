@@ -108,6 +108,73 @@ export function buildCancelEmail({
   };
 }
 
+export function buildNewBookingEmail({
+  tutorName,
+  startsAt,
+  lessonName,
+  studentName,
+  confirmed,
+  dashboardUrl,
+}: {
+  tutorName: string;
+  startsAt: string;
+  lessonName: string;
+  studentName: string;
+  confirmed: boolean;
+  dashboardUrl: string;
+}): { subject: string; text: string; html: string } {
+  const date = dateFormat.format(new Date(startsAt));
+  const timeRaw = timeFormat.format(new Date(startsAt));
+  const time = `⁦${timeRaw}⁩`;
+  const timeHtml = `<bdi dir="ltr">${escapeHtml(timeRaw)}</bdi>`;
+  const lesson = lessonName ? `השיעור "${lessonName}"` : 'השיעור';
+  const when = `${lesson} ב${date} בשעה ${time}`;
+  const whenHtml = `${lessonName ? `השיעור &quot;${escapeHtml(lessonName)}&quot;` : 'השיעור'} ב${escapeHtml(date)} בשעה ${timeHtml}`;
+  const trimmed = studentName.trim();
+  const name =
+    trimmed === 'תלמיד/ה' || trimmed === 'ללא שם' || trimmed === '' ? '' : trimmed;
+  const whoLine = confirmed
+    ? name
+      ? `נקבע שיעור חדש עם ${name}.`
+      : 'נקבע שיעור חדש.'
+    : name
+      ? `התקבלה בקשה חדשה לשיעור מ${name}.`
+      : 'התקבלה בקשה חדשה לשיעור.';
+  const whoHtml = confirmed
+    ? name
+      ? `נקבע שיעור חדש עם ${escapeHtml(name)}.`
+      : 'נקבע שיעור חדש.'
+    : name
+      ? `התקבלה בקשה חדשה לשיעור מ${escapeHtml(name)}.`
+      : 'התקבלה בקשה חדשה לשיעור.';
+  const pendingExtra = confirmed
+    ? ''
+    : ['נא לאשר או לדחות את הבקשה בלוח הבקרה:', dashboardUrl].join('\n');
+  const pendingExtraHtml = confirmed
+    ? ''
+    : `נא לאשר או לדחות את הבקשה בלוח הבקרה:`;
+  const greeting = tutorName ? `שלום ${tutorName},` : 'שלום,';
+  const greetingHtml = tutorName ? `שלום ${escapeHtml(tutorName)},` : 'שלום,';
+  const subject = confirmed ? 'שיעור חדש נקבע' : 'בקשה חדשה לשיעור';
+  const plainParts = [greeting, '', whoLine, when];
+  if (pendingExtra) plainParts.push('', pendingExtra);
+  plainParts.push('', 'מפגש');
+  const plain = plainParts.join('\n');
+  const btn =
+    'display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;' +
+    'text-decoration:none;border-radius:6px;font-weight:bold;';
+  const htmlParts = [pRtl(greetingHtml), pRtl(whoHtml), pRtl(whenHtml)];
+  if (!confirmed) {
+    htmlParts.push(
+      pRtl(pendingExtraHtml),
+      pCenter(`<a href="${escapeHtml(dashboardUrl)}" style="${btn}">ללוח הבקרה</a>`),
+    );
+  }
+  htmlParts.push(pRtl('מפגש'));
+  const html = wrapRtlEmailHtml(htmlParts.join('\n'));
+  return { subject, text: rlmPlainText(plain), html };
+}
+
 // Throwaway test addresses and empty addresses never get mail.
 export function deliverable(email: string | null | undefined): boolean {
   const address = (email ?? '').trim().toLowerCase();
