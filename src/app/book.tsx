@@ -137,7 +137,7 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
           <SuccessBurst celebrate={confirmed} />
           <Text role="status" style={styles.successText}>
             {confirmed
-              ? 'השיעור נקבע! פרטי התשלום ויצירת הקשר מחכים בעמוד השיעורים.'
+              ? 'השיעור נקבע! כל הפרטים בעמוד השיעורים.'
               : 'ההזמנה נשלחה וממתינה לאישור המורה.'}
           </Text>
           <Button title="לשיעורים שלי" onPress={() => router.push('/my-bookings')} block />
