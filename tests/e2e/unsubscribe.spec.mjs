@@ -7,7 +7,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../../scripts/lib/supabase-admi
 import { adminClient, createUser, deleteUsers, readState, sessionFor } from './lib.mjs';
 
 const FN = `${SUPABASE_URL}/functions/v1/unsubscribe-tutor-alert`;
-const APP_UNSUB = 'https://mifgash-il.netlify.app/unsubscribe';
+const APP_UNSUB = 'https://mifgash-il.pages.dev/unsubscribe';
 
 test.describe.configure({ mode: 'serial' });
 

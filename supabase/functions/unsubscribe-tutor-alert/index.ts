@@ -8,7 +8,7 @@ import {
   unsubscribeRedirectUrl,
 } from './unsubscribe.ts';
 
-const ALLOWED_ORIGIN = 'https://mifgash-il.netlify.app';
+const ALLOWED_ORIGIN = 'https://mifgash-il.pages.dev';
 const LOCALHOST = /^http:\/\/localhost(:\d+)?$/;
 
 function originAllowed(origin: string | null): boolean {

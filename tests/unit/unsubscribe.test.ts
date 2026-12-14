@@ -13,7 +13,7 @@ import {
 
 describe('unsubscribeRedirectUrl', () => {
   it('points at the app unsubscribe route, encoding the token', () => {
-    assert.equal(APP_UNSUBSCRIBE_URL, 'https://mifgash-il.netlify.app/unsubscribe');
+    assert.equal(APP_UNSUBSCRIBE_URL, 'https://mifgash-il.pages.dev/unsubscribe');
     assert.equal(unsubscribeRedirectUrl(), APP_UNSUBSCRIBE_URL);
     assert.equal(unsubscribeRedirectUrl(''), APP_UNSUBSCRIBE_URL);
     assert.equal(unsubscribeRedirectUrl('  '), APP_UNSUBSCRIBE_URL);
