@@ -164,6 +164,10 @@ Deno.serve(async (req) => {
         subject,
         text,
         html,
+        headers: {
+          'List-Unsubscribe': `<${unsubscribeUrl}>`,
+          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+        },
       });
     } catch {
       await db
