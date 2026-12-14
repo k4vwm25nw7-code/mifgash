@@ -188,5 +188,5 @@ export default function DeleteAccountScreen() {
 
 const styles = StyleSheet.create({
   list: { gap: space.sm },
-  item: { ...type.body, textAlign: 'left' },
+  item: { ...type.body, textAlign: 'right', writingDirection: 'rtl' },
 });
