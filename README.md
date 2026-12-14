@@ -36,6 +36,8 @@ npm run build:web    # static export to dist/ (+ 404.html fallback)
 
 Pushing to `main` runs `.github/workflows/deploy.yml`, which type-checks, lints, runs unit tests and the secret scan, builds, and deploys `dist/` to GitHub Pages with `upload-pages-artifact` + `deploy-pages`. In the repo settings, Pages source must be "GitHub Actions".
 
+Every four hours (and on demand) `.github/workflows/live-smoke.yml` runs `node scripts/live-smoke.mjs` against the live site and Supabase using only the public anon key from `src/lib/config.ts` (no secrets). It checks that the Pages bundle loads, that anon sees only demo approved tutors, and that `bookings` and outbox tables stay closed. On failure it opens or comments on a GitHub issue titled "Live smoke test failed". Run the same script locally with `node scripts/live-smoke.mjs`.
+
 To preview the export under the real base path:
 
 ```bash
