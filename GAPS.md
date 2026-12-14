@@ -66,4 +66,8 @@ Method: two independent read-only audits (Claude Code opus, Cursor composer-2.5)
 Critical 1 · High 8 · Medium 13 · Low 7 (29 items, plus 3 known).
 
 ## Fix log
-(updated as PRs merge)
+- #1 fixed: PR #99 (eaf8fd0), migration 0039 applied, send-tutor-notices deployed. Writer Cursor, reviewer Claude (2 rounds).
+- #2 and the tutor/admin-cancel part of #3 fixed: PR #100 (ab8b570), migration 0040 applied, function deployed. Writer Cursor, reviewer Claude (2 rounds). Still open from #3: tutor reschedule and tutor account deletion send the family nothing; card has no tutor-cancel wording.
+- #4 partly fixed by #99 (the reschedule's new booking now emails the tutor). Old/new linking and the "הועבר" label are still open.
+- #8 bug part, #12, #21 fixed: PR #102 (f3c48c4). Writer Claude, reviewer Cursor.
+- #10 fixed: PR #103 (89e4025), function deployed. Writer Cursor, reviewer Claude.
