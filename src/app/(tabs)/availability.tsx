@@ -9,6 +9,7 @@ import { DateField } from '@/components/DateField';
 import { Field } from '@/components/Field';
 import { PressableScale } from '@/components/PressableScale';
 import { ScreenShell } from '@/components/ScreenShell';
+import { AutoHideNotice } from '@/components/AutoHideNotice';
 import { Banner, GroupLabel, Section } from '@/components/Section';
 import { Segmented } from '@/components/Segmented';
 import { SignInPrompt } from '@/components/SignInPrompt';
@@ -545,7 +546,11 @@ function Rules({ userId, tutor, run, busy }: { userId: string; tutor: Tutor; run
         onChange={(v) => setAutoConfirm(v === 'auto')}
       />
       {invalid ? <Banner tone="danger" message={invalid} /> : null}
-      {saved ? <Banner tone="success" message="נשמר." /> : null}
+      {saved ? (
+        <AutoHideNotice onHide={() => setSaved(false)}>
+          <Banner tone="success" message="נשמר." />
+        </AutoHideNotice>
+      ) : null}
       <Button title="שמירת הכללים" onPress={save} busy={busy} block />
     </Section>
   );
