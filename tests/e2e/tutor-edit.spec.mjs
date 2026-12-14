@@ -13,6 +13,12 @@ import {
   signedInContext,
 } from './lib.mjs';
 
+const ALL_WEEK = Array.from({ length: 7 }, (_, weekday) => ({ weekday, start_min: 6 * 60, end_min: 24 * 60 }));
+
+function assertOk(result, what) {
+  if (result.error) throw new Error(`${what}: ${result.error.message}`);
+}
+
 // Placeholder numbers and example.com only: never real personal data.
 const PHONE = '+972500000000';
 const EMAIL = 'e2e-tutor@example.com';
@@ -207,6 +213,7 @@ async function fillJoinForm(page, run) {
 
   await page.getByLabel('שם לתצוגה').fill(`מורה חדש ${run}`);
   await page.getByRole('switch', { name: 'גם אונליין' }).click();
+  await page.getByRole('button', { name: 'יש קישור תשלום? להוספה' }).click();
   await page.getByLabel('קישור לתשלום (לא חובה)').fill('https://payboxapp.com/e2e-join');
 
   const chooser = page.waitForEvent('filechooser');
@@ -251,6 +258,98 @@ test('a new tutor picks a photo before the first save and sees the next steps', 
 
     await page.getByRole('button', { name: 'להוספת סוגי שיעורים ושעות' }).click();
     await expect(page).toHaveURL(/\/availability/);
+  });
+});
+
+test('Bit-only payment and empty payment both work for students', async ({ browser }) => {
+  test.setTimeout(150_000);
+  await withNewUser(browser, async ({ page, admin, user, run }) => {
+    const phone = '050-2222222';
+    await page.goto('become-tutor');
+    await page.getByRole('button', { name: 'לימודים', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'מתמטיקה' }).click();
+    await page.getByRole('checkbox', { name: 'בגרויות' }).click();
+    await page.getByLabel('שם לתצוגה').fill(`מורה תשלום ${run}`);
+    await page.getByRole('switch', { name: 'גם אונליין' }).click();
+    await page.getByRole('checkbox', { name: 'Bit', exact: true }).click();
+    await page.getByLabel('מספר נייד לקבלת תשלום').fill(phone);
+    await page.getByRole('button', { name: 'שליחה לאישור' }).click();
+    await expect(page.getByText('נשמר.', { exact: true })).toBeVisible();
+
+    const lt = await admin.from('lesson_types').insert({ tutor_id: user.id, name: 'שיעור', minutes: 60, price_ils: 100 }).select('id').single();
+    assertOk(lt, 'lesson type');
+    assertOk(await admin.from('availability_rules').insert(ALL_WEEK.map((r) => ({ tutor_id: user.id, ...r }))), 'hours');
+    assertOk(await admin.from('tutors').update({ status: 'approved' }).eq('id', user.id), 'approve');
+
+    const student = await createUser(admin, readState(), process.env.E2E_STATE_FILE);
+    try {
+      const profileRow = await admin.from('family_members').select('student_profile_id, family_id').eq('user_id', student.id).single();
+      assertOk(profileRow, 'family member');
+      let profileId = profileRow.data.student_profile_id;
+      if (!profileId) {
+        const prof = await admin
+          .from('student_profiles')
+          .select('id')
+          .eq('family_id', profileRow.data.family_id)
+          .order('created_at')
+          .limit(1)
+          .single();
+        assertOk(prof, 'profile');
+        profileId = prof.data.id;
+      }
+      const startsAt = new Date(Date.now() + 48 * 3_600_000).toISOString();
+      const endsAt = new Date(Date.parse(startsAt) + 60 * 60_000).toISOString();
+      assertOk(
+        await admin.from('bookings').insert({
+          tutor_id: user.id,
+          booked_by: student.id,
+          student_profile_id: profileId,
+          lesson_type_id: lt.data.id,
+          starts_at: startsAt,
+          ends_at: endsAt,
+          blocked: `[${startsAt},${endsAt})`,
+          note: '',
+          status: 'confirmed',
+        }),
+        'booking',
+      );
+
+      const studentCtx = await signedInContext(browser, await sessionFor(admin, student.email));
+      try {
+        const studentPage = await studentCtx.newPage();
+        await studentPage.goto('my-bookings');
+        await studentPage.getByRole('button', { name: /מאושר/ }).first().click();
+        await expect(studentPage.getByText(/^Bit למספר \u{2066}?050-2222222\u{2069}?$/u)).toBeVisible();
+        await expect(studentPage.getByText('PayBox', { exact: true })).toHaveCount(0);
+        await expect(studentPage.getByText('אפשר לשלם גם במזומן')).toHaveCount(0);
+      } finally {
+        await studentCtx.close();
+      }
+
+      const tutorCtx = await signedInContext(browser, await sessionFor(admin, user.email));
+      try {
+        const tutorPage = await tutorCtx.newPage();
+        await tutorPage.goto('become-tutor');
+        await tutorPage.getByRole('checkbox', { name: /Bit$/ }).click();
+        await tutorPage.getByRole('button', { name: 'שמירה' }).click();
+        await expect(tutorPage.getByText('נשמר.', { exact: true })).toBeVisible();
+      } finally {
+        await tutorCtx.close();
+      }
+
+      const studentCtx2 = await signedInContext(browser, await sessionFor(admin, student.email));
+      try {
+        const studentPage2 = await studentCtx2.newPage();
+        await studentPage2.goto('my-bookings');
+        await studentPage2.getByRole('button', { name: /מאושר/ }).first().click();
+        await expect(studentPage2.getByText('הוספה ליומן')).toBeVisible();
+        await expect(studentPage2.getByText('תשלום', { exact: true })).toHaveCount(0);
+      } finally {
+        await studentCtx2.close();
+      }
+    } finally {
+      await deleteUsers(admin, [student.id]);
+    }
   });
 });
 

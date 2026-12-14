@@ -17,13 +17,13 @@ const E2E_EMAIL = /^test-e2e-[0-9a-f-]+@example\.com$/;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Retries on the auth rate limit (429) with exponential backoff.
-export async function withBackoff(fn, tries = 5) {
+export async function withBackoff(fn, tries = 10) {
   for (let attempt = 0; ; attempt++) {
     try {
       return await fn();
     } catch (error) {
       if (error?.status !== 429 || attempt >= tries - 1) throw error;
-      await sleep(1000 * 2 ** attempt);
+      await sleep(Math.min(30_000, 1000 * 2 ** attempt));
     }
   }
 }

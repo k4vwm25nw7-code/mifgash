@@ -37,15 +37,17 @@ import {
   ACTIVE_STATUSES,
   canStudentCancel,
   jerusalemDay,
-  visiblePaymentUrl,
+  paymentLines,
   REVIEW_MAX,
   reviewTargets,
   upcomingReminder,
   type MyReview,
+  type PaymentLines,
   type Tutor,
 } from '@/lib/domain';
 import { useFamily } from '@/lib/family';
 import { formatDayLabel, formatTime, formatTimeRange } from '@/lib/format';
+import { copyText, type ShareResult } from '@/lib/share';
 import { useNow } from '@/lib/useNow';
 
 export default function MyBookings() {
@@ -89,21 +91,49 @@ async function fetchData(profileId: string | null): Promise<Data> {
   };
 }
 
+function PaymentBlock({ info }: { info: PaymentLines }) {
+  const [copyResult, setCopyResult] = useState<ShareResult>(null);
+
+  async function copyPhone() {
+    if (!info.copyPhone) return;
+    setCopyResult(null);
+    setCopyResult((await copyText(info.copyPhone)) ? 'copied' : 'failed');
+  }
+
+  return (
+    <View style={styles.start}>
+      <Text style={styles.panelTitle}>תשלום</Text>
+      {info.methodLines.map((line) => (
+        <Text key={line} style={ui.text}>
+          {line}
+        </Text>
+      ))}
+      {info.cashLine ? <Text style={ui.text}>{info.cashLine}</Text> : null}
+      {info.copyPhone ? (
+        <View style={styles.start}>
+          <Button title="העתקת המספר" variant="secondary" onPress={() => void copyPhone()} />
+          {copyResult === 'copied' ? <Text style={ui.text}>המספר הועתק</Text> : null}
+          {copyResult === 'failed' ? <Text style={ui.error}>ההעתקה נכשלה. נסו שוב.</Text> : null}
+        </View>
+      ) : null}
+      {info.paymentUrl ? (
+        <Button title="לקישור התשלום של המורה" onPress={() => void Linking.openURL(info.paymentUrl!).catch(() => undefined)} />
+      ) : null}
+    </View>
+  );
+}
+
 // Payment (confirmed bookings only) and the tutor's public contact, which is
 // null once the tutor is no longer listed.
 function Contact({ booking, payment }: { booking: Booking; payment?: TutorPrivate }) {
-  // Stored links can bypass the form, so only render allow-listed hosts.
-  const paymentUrl = visiblePaymentUrl(payment?.payment_url);
   const tutor = booking.tutors;
-  if (!paymentUrl && !(tutor && (tutor.phone || tutor.email || tutor.whatsapp))) return null;
+  const info = payment ? paymentLines(payment) : null;
+  const showPayment = info?.showPanel ?? false;
+  const hasContact = tutor && (tutor.phone || tutor.email || tutor.whatsapp);
+  if (!showPayment && !hasContact) return null;
   return (
     <View style={styles.panel}>
-      {paymentUrl ? (
-        <View style={styles.start}>
-          <Text style={styles.panelTitle}>תשלום</Text>
-          <Button title="לקישור התשלום של המורה" onPress={() => void Linking.openURL(paymentUrl).catch(() => undefined)} />
-        </View>
-      ) : null}
+      {info && showPayment ? <PaymentBlock info={info} /> : null}
       {tutor ? <ContactBlock contact={tutor} /> : null}
     </View>
   );

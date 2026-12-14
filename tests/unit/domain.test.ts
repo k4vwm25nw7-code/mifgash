@@ -42,6 +42,8 @@ import {
   normalizeIsraeliPhone,
   normalizePaymentUrl,
   optionalPaymentUrl,
+  parseTutorPayment,
+  paymentLines,
   visiblePaymentUrl,
   pgArrayLiteral,
   slotCovered,
@@ -424,6 +426,77 @@ describe('optional payment link', () => {
     assert.equal(visiblePaymentUrl(''), null);
     assert.equal(visiblePaymentUrl('https://bit.co.il/pay/1'), 'https://bit.co.il/pay/1');
     assert.equal(visiblePaymentUrl('http://bit.co.il/pay/1'), null);
+  });
+});
+
+describe('tutor payment methods', () => {
+  const emptyStored = {
+    accepts_bit: false,
+    accepts_paybox: false,
+    accepts_cash: false,
+    payment_phone: null,
+    payment_url: null as string | null,
+  };
+
+  it('parses flags and phone for save', () => {
+    assert.deepEqual(
+      parseTutorPayment({ accepts_bit: true, accepts_paybox: false, accepts_cash: false, payment_phone: '050-1111111' }),
+      { values: { accepts_bit: true, accepts_paybox: false, accepts_cash: false, payment_phone: '+972501111111' } },
+    );
+    assert.deepEqual(parseTutorPayment({ accepts_bit: false, accepts_paybox: false, accepts_cash: true, payment_phone: 'bad' }), {
+      values: { accepts_bit: false, accepts_paybox: false, accepts_cash: true, payment_phone: null },
+    });
+    assert.ok('errors' in parseTutorPayment({ accepts_bit: true, accepts_paybox: false, accepts_cash: false, payment_phone: '' }));
+  });
+
+  it('builds student-facing payment lines for every combination', () => {
+    const phone = '+972501234567';
+    assert.deepEqual(paymentLines(emptyStored), {
+      methodLines: [],
+      cashLine: null,
+      paymentUrl: null,
+      copyPhone: null,
+      showPanel: false,
+    });
+    const formattedPhone = '\u2066050-1234567\u2069';
+    assert.deepEqual(paymentLines({ ...emptyStored, accepts_bit: true, payment_phone: phone }), {
+      methodLines: [`Bit למספר ${formattedPhone}`],
+      cashLine: null,
+      paymentUrl: null,
+      copyPhone: phone,
+      showPanel: true,
+    });
+    assert.deepEqual(paymentLines({ ...emptyStored, accepts_paybox: true, payment_phone: phone }), {
+      methodLines: [`PayBox למספר ${formattedPhone}`],
+      cashLine: null,
+      paymentUrl: null,
+      copyPhone: phone,
+      showPanel: true,
+    });
+    assert.deepEqual(paymentLines({ ...emptyStored, accepts_bit: true, accepts_paybox: true, payment_phone: phone }), {
+      methodLines: [`Bit או PayBox למספר ${formattedPhone}`],
+      cashLine: null,
+      paymentUrl: null,
+      copyPhone: phone,
+      showPanel: true,
+    });
+    assert.deepEqual(paymentLines({ ...emptyStored, accepts_cash: true }), {
+      methodLines: [],
+      cashLine: 'אפשר לשלם גם במזומן',
+      paymentUrl: null,
+      copyPhone: null,
+      showPanel: true,
+    });
+    assert.deepEqual(
+      paymentLines({ ...emptyStored, accepts_bit: true, payment_phone: phone, payment_url: 'https://payboxapp.com/x' }),
+      {
+        methodLines: [`Bit למספר ${formattedPhone}`],
+        cashLine: null,
+        paymentUrl: 'https://payboxapp.com/x',
+        copyPhone: phone,
+        showPanel: true,
+      },
+    );
   });
 });
 

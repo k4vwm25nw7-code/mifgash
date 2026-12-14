@@ -30,7 +30,9 @@ import {
   normalizeIsraeliPhone,
   optionalPaymentUrl,
   pruneBagrutUnits,
+  parseTutorPayment,
   pruneCoverageEdits,
+  type TutorPaymentStored,
   replaceGroup,
   SUBJECTS,
   subjectLevelError,
@@ -51,6 +53,10 @@ type Form = Coverage & {
   bagrut_units: string[];
   regions: string[];
   payment_url: string;
+  accepts_bit: boolean;
+  accepts_paybox: boolean;
+  accepts_cash: boolean;
+  payment_phone: string;
   phone: string;
   email: string;
   whatsapp: string;
@@ -73,6 +79,10 @@ const EMPTY: Form = {
   extra_locality_ids: [],
   excluded_locality_ids: [],
   payment_url: '',
+  accepts_bit: false,
+  accepts_paybox: false,
+  accepts_cash: false,
+  payment_phone: '',
   phone: '',
   email: '',
   whatsapp: '',
@@ -94,25 +104,35 @@ function validate(f: Form): string | null {
   return teachingModeError(f);
 }
 
-type Parsed = { payment_url: string | null } & TutorContact;
-type FieldErrors = Partial<Record<'payment_url' | 'phone' | 'email' | 'whatsapp', string>>;
+type Parsed = { payment_url: string | null } & TutorContact & TutorPaymentStored;
+type FieldErrors = Partial<Record<'payment_url' | 'payment_phone' | 'phone' | 'email' | 'whatsapp', string>>;
 
 // The values to save, or a message per invalid field. Contact fields are optional.
 function parseFields(f: Form): { values: Parsed } | { errors: FieldErrors } {
   const errors: FieldErrors = {};
   const payment = optionalPaymentUrl(f.payment_url);
   if ('error' in payment) errors.payment_url = payment.error;
+  const methods = parseTutorPayment({
+    accepts_bit: f.accepts_bit,
+    accepts_paybox: f.accepts_paybox,
+    accepts_cash: f.accepts_cash,
+    payment_phone: f.payment_phone,
+  });
+  if ('errors' in methods && methods.errors.payment_phone) {
+    errors.payment_phone = methods.errors.payment_phone;
+  }
   const phone = f.phone.trim() ? normalizeIsraeliPhone(f.phone) : null;
   if (phone && 'error' in phone) errors.phone = phone.error;
   const email = f.email.trim() ? normalizeEmail(f.email) : null;
   if (email && 'error' in email) errors.email = email.error;
   const whatsapp = !f.whatsapp_same && f.whatsapp.trim() ? normalizeIsraeliPhone(f.whatsapp) : null;
   if (whatsapp && 'error' in whatsapp) errors.whatsapp = whatsapp.error;
-  if ('error' in payment || Object.keys(errors).length > 0) return { errors };
+  if ('error' in payment || 'errors' in methods || Object.keys(errors).length > 0) return { errors };
   const phoneValue = phone && 'phone' in phone ? phone.phone : null;
   return {
     values: {
       payment_url: payment.url,
+      ...methods.values,
       phone: phoneValue,
       email: email && 'email' in email ? email.email : null,
       whatsapp: f.whatsapp_same ? phoneValue : whatsapp && 'phone' in whatsapp ? whatsapp.phone : null,
@@ -361,6 +381,7 @@ function TutorForm({ userId }: { userId: string }) {
   // Set by the first save of a new tutor; shows the next-steps checklist.
   const [created, setCreated] = useState(false);
   const [openGroups, setOpenGroups] = useState({ study: false, music: false });
+  const [paymentLinkOpen, setPaymentLinkOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -373,6 +394,7 @@ function TutorForm({ userId }: { userId: string }) {
           study: groupStartsOpen(!!tutor, valuesIn(tutor?.subjects ?? [], SUBJECTS).length),
           music: groupStartsOpen(!!tutor, valuesIn(tutor?.subjects ?? [], MUSIC_SUBJECTS).length),
         });
+        setPaymentLinkOpen(!!priv?.payment_url);
         setForm(
           tutor
             ? {
@@ -390,6 +412,10 @@ function TutorForm({ userId }: { userId: string }) {
                 extra_locality_ids: tutor.extra_locality_ids,
                 excluded_locality_ids: tutor.excluded_locality_ids,
                 payment_url: priv?.payment_url ?? '',
+                accepts_bit: priv?.accepts_bit ?? false,
+                accepts_paybox: priv?.accepts_paybox ?? false,
+                accepts_cash: priv?.accepts_cash ?? false,
+                payment_phone: priv?.payment_phone ? formatIsraeliPhone(priv.payment_phone) : '',
                 phone: tutor.phone ? formatIsraeliPhone(tutor.phone) : '',
                 email: tutor.email ?? '',
                 // Starts on when both are equal, including both empty.
@@ -426,7 +452,7 @@ function TutorForm({ userId }: { userId: string }) {
     setFieldErrors('errors' in parsed ? parsed.errors : {});
     setError(invalid ?? ('errors' in parsed ? 'יש לתקן את השדות המסומנים' : null));
     if (invalid || 'errors' in parsed) return;
-    const { payment_url, ...contact } = parsed.values;
+    const { payment_url, accepts_bit, accepts_paybox, accepts_cash, payment_phone, ...contact } = parsed.values;
     const isNew = status === null;
     setBusy(true);
     try {
@@ -457,14 +483,19 @@ function TutorForm({ userId }: { userId: string }) {
           ...coverage,
           ...contact,
         },
-        { payment_url },
+        { payment_url, accepts_bit, accepts_paybox, accepts_cash, payment_phone },
       );
+      setPaymentLinkOpen(!!payment_url);
       setForm((f) =>
         f
           ? {
               ...f,
               ...coverage,
               payment_url: payment_url ?? '',
+              accepts_bit,
+              accepts_paybox,
+              accepts_cash,
+              payment_phone: payment_phone ? formatIsraeliPhone(payment_phone) : '',
               phone: contact.phone ? formatIsraeliPhone(contact.phone) : '',
               email: contact.email ?? '',
               whatsapp: contact.whatsapp && contact.whatsapp !== contact.phone ? formatIsraeliPhone(contact.whatsapp) : '',
@@ -496,6 +527,7 @@ function TutorForm({ userId }: { userId: string }) {
     }
   }
 
+  const linkOpen = paymentLinkOpen || !!fieldErrors.payment_url;
   return (
     <Shell
       status={status}
@@ -637,17 +669,42 @@ function TutorForm({ userId }: { userId: string }) {
         </Section>
       </Enter>
       <Enter index={4}>
-        <Section title="פרטים פרטיים" hint="יוצגו רק לתלמידים שבקשתם אושרה על ידך.">
-          <Field
-            label="קישור לתשלום (לא חובה)"
-            value={form.payment_url}
-            onChangeText={update('payment_url')}
-            autoCapitalize="none"
-            inputMode="url"
-            placeholder="https://"
-            error={fieldErrors.payment_url}
-            style={styles.ltr}
-          />
+        <Section title="קבלת תשלום (לא חובה)" hint="יוצג רק לתלמידים שהשיעור שלהם אושר.">
+          <Checkbox label="Bit" value={form.accepts_bit} onChange={update('accepts_bit')} />
+          <Checkbox label="PayBox" value={form.accepts_paybox} onChange={update('accepts_paybox')} />
+          <Checkbox label="מזומן" value={form.accepts_cash} onChange={update('accepts_cash')} />
+          {form.accepts_bit || form.accepts_paybox ? (
+            <Field
+              label="מספר נייד לקבלת תשלום"
+              value={form.payment_phone}
+              onChangeText={update('payment_phone')}
+              inputMode="tel"
+              placeholder="050-1234567"
+              error={fieldErrors.payment_phone}
+              style={styles.ltr}
+            />
+          ) : null}
+          <PressableScale
+            accessibilityRole="button"
+            aria-expanded={linkOpen}
+            accessibilityLabel={linkOpen ? 'הסתרת שדה קישור תשלום' : 'יש קישור תשלום? להוספה'}
+            onPress={() => setPaymentLinkOpen((open) => !open)}
+            style={styles.groupHeader}>
+            <Text style={styles.groupTitle}>{linkOpen ? 'קישור תשלום' : 'יש קישור תשלום? להוספה'}</Text>
+            <Text style={styles.groupChevron}>{linkOpen ? '▴' : '▾'}</Text>
+          </PressableScale>
+          {linkOpen ? (
+            <Field
+              label="קישור לתשלום (לא חובה)"
+              value={form.payment_url}
+              onChangeText={update('payment_url')}
+              autoCapitalize="none"
+              inputMode="url"
+              placeholder="https://"
+              error={fieldErrors.payment_url}
+              style={styles.ltr}
+            />
+          ) : null}
         </Section>
       </Enter>
       {error ? <Banner tone="danger" message={error} /> : null}
