@@ -2742,7 +2742,15 @@ describe('family leave', () => {
       assert.equal(f.anon_exec, false, `${f.proname} executable by anon`);
       assert.equal(f.auth_exec, f.proname !== 'detach_member', `${f.proname} authenticated execute`);
     }
-    for (const tablename of ['tutor_cancel_emails', 'family_booking_emails']) {
+    const outboxTables = [
+      'tutor_cancel_emails',
+      'tutor_alert_emails',
+      'tutor_booking_emails',
+      'tutor_approval_emails',
+      'admin_tutor_notice_emails',
+      'family_booking_emails',
+    ];
+    for (const tablename of outboxTables) {
       const [table] = await managementQuery(
         `select rowsecurity from pg_tables where schemaname = 'public' and tablename = '${tablename}'`,
       );
@@ -2754,6 +2762,13 @@ describe('family leave', () => {
       select grantee, privilege_type from information_schema.column_privileges
       where table_schema = 'public' and table_name = '${tablename}' and grantee in ('anon', 'authenticated')`);
       assert.deepEqual(grants, [], tablename);
+      const [attemptsCol] = await managementQuery(`
+      select column_name, data_type, is_nullable, column_default
+      from information_schema.columns
+      where table_schema = 'public' and table_name = '${tablename}' and column_name = 'attempts'`);
+      assert.ok(attemptsCol, `${tablename}.attempts`);
+      assert.equal(attemptsCol.data_type, 'integer');
+      assert.equal(attemptsCol.is_nullable, 'NO');
     }
     for (const [fn, args] of [['leave_family', {}], ['remove_family_member', { p_user: studentA.id }]]) {
       assert.ok((await anon.rpc(fn, args)).error, `anon may call ${fn}`);
