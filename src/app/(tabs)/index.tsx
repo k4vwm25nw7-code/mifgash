@@ -70,7 +70,6 @@ import { useToday } from '@/lib/useToday';
 
 const logo = require('@/assets/images/logo.webp');
 const handshake = require('@/assets/images/hq-shaded.webp');
-const headlineMark = require('@/assets/images/kal-likboa.webp');
 
 // Bar, the headline at 390px and the pill; the sheet-shaped body overlaps the hero bottom.
 const HERO_HEIGHT = 290;
@@ -471,15 +470,9 @@ export default function Browse() {
           <Animated.View style={[styles.stage, stageStyle]} />
           <View style={[styles.heroInner, { paddingTop: top + BAR_HEIGHT + space.xl }]}>
             <Animated.View style={[styles.heroText, titleStyle]}>
-              <Image
-                source={headlineMark}
-                accessibilityRole="header"
-                accessibilityLabel="קל לקבוע"
-                alt="קל לקבוע"
-                resizeMode="contain"
-                accessibilityIgnoresInvertColors
-                style={styles.headline}
-              />
+              <Text accessibilityRole="header" style={[styles.headline, Platform.OS === 'web' ? styles.headlineWeb : null]}>
+                קל לקבוע
+              </Text>
               <View
                 style={styles.handshakeBox}
                 aria-hidden
@@ -693,15 +686,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.md,
   },
-  // Same line box as the old 34/40 headline (190px at this aspect). Caps there
-  // and shrinks with the row; the asset is 2× that width.
+  // Display line beside the handshake. Wide web steps up via headlineWeb.
   headline: {
-    width: '56%',
-    maxWidth: 190,
-    minWidth: 0,
     flexShrink: 1,
-    height: 'auto',
-    aspectRatio: 2682 / 564,
+    fontFamily: fonts.family,
+    fontWeight: fonts.black,
+    fontSize: 44,
+    lineHeight: 52,
+    letterSpacing: -0.6,
+    color: colors.onPrimary,
+  },
+  // Slightly larger once the viewport clears a phone. clamp keeps the static
+  // HTML and the first client render on the same rule.
+  headlineWeb: {
+    fontSize: 'clamp(44px, 5vw, 52px)' as unknown as number,
+    lineHeight: 'clamp(52px, 5.9vw, 62px)' as unknown as number,
   },
   // Sized from the row width so the static HTML fits every screen: 28% is about
   // 72px tall at 390px, capped near 92px tall on wide screens, and it shrinks into
