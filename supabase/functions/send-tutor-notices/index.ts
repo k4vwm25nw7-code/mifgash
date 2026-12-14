@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
   const channel = 'email';
 
   // Claim before sending: overlapping runs never send the same notice twice.
-  // A failed send is not retried (same as the lesson reminders).
+  // Cancel and alert rows release the claim on transport or auth lookup failure for retry.
   const { data: claimed, error: claimError } = await db
     .from('tutor_cancel_emails')
     .update({ claimed_at: new Date().toISOString() })
@@ -69,7 +69,15 @@ Deno.serve(async (req) => {
       if (!b.tutor_id) continue;
       const reason = b.cancel_reason as CancelReason | null;
       if (reason !== 'student_account_deleted' && reason !== 'student_cancelled') continue;
-      const { data: tutorUser } = await db.auth.admin.getUserById(b.tutor_id);
+      const { data: tutorUser, error: tutorUserError } = await db.auth.admin.getUserById(b.tutor_id);
+      if (tutorUserError) {
+        await db
+          .from('tutor_cancel_emails')
+          .update({ claimed_at: null })
+          .eq('booking_id', b.id)
+          .eq('channel', channel);
+        continue;
+      }
       const to = tutorUser?.user?.email;
       if (!deliverable(to)) continue;
       const { subject, text, html } = buildCancelEmail({
@@ -84,6 +92,11 @@ Deno.serve(async (req) => {
       try {
         await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text, html });
       } catch {
+        await db
+          .from('tutor_cancel_emails')
+          .update({ claimed_at: null })
+          .eq('booking_id', b.id)
+          .eq('channel', channel);
         continue;
       }
       sent++;
@@ -117,7 +130,16 @@ Deno.serve(async (req) => {
       .eq('id', row.alert_id)
       .maybeSingle();
     if (!alert || !alert.active) continue;
-    const { data: tutorUser } = await db.auth.admin.getUserById(alert.user_id);
+    const { data: tutorUser, error: tutorUserError } = await db.auth.admin.getUserById(alert.user_id);
+    if (tutorUserError) {
+      await db
+        .from('tutor_alert_emails')
+        .update({ claimed_at: null })
+        .eq('alert_id', row.alert_id)
+        .eq('tutor_id', row.tutor_id)
+        .eq('channel', channel);
+      continue;
+    }
     const to = tutorUser?.user?.email;
     if (!deliverable(to)) continue;
     const { data: tutor } = await db
@@ -143,6 +165,12 @@ Deno.serve(async (req) => {
         html,
       });
     } catch {
+      await db
+        .from('tutor_alert_emails')
+        .update({ claimed_at: null })
+        .eq('alert_id', row.alert_id)
+        .eq('tutor_id', row.tutor_id)
+        .eq('channel', channel);
       continue;
     }
     sent++;
