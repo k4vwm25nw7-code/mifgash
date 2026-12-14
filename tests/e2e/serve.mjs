@@ -37,6 +37,8 @@ function resolve(path) {
 function send(res, status, file) {
   res.writeHead(status, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
   createReadStream(file).pipe(res);
+}
+
 createServer((req, res) => {
   const { pathname } = new URL(req.url ?? '/', 'http://localhost');
   const file = resolve(pathname);
