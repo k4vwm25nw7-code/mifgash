@@ -64,8 +64,8 @@ test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services b
   const filters = page.getByRole('dialog', { name: 'סינון' });
   await expect(filters).toBeVisible();
   await expect(filters.getByRole('button', { name: 'תחום: כושר וספורט', exact: true })).toBeVisible();
-  await filters.getByRole('button', { name: 'תחום אימון: הכול', exact: true }).click();
-  await expect(filters.getByText('מחבט וכדור', { exact: true })).toBeVisible();
+  // The subject step opens with the category, so the group headers are already showing.
+  await expect(filters.getByText('גוף ונפש', { exact: true })).toBeVisible();
   await expect(filters.getByRole('checkbox', { name: 'פילאטיס מזרן', exact: true })).toBeVisible();
   await filters.getByRole('button', { name: 'מתי: מתי שנוח', exact: true }).click();
   const week = filters.getByRole('radio', { name: 'פנוי השבוע', exact: true });
