@@ -16,6 +16,7 @@ import {
   buildNewBookingEmail,
   buildNewTutorAlertEmail,
   buildTutorApprovedEmail,
+  buildTutorRejectedEmail,
   formatLessonLocationForEmail,
   type CancelReason,
   type FamilyBookingKind,
@@ -404,6 +405,74 @@ Deno.serve(async (req) => {
       .maybeSingle();
     const { subject, text, html } = buildTutorApprovedEmail({
       tutorName: tutor?.display_name ?? '',
+    });
+    try {
+      await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text, html });
+    } catch {
+      await releaseClaim();
+      continue;
+    }
+    sent++;
+    await markDone();
+  }
+
+  const { data: rejectionClaimed, error: rejectionClaimError } = await db
+    .from('tutor_rejection_emails')
+    .update({ claimed_at: new Date().toISOString() })
+    .is('claimed_at', null)
+    .eq('channel', channel)
+    .lt('attempts', MAX_ATTEMPTS)
+    .select('tutor_id, attempts');
+  if (rejectionClaimError) return new Response(rejectionClaimError.message, { status: 500 });
+
+  for (const row of rejectionClaimed ?? []) {
+    if (!transport) {
+      transport = nodemailer.createTransport({
+        host: 'smtp.gmail.com',
+        port: 465,
+        secure: true,
+        auth: { user, pass },
+      });
+    }
+    const markDone = () =>
+      db
+        .from('tutor_rejection_emails')
+        .update({ sent_at: new Date().toISOString() })
+        .eq('tutor_id', row.tutor_id)
+        .eq('channel', channel);
+    const releaseClaim = () =>
+      db
+        .from('tutor_rejection_emails')
+        .update({ claimed_at: null, attempts: row.attempts + 1 })
+        .eq('tutor_id', row.tutor_id)
+        .eq('channel', channel);
+    const { data: tutor } = await db
+      .from('tutors')
+      .select('display_name, status')
+      .eq('id', row.tutor_id)
+      .maybeSingle();
+    if (!tutor || tutor.status !== 'rejected') {
+      await markDone();
+      continue;
+    }
+    const { data: tutorUser, error: tutorUserError } = await db.auth.admin.getUserById(row.tutor_id);
+    if (tutorUserError) {
+      await releaseClaim();
+      continue;
+    }
+    const to = tutorUser?.user?.email;
+    if (!deliverable(to)) {
+      await markDone();
+      continue;
+    }
+    const { data: reasonRow } = await db
+      .from('tutor_rejection_reasons')
+      .select('reason')
+      .eq('tutor_id', row.tutor_id)
+      .maybeSingle();
+    const { subject, text, html } = buildTutorRejectedEmail({
+      tutorName: tutor.display_name ?? '',
+      reason: reasonRow?.reason ?? null,
     });
     try {
       await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text, html });

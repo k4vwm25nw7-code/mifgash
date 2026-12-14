@@ -536,6 +536,45 @@ export function buildLessonReminderEmail({
   return { subject, text: rlmPlainText(plain), html };
 }
 
+export function buildTutorRejectedEmail({
+  tutorName,
+  reason,
+}: {
+  tutorName: string;
+  reason?: string | null;
+}): { subject: string; text: string; html: string } {
+  const subject = 'הפרופיל שלך במפגש לא אושר';
+  const name = tutorName.trim();
+  const greeting = name ? `שלום ${name},` : 'שלום,';
+  const greetingHtml = name ? `שלום ${escapeHtml(name)},` : 'שלום,';
+  const intro = 'הפרופיל שלך במפגש לא אושר כרגע.';
+  const trimmedReason = reason?.trim() ?? '';
+  const reasonLine = trimmedReason ? `סיבה: ${trimmedReason}` : '';
+  const reasonHtml = trimmedReason ? `סיבה: ${escapeHtml(trimmedReason)}` : '';
+  const nextLine = 'אפשר לערוך את הפרופיל ולשלוח אותו שוב לבדיקה.';
+  const appUrl = `${PUBLIC_APP_BASE}/`;
+  const plainParts = [greeting, '', intro];
+  if (reasonLine) plainParts.push(reasonLine);
+  plainParts.push('', nextLine, '', `לכניסה למפגש: ${appUrl}`, '', 'מפגש');
+  const plain = plainParts.join('\n');
+  const btn =
+    'display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;' +
+    'text-decoration:none;border-radius:6px;font-weight:bold;';
+  const html = wrapRtlEmailHtml(
+    [
+      pRtl(greetingHtml),
+      pRtl(intro),
+      reasonHtml ? pRtl(reasonHtml) : '',
+      pRtl(nextLine),
+      pCenter(`<a href="${escapeHtml(appUrl)}" style="${btn}">למפגש</a>`),
+      pRtl('מפגש'),
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  );
+  return { subject, text: rlmPlainText(plain), html };
+}
+
 export function buildTutorApprovedEmail({
   tutorName,
 }: {

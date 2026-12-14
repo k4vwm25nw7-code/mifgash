@@ -23,6 +23,7 @@ import { AddToCalendar, LessonReminder, MonthStats, PaymentToggle } from '@/comp
 import {
   getCalendar,
   getTutor,
+  getTutorRejectionReason,
   listBookings,
   setBookingPaid,
   setBookingStatus,
@@ -60,15 +61,21 @@ const STATUS_COPY = {
 const HIDDEN_SUBTITLE = 'הפרופיל מאושר, אבל עדיין לא מוצג בחיפוש.';
 const HIDDEN_NOTICE = 'הפרופיל לא מוצג בחיפוש עד שיוגדרו סוגי שיעור ושעות פנויות.';
 
-type Data = { tutor: null } | { tutor: Tutor; bookings: Booking[]; calendar: Calendar };
+type Data =
+  | { tutor: null }
+  | { tutor: Tutor; bookings: Booking[]; calendar: Calendar; rejectionReason: string | null };
 type SheetMount = { booking: Booking; open: boolean; session: number };
 
 // The profile first: without one there is no calendar to load.
 async function fetchData(tutorId: string): Promise<Data> {
   const tutor = await getTutor(tutorId);
   if (!tutor) return { tutor: null };
-  const [bookings, calendar] = await Promise.all([listBookings({ tutorId }), getCalendar(tutorId)]);
-  return { tutor, bookings, calendar };
+  const [bookings, calendar, rejectionReason] = await Promise.all([
+    listBookings({ tutorId }),
+    getCalendar(tutorId),
+    tutor.status === 'rejected' ? getTutorRejectionReason(tutorId) : Promise.resolve(null),
+  ]);
+  return { tutor, bookings, calendar, rejectionReason };
 }
 
 const toProfile = () => router.push('/become-tutor');
@@ -206,7 +213,7 @@ function TutorDashboard({ userId }: { userId: string }) {
       </Shell>
     );
   }
-  const { tutor, bookings, calendar } = data;
+  const { tutor, bookings, calendar, rejectionReason } = data;
   const today = jerusalemDay(clock);
   const selectedDay = chosenDay ?? today;
   const shareUrl = data.tutor && origin ? shortTutorUrl(origin, publicBase(), data.tutor.id) : '';
@@ -372,6 +379,9 @@ function TutorDashboard({ userId }: { userId: string }) {
 
   return (
     <Shell subtitle={hidden ? HIDDEN_SUBTITLE : STATUS_COPY[tutor.status]}>
+      {tutor.status === 'rejected' && rejectionReason ? (
+        <Banner tone="danger" message={`סיבת הדחייה: ${rejectionReason}`} />
+      ) : null}
       {hidden ? <Banner tone="warning" message={HIDDEN_NOTICE} /> : null}
       <LinkCard
         title="זמינות ויומן"

@@ -447,6 +447,23 @@ export type Subject = (typeof SUBJECTS)[number];
 export type TutorStatus = 'pending' | 'approved' | 'rejected';
 export type BookingStatus = 'pending' | 'confirmed' | 'declined' | 'cancelled';
 
+export const REJECTION_REASON_MAX = 500;
+
+/** Trimmed rejection note, or null when blank. */
+export function trimRejectionReason(value: string | null | undefined): string | null {
+  if (value == null) return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+/** Client-side guard; server uses the same limit in admin_set_tutor_status. */
+export function rejectionReasonError(value: string | null | undefined): string | null {
+  const trimmed = trimRejectionReason(value);
+  if (!trimmed) return null;
+  if (trimmed.length > REJECTION_REASON_MAX) return 'rejection reason too long';
+  return null;
+}
+
 export type Tutor = {
   id: string;
   display_name: string;

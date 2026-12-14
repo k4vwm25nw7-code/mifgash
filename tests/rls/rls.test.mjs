@@ -2942,6 +2942,7 @@ describe('family leave', () => {
       'tutor_alert_emails',
       'tutor_booking_emails',
       'tutor_approval_emails',
+      'tutor_rejection_emails',
       'admin_tutor_notice_emails',
       'family_booking_emails',
     ];
@@ -3656,6 +3657,89 @@ describe('admin new-tutor notice', () => {
     assert.deepEqual(outbox, []);
     assertHidden(await anon.from('admin_tutor_notice_emails').select('tutor_id'));
     assertHidden(await T.client.from('admin_tutor_notice_emails').select('tutor_id'));
+  });
+});
+
+describe('tutor rejection reason and resubmit (migration 0050)', () => {
+  it('rejection reason: RLS on; tutor reads own row; other users and anon cannot', async () => {
+    const [table] = await managementQuery(
+      "select rowsecurity from pg_tables where schemaname = 'public' and tablename = 'tutor_rejection_reasons'",
+    );
+    assert.equal(table?.rowsecurity, true);
+    const grants = await managementQuery(`
+      select grantee, privilege_type from information_schema.role_table_grants
+      where table_schema = 'public' and table_name = 'tutor_rejection_reasons' and grantee in ('anon', 'authenticated')
+      union all
+      select grantee, privilege_type from information_schema.column_privileges
+      where table_schema = 'public' and table_name = 'tutor_rejection_reasons' and grantee in ('anon', 'authenticated')`);
+    assert.deepEqual(grants, [{ grantee: 'authenticated', privilege_type: 'SELECT' }]);
+
+    const T = await makeUser('tutor');
+    const other = await makeUser('student');
+    assert.ifError(
+      (await adm.client.rpc('admin_set_tutor_status', {
+        p_tutor_id: T.id,
+        p_status: 'rejected',
+        p_rejection_reason: 'חסר פירוט בפרופיל',
+      })).error,
+    );
+    const own = await T.client.from('tutor_rejection_reasons').select('reason').eq('tutor_id', T.id).single();
+    assert.ifError(own.error);
+    assert.equal(own.data.reason, 'חסר פירוט בפרופיל');
+    assertHidden(await anon.from('tutor_rejection_reasons').select('reason').eq('tutor_id', T.id));
+    assertHidden(await other.client.from('tutor_rejection_reasons').select('reason').eq('tutor_id', T.id));
+  });
+
+  it('reject queues one tutor_rejection_emails row; overlong reason is refused', async () => {
+    const T = await makeUser('tutor');
+    assert.ifError(
+      (await adm.client.rpc('admin_set_tutor_status', { p_tutor_id: T.id, p_status: 'rejected' })).error,
+    );
+    const { data: outbox, error } = await admin
+      .from('tutor_rejection_emails')
+      .select('tutor_id, channel')
+      .eq('tutor_id', T.id);
+    assert.ifError(error);
+    assert.deepEqual(outbox, [{ tutor_id: T.id, channel: 'email' }]);
+    assertHidden(await T.client.from('tutor_rejection_emails').select('tutor_id'));
+
+    const long = await adm.client.rpc('admin_set_tutor_status', {
+      p_tutor_id: T.id,
+      p_status: 'rejected',
+      p_rejection_reason: 'א'.repeat(501),
+    });
+    assert.equal(long.error?.code, '22023');
+  });
+
+  it('a rejected tutor editing profile content returns to pending', async () => {
+    const T = await makeUser('tutor');
+    assert.ifError(
+      (await adm.client.rpc('admin_set_tutor_status', {
+        p_tutor_id: T.id,
+        p_status: 'rejected',
+        p_rejection_reason: 'נדרש עדכון',
+      })).error,
+    );
+    const upd = await T.client.from('tutors').update({ bio: 'עודכן' }).eq('id', T.id).select('status').single();
+    assert.ifError(upd.error);
+    assert.equal(upd.data.status, 'pending');
+    const reason = await T.client.from('tutor_rejection_reasons').select('reason').eq('tutor_id', T.id);
+    assertHidden(reason);
+    const pendingList = await adm.client.from('tutors').select('id').eq('status', 'pending').eq('id', T.id);
+    assert.equal(pendingList.data.length, 1);
+  });
+
+  it('booking-settings-only update while rejected does not resubmit', async () => {
+    const T = await makeUser('tutor');
+    assert.ifError((await adm.client.rpc('admin_set_tutor_status', { p_tutor_id: T.id, p_status: 'rejected' })).error);
+    const upd = await T.client
+      .from('tutors')
+      .update({ cancel_window_hours: 12 })
+      .eq('id', T.id)
+      .select('status')
+      .single();
+    assert.ifError(upd.error);
+    assert.equal(upd.data.status, 'rejected');
   });
 });
 

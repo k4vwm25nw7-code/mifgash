@@ -134,15 +134,16 @@ function AdminPanel() {
     fetchAdminData().then(apply, () => mounted.current && setError('הטעינה נכשלה'));
   }
 
-  async function decide(id: string, status: TutorStatus) {
+  async function decide(id: string, status: TutorStatus, rejectionReason?: string | null) {
     setBusyId(id);
     setError(null);
     try {
-      await adminSetTutorStatus(id, status);
+      await adminSetTutorStatus(id, status, rejectionReason);
       apply(await fetchAdminData());
     } catch (e) {
       if (mounted.current) {
-        setError((e instanceof Error && APPROVAL_ERRORS[e.message]) || 'העדכון נכשל.');
+        const msg = e instanceof Error ? e.message : '';
+        setError(APPROVAL_ERRORS[msg] || (msg === 'rejection reason too long' ? 'סיבת הדחייה ארוכה מדי.' : 'העדכון נכשל.'));
       }
     } finally {
       if (mounted.current) setBusyId(null);
@@ -220,7 +221,7 @@ function AdminPanel() {
           open={rejecting.open}
           onClose={() => setRejecting((r) => (r ? { ...r, open: false } : null))}
           tutorName={rejecting.tutor.display_name}
-          onConfirm={() => decide(rejecting.tutor.id, 'rejected')}
+          onConfirm={(reason) => decide(rejecting.tutor.id, 'rejected', reason)}
         />
       ) : null}
     </ScreenShell>

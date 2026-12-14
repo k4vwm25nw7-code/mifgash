@@ -6,6 +6,7 @@ import {
   buildCancelEmail,
   buildNewTutorAlertEmail,
   buildTutorApprovedEmail,
+  buildTutorRejectedEmail,
   deliverable,
   escapeHtml,
   PUBLIC_APP_BASE,
@@ -162,6 +163,29 @@ describe('buildNewTutorAlertEmail', () => {
 describe('escapeHtml', () => {
   it('escapes markup characters', () => {
     assert.equal(escapeHtml(`a&b<"c>`), 'a&amp;b&lt;&quot;c&gt;');
+  });
+});
+
+describe('buildTutorRejectedEmail', () => {
+  it('uses the fixed subject, optional reason, resubmit line and home URL', () => {
+    const { subject, text, html } = buildTutorRejectedEmail({
+      tutorName: 'יואב',
+      reason: 'חסר פירוט על ניסיון',
+    });
+    assert.equal(subject, 'הפרופיל שלך במפגש לא אושר');
+    assertRlmLines(text);
+    assert.ok(text.includes('סיבה: חסר פירוט על ניסיון'), text);
+    assert.ok(text.includes('לערוך את הפרופיל ולשלוח אותו שוב לבדיקה'), text);
+    assert.ok(text.includes(`לכניסה למפגש: ${PUBLIC_APP_BASE}/`), text);
+    assert.ok(!text.includes('תשלום'), text);
+    assertRtlTableInBody(html);
+    assert.ok(html.includes(escapeHtml('חסר פירוט על ניסיון')), html);
+  });
+
+  it('omits the reason line when empty', () => {
+    const { text } = buildTutorRejectedEmail({ tutorName: '  ', reason: '   ' });
+    assert.ok(!text.includes('סיבה:'), text);
+    assert.ok(text.includes('לערוך את הפרופיל'), text);
   });
 });
 

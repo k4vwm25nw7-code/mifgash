@@ -30,6 +30,7 @@ export const STALE_OUTBOX_TABLES = [
   { table: 'tutor_alert_emails', keys: ['alert_id', 'tutor_id', 'channel'] as const },
   { table: 'tutor_booking_emails', keys: ['booking_id', 'channel'] as const },
   { table: 'tutor_approval_emails', keys: ['tutor_id', 'channel'] as const },
+  { table: 'tutor_rejection_emails', keys: ['tutor_id', 'channel'] as const },
   { table: 'admin_tutor_notice_emails', keys: ['tutor_id', 'channel'] as const },
   { table: 'family_booking_emails', keys: ['booking_id', 'kind', 'channel'] as const },
   { table: 'lesson_reminder_emails', keys: ['booking_id', 'channel'] as const },
