@@ -3185,7 +3185,7 @@ describe('tutor alerts', () => {
       select 1 from pg_trigger t join pg_class c on c.oid = t.tgrelid
       where c.relname = 'tutors' and t.tgname = 'tutors_enqueue_alert_emails' and not t.tgisinternal`);
     assert.ok(trig);
-    assert.ok((await studentA.client.rpc('tutor_alerts_enqueue_for_tutor', { p_tutor_id: leaveTutor.id })).error);
+    assert.ok((await studentA.client.rpc('tutor_alerts_enqueue_for_tutor', { p_tutor_id: tutorA.id })).error);
   });
 
   it('owner CRUD, other users and anon hidden, fifth alert ok sixth fails', async () => {
