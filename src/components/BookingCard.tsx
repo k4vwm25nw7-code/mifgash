@@ -13,7 +13,8 @@ import {
   WEEKDAYS,
   type BookingStatus,
 } from '@/lib/domain';
-import { formatMonthShort, formatTimeRange } from '@/lib/format';
+import { formatDayLabel, formatMonthShort, formatTimeRange } from '@/lib/format';
+import { movedToLabel } from '@/lib/movedTo';
 
 import { PaidLabel } from './LessonExtras';
 import { Avatar } from './Avatar';
@@ -39,8 +40,17 @@ const CANCEL_REASON_LABEL: Record<NonNullable<Booking['cancel_reason']>, string>
   student_account_deleted: 'בוטל: החשבון שהזמין את השיעור נמחק',
   student_cancelled: 'בוטל בבקשה מצד מי שהזמין',
   tutor_cancelled: 'בוטל על ידי המורה',
-  rescheduled: 'הועבר למועד אחר',
+  tutor_account_deleted: 'בוטל: חשבון המורה נמחק',
+  rescheduled: movedToLabel(undefined),
 };
+
+function reasonLabel(reason: NonNullable<Booking['cancel_reason']>, movedTo: Booking | undefined): string {
+  if (reason !== 'rescheduled' || !movedTo) return CANCEL_REASON_LABEL[reason];
+  return movedToLabel({
+    day: formatDayLabel(jerusalemDay(new Date(movedTo.starts_at))),
+    timeRange: formatTimeRange(movedTo.starts_at, movedTo.ends_at),
+  });
+}
 
 const STATUS_TINT: Record<BookingStatus, string> = {
   pending: colors.warningTint,
@@ -84,6 +94,8 @@ function Details({ children }: { children: ReactNode }) {
 
 type Props = {
   booking: Booking;
+  // The booking this one was moved to, when it is loaded.
+  movedTo?: Booking;
   showTutor?: boolean;
   // A short call to action on the collapsed card, e.g. "אפשר לדרג".
   hint?: string;
@@ -98,7 +110,7 @@ type Props = {
 // One lesson: a big date, the time, lesson type, status and the tutor (for
 // students) or whom the lesson is with and who booked it (for the tutor).
 // Actions go in children.
-export function BookingCard({ booking, showTutor = true, hint, expanded = false, onToggle, persistent, children }: Props) {
+export function BookingCard({ booking, movedTo, showTutor = true, hint, expanded = false, onToggle, persistent, children }: Props) {
   const inactive = booking.status === 'cancelled' || booking.status === 'declined';
   const tutor = showTutor ? booking.tutors : null;
   const deletedTutor = showTutor && showDeletedTutorLabel(booking.tutor_id);
@@ -127,7 +139,7 @@ export function BookingCard({ booking, showTutor = true, hint, expanded = false,
             <PaidLabel status={booking.status} paidVia={booking.paid_via} />
           </View>
           {booking.cancel_reason ? (
-            <Text style={styles.reason}>{CANCEL_REASON_LABEL[booking.cancel_reason]}</Text>
+            <Text style={styles.reason}>{reasonLabel(booking.cancel_reason, movedTo)}</Text>
           ) : null}
         </View>
         {onToggle ? <Chevron open={expanded} /> : null}
