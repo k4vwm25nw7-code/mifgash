@@ -755,7 +755,7 @@ describe('tutorShareUrl', () => {
 
 describe('normalizeIsraeliPhone', () => {
   it('accepts the local form with spaces and dashes, +9725 and 9725', () => {
-    for (const input of ['0501234567', '050-1234567', '050 123 4567', ' 05-0123-4567 ', '+972501234567', '+972 50-123-4567', '972501234567']) {
+    for (const input of ['0501234567', '050-1234567', '050 123 4567', ' 05-0123-4567 ', '+972501234567', '+972 50-123-4567', '972501234567', '501234567']) {
       assert.deepEqual(normalizeIsraeliPhone(input), { phone: '+972501234567' }, input);
     }
     assert.deepEqual(normalizeIsraeliPhone('058-9876543'), { phone: '+972589876543' });

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, type TextStyle, View } from 'react-native';
 
 import { BecomeTutorCard } from '@/components/BecomeTutorCard';
+import { Button } from '@/components/Button';
+import { Field } from '@/components/Field';
 import { LegalLinks } from '@/components/LegalPage';
 import { LoginForm } from '@/components/LoginForm';
 import { ScreenShell } from '@/components/ScreenShell';
@@ -13,9 +15,11 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
 import { deleteTutorAlert, fetchLocalities, listTutorAlerts, type TutorAlert } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import type { Locality } from '@/lib/domain';
+import { formatIsraeliPhone, normalizeIsraeliPhone, type Locality } from '@/lib/domain';
+import { addPhone, verifyAddPhone } from '@/lib/otp';
 import { navItems, type NavLink } from '@/lib/nav';
 import { alertSummary } from '@/lib/tutorAlerts';
+import { whatsappAuthEnabled } from '@/lib/whatsappAuth';
 
 const FAMILY_LINK: NavLink = { key: 'family', href: '/family', label: 'המשפחה' };
 
@@ -33,6 +37,124 @@ function SkeletonRows({ count }: { count: number }) {
       <Skeleton shimmer={shimmer} style={styles.skeletonLabel} />
     </View>
   ));
+}
+
+const VERIFY_RESEND_SECONDS = 60;
+
+function WhatsAppPhoneSection() {
+  const [phone, setPhone] = useState('');
+  const [pending, setPending] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [wait, setWait] = useState(0);
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const timer = setTimeout(() => setWait((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [wait]);
+
+  async function sendToE164(e164: string) {
+    setError(null);
+    setBusy(true);
+    try {
+      await addPhone(e164);
+      setPending(e164);
+      setCode('');
+      setWait(VERIFY_RESEND_SECONDS);
+    } catch {
+      setError('לא הצלחנו לשלוח את הקוד. נסו שוב בעוד דקה.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function requestCode() {
+    const normalized = normalizeIsraeliPhone(phone.trim());
+    if ('error' in normalized) {
+      setError(normalized.error);
+      return;
+    }
+    await sendToE164(normalized.phone);
+  }
+
+  async function confirmCode() {
+    if (!pending) return;
+    if (!/^\d{6}$/.test(code)) {
+      setError('יש להזין את 6 הספרות מוואטסאפ');
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      await verifyAddPhone(pending, code);
+      setPending(null);
+      setPhone('');
+      setCode('');
+    } catch {
+      setError('הקוד שגוי או שפג תוקפו. אפשר לבקש קוד חדש.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (pending) {
+    return (
+      <Section
+        title="אימות מספר וואטסאפ"
+        hint={`שלחנו קוד בן 6 ספרות לוואטסאפ של ${formatIsraeliPhone(pending)}.`}>
+        <Field
+          label="קוד"
+          value={code}
+          onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
+          inputMode="numeric"
+          keyboardType="number-pad"
+          autoComplete="one-time-code"
+          textContentType="oneTimeCode"
+          maxLength={6}
+          placeholder="123456"
+          error={error ?? undefined}
+          style={profileFieldLtr}
+        />
+        <Button title="אימות" onPress={() => void confirmCode()} busy={busy} block />
+        <Button
+          title={wait > 0 ? `שליחה חוזרת בעוד ${wait} שניות` : 'שליחת קוד חדש'}
+          variant="secondary"
+          onPress={() => pending && void sendToE164(pending)}
+          disabled={wait > 0 || busy}
+          block
+        />
+        <Button
+          title="שינוי מספר"
+          variant="secondary"
+          onPress={() => {
+            setPending(null);
+            setError(null);
+            setCode('');
+          }}
+          block
+        />
+      </Section>
+    );
+  }
+
+  return (
+    <Section title="אימות מספר וואטסאפ" hint="אימות המספר יאפשר התחברות בוואטסאפ בעתיד.">
+      <Field
+        label="נייד"
+        value={phone}
+        onChangeText={setPhone}
+        inputMode="tel"
+        keyboardType="phone-pad"
+        autoComplete="tel"
+        placeholder="050-1234567"
+        error={error ?? undefined}
+        style={profileFieldLtr}
+      />
+      <Button title="שליחת קוד" onPress={() => void requestCode()} busy={busy} block />
+    </Section>
+  );
 }
 
 function Row({ label, onPress, danger }: { label: string; onPress: () => void; danger?: boolean }) {
@@ -149,8 +271,11 @@ export default function Profile() {
   }
 
   if (!session) {
+    const guestSubtitle = whatsappAuthEnabled()
+      ? 'התחברות בקוד בוואטסאפ או במייל, בלי סיסמה'
+      : 'התחברות בקוד למייל, בלי סיסמה';
     return (
-      <ScreenShell title="פרופיל" subtitle="התחברות בקוד למייל, בלי סיסמה" back={null}>
+      <ScreenShell title="פרופיל" subtitle={guestSubtitle} back={null}>
         <LoginForm />
         <BecomeTutorCard />
         <LegalLinks />
@@ -163,6 +288,7 @@ export default function Profile() {
   const links = roleLoading ? navLinks : withFamily(navLinks, role);
   const skeletons = items.length - links.length;
   const showTutorJoin = !roleLoading && role !== 'tutor';
+  const showWhatsAppVerify = whatsappAuthEnabled() && !session.user.phone_confirmed_at;
   return (
     <ScreenShell title="פרופיל" back={null}>
       <Section>
@@ -177,6 +303,7 @@ export default function Profile() {
         </View>
       </Section>
       {showTutorJoin ? <BecomeTutorCard /> : null}
+      {showWhatsAppVerify ? <WhatsAppPhoneSection /> : null}
       <TutorAlertsSection />
       <View style={styles.list}>
         {links.map((item) => (
@@ -194,6 +321,8 @@ export default function Profile() {
     </ScreenShell>
   );
 }
+
+const profileFieldLtr = { textAlign: 'left' as const };
 
 const styles = StyleSheet.create({
   account: { flexDirection: 'row', alignItems: 'center', gap: space.md },

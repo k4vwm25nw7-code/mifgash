@@ -751,7 +751,7 @@ export const AVATAR_MAX_BYTES = 300 * 1024;
 // or +9725… / 9725…. Mirrored in SQL by the 0007 backfill.
 export function normalizeIsraeliPhone(input: string): { phone: string } | { error: string } {
   const digits = input.replace(/[\s-]/g, '');
-  const match = /^0(5\d{8})$/.exec(digits) ?? /^\+?972(5\d{8})$/.exec(digits);
+  const match = /^0(5\d{8})$/.exec(digits) ?? /^\+?972(5\d{8})$/.exec(digits) ?? /^(5\d{8})$/.exec(digits);
   if (!match) return { error: 'יש להזין מספר נייד ישראלי, למשל 050-1234567' };
   return { phone: `+972${match[1]}` };
 }
