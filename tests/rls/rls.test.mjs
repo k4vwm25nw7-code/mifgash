@@ -3128,6 +3128,38 @@ describe('tutor approval emails', () => {
   });
 });
 
+describe('admin new-tutor notice', () => {
+  it('schema: RLS, outbox hidden from clients, insert trigger present', async () => {
+    const [table] = await managementQuery(
+      "select rowsecurity from pg_tables where schemaname = 'public' and tablename = 'admin_tutor_notice_emails'",
+    );
+    assert.equal(table.rowsecurity, true);
+    const grants = await managementQuery(`
+      select grantee, privilege_type from information_schema.role_table_grants
+      where table_schema = 'public' and table_name = 'admin_tutor_notice_emails' and grantee in ('anon', 'authenticated')
+      union all
+      select grantee, privilege_type from information_schema.column_privileges
+      where table_schema = 'public' and table_name = 'admin_tutor_notice_emails' and grantee in ('anon', 'authenticated')`);
+    assert.deepEqual(grants, []);
+    const [trig] = await managementQuery(`
+      select 1 as ok from pg_trigger t
+      join pg_class c on c.oid = t.tgrelid
+      where c.relname = 'tutors' and t.tgname = 'tutors_enqueue_admin_notice' and not t.tgisinternal`);
+    assert.ok(trig?.ok, 'tutors_enqueue_admin_notice trigger missing');
+  });
+
+  it('makeUser(tutor) does not queue an admin notice row', async () => {
+    const T = await makeUser('tutor');
+    const { data: outbox } = await admin
+      .from('admin_tutor_notice_emails')
+      .select('tutor_id, channel')
+      .eq('tutor_id', T.id);
+    assert.deepEqual(outbox, []);
+    assertHidden(await anon.from('admin_tutor_notice_emails').select('tutor_id'));
+    assertHidden(await T.client.from('admin_tutor_notice_emails').select('tutor_id'));
+  });
+});
+
 describe('test tutors hidden from the live site (migration 0034)', () => {
   const LIVE = 'https://k4vwm25nw7-code.github.io';
   const withOrigin = (origin) =>
