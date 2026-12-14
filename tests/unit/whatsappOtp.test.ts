@@ -37,6 +37,30 @@ describe('parseSendSmsPayload', () => {
     assert.deepEqual(parseSendSmsPayload(samplePayload), { phone: '+972501234567', otp: '123456' });
   });
 
+  it('accepts GoTrue phone without a leading plus', () => {
+    const raw = JSON.stringify({
+      user: { phone: '972501234567' },
+      sms: { otp: '123456' },
+    });
+    assert.deepEqual(parseSendSmsPayload(raw), { phone: '+972501234567', otp: '123456' });
+  });
+
+  it('uses phone_change for sms_type phone_change', () => {
+    const raw = JSON.stringify({
+      user: { phone: '972500000000', phone_change: '972501234567' },
+      sms: { sms_type: 'phone_change', otp: '123456' },
+    });
+    assert.deepEqual(parseSendSmsPayload(raw), { phone: '+972501234567', otp: '123456' });
+  });
+
+  it('rejects phone_change OTP when phone_change is missing', () => {
+    const raw = JSON.stringify({
+      user: { phone: '972501234567' },
+      sms: { sms_type: 'phone_change', otp: '123456' },
+    });
+    assert.equal(parseSendSmsPayload(raw), null);
+  });
+
   it('rejects malformed or incomplete payloads', () => {
     assert.equal(parseSendSmsPayload(''), null);
     assert.equal(parseSendSmsPayload('{}'), null);

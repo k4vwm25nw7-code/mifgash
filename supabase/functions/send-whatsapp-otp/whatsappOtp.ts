@@ -1,5 +1,6 @@
 // Send SMS hook handler: verify Standard Webhooks, deliver OTP via WhatsApp Graph API.
 // Import-free of app code; unit-tested with node --test and injected fetch.
+import { Buffer } from 'node:buffer';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 export const WEBHOOK_TOLERANCE_SECONDS = 5 * 60;
@@ -66,6 +67,14 @@ export function verifyStandardWebhook(
 
 export type SendSmsPayload = { phone: string; otp: string };
 
+/** GoTrue may send E.164 with or without a leading '+'; Graph expects digits only (see graphRecipient). */
+function normalizeHookPhone(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const digits = raw.startsWith('+') ? raw.slice(1) : raw;
+  if (!/^[1-9]\d{6,14}$/.test(digits)) return null;
+  return `+${digits}`;
+}
+
 export function parseSendSmsPayload(rawBody: string): SendSmsPayload | null {
   let data: unknown;
   try {
@@ -79,9 +88,12 @@ export function parseSendSmsPayload(rawBody: string): SendSmsPayload | null {
   const sms = record.sms;
   if (typeof user !== 'object' || user === null || Array.isArray(user)) return null;
   if (typeof sms !== 'object' || sms === null || Array.isArray(sms)) return null;
-  const phone = (user as Record<string, unknown>).phone;
-  const otp = (sms as Record<string, unknown>).otp;
-  if (typeof phone !== 'string' || !/^\+[1-9]\d{6,14}$/.test(phone)) return null;
+  const userRecord = user as Record<string, unknown>;
+  const smsRecord = sms as Record<string, unknown>;
+  const phoneRaw = smsRecord.sms_type === 'phone_change' ? userRecord.phone_change : userRecord.phone;
+  const phone = normalizeHookPhone(phoneRaw);
+  const otp = smsRecord.otp;
+  if (!phone) return null;
   if (typeof otp !== 'string' || !/^\d{6}$/.test(otp)) return null;
   return { phone, otp };
 }
