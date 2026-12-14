@@ -72,6 +72,11 @@ describe('mapBookingError', () => {
     assert.equal(mapBookingError('other', false), 'ההזמנה נכשלה. נסו שוב.');
     assert.equal(mapBookingError('other', true), 'ההעברה נכשלה. נסו שוב.');
   });
+
+  it('explains that a demo tutor cannot be booked or moved to', () => {
+    assert.equal(mapBookingError('demo tutor', false), 'זה פרופיל לדוגמה, אי אפשר להזמין שיעור.');
+    assert.equal(mapBookingError('demo tutor', true), 'זה פרופיל לדוגמה, אי אפשר להעביר את השיעור.');
+  });
 });
 
 describe('slotCountLabel', () => {

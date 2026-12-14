@@ -17,7 +17,16 @@ import { colors, fonts, radius, space, type, ui } from '@/components/theme';
 import { bookSlot, getLessonType, getTutor, type BookingResult } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useFamily } from '@/lib/family';
-import { changeTimeQuestion, mapBookingError, NOTE_MAX, validateBooking, type LessonType, type Tutor } from '@/lib/domain';
+import {
+  changeTimeQuestion,
+  DEMO_TUTOR_LABEL,
+  DEMO_TUTOR_NOTE,
+  mapBookingError,
+  NOTE_MAX,
+  validateBooking,
+  type LessonType,
+  type Tutor,
+} from '@/lib/domain';
 import { formatDate, formatTimeRange } from '@/lib/format';
 
 const browseAction = { title: 'לחיפוש מורים', onPress: () => router.push('/') };
@@ -173,6 +182,13 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
     return (
       <Shell>
         <EmptyState title="אי אפשר להזמין עדיין: הפרופיל של המורה ממתין לאישור." action={browseAction} />
+      </Shell>
+    );
+  }
+  if (tutor.is_demo) {
+    return (
+      <Shell>
+        <EmptyState title={DEMO_TUTOR_LABEL} hint={DEMO_TUTOR_NOTE} action={browseAction} />
       </Shell>
     );
   }

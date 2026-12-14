@@ -614,6 +614,42 @@ describe('book_slot', () => {
     assert.equal(count, 0);
   });
 
+  it('a demo tutor cannot be booked, even on a free slot', async () => {
+    const { data: lessonTypes, error } = await admin
+      .from('lesson_types')
+      .select('id, tutor_id, tutors!inner(is_demo, status)')
+      .eq('tutors.is_demo', true)
+      .eq('tutors.status', 'approved')
+      .order('id')
+      .limit(1);
+    assert.ifError(error);
+    assert.equal(lessonTypes.length, 1, 'no approved demo tutor with a lesson type');
+    const [lt] = lessonTypes;
+    let slot = null;
+    for (let ahead = 1; ahead <= 14 && !slot; ahead++) {
+      const { data: slots, error: slotsError } = await admin.rpc('free_slots_at', {
+        p_tutor: lt.tutor_id,
+        p_lesson_type: lt.id,
+        p_day: addDays(today, ahead),
+        p_now: new Date().toISOString(),
+      });
+      assert.ifError(slotsError);
+      slot = slots[0] ?? null;
+    }
+    assert.ok(slot, 'the demo tutor has no free slot in the next two weeks');
+
+    const result = await book(studentC, lt.id, new Date(slot).toISOString());
+    assert.ok(result.error, 'booking a demo tutor should be rejected');
+    assert.equal(result.error.code, '22023');
+    assert.match(result.error.message, /demo tutor/);
+    const { count } = await admin
+      .from('bookings')
+      .select('id', { count: 'exact', head: true })
+      .eq('booked_by', studentC.id)
+      .eq('tutor_id', lt.tutor_id);
+    assert.equal(count, 0);
+  });
+
   it('4c: a tutor demoted to student cannot change its calendar or booking settings', async () => {
     const snapshot = () =>
       admin.from('tutors').select('*, lesson_types(*), availability_rules(*), time_off(*)').eq('id', tutorS.id).single();
