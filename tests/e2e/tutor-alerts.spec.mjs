@@ -67,6 +67,50 @@ test('signed-in: save alert shows success banner', async ({ browser }) => {
   }
 });
 
+test('profile: a failed alerts load shows an error with retry, not the empty text', async ({ browser }) => {
+  const context = await signedInContext(browser, student.session);
+  try {
+    const page = await context.newPage();
+    const failGet = (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+        : route.fallback();
+    await page.route('**/rest/v1/tutor_alerts*', failGet);
+    await page.goto('profile');
+    await roleLoaded(page);
+    await expect(page.getByRole('alert').filter({ hasText: 'לא ניתן לטעון את ההתראות.' })).toBeVisible();
+    await expect(page.getByText('אין התראות שמורות.')).toHaveCount(0);
+    await page.unroute('**/rest/v1/tutor_alerts*', failGet);
+    await page.getByRole('button', { name: 'נסו שוב', exact: true }).click();
+    await expect(page.getByText('מתמטיקה', { exact: true })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test('profile: a failed alert delete shows an inline error and keeps the alert', async ({ browser }) => {
+  const context = await signedInContext(browser, student.session);
+  try {
+    const page = await context.newPage();
+    const alertsLoaded = page.waitForResponse((r) => r.url().includes('/rest/v1/tutor_alerts'));
+    await page.route('**/rest/v1/tutor_alerts*', (route) =>
+      route.request().method() === 'DELETE'
+        ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+        : route.fallback(),
+    );
+    await page.goto('profile');
+    await roleLoaded(page);
+    await alertsLoaded;
+    await expect(page.getByText('מתמטיקה', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'מחיקת התראה', exact: true }).click();
+    await expect(page.getByText('לא ניתן למחוק את ההתראה. נסו שוב.')).toBeVisible();
+    await expect(page.getByText('מתמטיקה', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'מחיקת התראה', exact: true })).toBeEnabled();
+  } finally {
+    await context.close();
+  }
+});
+
 test('profile lists the alert, delete shows empty state', async ({ browser }) => {
   const context = await signedInContext(browser, student.session);
   try {
