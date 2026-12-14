@@ -475,6 +475,11 @@ export async function availableOn(day: string, signal: AbortSignal): Promise<str
   return check<string[]>(await getSupabase().rpc('tutors_available_on', { p_day: day }).abortSignal(signal));
 }
 
+// Tutors with a free slot in the next 7 Israel days ("פנוי השבוע").
+export async function availableThisWeek(signal: AbortSignal): Promise<string[]> {
+  return check<string[]>(await getSupabase().rpc('tutors_available_week').abortSignal(signal));
+}
+
 // Reviews ----------------------------------------------------------------------
 
 export async function listReviews(tutorId: string): Promise<Review[]> {
