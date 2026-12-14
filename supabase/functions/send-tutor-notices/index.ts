@@ -12,9 +12,11 @@ import { buildAdminNewTutorEmail } from './adminNotice.ts';
 import {
   buildCancelEmail,
   buildFamilyBookingEmail,
+  buildLessonReminderEmail,
   buildNewBookingEmail,
   buildNewTutorAlertEmail,
   buildTutorApprovedEmail,
+  formatLessonLocationForEmail,
   type CancelReason,
   type FamilyBookingKind,
   deliverable,
@@ -627,6 +629,143 @@ Deno.serve(async (req) => {
       // deno-lint-ignore no-explicit-any
       lessonName: (booking.lesson_types as any)?.name ?? '',
       studentName: booking.student_name ?? '',
+      myLessonsUrl,
+    });
+
+    const targets: string[] = [];
+    let recipientLookupFailed = false;
+    for (const uid of recipientIds) {
+      const { data: recipient, error: recipientError } = await db.auth.admin.getUserById(uid);
+      if (recipientError) {
+        recipientLookupFailed = true;
+        break;
+      }
+      const to = recipient?.user?.email;
+      if (deliverable(to)) targets.push(to!);
+    }
+    if (recipientLookupFailed) {
+      await releaseClaim();
+      continue;
+    }
+    if (targets.length === 0) {
+      await markSent();
+      continue;
+    }
+
+    let sendFailed = false;
+    for (const to of targets) {
+      try {
+        await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text, html });
+      } catch {
+        sendFailed = true;
+        break;
+      }
+    }
+    if (sendFailed) {
+      await releaseClaim();
+      continue;
+    }
+    sent++;
+    await markSent();
+  }
+
+  const { data: reminderClaimed, error: reminderClaimError } = await db
+    .from('lesson_reminder_emails')
+    .update({ claimed_at: new Date().toISOString() })
+    .is('claimed_at', null)
+    .eq('channel', channel)
+    .lt('attempts', MAX_ATTEMPTS)
+    .select('booking_id, attempts');
+  if (reminderClaimError) return new Response(reminderClaimError.message, { status: 500 });
+
+  for (const row of reminderClaimed ?? []) {
+    if (!transport) {
+      transport = nodemailer.createTransport({
+        host: 'smtp.gmail.com',
+        port: 465,
+        secure: true,
+        auth: { user, pass },
+      });
+    }
+    const markSent = async () => {
+      await db
+        .from('lesson_reminder_emails')
+        .update({ sent_at: new Date().toISOString() })
+        .eq('booking_id', row.booking_id)
+        .eq('channel', channel);
+    };
+    const releaseClaim = async () => {
+      await db
+        .from('lesson_reminder_emails')
+        .update({ claimed_at: null, attempts: row.attempts + 1 })
+        .eq('booking_id', row.booking_id)
+        .eq('channel', channel);
+    };
+
+    const { data: booking, error: bookingError } = await db
+      .from('bookings')
+      .select(
+        'id, status, starts_at, ends_at, student_profile_id, student_name, tutors(display_name, online, in_person, regions, base_locality:localities(name_he)), lesson_types(name)',
+      )
+      .eq('id', row.booking_id)
+      .maybeSingle();
+    if (bookingError) {
+      await releaseClaim();
+      continue;
+    }
+    if (
+      !booking
+      || !booking.student_profile_id
+      || booking.status !== 'confirmed'
+      || new Date(booking.starts_at) <= new Date()
+    ) {
+      await markSent();
+      continue;
+    }
+
+    const { data: profile, error: profileError } = await db
+      .from('student_profiles')
+      .select('family_id')
+      .eq('id', booking.student_profile_id)
+      .maybeSingle();
+    if (profileError) {
+      await releaseClaim();
+      continue;
+    }
+    if (!profile?.family_id) {
+      await markSent();
+      continue;
+    }
+
+    const { data: members, error: membersError } = await db
+      .from('family_members')
+      .select('user_id, role, student_profile_id')
+      .eq('family_id', profile.family_id);
+    if (membersError) {
+      await releaseClaim();
+      continue;
+    }
+    const recipientIds = familyRecipientIds(members ?? [], booking.student_profile_id);
+
+    // deno-lint-ignore no-explicit-any
+    const tutor = booking.tutors as any;
+    const locationLine = tutor
+      ? formatLessonLocationForEmail({
+        online: tutor.online ?? false,
+        in_person: tutor.in_person ?? false,
+        regions: tutor.regions ?? [],
+        baseLocalityName: tutor.base_locality?.name_he,
+      })
+      : '';
+
+    const { subject, text, html } = buildLessonReminderEmail({
+      tutorName: tutor?.display_name ?? '',
+      startsAt: booking.starts_at,
+      endsAt: booking.ends_at,
+      // deno-lint-ignore no-explicit-any
+      lessonName: (booking.lesson_types as any)?.name ?? '',
+      studentName: booking.student_name ?? '',
+      locationLine,
       myLessonsUrl,
     });
 
