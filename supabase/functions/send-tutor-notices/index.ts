@@ -25,6 +25,8 @@ import {
 const UNSUBSCRIBE_BASE =
   'https://splafkvueovbfavyllfd.supabase.co/functions/v1/unsubscribe-tutor-alert';
 
+const MAX_ATTEMPTS = 8;
+
 Deno.serve(async (req) => {
   const secret = Deno.env.get('CRON_SECRET');
   if (!secret || req.headers.get('x-cron-secret') !== secret) return new Response(null, { status: 403 });
@@ -46,11 +48,13 @@ Deno.serve(async (req) => {
     .update({ claimed_at: new Date().toISOString() })
     .is('claimed_at', null)
     .eq('channel', channel)
-    .select('booking_id');
+    .lt('attempts', MAX_ATTEMPTS)
+    .select('booking_id, attempts');
   if (claimError) return new Response(claimError.message, { status: 500 });
 
   let sent = 0;
   let transport: ReturnType<typeof nodemailer.createTransport> | null = null;
+  const cancelAttempts = new Map((claimed ?? []).map((c) => [c.booking_id, c.attempts]));
 
   if (claimed && claimed.length > 0) {
     const { data: bookings, error: bookingError } = await db
@@ -74,7 +78,7 @@ Deno.serve(async (req) => {
       if (tutorUserError) {
         await db
           .from('tutor_cancel_emails')
-          .update({ claimed_at: null })
+          .update({ claimed_at: null, attempts: (cancelAttempts.get(b.id) ?? 0) + 1 })
           .eq('booking_id', b.id)
           .eq('channel', channel);
         continue;
@@ -95,7 +99,7 @@ Deno.serve(async (req) => {
       } catch {
         await db
           .from('tutor_cancel_emails')
-          .update({ claimed_at: null })
+          .update({ claimed_at: null, attempts: (cancelAttempts.get(b.id) ?? 0) + 1 })
           .eq('booking_id', b.id)
           .eq('channel', channel);
         continue;
@@ -113,7 +117,8 @@ Deno.serve(async (req) => {
     .update({ claimed_at: new Date().toISOString() })
     .is('claimed_at', null)
     .eq('channel', channel)
-    .select('alert_id, tutor_id');
+    .lt('attempts', MAX_ATTEMPTS)
+    .select('alert_id, tutor_id, attempts');
   if (alertClaimError) return new Response(alertClaimError.message, { status: 500 });
 
   for (const row of alertClaimed ?? []) {
@@ -135,7 +140,7 @@ Deno.serve(async (req) => {
     if (tutorUserError) {
       await db
         .from('tutor_alert_emails')
-        .update({ claimed_at: null })
+        .update({ claimed_at: null, attempts: row.attempts + 1 })
         .eq('alert_id', row.alert_id)
         .eq('tutor_id', row.tutor_id)
         .eq('channel', channel);
@@ -172,7 +177,7 @@ Deno.serve(async (req) => {
     } catch {
       await db
         .from('tutor_alert_emails')
-        .update({ claimed_at: null })
+        .update({ claimed_at: null, attempts: row.attempts + 1 })
         .eq('alert_id', row.alert_id)
         .eq('tutor_id', row.tutor_id)
         .eq('channel', channel);
@@ -195,7 +200,8 @@ Deno.serve(async (req) => {
     .update({ claimed_at: nowIso })
     .is('claimed_at', null)
     .eq('channel', channel)
-    .select('booking_id');
+    .lt('attempts', MAX_ATTEMPTS)
+    .select('booking_id, attempts');
   if (bookingClaimError) return new Response(bookingClaimError.message, { status: 500 });
 
   if (bookingClaimed && bookingClaimed.length > 0) {
@@ -204,14 +210,13 @@ Deno.serve(async (req) => {
       .select('id, status, tutor_id, starts_at, student_name, tutors(display_name), lesson_types(name)')
       .in('id', bookingClaimed.map((c) => c.booking_id));
     if (bookingRowsError) {
-      await db
-        .from('tutor_booking_emails')
-        .update({ claimed_at: null })
-        .in(
-          'booking_id',
-          bookingClaimed.map((c) => c.booking_id),
-        )
-        .eq('channel', channel);
+      for (const c of bookingClaimed) {
+        await db
+          .from('tutor_booking_emails')
+          .update({ claimed_at: null, attempts: c.attempts + 1 })
+          .eq('booking_id', c.booking_id)
+          .eq('channel', channel);
+      }
       return new Response(bookingRowsError.message, { status: 500 });
     }
 
@@ -242,7 +247,7 @@ Deno.serve(async (req) => {
       if (tutorUserError) {
         await db
           .from('tutor_booking_emails')
-          .update({ claimed_at: null })
+          .update({ claimed_at: null, attempts: row.attempts + 1 })
           .eq('booking_id', row.booking_id)
           .eq('channel', channel);
         continue;
@@ -275,7 +280,7 @@ Deno.serve(async (req) => {
       } catch {
         await db
           .from('tutor_booking_emails')
-          .update({ claimed_at: null })
+          .update({ claimed_at: null, attempts: row.attempts + 1 })
           .eq('booking_id', row.booking_id)
           .eq('channel', channel);
         continue;
@@ -290,7 +295,8 @@ Deno.serve(async (req) => {
     .update({ claimed_at: new Date().toISOString() })
     .is('claimed_at', null)
     .eq('channel', channel)
-    .select('tutor_id');
+    .lt('attempts', MAX_ATTEMPTS)
+    .select('tutor_id, attempts');
   if (approvalClaimError) return new Response(approvalClaimError.message, { status: 500 });
 
   for (const row of approvalClaimed ?? []) {
@@ -316,6 +322,11 @@ Deno.serve(async (req) => {
     try {
       await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text, html });
     } catch {
+      await db
+        .from('tutor_approval_emails')
+        .update({ claimed_at: null, attempts: row.attempts + 1 })
+        .eq('tutor_id', row.tutor_id)
+        .eq('channel', channel);
       continue;
     }
     sent++;
@@ -333,7 +344,8 @@ Deno.serve(async (req) => {
       .update({ claimed_at: new Date().toISOString() })
       .is('claimed_at', null)
       .eq('channel', channel)
-      .select('tutor_id');
+      .lt('attempts', MAX_ATTEMPTS)
+      .select('tutor_id, attempts');
     if (adminClaimError) return new Response(adminClaimError.message, { status: 500 });
 
     for (const row of adminClaimed ?? []) {
@@ -353,7 +365,7 @@ Deno.serve(async (req) => {
       if (!tutor) {
         await db
           .from('admin_tutor_notice_emails')
-          .update({ claimed_at: null })
+          .update({ claimed_at: null, attempts: row.attempts + 1 })
           .eq('tutor_id', row.tutor_id)
           .eq('channel', channel);
         continue;
@@ -374,7 +386,7 @@ Deno.serve(async (req) => {
       } catch {
         await db
           .from('admin_tutor_notice_emails')
-          .update({ claimed_at: null })
+          .update({ claimed_at: null, attempts: row.attempts + 1 })
           .eq('tutor_id', row.tutor_id)
           .eq('channel', channel);
         continue;
@@ -399,7 +411,8 @@ Deno.serve(async (req) => {
     .update({ claimed_at: new Date().toISOString() })
     .is('claimed_at', null)
     .eq('channel', channel)
-    .select('booking_id, kind');
+    .lt('attempts', MAX_ATTEMPTS)
+    .select('booking_id, kind, attempts');
   if (familyClaimError) return new Response(familyClaimError.message, { status: 500 });
 
   const myLessonsUrl = `${PUBLIC_APP_BASE}/my-bookings`;
@@ -425,7 +438,7 @@ Deno.serve(async (req) => {
     const releaseClaim = async () => {
       await db
         .from('family_booking_emails')
-        .update({ claimed_at: null })
+        .update({ claimed_at: null, attempts: row.attempts + 1 })
         .eq('booking_id', row.booking_id)
         .eq('kind', kind)
         .eq('channel', channel);
@@ -511,7 +524,7 @@ Deno.serve(async (req) => {
       .update({ claimed_at: nowIso })
       .is('sent_at', null)
       .is('claimed_at', null)
-      .lt('attempts', 8)
+      .lt('attempts', MAX_ATTEMPTS)
       .gte('created_at', sevenDaysAgo)
       .select('id, category, message, reply_email, user_id, attempts');
     if (contactClaimError) return new Response(contactClaimError.message, { status: 500 });
