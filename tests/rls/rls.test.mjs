@@ -3106,6 +3106,33 @@ describe('tutor alerts', () => {
   });
 });
 
+describe('tutor booking emails', () => {
+  it('outbox: RLS on, no client grants; booking inserts one row', async () => {
+    const [table] = await managementQuery(
+      "select rowsecurity from pg_tables where schemaname = 'public' and tablename = 'tutor_booking_emails'",
+    );
+    assert.equal(table?.rowsecurity, true);
+    const grants = await managementQuery(`
+      select grantee, privilege_type from information_schema.role_table_grants
+      where table_schema = 'public' and table_name = 'tutor_booking_emails' and grantee in ('anon', 'authenticated')
+      union all
+      select grantee, privilege_type from information_schema.column_privileges
+      where table_schema = 'public' and table_name = 'tutor_booking_emails' and grantee in ('anon', 'authenticated')`);
+    assert.deepEqual(grants, []);
+    assertHidden(await anon.from('tutor_booking_emails').select('booking_id'));
+    const S = await makeUser('student');
+    const T = await makeApprovedTutor({ rules: everyDay(['08:00', '20:00']), settings: { min_notice_hours: 0 } });
+    assertHidden(await T.client.from('tutor_booking_emails').select('booking_id'));
+    const booking = assertBooked(await book(S, T.lessonTypes[0].id, at(D, '08:00')), 'pending');
+    const { data: outbox, error } = await admin
+      .from('tutor_booking_emails')
+      .select('booking_id, channel')
+      .eq('booking_id', booking);
+    assert.ifError(error);
+    assert.deepEqual(outbox, [{ booking_id: booking, channel: 'email' }]);
+  });
+});
+
 describe('tutor approval emails', () => {
   it('outbox: RLS on, no client grants; service_role can read', async () => {
     const [table] = await managementQuery(
