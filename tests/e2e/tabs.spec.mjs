@@ -118,7 +118,7 @@ test('a tutor gets the tutor tabs and lands on the dashboard', async ({ browser 
     // Search stays reachable from the profile tab, without being sent back. Earlier
     // tabs stay mounted but inert, which Playwright's role queries ignore.
     await tab(page, 'פרופיל').click();
-    await page.getByText('חיפוש מורים').and(page.locator(':not([inert] *)')).click();
+    await page.getByRole('link', { name: 'חיפוש מורים', exact: true }).and(page.locator(':not([inert] *)')).click();
     await expect(page).toHaveURL(/\/mifgash\/$/);
     await expect(page.getByText(/נמצאו \d+ מורים/)).toBeVisible();
     await expect(page).toHaveURL(/\/mifgash\/$/);

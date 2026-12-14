@@ -2,9 +2,8 @@
 import { expect, test } from '@playwright/test';
 
 import { addDays, jerusalemDay, zonedToUtc } from '../../src/lib/domain.ts';
-import { signInAs } from '../../scripts/lib/supabase-admin.mjs';
 
-import { adminClient, createUser, readState, sessionFor, signedInContext } from './lib.mjs';
+import { adminClient, createUser, readState, sessionFor, signedInContext , signInAsWithBackoff } from './lib.mjs';
 
 function assertOk({ error }, what) {
   if (error) throw new Error(`${what}: ${error.message}`);
@@ -50,7 +49,7 @@ test('the last login sees its profile names and the lesson count', async ({ brow
   );
   assertOk(await admin.from('tutors').update({ status: 'approved' }).eq('id', tutor.id), 'approve');
 
-  const { client } = await signInAs(admin, user.email);
+  const { client } = await signInAsWithBackoff(admin, user.email);
   const { data: member } = await admin.from('family_members').select('family_id').eq('user_id', user.id).single();
   const { data: own } = await admin.from('student_profiles').select('id').eq('family_id', member.family_id).single();
   assertOk(await client.from('student_profiles').update({ name: 'מיכל' }).eq('id', own.id), 'rename');
@@ -92,7 +91,8 @@ test('profile delete-account flow removes the auth user', async ({ browser }) =>
     await expect(page.getByRole('button', { name: 'מחיקת החשבון לצמיתות' })).toBeEnabled();
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'מחיקת החשבון לצמיתות' }).click();
-    await expect(page).toHaveURL(/\?deleted=1/);
+    // The home screen shows the notice once, then drops ?deleted=1 from the URL (#126).
+    await expect(page).toHaveURL(/\/mifgash\/(\?.*)?$/);
     await expect(page.getByText('החשבון נמחק')).toBeVisible();
     const { data, error } = await admin.auth.admin.getUserById(user.id);
     expect(error?.status).toBe(404);

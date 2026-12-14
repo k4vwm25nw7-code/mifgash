@@ -5,9 +5,8 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
 import { addDays, jerusalemDay, shortTutorId, weekdayOf } from '../../src/lib/domain.ts';
-import { signInAs } from '../../scripts/lib/supabase-admin.mjs';
 
-import { adminClient, createUser, readState, signedInContext, writeState } from './lib.mjs';
+import { adminClient, createUser, readState, signedInContext, writeState , signInAsWithBackoff } from './lib.mjs';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -95,14 +94,14 @@ test.beforeAll(async ({ browser }) => {
   assertOk(await admin.from('tutors').update({ status: 'approved' }).eq('id', tutor.id), 'approve');
 
   const startsAt = await pickReminderSlot(admin, tutor.id, lt.data.id);
-  const { client: studentRpc } = await signInAs(admin, student.email);
+  const { client: studentRpc } = await signInAsWithBackoff(admin, student.email);
   const booked = await studentRpc
     .rpc('book_slot', { p_lesson_type: lt.data.id, p_starts_at: startsAt, p_note: 'בדיקת שיעורים' })
     .single();
   assertOk(booked, 'book_slot');
   const bookingId = booked.data.booking_id;
 
-  const { client: tutorRpc } = await signInAs(admin, tutor.email);
+  const { client: tutorRpc } = await signInAsWithBackoff(admin, tutor.email);
   assertOk(await tutorRpc.rpc('set_booking_status', { p_booking: bookingId, p_status: 'confirmed' }), 'confirm');
 
   const historyNote = 'שיעור עבר בדיקה';
@@ -121,8 +120,8 @@ test.beforeAll(async ({ browser }) => {
     'cancel history',
   );
 
-  const studentSession = (await signInAs(admin, student.email)).session;
-  const tutorSession = (await signInAs(admin, tutor.email)).session;
+  const studentSession = (await signInAsWithBackoff(admin, student.email)).session;
+  const tutorSession = (await signInAsWithBackoff(admin, tutor.email)).session;
   lessons = { student, tutor, tutorName, bookingId, startsAt, lessonTypeId: lt.data.id };
   writeState(file, state);
 

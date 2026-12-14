@@ -4,9 +4,8 @@
 import { expect, test } from '@playwright/test';
 
 import { addDays, jerusalemDay, zonedToUtc } from '../../src/lib/domain.ts';
-import { signInAs } from '../../scripts/lib/supabase-admin.mjs';
 
-import { adminClient, createUser, readState, sessionFor, signedInContext } from './lib.mjs';
+import { adminClient, createUser, readState, sessionFor, signedInContext , signInAsWithBackoff } from './lib.mjs';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -144,7 +143,7 @@ test('c. a child sees only its own lessons, without a switcher; the tutor sees f
   const profiles = await profilesOf(familyId);
   const noa = profiles.find((p) => p.name === 'נועה');
   const sibling = profiles.find((p) => p.name !== 'נועה');
-  const { client } = await signInAs(admin, parent.email);
+  const { client } = await signInAsWithBackoff(admin, parent.email);
   await book(client, slot(9), 'שיעור של נועה', noa.id);
   await book(client, slot(11), 'שיעור של האח', sibling.id);
 
@@ -168,13 +167,13 @@ test('c. a child sees only its own lessons, without a switcher; the tutor sees f
 });
 
 test('b. a student with a lesson invites its parent as the student; the parent sees the lesson', async ({ browser }) => {
-  const { client: kidClient } = await signInAs(admin, kid.email);
+  const { client: kidClient } = await signInAsWithBackoff(admin, kid.email);
   const kidMember = await memberOf(kid.id);
   const [kidProfile] = await profilesOf(kidMember.family_id);
   assertOk(await kidClient.from('student_profiles').update({ name: 'קובי' }).eq('id', kidProfile.id), 'rename kid');
   await book(kidClient, slot(13), 'השיעור של קובי');
   // The parent has a lesson of its own, so the family ends with two profiles.
-  const { client: parentClient } = await signInAs(admin, kidParent.email);
+  const { client: parentClient } = await signInAsWithBackoff(admin, kidParent.email);
   const [ownProfile] = await profilesOf((await memberOf(kidParent.id)).family_id);
   assertOk(await parentClient.from('student_profiles').update({ name: 'רוני' }).eq('id', ownProfile.id), 'rename own');
   await book(parentClient, slot(15), 'השיעור של רוני');
@@ -228,10 +227,10 @@ test('d. a child leaves and takes נועה and her lesson along', async ({ brows
 
 test('e. a parent removes another parent, who lands in a family of its own', async ({ browser }) => {
   const { family_id: familyId } = await memberOf(kidParent.id);
-  const { client } = await signInAs(admin, kidParent.email);
+  const { client } = await signInAsWithBackoff(admin, kidParent.email);
   const invite = await client.rpc('create_family_invite', { p_kind: 'parent' });
   assertOk(invite, 'create_family_invite');
-  const { client: secondClient } = await signInAs(admin, secondParent.email);
+  const { client: secondClient } = await signInAsWithBackoff(admin, secondParent.email);
   assertOk(
     await secondClient.rpc('accept_family_invite', { p_token: invite.data, p_name: 'הורה שני' }),
     'accept_family_invite',

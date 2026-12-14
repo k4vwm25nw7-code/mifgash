@@ -74,7 +74,10 @@ test('i. an admin approves the pending tutor', async ({ browser }) => {
       .filter({ has: page.getByRole('button', { name: 'אישור', exact: true }) })
       .last();
     await entry.getByRole('button', { name: 'אישור', exact: true }).click();
-    await expect(card).toHaveCount(0);
+    // Since #132 an approved tutor stays listed under "מורים מאושרים בחיפוש" with "הסרה מהחיפוש".
+    await expect(card).toHaveCount(1);
+    const listedEntry = card.locator('xpath=ancestor::div[.//*[@role="button" and @aria-label="הסרה מהחיפוש"]][1]');
+    await expect(listedEntry.getByRole('button', { name: 'הסרה מהחיפוש', exact: true })).toHaveCount(1);
     await expect.poll(async () => (await musicianRow(musician.id)).status).toBe('approved');
   } finally {
     await context.close();
