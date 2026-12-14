@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
   }
 
   // Honeypot: look successful, keep and send nothing.
-  if (typeof input.website === 'string' && input.website !== '') return reply(200, { ok: true });
+  if (typeof input.website === 'string' && input.website !== '') return reply(200, { ok: true, delivered: true });
   const elapsed = input.elapsedMs;
   if (typeof elapsed !== 'number' || !Number.isFinite(elapsed) || elapsed < MIN_FILL_MS) {
     return reply(400, { error: 'too_fast' });
@@ -103,7 +103,14 @@ Deno.serve(async (req) => {
 
   const { data: row, error: insertError } = await db
     .from('contact_messages')
-    .insert({ category, message, reply_email: replyEmail || null, user_id: userId, ip_hash: ipHash })
+    .insert({
+      category,
+      message,
+      reply_email: replyEmail || null,
+      user_id: userId,
+      ip_hash: ipHash,
+      claimed_at: new Date().toISOString(),
+    })
     .select('id')
     .single();
   if (insertError) {
@@ -117,7 +124,8 @@ Deno.serve(async (req) => {
   const to = Deno.env.get('CONTACT_TO');
   if (!user || !pass || !to) {
     console.error('contact: mail not configured');
-    return reply(200, { ok: true });
+    await db.from('contact_messages').update({ claimed_at: null, attempts: 1 }).eq('id', row.id);
+    return reply(200, { ok: true, delivered: false });
   }
   try {
     const transport = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user, pass } });
@@ -132,12 +140,13 @@ Deno.serve(async (req) => {
     });
   } catch {
     console.error('contact: send failed');
-    return reply(200, { ok: true });
+    await db.from('contact_messages').update({ claimed_at: null, attempts: 1 }).eq('id', row.id);
+    return reply(200, { ok: true, delivered: false });
   }
   const { error: sentError } = await db
     .from('contact_messages')
     .update({ sent_at: new Date().toISOString() })
     .eq('id', row.id);
   if (sentError) console.error('contact: sent_at update failed', sentError.code);
-  return reply(200, { ok: true });
+  return reply(200, { ok: true, delivered: true });
 });

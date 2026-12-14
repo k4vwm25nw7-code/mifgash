@@ -8,6 +8,7 @@ import {
   contactBody,
   contactBodyHtml,
   contactErrorText,
+  contactSubmitNoticeText,
   contactSubject,
   MESSAGE_MAX,
   MESSAGE_MIN,
@@ -123,6 +124,13 @@ describe('mail text', () => {
     assertRtlTableInBody(html);
     assert.ok(html.includes('שורה א<br>שורה ב'), html);
     assert.ok(html.includes('<bdi dir="ltr">a@b.co</bdi>'), html);
+  });
+});
+
+describe('contactSubmitNoticeText', () => {
+  it('delivered thanks the user; queued says the message is saved for later delivery', () => {
+    assert.equal(contactSubmitNoticeText('delivered'), 'הפנייה נשלחה, תודה!');
+    assert.equal(contactSubmitNoticeText('queued'), 'הפנייה נשמרה ותישלח אלינו בהקדם.');
   });
 });
 

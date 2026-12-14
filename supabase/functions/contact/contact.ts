@@ -138,3 +138,10 @@ const ERROR_TEXT: Record<ContactErrorCode, string> = {
 export function contactErrorText(code: string): string {
   return Object.hasOwn(ERROR_TEXT, code) ? ERROR_TEXT[code as ContactErrorCode] : ERROR_TEXT.server;
 }
+
+export type ContactSubmitResult = 'delivered' | 'queued';
+
+export function contactSubmitNoticeText(result: ContactSubmitResult): string {
+  if (result === 'queued') return 'הפנייה נשמרה ותישלח אלינו בהקדם.';
+  return 'הפנייה נשלחה, תודה!';
+}

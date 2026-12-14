@@ -7,6 +7,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6';
 
+import { contactBody, contactBodyHtml, contactSubject, type ContactCategory } from '../contact/contact.ts';
 import { buildAdminNewTutorEmail } from './adminNotice.ts';
 import {
   buildCancelEmail,
@@ -497,6 +498,55 @@ Deno.serve(async (req) => {
     }
     sent++;
     await markSent();
+  }
+
+  if (contactTo) {
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const { data: contactClaimed, error: contactClaimError } = await db
+      .from('contact_messages')
+      .update({ claimed_at: nowIso })
+      .is('sent_at', null)
+      .is('claimed_at', null)
+      .lt('attempts', 8)
+      .gte('created_at', sevenDaysAgo)
+      .select('id, category, message, reply_email, user_id, attempts');
+    if (contactClaimError) return new Response(contactClaimError.message, { status: 500 });
+
+    for (const row of contactClaimed ?? []) {
+      if (!transport) {
+        transport = nodemailer.createTransport({
+          host: 'smtp.gmail.com',
+          port: 465,
+          secure: true,
+          auth: { user, pass },
+        });
+      }
+      const category = row.category as ContactCategory;
+      const message = row.message;
+      const replyEmail = row.reply_email ?? '';
+      const signedIn = row.user_id !== null;
+      try {
+        await transport.sendMail({
+          from: `מפגש <${user}>`,
+          to: contactTo,
+          subject: contactSubject(category),
+          text: contactBody({ category, message, replyEmail, signedIn }),
+          html: contactBodyHtml({ category, message, replyEmail, signedIn }),
+          ...(replyEmail ? { replyTo: replyEmail } : {}),
+        });
+      } catch {
+        await db
+          .from('contact_messages')
+          .update({ claimed_at: null, attempts: row.attempts + 1 })
+          .eq('id', row.id);
+        continue;
+      }
+      sent++;
+      await db
+        .from('contact_messages')
+        .update({ sent_at: new Date().toISOString() })
+        .eq('id', row.id);
+    }
   }
 
   return Response.json({ sent });

@@ -758,11 +758,21 @@ export type ContactRequest = {
   elapsedMs: number;
 };
 
-// Sends the /contact form through the `contact` Edge Function. Returns null on
-// success, else an error code for contactErrorText.
+// Sends the /contact form through the `contact` Edge Function. Returns null when
+// the mail was delivered, 'queued' when saved but mail failed, else an error
+// code for contactErrorText.
 export async function sendContactMessage(input: ContactRequest): Promise<string | null> {
-  const { error } = await getSupabase().functions.invoke('contact', { body: input });
-  if (!error) return null;
+  const { data, error } = await getSupabase().functions.invoke('contact', { body: input });
+  if (!error) {
+    if (
+      data
+      && typeof data === 'object'
+      && (data as { delivered?: boolean }).delivered === false
+    ) {
+      return 'queued';
+    }
+    return null;
+  }
   if (error instanceof FunctionsFetchError) return 'network';
   if (error instanceof FunctionsHttpError) {
     const body = await (error.context as Response).json().catch(() => null);

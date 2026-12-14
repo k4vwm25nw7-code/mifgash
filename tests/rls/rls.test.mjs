@@ -2050,6 +2050,16 @@ describe('push tokens', () => {
 });
 
 describe('contact messages', () => {
+  it('has claimed_at and attempts (migration 0041)', async () => {
+    const cols = await managementQuery(
+      "select column_name from information_schema.columns where table_schema = 'public' and table_name = 'contact_messages' and column_name in ('claimed_at', 'attempts') order by column_name",
+    );
+    assert.deepEqual(
+      cols.map((r) => r.column_name),
+      ['attempts', 'claimed_at'],
+    );
+  });
+
   it('RLS on, no policies, no table or column grants for anon and authenticated', async () => {
     const [{ relrowsecurity }] = await managementQuery(
       "select relrowsecurity from pg_class join pg_namespace on pg_namespace.oid = pg_class.relnamespace where nspname = 'public' and relname = 'contact_messages'",
