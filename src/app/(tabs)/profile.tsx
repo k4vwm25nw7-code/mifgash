@@ -105,7 +105,7 @@ function TutorAlertsSection() {
           <SkeletonRows count={2} />
         </LoadingState>
       ) : alerts.length === 0 ? (
-        <EmptyState title="אין התראות שמורות." hint="בחיפוש, אחרי סינון, אפשר לשמור התראה על מורים חדשים." />
+        <EmptyState title="אין התראות שמורות." hint='התראות על מורים חדשים נוצרות מתוך חיפוש מורים, בלחיצה על "יצירת התראה".' />
       ) : (
         <View style={styles.list}>
           {alerts.map((a) => (
