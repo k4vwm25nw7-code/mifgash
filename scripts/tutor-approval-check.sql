@@ -59,8 +59,9 @@ begin
      or has_table_privilege('anon', 'public.tutor_approval_emails', 'insert') then
     raise exception 'tutor_approval_emails is accessible by clients';
   end if;
-  if has_function_privilege('authenticated', 'public.tutor_approval_enqueue(uuid)', 'execute') then
-    raise exception 'authenticated may execute tutor_approval_enqueue';
+  if has_function_privilege('authenticated', 'public.tutor_approval_enqueue(uuid)', 'execute')
+     or has_function_privilege('anon', 'public.tutor_approval_enqueue(uuid)', 'execute') then
+    raise exception 'clients may execute tutor_approval_enqueue';
   end if;
 end;
 $$;
@@ -86,9 +87,10 @@ declare
 begin
   perform pg_temp.make_tutor(v_tutor, array['מתמטיקה'], array['בגרויות'], true, false, 100);
   update public.tutors set status = 'approved' where id = v_tutor;
-  update public.tutors set display_name = 'עודכן' where id = v_tutor;
+  delete from public.tutor_approval_emails where tutor_id = v_tutor;
+  update public.tutors set status = 'approved' where id = v_tutor;
   select count(*) into v_count from public.tutor_approval_emails where tutor_id = v_tutor;
-  if v_count <> 1 then raise exception 'approved re-save duplicated outbox (% rows)', v_count; end if;
+  if v_count <> 0 then raise exception 'approved re-save enqueued % rows', v_count; end if;
 end;
 $$;
 
