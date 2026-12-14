@@ -140,7 +140,7 @@ export default function RootLayout() {
           <FavoritesProvider>
             <StatusBar style="light" />
             <TutorLanding />
-            {/* Every screen draws its own hero with the NavMenu. The main pages are
+            {/* Every screen draws its own hero. The main pages are
               tabs; profiles, booking and the rest open above the tab bar. */}
             <Stack
               screenOptions={{

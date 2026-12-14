@@ -42,7 +42,6 @@ import {
   PARALLAX,
   quick,
 } from '@/components/motion';
-import { NavMenu } from '@/components/NavMenu';
 import { PageTitle } from '@/components/PageTitle';
 import { Icon } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
@@ -607,7 +606,6 @@ function TutorProfile({ id }: { id?: string }) {
             style={styles.back}>
             <Text style={styles.backGlyph}>›</Text>
           </PressableScale>
-          <NavMenu />
         </View>
         <View style={[ui.screen, { paddingTop: top + BAR_HEIGHT }]}>
           {failed ? (
@@ -727,7 +725,6 @@ function TutorProfile({ id }: { id?: string }) {
               tutors can be saved (FavoriteButton hides itself for tutors). */}
           <View style={styles.barActions}>
             {data?.tutor.status === 'approved' ? <FavoriteButton tutorId={data.tutor.id} tone="brand" /> : null}
-            <NavMenu />
           </View>
         </View>
       </View>
@@ -901,7 +898,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   backGlyph: { fontFamily: fonts.family, fontSize: 22, lineHeight: 26, color: colors.onPrimary, fontWeight: fonts.bold },
-  barActions: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  // minWidth keeps the 44px slot the menu button used, so the name stays centered.
+  barActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.xs, minWidth: 44 },
   compactName: { ...type.label, flex: 1, color: colors.onPrimary, textAlign: 'center', opacity: 0 },
   cta: {
     position: 'absolute',

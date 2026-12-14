@@ -72,12 +72,18 @@ export function ContactBlock({ contact }: { contact: TutorContact }) {
   const { phone, email, whatsapp } = contact;
   if (!phone && !email && !whatsapp) return null;
   // An LTR isolate keeps the dash-separated number in order inside RTL text.
-  const phoneLabel = phone ? `התקשרות ⁦${formatIsraeliPhone(phone)}⁩` : '';
+  const phoneLabel = phone ? `⁦${formatIsraeliPhone(phone)}⁩` : '';
   return (
     <View style={styles.block}>
       <Text style={ui.muted}>יצירת קשר</Text>
       {phone ? (
-        <ContactButton href={`tel:${phone}`} icon="call-outline" label={phoneLabel} variant="brand" />
+        <ContactButton
+          href={`tel:${phone}`}
+          icon="call-outline"
+          label={phoneLabel}
+          accessibilityLabel={`התקשרות ${phoneLabel}`}
+          variant="brand"
+        />
       ) : null}
       {email ? (
         <ContactButton
@@ -92,7 +98,8 @@ export function ContactBlock({ contact }: { contact: TutorContact }) {
         <ContactButton
           href={whatsappLink(whatsapp)}
           icon="logo-whatsapp"
-          label="שלחו הודעה בוואטסאפ"
+          label="ווטסאפ"
+          accessibilityLabel="שליחת הודעה בוואטסאפ"
           variant="whatsapp"
           newTab
         />
