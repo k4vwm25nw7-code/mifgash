@@ -179,3 +179,29 @@ export function buildNewTutorAlertEmail({
 function pCenter(content: string): string {
   return pRtl(content, 'center');
 }
+
+export function buildTutorApprovedEmail({
+  tutorName,
+}: {
+  tutorName: string;
+}): { subject: string; text: string; html: string } {
+  const subject = 'הפרופיל שלך במפגש אושר';
+  const name = tutorName.trim();
+  const greeting = name ? `שלום ${name},` : 'שלום,';
+  const greetingHtml = name ? `שלום ${escapeHtml(name)},` : 'שלום,';
+  const bodyLine = 'הפרופיל שלך במפגש אושר ומוצג כעת בחיפוש. תלמידים ותלמידות יכולים לראות אותו ולהזמין שיעורים.';
+  const appUrl = `${PUBLIC_APP_BASE}/`;
+  const plain = [greeting, '', bodyLine, '', `לכניסה למפגש: ${appUrl}`, '', 'מפגש'].join('\n');
+  const btn =
+    'display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;' +
+    'text-decoration:none;border-radius:6px;font-weight:bold;';
+  const html = wrapRtlEmailHtml(
+    [
+      pRtl(greetingHtml),
+      pRtl(bodyLine),
+      pCenter(`<a href="${escapeHtml(appUrl)}" style="${btn}">למפגש</a>`),
+      pRtl('מפגש'),
+    ].join('\n'),
+  );
+  return { subject, text: rlmPlainText(plain), html };
+}

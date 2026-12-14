@@ -5,8 +5,10 @@ import { describe, it } from 'node:test';
 import {
   buildCancelEmail,
   buildNewTutorAlertEmail,
+  buildTutorApprovedEmail,
   deliverable,
   escapeHtml,
+  PUBLIC_APP_BASE,
 } from '../../supabase/functions/send-tutor-notices/notices.ts';
 
 const RLM = '\u200F';
@@ -160,6 +162,27 @@ describe('buildNewTutorAlertEmail', () => {
 describe('escapeHtml', () => {
   it('escapes markup characters', () => {
     assert.equal(escapeHtml(`a&b<"c>`), 'a&amp;b&lt;&quot;c&gt;');
+  });
+});
+
+describe('buildTutorApprovedEmail', () => {
+  it('uses the fixed subject, RTL lines, home URL and escaped HTML', () => {
+    const { subject, text, html } = buildTutorApprovedEmail({ tutorName: 'דנה <b>' });
+    assert.equal(subject, 'הפרופיל שלך במפגש אושר');
+    assertRlmLines(text);
+    assert.ok(text.startsWith(`${RLM}שלום דנה <b>,`), text);
+    assert.ok(text.includes(`לכניסה למפגש: ${PUBLIC_APP_BASE}/`), text);
+    assert.ok(!text.includes('תשלום') && !text.includes('PayBox'), text);
+    assertRtlTableInBody(html);
+    assert.ok(html.includes(`${escapeHtml(PUBLIC_APP_BASE)}/`), html);
+    assert.ok(html.includes(escapeHtml('דנה <b>')), html);
+    assert.ok(!html.includes('<b>'), html);
+  });
+
+  it('works without a tutor name', () => {
+    const { text, html } = buildTutorApprovedEmail({ tutorName: '  ' });
+    assert.ok(text.startsWith(`${RLM}שלום,`), text);
+    assert.ok(html.includes('שלום,'), html);
   });
 });
 

@@ -18,6 +18,7 @@ test('h. a music tutor saves instruments and music levels', async ({ browser }) 
   try {
     const page = await context.newPage();
     await page.goto('become-tutor');
+    await expect(page.getByText('הפרופיל ממתין לאישור מנהל. לאחר האישור יישלח עדכון.', { exact: true })).toBeVisible();
     const piano = page.getByRole('checkbox', { name: 'פסנתר' });
     await expect(piano).toBeVisible();
     await piano.click();
