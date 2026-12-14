@@ -1268,6 +1268,13 @@ export function tutorReadinessLabels(flags: TutorReadinessFlags): {
     approveHint: flags.lessonTypes ? null : 'לא ניתן לאשר עד שיוסף סוג שיעור',
   };
 }
+
+// The server leaves an approved tutor out of search until it has both a lesson
+// type and weekly hours (tutor_is_listable, migration 0046).
+export function hiddenFromSearch(status: TutorStatus, flags: TutorReadinessFlags): boolean {
+  return status === 'approved' && !(flags.lessonTypes && flags.hours);
+}
+
 export const REMINDER_HOURS = 24;
 
 type Lesson = { status: BookingStatus; starts_at: string; ends_at: string };
