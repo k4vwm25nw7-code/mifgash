@@ -35,6 +35,16 @@ describe('browseQueryToAlertPayload', () => {
   it('omits empty picks', () => {
     assert.deepEqual(browseQueryToAlertPayload({ subjects: [], locality: 300 }), { locality: 300 });
   });
+
+  it('stores one mode in the legacy column and several in modes', () => {
+    assert.deepEqual(browseQueryToAlertPayload({ mode: ['online'] }), { mode: 'online' });
+    assert.deepEqual(browseQueryToAlertPayload({ mode: 'at_home' }), { mode: 'at_home' });
+    assert.deepEqual(browseQueryToAlertPayload({ mode: ['online', 'at_home'], domain: 'fitness' }), {
+      domain: 'fitness',
+      modes: ['online', 'at_home'],
+    });
+    assert.equal(hasStorableAlertPayload({ mode: ['online', 'in_person'] }), true);
+  });
 });
 
 describe('hasStorableAlertPayload', () => {
@@ -74,6 +84,18 @@ describe('alertSummary', () => {
     assert.ok(text.includes('בתל אביב'));
     assert.ok(text.includes('פרונטלי'));
     assert.ok(text.includes('₪200'));
+  });
+
+  it('joins several locations and still reads a legacy single mode', () => {
+    assert.equal(
+      alertSummary({ id: 'a', domain: 'fitness', modes: ['online', 'at_home'] }),
+      'ספורט · אונליין, אצל המאמן',
+    );
+    assert.equal(alertSummary({ id: 'a', mode: 'online' }), 'אונליין בלבד');
+    assert.equal(
+      alertSummary({ id: 'a', mode: 'in_person', modes: ['online', 'at_home'] }),
+      'אונליין, אצל המורה',
+    );
   });
 
   it('priceSummary formats a cap', () => {

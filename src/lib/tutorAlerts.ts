@@ -1,7 +1,7 @@
 // Saved new-tutor alert filters and Hebrew summaries. Import-free for unit tests.
 
 import type { Domain, TeachingMode, TutorFilters } from './domain.ts';
-import { DOMAINS, pickSummary } from './domain.ts';
+import { DOMAINS, pickSummary, selectedModes, teachingModesSummary } from './domain.ts';
 
 export type TutorAlertRow = {
   id: string;
@@ -10,6 +10,7 @@ export type TutorAlertRow = {
   levels?: string[] | null;
   locality?: number | null;
   mode?: TeachingMode | null;
+  modes?: TeachingMode[] | null;
   max_price?: number | null;
   active?: boolean;
   created_at?: string;
@@ -21,8 +22,17 @@ export type TutorAlertInsert = {
   levels?: string[];
   locality?: number;
   mode?: TeachingMode;
+  modes?: TeachingMode[];
   max_price?: number;
 };
+
+// Saved rows store one `mode`. New rows with several locations store `modes` and leave `mode` empty.
+export function alertModes(alert: {
+  mode?: TeachingMode | null;
+  modes?: readonly TeachingMode[] | null;
+}): TeachingMode[] | undefined {
+  return selectedModes(alert.modes?.length ? alert.modes : alert.mode);
+}
 
 // Browse filters without day / week / sort (not stored on alerts).
 export function browseQueryToAlertPayload(q: TutorFilters & { day?: string }): TutorAlertInsert {
@@ -31,7 +41,9 @@ export function browseQueryToAlertPayload(q: TutorFilters & { day?: string }): T
   if (q.subjects?.length) payload.subjects = q.subjects;
   if (q.levels?.length) payload.levels = q.levels;
   if (q.locality !== undefined) payload.locality = q.locality;
-  if (q.mode) payload.mode = q.mode;
+  const modes = selectedModes(q.mode);
+  if (modes?.length === 1) payload.mode = modes[0];
+  else if (modes && modes.length > 1) payload.modes = modes;
   if (q.maxPrice !== undefined) payload.max_price = q.maxPrice;
   return payload;
 }
@@ -58,7 +70,9 @@ export function alertSummary(alert: TutorAlertRow, localityName?: string | null)
   if (alert.locality != null) {
     parts.push(localityName ? `ב${localityName}` : 'ביישוב שנבחר');
   }
-  if (alert.mode) parts.push(MODE_LABELS[alert.mode]);
+  const modes = alertModes(alert);
+  if (modes?.length === 1) parts.push(MODE_LABELS[modes[0]]);
+  else if (modes && modes.length > 1) parts.push(teachingModesSummary(modes, alert.domain ?? undefined));
   const price = priceSummary(alert.max_price);
   if (price) parts.push(price);
   return parts.length ? parts.join(' · ') : 'סינון שמור';

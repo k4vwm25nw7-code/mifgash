@@ -21,15 +21,20 @@ import {
   pickSummary,
   POPULAR_SUBJECTS,
   pruneBagrutUnits,
+  formatModeParam,
+  selectedModes,
   subjectsOf,
+  teachingModeLabel,
+  teachingModesSummary,
+  TEACHING_MODES,
   toggleBagrutUnit,
   toggleFilter,
+  toggleTeachingMode,
   TUTOR_GENDERS,
   weekdayOf,
   WEEKDAYS,
   type Domain,
   type Locality,
-  type TeachingMode,
   type TutorFilters,
 } from '@/lib/domain';
 import { formatDayLabel, formatShortDay } from '@/lib/format';
@@ -40,7 +45,7 @@ import { Button } from './Button';
 import { Chip } from './Chip';
 import { LocalityFilter } from './LocalityFilter';
 import { PressableScale } from './PressableScale';
-import { Segmented } from './Segmented';
+import { Segmented, SegmentedMulti } from './Segmented';
 import { colors, fonts, radius, space, type } from './theme';
 import { useEnter } from './useEnter';
 
@@ -56,17 +61,12 @@ export const DOMAIN_ICONS: Record<Domain, IconName> = {
 };
 
 const DOMAIN_ICON_SIZE = 22;
-const MODES: readonly TeachingMode[] = ['online', 'in_person', 'at_home'];
-
-// "אצל המאמן" for fitness, "אצל המורה" otherwise.
-function modeLabel(mode: TeachingMode, domain: Domain | undefined): string {
-  if (mode === 'online') return 'אונליין';
-  if (mode === 'in_person') return 'פרונטלי';
-  return `אצל ה${domainTerms(domain).pro}`;
-}
 
 function modeOptions(domain: Domain | undefined) {
-  return [{ value: 'all' as const, label: 'הכול' }, ...MODES.map((m) => ({ value: m, label: modeLabel(m, domain) }))];
+  return [
+    { value: 'all' as const, label: 'הכול' },
+    ...TEACHING_MODES.map((m) => ({ value: m, label: teachingModeLabel(m, domain) })),
+  ];
 }
 const PRICE_OPTIONS = [
   { value: 'all', label: 'ללא הגבלה' },
@@ -93,7 +93,7 @@ export function dayLabel(day: string, today: string | null): string {
 }
 
 export const modeFilterLabel = (mode: BrowseQuery['mode'], domain: Domain | undefined) =>
-  mode ? modeLabel(mode, domain) : 'הכול';
+  teachingModesSummary(mode, domain);
 
 export const priceLabel = (maxPrice: number | undefined) =>
   maxPrice === undefined ? 'ללא הגבלה' : `עד ₪${maxPrice}`;
@@ -557,14 +557,19 @@ export function FilterSheet({
         <Section
           title={modeTitle}
           value={modeFilterLabel(query.mode, domain)}
-          active={!!query.mode}
+          active={!!selectedModes(query.mode)}
           open={section === 'mode'}
           onToggle={toggle('mode')}>
-          <Segmented
+          <SegmentedMulti
             label={modeTitle}
             options={modeOptions(domain)}
-            value={query.mode ?? 'all'}
-            onChange={(v) => set('mode')(v === 'all' ? undefined : v)}
+            selected={selectedModes(query.mode) ?? ['all']}
+            onToggle={(v) =>
+              onChange((prev) => {
+                const next = toggleTeachingMode(prev.mode, v);
+                return formatModeParam(prev.mode) === formatModeParam(next) ? prev : { ...prev, mode: next };
+              })
+            }
           />
         </Section>
         {hasGenderFilter(domain) ? (

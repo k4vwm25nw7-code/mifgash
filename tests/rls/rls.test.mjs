@@ -4799,6 +4799,78 @@ describe('fitness subjects (0054)', () => {
   });
 });
 
+describe('alert modes (0063)', () => {
+  const RAMAT_GAN = 8600;
+  const HAIFA = 4000;
+
+  it('saves several modes, matches any of them, and still honours a single mode', async () => {
+    const S = await makeUser('student');
+    const Other = await makeUser('student');
+    const online = await makeUser('tutor', { online: true, in_person: false, at_home: false });
+    const home = await makeUser('tutor', { online: false, in_person: false, at_home: true, subjects: ['פיזיקה'] });
+    const room = await makeUser('tutor', { online: false, in_person: true, at_home: false, subjects: ['כימיה'] });
+    const insert = (row) => S.client.from('tutor_alerts').insert(row).select('id, mode, modes').single();
+    const both = await insert({ modes: ['online', 'at_home'] });
+    assert.ifError(both.error);
+    assert.equal(both.data.mode, null);
+    assert.deepEqual(both.data.modes, ['online', 'at_home']);
+    const legacy = await insert({ mode: 'online' });
+    assert.ifError(legacy.error);
+    for (const bad of [{ modes: ['studio'] }, { modes: [] }, { modes: ['online', 'online', 'in_person', 'at_home'] }]) {
+      const { error } = await insert(bad);
+      assert.equal(error?.code, '23514', JSON.stringify(bad));
+    }
+    const matches = async (alertId, tutorId) => {
+      const [{ m }] = await managementQuery(
+        `select public.tutor_alert_matches('${alertId}'::uuid, '${tutorId}'::uuid) as m`,
+      );
+      return m;
+    };
+    assert.equal(await matches(both.data.id, online.id), true);
+    assert.equal(await matches(both.data.id, home.id), true);
+    assert.equal(await matches(both.data.id, room.id), false);
+    assert.equal(await matches(legacy.data.id, online.id), true);
+    assert.equal(await matches(legacy.data.id, home.id), false);
+
+    assert.ifError(
+      (
+        await admin
+          .from('tutors')
+          .update({ base_locality_id: RAMAT_GAN, radius_km: 5, in_person: true, at_home: true, online: false })
+          .eq('id', home.id)
+      ).error,
+    );
+    const placed = await insert({ modes: ['online', 'at_home'], locality: RAMAT_GAN });
+    assert.ifError(placed.error);
+    assert.equal(await matches(placed.data.id, online.id), true, 'online ignores the locality');
+    assert.equal(await matches(placed.data.id, home.id), true, 'at_home inside coverage');
+    assert.equal(await matches(placed.data.id, room.id), false);
+    const far = await insert({ modes: ['at_home'], locality: HAIFA });
+    assert.ifError(far.error);
+    assert.equal(await matches(far.data.id, home.id), false, 'at_home outside coverage');
+
+    assertHidden(await anon.from('tutor_alerts').select('id'));
+    assertHidden(await Other.client.from('tutor_alerts').select('id, modes'));
+    const [grants] = await managementQuery(`
+      select has_column_privilege('authenticated', 'public.tutor_alerts', 'modes', 'SELECT') as sel,
+             has_column_privilege('authenticated', 'public.tutor_alerts', 'modes', 'INSERT') as ins,
+             has_column_privilege('authenticated', 'public.tutor_alerts', 'modes', 'UPDATE') as upd,
+             has_column_privilege('anon', 'public.tutor_alerts', 'modes', 'SELECT') as anon_sel,
+             has_function_privilege('anon', 'public.tutor_alert_matches(uuid, uuid)', 'execute') as anon_fn,
+             has_function_privilege('authenticated', 'public.tutor_alert_matches(uuid, uuid)', 'execute') as authed_fn,
+             (select count(*) from supabase_migrations.schema_migrations where version = '0063')::int as applied`);
+    assert.deepEqual(grants, {
+      sel: true,
+      ins: true,
+      upd: false,
+      anon_sel: false,
+      anon_fn: false,
+      authed_fn: false,
+      applied: 1,
+    });
+  });
+});
+
 describe('student punch card (0062)', () => {
   const past = addDays(today, -14);
   let tutor, other, demoted, outsider, studentId;

@@ -22,11 +22,13 @@ function Segment<T extends string>({
   selected,
   onPress,
   compact,
+  kind,
 }: {
   option: Option<T>;
   selected: boolean;
   onPress: () => void;
   compact: boolean;
+  kind: 'radio' | 'checkbox';
 }) {
   // The white thumb crossfades into the chosen segment (opacity only).
   const shown = useSharedValue(selected ? 1 : 0);
@@ -36,11 +38,11 @@ function Segment<T extends string>({
   const thumb = useAnimatedStyle(() => ({ opacity: shown.value }));
   return (
     <Pressable
-      accessibilityRole="radio"
+      accessibilityRole={kind}
       accessibilityState={{ checked: selected }}
       aria-checked={selected}
       onPress={() => {
-        if (selected) return;
+        if (kind === 'radio' && selected) return;
         haptic();
         onPress();
       }}
@@ -61,7 +63,43 @@ export function Segmented<T extends string>({ options, value, onChange, label, s
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.track, compact && styles.trackCompact]}>
       {options.map((o) => (
-        <Segment key={o.value} option={o} selected={o.value === value} onPress={() => onChange(o.value)} compact={compact} />
+        <Segment
+          key={o.value}
+          option={o}
+          selected={o.value === value}
+          onPress={() => onChange(o.value)}
+          compact={compact}
+          kind="radio"
+        />
+      ))}
+    </View>
+  );
+}
+
+// The same track, with several white segments at once. A selected segment can be turned off.
+export function SegmentedMulti<T extends string>({
+  options,
+  selected,
+  onToggle,
+  label,
+}: {
+  options: readonly Option<T>[];
+  selected: readonly T[];
+  onToggle: (value: T) => void;
+  label: string;
+}) {
+  const picked = new Set<string>(selected);
+  return (
+    <View accessibilityLabel={label} style={styles.track}>
+      {options.map((o) => (
+        <Segment
+          key={o.value}
+          option={o}
+          selected={picked.has(o.value)}
+          onPress={() => onToggle(o.value)}
+          compact={false}
+          kind="checkbox"
+        />
       ))}
     </View>
   );
