@@ -4,7 +4,18 @@ Task: Display-only packages. Add optional lesson_types.package_sessions and pack
 
 
 ---
-## Result (2026-12-15 11:14)
-Status: success, turns: 1, cost: $0, 0 min
+## Result (2026-12-15 14:39)
+Status: success, engine: $e, turns: n/a, cost: n/a, 53 min
 
-You've hit your weekly limit · resets 3am (UTC)
+I'll start from the phase 2 spec and the current lesson-type editor so the package fields stay display-only and match existing booking rules.The spec adds two optional columns on `lesson_types` and treats the card as display-only. Next I’ll match the existing grants, editor, and profile so the new fields follow that pattern.Packages stay optional display text: two nullable columns, the same per-session price, and a note that payment stays between the client and the pro.The package check treated a missing price as allowed, because a SQL `CHECK` passes when the expression is null. I’m replacing that constraint so a card needs both numbers.Pros can now put an optional punch card on a service. It is display-only text, and the booked price is unchanged.
+
+A service can store a session count and a card price, for example "כרטיסייה של 10 ב-₪1,600". The join wizard and the services editor accept a pair of positive integers, or leave both empty. The service row and the tutor profile show that line, plus the note that payment stays directly between the client and the pro. Search prices and bookings still use the per-session price.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/152  
+**Merged:** yes (squash). The change adds nullable columns and column grants, and does not change existing RLS policies, auth, or permissions.
+
+**Migration:** yes. `0059_lesson_packages` and `0060_lesson_packages_check` are in `schema_migrations`. The second tightens the check so a half-filled card is rejected. A SQL `CHECK` allows null, and the first version did.
+
+**Tests:** `tsc` and lint passed. Unit tests 466 passed. The full RLS suite was 204 passed and 1 failed. After the check fix, the punch-card RLS test passed. Playwright `fitness.spec.mjs` (`--workers=1`, `E2E_PORT=8081`) 2 passed.
+
+**Deploy:** "Deploy to Cloudflare Pages" on main succeeded (run 49541348305). Public search shows 14 tutors: the 13 demo tutors and Gilad's profile "בדיקה בדיקה" (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`). `cleanup:test-users` deleted 0 users.The full RLS suite failed once, on the punch-card check: a half-filled card was allowed because a SQL `CHECK` treats null as success. That constraint was tightened in `0060_lesson_packages_check`, and the punch-card test then passed. The change is already merged and deployed.
