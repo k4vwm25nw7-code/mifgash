@@ -5,7 +5,24 @@ ALSO in the same PR (Gilad, final decision): KEEP the existing preset service te
 
 
 ---
-## Result (2026-12-15 11:14)
-Status: success, turns: 15, cost: $0.7163332, 0 min
+## Result (2026-12-15 13:45)
+Status: success, engine: $e, turns: n/a, cost: n/a, 45 min
 
-You've hit your weekly limit · resets 3am (UTC)
+I'll start from the phase 2 spec and the join-wizard bio and services code so the free-form bio and custom durations stay consistent with how lessons are stored and booked.The bio is filled from category templates, and lesson length is still limited to a fixed list. I'll make the bio free-form and allow a custom service duration on every category.The join wizard no longer prefills "כמה מילים עליך", and every category can add a custom service whose duration is what the calendar actually books.
+
+**What changed**
+- "כמה מילים עליך" starts empty, with the placeholder "ספרו בקצרה על הניסיון שלכם ועל הדרך שבה אתם עובדים". The category bio drafts are gone. Service and hours templates are unchanged.
+- The services step and the pro's services editor both offer "הוספת סוג אימון" for sport and "הוספת סוג שיעור" otherwise: a required name (up to 40 characters), a duration of 10–300 minutes in steps of 5 (chips 30/45/60/90/120), and a price in ₪ of 0 or more. Presets stay removable and editable.
+- Migration `0058_custom_lesson_minutes` relaxes `lesson_types.minutes` to that range. A 125-minute service blocks 125 minutes and only offers start times that fit the availability window.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/151 — merged (squash). The migration only widens a check constraint: no RLS, auth, or permission changes, and no data deletion.
+
+**Migration:** applied and recorded as `0058` / `custom_lesson_minutes`. A second `db:apply` applied nothing.
+
+**Tests:** `tsc` and `expo lint` passed. Unit tests 462/462. Playwright (fitness wizard and services editor, `--workers=1`) 10/10. RLS 204/204.
+
+**Deploy:** "Deploy to Cloudflare Pages" on main succeeded (run 49531811926).
+
+**Live search:** 13 demo tutors plus "בדיקה בדיקה" (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`), and nothing else. `cleanup:test-users` deleted 0 users (the suites had already removed theirs).The join-wizard change is on main and live.
+
+The bio field starts empty, and every category can add a custom service with its own duration. Pull request: https://github.com/k4vwm25nw7-code/mifgash/pull/151. Typecheck, lint, unit tests (462), Playwright (10), and RLS (204) passed. The Cloudflare Pages deploy succeeded, and public search shows the 13 demo tutors plus "בדיקה בדיקה".
