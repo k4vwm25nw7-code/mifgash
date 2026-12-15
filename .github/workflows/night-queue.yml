@@ -58,7 +58,19 @@ jobs:
           printf '%s' "$SERVICE_ROLE_KEY" > "$RUNNER_TEMP/supabase/service-role-key"
           echo "SUPABASE_SERVICE_ROLE_KEY_FILE=$RUNNER_TEMP/supabase/service-role-key" >> "$GITHUB_ENV"
           echo "SUPABASE_CONFIG_DIR=$RUNNER_TEMP/supabase" >> "$GITHUB_ENV"
+      - name: Count pending briefs before the run
+        run: echo "PENDING_BEFORE=$(ls night-queue/pending/*.md 2>/dev/null | wc -l)" >> "$GITHUB_ENV"
       - run: bash night-queue/run.sh
+      - name: Continue in a new run if briefs remain (timeout or cut short)
+        if: always()
+        run: |
+          git fetch -q origin main
+          left=$(git ls-tree --name-only origin/main night-queue/pending/ | grep -c '\.md$' || true)
+          echo "pending before=$PENDING_BEFORE after=$left"
+          # Chain only when this run made progress, so a brief that keeps failing can't loop forever.
+          if [ "$left" -gt 0 ] && [ "$left" -lt "$PENDING_BEFORE" ]; then
+            gh workflow run night-queue.yml --ref main -f engine="$ENGINE" && echo "chained next run"
+          fi
       - name: Notify the bot that the queue finished
         if: always()
         env:
