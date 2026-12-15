@@ -2,3 +2,10 @@ Common rules: read AGENTS.md first. Phase 2 spec is in docs/proposals/recurring-
 
 Task: Small change in the become-pro wizard, field "כמה מילים עליך": stop pre-filling it with the category template text (e.g. "מאמנים כבר ___ שנים...") and remove the hint line "טיוטה לפי הקטגוריה: משלימים את החסר ומשנים כרצונך." The field starts empty and free-form, with at most a short generic placeholder (grey hint text, not a value), e.g. "ספרו בקצרה על הניסיון שלכם ועל הדרך שבה אתם עובדים". Remove bio template code/data left unused (keep other template uses such as services and hours). Update tests. PR title: "Free-form bio in join wizard".
 ALSO in the same PR (Gilad, final decision): KEEP the existing preset service templates for every category (sport, studies, music) as they are. Just make sure every category's services step in the become-pro wizard, and the pro's services editor, always has an "add custom service" option ("הוספת סוג אימון" for sport, "הוספת סוג שיעור" otherwise) where the pro sets a free name (required, max ~40 chars), a duration in minutes of their choice (10-300 in steps of 5; numeric field or picker with quick chips 30/45/60/90/120) and a price in ₪ (>= 0). Presets stay removable/editable as today. If a custom option already exists somewhere, reuse it and only fill the gaps (missing categories, fixed duration lists). Custom durations must work end to end: lesson_types stores the duration and availability slots/booking use it (a 120-minute service blocks 120 minutes and only offers start times that fit inside availability windows). If the DB constrains duration to a fixed set, relax it in a new migration (allowed to merge). Tests for validation and slot generation with a custom duration. PR title: "Join wizard: free-form bio, custom services everywhere".
+
+
+---
+## Result (2026-12-15 11:14)
+Status: success, turns: 15, cost: $0.7163332, 0 min
+
+You've hit your weekly limit · resets 3am (UTC)
