@@ -4,7 +4,26 @@ Task: Test hardening only, no product changes. Run the FULL test suite (tsc, lin
 
 
 ---
-## Result (2026-12-15 11:14)
-Status: success, turns: 1, cost: $0, 0 min
+## Result (2026-12-15 15:34)
+Status: success, engine: $e, turns: n/a, cost: n/a, 38 min
 
-You've hit your weekly limit · resets 3am (UTC)
+I'll start from the repo rules and the phase 2 spec, then run the full suite and harden only the tests that fail or lack coverage.Coverage is thin on share fallbacks, sports-subject quoting, shared fitness levels, and punch-card bounds. I’ll lock those in with tests, then run the full suite.The suite’s three failures were a stale filter label and a favorites load race. Those are fixed and re-ran clean. I’ll commit and open the PR.Test hardening is on main. No product code and no migration.
+
+**What changed.** Unit tests now cover fitness subject and level filters (shared levels, sports names with a slash or an apostrophe), punch-card bounds, the “free this week” chip staying out of saved alerts, and share-link fallbacks. End-to-end fixes: the filter sheet’s subject section is `מקצוע או תחום` (`tests/e2e/bagrut-units.spec.mjs:56`, `tests/e2e/tutor-alerts.spec.mjs:15`), the tutor-profile heart waits for a successful favorites load before saving (`tests/e2e/favorites.spec.mjs:73`), and the client-card share button covers copy and failure.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/154  
+**Merged:** yes (squash). No migration, and the PR had no failing checks.
+
+**Migration applied:** no.
+
+**Tests**
+- `tsc` and `expo lint`: pass
+- `npm test`: 480 passed, 0 failed
+- Playwright `--workers=1`: 82 tests. First full run: 69 passed, 3 failed, 10 skipped behind those failures. After the fixes, those files re-ran: 15 passed
+- `npm run test:rls`: 205 passed, 0 failed
+
+**Deploy:** “Deploy to Cloudflare Pages” on main succeeded (run 49551667012).
+
+**Live search:** 14 approved listable tutors: the 13 demo profiles plus Gilad `בדיקה בדיקה` (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`). `npm run cleanup:test-users` deleted 0 users.
+
+**Open:** the gender filter is still only on PR #146, so it is not covered here.The full Playwright run failed on three specs (a stale filter label and a favorites load race). Those files were fixed and re-ran clean: 15 passed. The RLS suite passed (205), and the Cloudflare Pages deploy on main finished successfully.
