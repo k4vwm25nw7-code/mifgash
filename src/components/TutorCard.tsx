@@ -3,7 +3,7 @@ import { memo, useRef, type ComponentRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { distanceLabel, tutorSubjectsDisplayLine, type LocalityMatch, type Tutor, type TutorStats } from '@/lib/domain';
+import { distanceLabel, FREE_PRICE_LABEL, tutorSubjectsDisplayLine, type LocalityMatch, type Tutor, type TutorStats } from '@/lib/domain';
 
 import { Avatar } from './Avatar';
 import { Badge } from './Badge';
@@ -44,6 +44,8 @@ type CardProps = {
   match?: LocalityMatch | null;
   favorite?: boolean;
   stats?: TutorStats;
+  // True when tutors_available_week includes this tutor. One list for the page.
+  availableThisWeek?: boolean;
 };
 
 function tutorRatingLine(stats: TutorStats | undefined): string | null {
@@ -53,7 +55,14 @@ function tutorRatingLine(stats: TutorStats | undefined): string | null {
 }
 
 // Memoized: the search list re-renders on hero collapse and sheet changes.
-export const TutorCard = memo(function TutorCard({ tutor, index = 0, match, favorite = true, stats }: CardProps) {
+export const TutorCard = memo(function TutorCard({
+  tutor,
+  index = 0,
+  match,
+  favorite = true,
+  stats,
+  availableThisWeek = false,
+}: CardProps) {
   const avatarRef = useRef<ComponentRef<typeof View>>(null);
   const nameRef = useRef<ComponentRef<typeof Text>>(null);
   const entering = useEnter(index);
@@ -67,7 +76,6 @@ export const TutorCard = memo(function TutorCard({ tutor, index = 0, match, favo
     if (avatar && name) setExpandOrigin({ tutor, avatar, name });
   }
 
-  const priced = tutor.price_ils !== null;
   const ratingLine = tutorRatingLine(stats);
 
   return (
@@ -90,13 +98,20 @@ export const TutorCard = memo(function TutorCard({ tutor, index = 0, match, favo
                 <Badge label={mode} tone="brand" clip={false} />
                 {place ? <Badge label={place} clip={false} /> : null}
               </View>
+              {availableThisWeek ? (
+                <View style={styles.badges}>
+                  <Badge label="פנוי השבוע" tone="brand" clip={false} />
+                </View>
+              ) : null}
             </View>
           </PressableScale>
         </Link>
         {/* Outside the link: a button may not sit in an anchor on the web. */}
         <View style={styles.sideCol}>
           {favorite ? <FavoriteButton tutorId={tutor.id} /> : null}
-          {priced ? (
+          {tutor.price_ils === 0 ? (
+            <Text style={styles.price}>{FREE_PRICE_LABEL}</Text>
+          ) : tutor.price_ils !== null ? (
             <>
               <Text style={styles.priceCaption}>החל מ-</Text>
               <Text style={styles.price}>₪{tutor.price_ils}</Text>

@@ -12,7 +12,7 @@ async function applyMathFilter(page) {
   await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
   const sheet = page.getByRole('dialog', { name: 'סינון' });
   await expect(sheet).toBeVisible();
-  await sheet.getByRole('button', { name: 'מקצוע או כלי: הכול' }).click();
+  await sheet.getByRole('button', { name: 'מקצוע או תחום: הכול' }).click();
   const chip = sheet.getByRole('checkbox', { name: 'מתמטיקה', exact: true });
   await chip.click();
   await expect(chip).toBeChecked();

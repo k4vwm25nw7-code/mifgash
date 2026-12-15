@@ -11,9 +11,11 @@ import { DOMAIN_ICONS } from '@/components/FilterSheet';
 import { Icon } from '@/components/Icon';
 import { LinkCard } from '@/components/LinkCard';
 import { LocalityCoverage, type Coverage } from '@/components/LocalityCoverage';
+import { PackageFields } from '@/components/PackageFields';
 import { PressableScale } from '@/components/PressableScale';
 import { QrCode } from '@/components/QrCode';
 import { ScreenShell } from '@/components/ScreenShell';
+import { ServiceMinutesField } from '@/components/ServiceMinutesField';
 import { Banner, GroupLabel, Section } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { ErrorState, LoadingState } from '@/components/States';
@@ -27,14 +29,23 @@ import {
   DOMAIN_KEYS,
   DOMAINS,
   FITNESS_SUBJECT_GROUPS,
+  FREE_PRICE_LABEL,
   hasGenderFilter,
   levelsOf,
+  customServiceStarted,
+  PACKAGE_PAYMENT_NOTE,
+  packageColumns,
+  parseCustomService,
   parseDomain,
+  parsePackage,
+  parsePrice,
   parseTutorContact,
   presetRules,
+  serviceFormTitle,
   pruneCoverageEdits,
   shareMessage,
   shortTutorUrl,
+  startingPrice,
   subjectLevelError,
   subjectsOf,
   teachingModeError,
@@ -49,7 +60,7 @@ import { copyText, shareLink, type ShareResult } from '@/lib/share';
 const STEPS = ['מה', 'איפה', 'שירותים ושעות', 'תמונה וקשר'] as const;
 const PRICE_MAX = 100000;
 
-type Service = { name: string; minutes: number; price: string; on: boolean };
+type Service = { name: string; minutes: number; price: string; on: boolean; packageSessions: string; packagePrice: string };
 
 type Draft = Coverage & {
   domain: Domain | null;
@@ -59,8 +70,6 @@ type Draft = Coverage & {
   hours: string[];
   display_name: string;
   bio: string;
-  // The bio still holds the generated draft, so it follows the chosen subjects.
-  bioDrafted: boolean;
   phone: string;
   email: string;
   whatsapp: string;
@@ -76,7 +85,6 @@ const EMPTY: Draft = {
   hours: [],
   display_name: '',
   bio: '',
-  bioDrafted: true,
   online: false,
   in_person: false,
   at_home: false,
@@ -91,7 +99,11 @@ const EMPTY: Draft = {
   gender: null,
 };
 
-// A new category starts from its template: services, the first hours preset and the bio draft.
+const EMPTY_CUSTOM = { name: '', minutes: '60', price: '', packageSessions: '', packagePrice: '' };
+
+const PACKAGE_HINT = `כרטיסייה היא לתצוגה בלבד. ${PACKAGE_PAYMENT_NOTE}`;
+
+// A new category starts from its template: services and the first hours preset. The bio stays as typed.
 function withCategory(d: Draft, domain: Domain): Draft {
   const t = CATEGORY_TEMPLATES[domain];
   return {
@@ -99,15 +111,20 @@ function withCategory(d: Draft, domain: Domain): Draft {
     domain,
     subjects: [],
     levels: [],
-    services: t.services.map((s) => ({ name: s.name, minutes: s.minutes, price: String(s.price_ils), on: true })),
+    services: t.services.map((s) => ({
+      name: s.name,
+      minutes: s.minutes,
+      price: String(s.price_ils),
+      on: true,
+      packageSessions: '',
+      packagePrice: '',
+    })),
     hours: [t.hours[0].key],
-    bio: d.bioDrafted ? t.bio([]) : d.bio,
   };
 }
 
 function servicePrice(s: Service): number | null {
-  const n = Number(s.price);
-  return s.price !== '' && Number.isInteger(n) && n >= 1 && n <= PRICE_MAX ? n : null;
+  return parsePrice(s.price, PRICE_MAX);
 }
 
 // Hebrew error for the step, or null when it may move on.
@@ -120,7 +137,12 @@ function stepError(step: number, d: Draft): string | null {
   if (step === 2) {
     const on = d.services.filter((s) => s.on);
     if (on.length === 0) return 'יש להשאיר לפחות שירות אחד';
+    if (new Set(on.map((s) => s.name.trim())).size !== on.length) return 'כבר יש שירות בשם הזה';
     if (on.some((s) => servicePrice(s) === null)) return 'יש להזין מחיר בשקלים לכל שירות';
+    for (const s of on) {
+      const pkg = parsePackage(s.packageSessions, s.packagePrice);
+      if (pkg && 'error' in pkg) return pkg.error;
+    }
     if (d.hours.length === 0) return 'יש לבחור לפחות טווח שעות אחד';
     return null;
   }
@@ -162,6 +184,8 @@ function Wizard({ userId }: { userId: string }) {
   const [phase, setPhase] = useState<'checking' | 'ready' | 'failed' | 'done'>('checking');
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [custom, setCustom] = useState(EMPTY_CUSTOM);
+  const [customError, setCustomError] = useState<string | null>(null);
   const [photo, setPhoto] = useState<PickedAvatar | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [contactErrors, setContactErrors] = useState<ContactErrors>({});
@@ -222,12 +246,41 @@ function Wizard({ userId }: { userId: string }) {
   const domain = draft.domain;
   const terms = CATEGORY_TEMPLATES[domain ?? 'academic'].terms;
   const toggleIn = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-  const setSubjects = (subjects: string[]) =>
-    setDraft((d) => ({
-      ...d,
-      subjects,
-      bio: d.bioDrafted && d.domain ? CATEGORY_TEMPLATES[d.domain].bio(subjects) : d.bio,
-    }));
+  const setSubjects = (subjects: string[]) => patch({ subjects });
+
+  // Adds the custom-service form onto the list, or returns a Hebrew error.
+  function addedCustom(services: Service[]): { services: Service[] } | { error: string } {
+    const parsed = parseCustomService(custom, PRICE_MAX);
+    if ('error' in parsed) return parsed;
+    const pkg = parsePackage(custom.packageSessions, custom.packagePrice);
+    if (pkg && 'error' in pkg) return pkg;
+    if (services.some((s) => s.on && s.name.trim() === parsed.name)) return { error: 'כבר יש שירות בשם הזה' };
+    return {
+      services: [
+        ...services,
+        {
+          name: parsed.name,
+          minutes: parsed.minutes,
+          price: String(parsed.price),
+          on: true,
+          packageSessions: custom.packageSessions,
+          packagePrice: custom.packagePrice,
+        },
+      ],
+    };
+  }
+
+  function addCustom() {
+    const result = addedCustom(draft.services);
+    if ('error' in result) {
+      setCustomError(result.error);
+      setError(result.error);
+      return;
+    }
+    patch({ services: result.services });
+    setCustom(EMPTY_CUSTOM);
+    setCustomError(null);
+  }
 
   async function submit() {
     const invalid = stepError(3, draft);
@@ -272,11 +325,13 @@ function Wizard({ userId }: { userId: string }) {
       const have = new Set(calendar.lessonTypes.map((t) => t.name));
       for (const s of draft.services) {
         if (!s.on || have.has(s.name.trim())) continue;
+        const pkg = parsePackage(s.packageSessions, s.packagePrice);
         await addLessonType({
           tutor_id: userId,
           name: s.name.trim(),
           minutes: s.minutes,
           price_ils: servicePrice(s) as number,
+          ...packageColumns(pkg && !('error' in pkg) ? pkg : null),
         });
       }
       const ruleKey = (r: { weekday: number; start_min: number; end_min: number }) =>
@@ -304,7 +359,20 @@ function Wizard({ userId }: { userId: string }) {
   }
 
   const next = () => {
-    const invalid = stepError(step, draft);
+    let current = draft;
+    if (step === 2 && customServiceStarted(custom)) {
+      const result = addedCustom(draft.services);
+      if ('error' in result) {
+        setCustomError(result.error);
+        setError(result.error);
+        return;
+      }
+      current = { ...draft, services: result.services };
+      setDraft(current);
+      setCustom(EMPTY_CUSTOM);
+      setCustomError(null);
+    }
+    const invalid = stepError(step, current);
     setError(invalid);
     if (!invalid) setStep((s) => s + 1);
   };
@@ -339,7 +407,11 @@ function Wizard({ userId }: { userId: string }) {
                   aria-checked={selected}
                   accessibilityLabel={DOMAINS[d]}
                   onPress={() => {
-                    if (!selected) setDraft((x) => withCategory(x, d));
+                    if (!selected) {
+                      setDraft((x) => withCategory(x, d));
+                      setCustom(EMPTY_CUSTOM);
+                      setCustomError(null);
+                    }
                     setError(null);
                   }}
                   style={[styles.tile, selected && styles.tileSelected]}>
@@ -408,9 +480,11 @@ function Wizard({ userId }: { userId: string }) {
       ) : null}
       {step === 2 ? (
         <>
-          <Section title="שירותים" hint="טיוטה מוכנה לפי הקטגוריה. אפשר לשנות מחיר או להסיר שירות.">
+          <Section
+            title="שירותים"
+            hint={`טיוטה מוכנה לפי הקטגוריה. אפשר לשנות מחיר, להסיר שירות או להוסיף שירות משלכם. ${PACKAGE_HINT}`}>
             {draft.services.map((s, i) => (
-              <View key={s.name} style={[styles.service, !s.on && styles.serviceOff]}>
+              <View key={`${s.name}-${i}`} style={[styles.service, !s.on && styles.serviceOff]}>
                 <View style={styles.serviceHead}>
                   <Text style={styles.serviceName}>
                     {s.name} · {s.minutes} דק׳
@@ -425,19 +499,81 @@ function Wizard({ userId }: { userId: string }) {
                   />
                 </View>
                 {s.on ? (
-                  <Field
-                    label={`מחיר בשקלים: ${s.name}`}
-                    value={s.price}
-                    onChangeText={(v) =>
-                      patch({ services: draft.services.map((x, j) => (j === i ? { ...x, price: digitsOnly(v) } : x)) })
-                    }
-                    inputMode="numeric"
-                    maxLength={6}
-                    style={styles.ltr}
-                  />
+                  <>
+                    <Field
+                      label={`מחיר בשקלים: ${s.name}`}
+                      value={s.price}
+                      onChangeText={(v) =>
+                        patch({ services: draft.services.map((x, j) => (j === i ? { ...x, price: digitsOnly(v) } : x)) })
+                      }
+                      inputMode="numeric"
+                      maxLength={6}
+                      style={styles.ltr}
+                    />
+                    <PackageFields
+                      name={s.name}
+                      sessions={s.packageSessions}
+                      price={s.packagePrice}
+                      onSessions={(packageSessions) =>
+                        patch({ services: draft.services.map((x, j) => (j === i ? { ...x, packageSessions } : x)) })
+                      }
+                      onPrice={(packagePrice) =>
+                        patch({ services: draft.services.map((x, j) => (j === i ? { ...x, packagePrice } : x)) })
+                      }
+                    />
+                  </>
                 ) : null}
               </View>
             ))}
+            <View style={styles.custom}>
+              <GroupLabel>{serviceFormTitle(domain, false)}</GroupLabel>
+              <Field
+                label="שם השירות"
+                value={custom.name}
+                onChangeText={(name) => {
+                  setCustomError(null);
+                  setCustom((c) => ({ ...c, name }));
+                }}
+                maxLength={40}
+                placeholder="השם שיופיע ללקוחות"
+              />
+              <ServiceMinutesField
+                value={custom.minutes}
+                onChange={(minutes) => {
+                  setCustomError(null);
+                  setCustom((c) => ({ ...c, minutes }));
+                }}
+              />
+              <Field
+                label="מחיר (₪)"
+                value={custom.price}
+                onChangeText={(price) => {
+                  setCustomError(null);
+                  setCustom((c) => ({ ...c, price: digitsOnly(price) }));
+                }}
+                inputMode="numeric"
+                maxLength={6}
+                style={styles.ltr}
+              />
+              <PackageFields
+                sessions={custom.packageSessions}
+                price={custom.packagePrice}
+                onSessions={(packageSessions) => {
+                  setCustomError(null);
+                  setCustom((c) => ({ ...c, packageSessions }));
+                }}
+                onPrice={(packagePrice) => {
+                  setCustomError(null);
+                  setCustom((c) => ({ ...c, packagePrice }));
+                }}
+              />
+              {customError ? (
+                <Text role="alert" accessibilityLiveRegion="polite" style={styles.fieldError}>
+                  {customError}
+                </Text>
+              ) : null}
+              <Button title="הוספה" accessibilityLabel={serviceFormTitle(domain, false)} onPress={addCustom} />
+            </View>
           </Section>
           <Section title="שעות פעילות" hint="אפשר לבחור יותר מאחד, ולשנות אחר כך ביומן.">
             <View style={ui.row}>
@@ -465,9 +601,9 @@ function Wizard({ userId }: { userId: string }) {
             <PhotoChoice name={draft.display_name} photo={photo} onChange={setPhoto} />
             <Field
               label="כמה מילים עליך"
-              hint="טיוטה לפי הקטגוריה: משלימים את החסר ומשנים כרצונך."
               value={draft.bio}
-              onChangeText={(bio) => patch({ bio, bioDrafted: false })}
+              onChangeText={(bio) => patch({ bio })}
+              placeholder="ספרו בקצרה על הניסיון שלכם ועל הדרך שבה אתם עובדים"
               multiline
               maxLength={2000}
             />
@@ -577,10 +713,12 @@ function PhotoChoice({
 
 // "כך הלקוחות רואים אותך": the card shape of the search results.
 function Preview({ draft, photo }: { draft: Draft; photo: PickedAvatar | null }) {
-  const prices = draft.services.filter((s) => s.on).map((s) => ({ s, price: servicePrice(s) }));
-  const cheapest = prices
-    .filter((p): p is { s: Service; price: number } => p.price !== null)
-    .sort((a, b) => a.price - b.price)[0];
+  const priced = draft.services
+    .filter((s) => s.on)
+    .map((s) => ({ s, price: servicePrice(s) }))
+    .filter((p): p is { s: Service; price: number } => p.price !== null);
+  const from = startingPrice(priced.map((p) => p.price));
+  const cheapest = priced.find((p) => p.price === from);
   return (
     <Section title="כך הלקוחות רואים אותך">
       <View style={styles.preview}>
@@ -592,7 +730,7 @@ function Preview({ draft, photo }: { draft: Draft; photo: PickedAvatar | null })
           </Text>
           {cheapest ? (
             <Text style={styles.previewPrice}>
-              מ-₪{cheapest.price} ל-{cheapest.s.minutes} דק׳
+              {cheapest.price === 0 ? FREE_PRICE_LABEL : `מ-₪${cheapest.price} ל-${cheapest.s.minutes} דק׳`}
             </Text>
           ) : null}
         </View>
@@ -675,6 +813,14 @@ const styles = StyleSheet.create({
   tileLabelSelected: { color: colors.primary },
   tileHint: { ...type.caption, color: colors.muted },
   service: { gap: space.xs, paddingBottom: space.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
+  custom: {
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderStyle: 'dashed',
+  },
   serviceOff: { opacity: 0.6 },
   serviceHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   serviceName: { ...type.label, color: colors.text, flex: 1 },

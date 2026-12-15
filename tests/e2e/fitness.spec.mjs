@@ -44,13 +44,16 @@ test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services b
   );
   assertOk(
     await admin.from('lesson_types').insert([
-      { tutor_id: trainer.id, name: 'אימון אישי', minutes: 60, price_ils: 180 },
+      { tutor_id: trainer.id, name: 'אימון אישי', minutes: 60, price_ils: 180, package_sessions: 10, package_price_ils: 1600 },
       { tutor_id: trainer.id, name: 'שיחת היכרות', minutes: 30, price_ils: 50 },
     ]),
     'lesson types',
   );
   assertOk(await admin.from('availability_rules').insert(ALL_WEEK.map((r) => ({ tutor_id: trainer.id, ...r }))), 'hours');
   assertOk(await admin.from('tutors').update({ status: 'approved' }).eq('id', trainer.id), 'approve');
+  const priced = await admin.from('tutors').select('price_ils').eq('id', trainer.id).single();
+  assertOk(priced, 'starting price');
+  expect(priced.data.price_ils).toBe(50);
 
   await page.goto('?c=fitness');
   await expect(page.getByRole('heading', { name: 'קל לקבוע', exact: true })).toBeVisible();
@@ -58,6 +61,7 @@ test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services b
   await expect(search).toBeVisible();
   const card = cards(page).filter({ hasText: name });
   await expect(card).toBeVisible();
+  await expect(card.getByText('פנוי השבוע', { exact: true })).toBeVisible();
   await expect(page.getByText(/^(נמצא מאמן אחד|נמצאו \d+ מאמנים)$/)).toBeVisible();
 
   await search.click();
@@ -95,6 +99,10 @@ test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services b
   await card.click();
 
   await expect(page.getByRole('heading', { name: 'שירותים' })).toBeVisible();
+  await expect(page.getByText(/כרטיסייה של 10 ב-/)).toBeVisible();
+  await expect(page.getByText('₪1,600')).toBeVisible();
+  await expect(page.getByText('התשלום נעשה ישירות בין הלקוח לבעל המקצוע.')).toBeVisible();
+  await expect(page.getByText('60 דק׳ · ₪180', { exact: true })).toBeVisible();
   await expect(page.getByText('הזמנת אימון', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'לקביעה: שיחת היכרות' }).click();
   const sheet = page.getByRole('dialog', { name: 'בחירת מועד' });
@@ -122,13 +130,30 @@ test('b. become-pro: four steps from the fitness template create the profile, se
     await page.getByRole('button', { name: 'הבא' }).click();
 
     await expect(page.getByText('צעד 3 מתוך 4: שירותים ושעות')).toBeVisible();
+    await expect(page.getByText('הוספת סוג אימון', { exact: true })).toBeVisible();
+    await page.getByLabel('שם השירות').fill('אימון בוקר');
+    await page.getByLabel('משך בדקות').fill('125');
+    await page.getByLabel('מחיר (₪)').fill('200');
+    await page.getByRole('button', { name: 'הוספת סוג אימון' }).click();
+    await expect(page.getByText('אימון בוקר · 125 דק׳')).toBeVisible();
+    await page.getByLabel('מפגשים בכרטיסייה: אימון אישי').fill('10');
+    await page.getByLabel('מחיר כרטיסייה: אימון אישי').fill('1600');
+    await expect(page.getByText(/כרטיסייה של 10 ב-/)).toBeVisible();
+    await page.getByLabel('מפגשים בכרטיסייה: אימון זוגי').fill('8');
+    await page.getByRole('button', { name: 'הבא' }).click();
+    await expect(page.getByText('כרטיסייה צריכה מספר מפגשים ומחיר')).toBeVisible();
+    await page.getByLabel('מפגשים בכרטיסייה: אימון זוגי').fill('');
     await page.getByLabel('מחיר בשקלים: אימון זוגי').fill('260');
-    await page.getByRole('button', { name: 'הסרה: שיחת היכרות' }).click();
+    // A free service: 0 is a valid price.
+    await page.getByLabel('מחיר בשקלים: שיחת היכרות').fill('0');
     await page.getByRole('checkbox', { name: 'ערבים א׳-ה׳ 17:00-21:00' }).click();
+    await page.getByRole('checkbox', { name: 'סופ״ש ו׳ 08:00-14:00, ש׳ 19:00-22:00' }).click();
     await page.getByRole('button', { name: 'הבא' }).click();
 
     await expect(page.getByText('צעד 4 מתוך 4: תמונה וקשר')).toBeVisible();
-    await expect(page.getByLabel('כמה מילים עליך')).toHaveValue(/מתמחים בפילאטיס מזרן/);
+    await expect(page.getByLabel('כמה מילים עליך')).toHaveValue('');
+    await expect(page.getByText('טיוטה לפי הקטגוריה')).toHaveCount(0);
+    await page.getByLabel('כמה מילים עליך').fill('מאמנת כבר עשר שנים, עובדת לפי מטרה.');
     await page.getByLabel('שם לתצוגה').fill(`מאמנת אשף ${state.run}`);
     await page.getByLabel('טלפון נייד').fill('050-1234567');
     const gender = page.getByRole('radiogroup', { name: 'מגדר (לא חובה)' });
@@ -141,7 +166,7 @@ test('b. become-pro: four steps from the fitness template create the profile, se
     await expect(page.getByText(/\/t\?id=[A-Za-z0-9_-]{22}$/)).toBeVisible();
     await expect(page.getByRole('img', { name: /^קוד QR לקישור / })).toBeVisible();
 
-    const tutor = await admin.from('tutors').select('status, subjects, levels, online, phone, gender').eq('id', user.id).single();
+    const tutor = await admin.from('tutors').select('status, subjects, levels, online, phone, bio, gender').eq('id', user.id).single();
     assertOk(tutor, 'tutor read');
     expect(tutor.data).toEqual({
       status: 'pending',
@@ -149,20 +174,51 @@ test('b. become-pro: four steps from the fitness template create the profile, se
       levels: ['גיל הזהב'],
       online: true,
       phone: '+972501234567',
+      bio: 'מאמנת כבר עשר שנים, עובדת לפי מטרה.',
       gender: 'women',
     });
-    const types = await admin.from('lesson_types').select('name, minutes, price_ils').eq('tutor_id', user.id).order('price_ils');
+    const types = await admin.from('lesson_types').select('name, minutes, price_ils, package_sessions, package_price_ils').eq('tutor_id', user.id).order('price_ils');
     assertOk(types, 'lesson types');
     expect(types.data).toEqual([
-      { name: 'אימון אישי', minutes: 60, price_ils: 180 },
-      { name: 'אימון זוגי', minutes: 60, price_ils: 260 },
+      { name: 'שיחת היכרות', minutes: 30, price_ils: 0, package_sessions: null, package_price_ils: null },
+      { name: 'אימון אישי', minutes: 60, price_ils: 180, package_sessions: 10, package_price_ils: 1600 },
+      { name: 'אימון בוקר', minutes: 125, price_ils: 200, package_sessions: null, package_price_ils: null },
+      { name: 'אימון זוגי', minutes: 60, price_ils: 260, package_sessions: null, package_price_ils: null },
     ]);
     const rules = await admin.from('availability_rules').select('weekday, start_min, end_min').eq('tutor_id', user.id);
     assertOk(rules, 'rules');
-    expect(rules.data).toHaveLength(10);
+    expect(rules.data).toHaveLength(12);
+    expect(rules.data.filter((r) => r.weekday >= 5)).toEqual(
+      expect.arrayContaining([
+        { weekday: 5, start_min: 480, end_min: 840 },
+        { weekday: 6, start_min: 1140, end_min: 1320 },
+      ]),
+    );
     const priv = await admin.from('tutor_private').select('payment_url, accepts_bit, accepts_paybox, accepts_cash').eq('tutor_id', user.id).single();
     assertOk(priv, 'tutor_private');
     expect(priv.data).toEqual({ payment_url: null, accepts_bit: false, accepts_paybox: false, accepts_cash: false });
+
+    // The weekend hours show in the pro's calendar and can be edited there.
+    await page.goto('availability');
+    await expect(page.getByText('08:00–14:00', { exact: true })).toBeVisible();
+    await expect(page.getByText('19:00–22:00', { exact: true })).toBeVisible();
+    await expect(page.getByText('30 דקות · חינם', { exact: true })).toBeVisible();
+    await expect(page.getByText('הוספת סוג אימון', { exact: true })).toBeVisible();
+    await expect(page.getByText('125 דקות · ₪200', { exact: true })).toBeVisible();
+    await expect(page.getByText(/60 דקות · ₪180 · כרטיסייה של 10 ב-/)).toBeVisible();
+    await expect(page.getByText('כרטיסייה היא לתצוגה בלבד. התשלום נעשה ישירות בין הלקוח לבעל המקצוע.')).toBeVisible();
+    await page.getByRole('button', { name: 'עריכת אימון אישי' }).click();
+    await expect(page.getByLabel('מפגשים בכרטיסייה (לא חובה)')).toHaveValue('10');
+    await page.getByLabel('מפגשים בכרטיסייה (לא חובה)').fill('');
+    await page.getByLabel('מחיר כרטיסייה (₪, לא חובה)').fill('');
+    await page.getByRole('button', { name: 'שמירה', exact: true }).click();
+    await expect(page.getByText(/כרטיסייה של 10 ב-/)).toHaveCount(0);
+    const cleared = await admin.from('lesson_types').select('package_sessions, package_price_ils').eq('tutor_id', user.id).eq('name', 'אימון אישי').single();
+    assertOk(cleared, 'cleared package');
+    expect(cleared.data).toEqual({ package_sessions: null, package_price_ils: null });
+    const starting = await admin.from('tutors').select('price_ils').eq('id', user.id).single();
+    assertOk(starting, 'starting price');
+    expect(starting.data.price_ils).toBe(180);
 
     // An existing profile is edited on become-tutor.
     await page.goto('become-pro');

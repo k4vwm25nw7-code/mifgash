@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 
 import {
   activeFilterCount,
+  bookingShareLine,
   CATEGORY_TEMPLATES,
   DAY_END_MIN,
   DAY_START_MIN,
@@ -15,6 +16,7 @@ import {
   FITNESS_SUBJECT_GROUPS,
   FITNESS_SUBJECTS,
   hasActiveFilters,
+  keepFilter,
   LESSON_MINUTES,
   LEVELS,
   levelsOf,
@@ -115,7 +117,7 @@ describe('category templates', () => {
       }
       const all = presetRules(t.hours.map((h) => h.key), t.hours);
       assert.equal(rulesOverlap(all), false, d);
-      assert.ok(!/\//.test(t.bio([])), `${d} bio has no slash forms`);
+      assert.equal('bio' in t, false);
     }
   });
 
@@ -131,7 +133,7 @@ describe('category templates', () => {
     );
     assert.deepEqual(
       f.hours.map((h) => h.label),
-      ['בקרים א׳-ה׳ 06:00-10:00', 'ערבים א׳-ה׳ 17:00-21:00'],
+      ['בקרים א׳-ה׳ 06:00-10:00', 'ערבים א׳-ה׳ 17:00-21:00', 'סופ״ש ו׳ 08:00-14:00, ש׳ 19:00-22:00'],
     );
     const mornings = presetRules(['mornings'], f.hours);
     assert.deepEqual(
@@ -140,11 +142,12 @@ describe('category templates', () => {
     );
     assert.deepEqual(mornings[0], { weekday: 0, start_min: 360, end_min: 600 });
     assert.deepEqual(presetRules([], f.hours), []);
-  });
-
-  it('fills the bio draft with the chosen subjects, or a blank', () => {
-    assert.match(CATEGORY_TEMPLATES.fitness.bio(['פילאטיס מזרן', 'יוגה']), /מתמחים בפילאטיס מזרן, יוגה/);
-    assert.match(CATEGORY_TEMPLATES.fitness.bio([]), /מתמחים ב___/);
+    // The weekend: Friday morning to early afternoon, Saturday evening only.
+    assert.deepEqual(presetRules(['weekend'], f.hours), [
+      { weekday: 5, start_min: 480, end_min: 840 },
+      { weekday: 6, start_min: 1140, end_min: 1320 },
+    ]);
+    assert.equal(presetRules(['mornings', 'evenings', 'weekend'], f.hours).length, 12);
   });
 
   it('detects overlapping weekly ranges and dedupes identical ones', () => {
@@ -152,7 +155,7 @@ describe('category templates', () => {
     assert.equal(rulesOverlap([{ weekday: 1, start_min: 600, end_min: 720 }, { weekday: 1, start_min: 720, end_min: 800 }]), false);
     assert.equal(rulesOverlap([{ weekday: 1, start_min: 600, end_min: 720 }, { weekday: 2, start_min: 600, end_min: 720 }]), false);
     const twice = CATEGORY_TEMPLATES.fitness.hours.map((h) => ({ ...h, key: 'x' }));
-    assert.equal(presetRules(['x'], [...twice, ...twice]).length, 10);
+    assert.equal(presetRules(['x'], [...twice, ...twice]).length, 12);
   });
 
   it('words a fitness-only pro as מאמן and everyone else as מורה', () => {
@@ -166,6 +169,8 @@ describe('category templates', () => {
       shareMessage('fitness', 'https://x.test/t?id=a'),
       'שלום! אפשר לראות את הפרופיל שלי ולקבוע אימון במפגש: https://x.test/t?id=a',
     );
+    assert.equal(bookingShareLine(), 'שלום! אפשר לראות את הדף שלי ולקבוע מפגש');
+    assert.equal(bookingShareLine().includes('/'), false);
   });
 });
 
@@ -182,6 +187,43 @@ describe('where and week filters', () => {
     assert.deepEqual(tutorQueryFilters({ domain: 'fitness' }), [
       { column: 'subjects', operator: 'ov', value: pgArrayLiteral(FITNESS_SUBJECTS) },
     ]);
+  });
+
+  it('quotes sports names that contain a slash or an apostrophe, and ANDs shared levels', () => {
+    const awkward = ['טיפוס/בולדרינג', "ג'יו-ג'יטסו ברזילאי"];
+    assert.equal(pgArrayLiteral(awkward), '{"טיפוס/בולדרינג","ג\'יו-ג\'יטסו ברזילאי"}');
+    assert.deepEqual(
+      tutorQueryFilters({
+        domain: 'fitness',
+        subjects: awkward,
+        levels: ['מתחילים', 'מקצוענים', 'אחרי לידה'],
+        mode: 'at_home',
+        locality: 5000,
+        week: true,
+      }),
+      [
+        { column: 'subjects', operator: 'ov', value: pgArrayLiteral(FITNESS_SUBJECTS) },
+        { column: 'levels', operator: 'ov', value: pgArrayLiteral(['מתחילים', 'מקצוענים', 'אחרי לידה']) },
+        { column: 'subjects', operator: 'ov', value: pgArrayLiteral(awkward) },
+        { column: 'at_home', operator: 'eq', value: 'true' },
+        { column: 'coverage_locality_ids', operator: 'cs', value: '{5000}' },
+      ],
+    );
+    // Week is an id list from tutors_available_week, not a tutors column.
+    assert.equal(
+      tutorQueryFilters({ domain: 'fitness', week: true }).some((f) => 'column' in f && f.column === 'week'),
+      false,
+    );
+  });
+
+  it('keeps levels shared with music when the category changes, and drops the rest', () => {
+    assert.deepEqual(keepFilter(['מתחילים', 'בגרויות', 'אחרי לידה'], FITNESS_LEVELS), ['מתחילים', 'אחרי לידה']);
+    assert.deepEqual(keepFilter(['מתחילים', 'אחרי לידה', 'מקצוענים'], MUSIC_LEVELS), ['מתחילים', 'מקצוענים']);
+    assert.deepEqual(keepFilter(['טיפוס/בולדרינג', "ג'יו-ג'יטסו ברזילאי", 'מתמטיקה'], FITNESS_SUBJECTS), [
+      'טיפוס/בולדרינג',
+      "ג'יו-ג'יטסו ברזילאי",
+    ]);
+    assert.equal(keepFilter(['בגרויות'], FITNESS_LEVELS), undefined);
   });
 
   it('counts the week chip and keeps it out of saved alerts', () => {

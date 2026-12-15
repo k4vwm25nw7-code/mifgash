@@ -66,6 +66,9 @@ import {
   cancelAllowedPhrase,
   coverageDetail,
   DEMO_TUTOR_LABEL,
+  formatPrice,
+  PACKAGE_PAYMENT_NOTE,
+  packageLabel,
   DEMO_TUTOR_NOTE,
   extraLocalityCount,
   formatTutorSubjectLine,
@@ -162,35 +165,41 @@ function Services({
   canBook: boolean;
   onBook: (id: string) => void;
 }) {
+  const hasPackage = types.some((t) => packageLabel(t.package_sessions, t.package_price_ils));
   return (
     <View style={styles.services}>
       <Text role="heading" aria-level={2} style={styles.sectionHeading}>
         שירותים
       </Text>
       <View style={styles.servicesCard}>
-        {types.map((t, i) => (
-          <View key={t.id}>
-            {i > 0 ? <View style={styles.hairline} /> : null}
-            <View style={styles.serviceRow}>
-              <View style={styles.serviceText}>
-                <Text style={styles.serviceName}>{t.name}</Text>
-                <Text style={ui.muted}>
-                  {t.minutes} דק׳ · ₪{t.price_ils}
-                </Text>
+        {types.map((t, i) => {
+          const pkg = packageLabel(t.package_sessions, t.package_price_ils);
+          return (
+            <View key={t.id}>
+              {i > 0 ? <View style={styles.hairline} /> : null}
+              <View style={styles.serviceRow}>
+                <View style={styles.serviceText}>
+                  <Text style={styles.serviceName}>{t.name}</Text>
+                  <Text style={ui.muted}>
+                    {t.minutes} דק׳ · {formatPrice(t.price_ils)}
+                  </Text>
+                  {pkg ? <Text style={ui.muted}>{pkg}</Text> : null}
+                </View>
+                {canBook ? (
+                  <PressableScale
+                    accessibilityRole="button"
+                    accessibilityLabel={`לקביעה: ${t.name}`}
+                    onPress={() => onBook(t.id)}
+                    style={styles.serviceBook}>
+                    <Text style={styles.serviceBookLabel}>לקביעה</Text>
+                  </PressableScale>
+                ) : null}
               </View>
-              {canBook ? (
-                <PressableScale
-                  accessibilityRole="button"
-                  accessibilityLabel={`לקביעה: ${t.name}`}
-                  onPress={() => onBook(t.id)}
-                  style={styles.serviceBook}>
-                  <Text style={styles.serviceBookLabel}>לקביעה</Text>
-                </PressableScale>
-              ) : null}
             </View>
-          </View>
-        ))}
+          );
+        })}
       </View>
+      {hasPackage ? <Text style={ui.muted}>{PACKAGE_PAYMENT_NOTE}</Text> : null}
     </View>
   );
 }
@@ -678,13 +687,13 @@ function TutorProfile({ id }: { id?: string }) {
   const heroTutor = data?.tutor ?? expandOrigin?.tutor ?? null;
   const displayName = heroTutor?.display_name ?? '';
   const heroPriceLabel =
-    heroTutor?.price_ils !== null && heroTutor?.price_ils !== undefined ? `₪${heroTutor.price_ils}` : null;
+    heroTutor?.price_ils !== null && heroTutor?.price_ils !== undefined ? formatPrice(heroTutor.price_ils) : null;
 
   const calendar = data?.calendar;
   const lessonType = calendar?.lessonTypes.find((t) => t.id === typeId) ?? calendar?.lessonTypes[0];
   const isDemo = data?.tutor.is_demo ?? false;
   const canBook = data ? data.tutor.status === 'approved' && !isDemo && !!lessonType : false;
-  const priceLabel = data && data.tutor.price_ils !== null ? `₪${data.tutor.price_ils}` : null;
+  const priceLabel = data && data.tutor.price_ils !== null ? formatPrice(data.tutor.price_ils) : null;
   const terms = tutorTerms(heroTutor?.subjects ?? []);
   return (
     <View style={styles.screen}>
@@ -733,7 +742,7 @@ function TutorProfile({ id }: { id?: string }) {
                   <HeroSubjects tutor={heroTutor} />
                   {heroPriceLabel ? (
                     <View style={styles.heroPriceCol}>
-                      <Text style={styles.heroPriceCaption}>החל מ-</Text>
+                      {heroTutor.price_ils ? <Text style={styles.heroPriceCaption}>החל מ-</Text> : null}
                       <Text style={styles.heroPrice}>{heroPriceLabel}</Text>
                     </View>
                   ) : null}
@@ -831,7 +840,7 @@ function TutorProfile({ id }: { id?: string }) {
               <Text style={styles.ctaSub}>בחירת סוג {terms.session} ומועד</Text>
             </View>
             <View style={styles.ctaPriceCol}>
-              <Text style={styles.ctaPriceCaption}>החל מ-</Text>
+              {data?.tutor.price_ils ? <Text style={styles.ctaPriceCaption}>החל מ-</Text> : null}
               <Text style={styles.ctaPrice}>{priceLabel}</Text>
             </View>
           </PressableScale>
@@ -848,7 +857,7 @@ function TutorProfile({ id }: { id?: string }) {
                 {data.calendar.lessonTypes.map((t) => (
                   <Chip
                     key={t.id}
-                    label={`${t.name} · ${t.minutes} דק׳ · ₪${t.price_ils}`}
+                    label={`${t.name} · ${t.minutes} דק׳ · ${formatPrice(t.price_ils)}`}
                     selected={t.id === lessonType.id}
                     onPress={() => setTypeId(t.id)}
                   />

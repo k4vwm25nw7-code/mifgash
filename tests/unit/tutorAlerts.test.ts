@@ -42,6 +42,15 @@ describe('hasStorableAlertPayload', () => {
     assert.equal(hasStorableAlertPayload({ day: '2026-12-15' }), false);
     assert.equal(hasStorableAlertPayload({ domain: 'academic', day: '2026-12-15' }), true);
   });
+
+  it('does not store the week chip on its own', () => {
+    assert.equal(hasStorableAlertPayload({ week: true }), false);
+    assert.deepEqual(browseQueryToAlertPayload({ week: true, domain: 'fitness', levels: ['אחרי לידה'] }), {
+      domain: 'fitness',
+      levels: ['אחרי לידה'],
+    });
+    assert.equal(alertSummary({ id: 'a', domain: 'fitness', levels: ['אחרי לידה', 'מקצוענים'] }), 'ספורט · אחרי לידה \u2066+1\u2069');
+  });
 });
 
 describe('alertSummary', () => {

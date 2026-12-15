@@ -7,7 +7,9 @@ import { Chip } from '@/components/Chip';
 import { Enter } from '@/components/Enter';
 import { DateField } from '@/components/DateField';
 import { Field } from '@/components/Field';
+import { PackageFields } from '@/components/PackageFields';
 import { PressableScale } from '@/components/PressableScale';
+import { ServiceMinutesField } from '@/components/ServiceMinutesField';
 import { ScreenShell } from '@/components/ScreenShell';
 import { AutoHideNotice } from '@/components/AutoHideNotice';
 import { Banner, GroupLabel, Section } from '@/components/Section';
@@ -35,11 +37,21 @@ import { isoToDisplay } from '@/lib/dateInput';
 import {
   formatTimeOfDay,
   jerusalemDay,
-  LESSON_MINUTES,
   parseDay,
+  parsePrice,
+  parseServiceMinutes,
   parseTimeOfDay,
+  SERVICE_MINUTES_ERROR,
+  serviceFormTitle,
+  serviceNameError,
   SETTINGS_LIMITS,
   digitsOnly,
+  formatPrice,
+  PACKAGE_PAYMENT_NOTE,
+  packageColumns,
+  packageLabel,
+  parsePackage,
+  tutorDomains,
   validateSettings,
   WEEKDAYS,
   type AvailabilityRule,
@@ -50,8 +62,14 @@ import {
   type TutorSettings,
 } from '@/lib/domain';
 
-// lesson_types.price_ils is a Postgres integer; any positive value is valid (as in v1).
+// lesson_types.price_ils is a Postgres integer; any value from 0 (free) up is valid.
 const MAX_PRICE_ILS = 2147483647;
+
+function lessonMeta(t: LessonType): string {
+  const base = `${t.minutes} דקות · ${formatPrice(t.price_ils)}`;
+  const pkg = packageLabel(t.package_sessions, t.package_price_ils);
+  return pkg ? `${base} · ${pkg}` : base;
+}
 
 function Shell({ children }: { children: ReactNode }) {
   return (
@@ -229,7 +247,7 @@ function Availability({ userId }: { userId: string }) {
         <WeeklyHours userId={userId} calendar={data.calendar} run={run} busy={busy} />
       </Enter>
       <Enter index={1}>
-        <LessonTypes userId={userId} calendar={data.calendar} run={run} busy={busy} />
+        <LessonTypes userId={userId} subjects={data.tutor.subjects} calendar={data.calendar} run={run} busy={busy} />
       </Enter>
       <Enter index={2}>
         <DaysOff userId={userId} calendar={data.calendar} run={run} busy={busy} />
@@ -333,38 +351,59 @@ function WeeklyHours({ userId, calendar, run, busy }: SectionProps) {
   );
 }
 
-function LessonTypes({ userId, calendar, run, busy }: SectionProps) {
+function LessonTypes({ userId, subjects, calendar, run, busy }: SectionProps & { subjects: readonly string[] }) {
   const [name, setName] = useState('');
-  const [minutes, setMinutes] = useState(60);
+  const [minutes, setMinutes] = useState('60');
   const [price, setPrice] = useState('');
+  const [packageSessions, setPackageSessions] = useState('');
+  const [packagePrice, setPackagePrice] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [invalid, setInvalid] = useState<string | null>(null);
+  const domains = tutorDomains(subjects);
+  const formTitle = serviceFormTitle(domains.length === 1 ? domains[0] : undefined, editingId !== null);
 
   function edit(t: LessonType) {
     setEditingId(t.id);
     setName(t.name);
-    setMinutes(t.minutes);
+    setMinutes(String(t.minutes));
     setPrice(String(t.price_ils));
+    setPackageSessions(t.package_sessions == null ? '' : String(t.package_sessions));
+    setPackagePrice(t.package_price_ils == null ? '' : String(t.package_price_ils));
     setInvalid(null);
   }
 
   function reset() {
     setEditingId(null);
     setName('');
+    setMinutes('60');
     setPrice('');
+    setPackageSessions('');
+    setPackagePrice('');
   }
 
   async function submit() {
-    if (!name.trim()) {
-      setInvalid('יש לתת שם לסוג השיעור');
+    const nameError = serviceNameError(name);
+    if (nameError) {
+      setInvalid(nameError);
       return;
     }
-    if (!/^\d+$/.test(price) || Number(price) < 1 || Number(price) > MAX_PRICE_ILS) {
+    const parsedMinutes = parseServiceMinutes(minutes);
+    if (parsedMinutes === null) {
+      setInvalid(SERVICE_MINUTES_ERROR);
+      return;
+    }
+    const priceIls = parsePrice(price, MAX_PRICE_ILS);
+    if (priceIls === null) {
       setInvalid('יש להזין מחיר בשקלים, במספר שלם');
       return;
     }
+    const pkg = parsePackage(packageSessions, packagePrice);
+    if (pkg && 'error' in pkg) {
+      setInvalid(pkg.error);
+      return;
+    }
     setInvalid(null);
-    const values = { name: name.trim(), minutes, price_ils: Number(price) };
+    const values = { name: name.trim(), minutes: parsedMinutes, price_ils: priceIls, ...packageColumns(pkg) };
     const saved = await run(() =>
       editingId ? updateLessonType(editingId, values) : addLessonType({ tutor_id: userId, ...values }),
     );
@@ -372,7 +411,7 @@ function LessonTypes({ userId, calendar, run, busy }: SectionProps) {
   }
 
   return (
-    <Section title="סוגי שיעורים ומחירים">
+    <Section title="סוגי שיעורים ומחירים" hint={`כרטיסייה היא לתצוגה בלבד. ${PACKAGE_PAYMENT_NOTE}`}>
       {calendar.lessonTypes.length === 0 ? (
         <EmptyState title="אין עדיין סוגי שיעורים; בלעדיהם אי אפשר להזמין אצלך." />
       ) : null}
@@ -380,7 +419,7 @@ function LessonTypes({ userId, calendar, run, busy }: SectionProps) {
         <ItemRow
           key={t.id}
           title={t.name}
-          meta={`${t.minutes} דקות · ₪${t.price_ils}`}
+          meta={lessonMeta(t)}
           label={t.name}
           onEdit={() => edit(t)}
           onRemove={async () => {
@@ -388,15 +427,22 @@ function LessonTypes({ userId, calendar, run, busy }: SectionProps) {
           }}
         />
       ))}
-      <FormPanel title={editingId ? 'עריכת סוג שיעור' : 'הוספת סוג שיעור'}>
-        <Field label="שם" value={name} onChangeText={setName} maxLength={60} placeholder="שיעור פרטי" />
-        <GroupLabel>משך (דקות)</GroupLabel>
-        <View style={ui.row}>
-          {LESSON_MINUTES.map((m) => (
-            <Chip key={m} label={String(m)} selected={minutes === m} onPress={() => setMinutes(m)} />
-          ))}
-        </View>
+      <FormPanel title={formTitle}>
+        <Field
+          label="שם"
+          value={name}
+          onChangeText={setName}
+          maxLength={40}
+          placeholder={domains[0] === 'fitness' && domains.length === 1 ? 'אימון אישי' : 'שיעור פרטי'}
+        />
+        <ServiceMinutesField value={minutes} onChange={setMinutes} />
         <Field label="מחיר (₪)" value={price} onChangeText={(v) => setPrice(digitsOnly(v))} inputMode="numeric" />
+        <PackageFields
+          sessions={packageSessions}
+          price={packagePrice}
+          onSessions={setPackageSessions}
+          onPrice={setPackagePrice}
+        />
         {invalid ? (
           <Text role="alert" accessibilityLiveRegion="polite" style={ui.error}>
             {invalid}

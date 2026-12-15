@@ -8,6 +8,12 @@ const tab = (page, name) => page.getByRole('tablist', { name: 'ניווט ראש
 const heartOnCard = (card, label = 'שמירה במועדפים') =>
   card.locator('xpath=..').getByRole('button', { name: label, exact: true });
 const roleLoaded = (page) => page.waitForResponse((r) => r.url().includes('/rest/v1/profiles'));
+// A failed ids load leaves the button enabled and the next press only retries
+// the GET, so a click before a successful load never POSTs.
+const favoritesLoaded = (page) =>
+  page.waitForResponse(
+    (r) => r.url().includes('/rest/v1/favorites') && r.request().method() === 'GET' && r.ok(),
+  );
 
 test.describe.configure({ mode: 'serial' });
 
@@ -60,8 +66,11 @@ test('tutor profile bottom favorites button syncs with header and מועדפים
   const context = await signedInContext(browser, student.session);
   try {
     const page = await context.newPage();
+    const ids = favoritesLoaded(page);
+    const loaded = roleLoaded(page);
     await page.goto(`tutor?id=${tutorId}`);
-    await roleLoaded(page);
+    await loaded;
+    await ids;
     await expect(page.getByRole('heading', { name: tutorName })).toBeVisible();
 
     const profileFav = page.getByTestId('tutor-favorite-button').getByRole('button');
@@ -86,8 +95,11 @@ test('tutor profile bottom favorites button syncs with header and מועדפים
     await expect(page).toHaveURL(/\/favorites$/);
     await expect(page.getByText(tutorName)).toBeVisible();
 
+    const idsAgain = favoritesLoaded(page);
+    const loadedAgain = roleLoaded(page);
     await page.goto(`tutor?id=${tutorId}`);
-    await roleLoaded(page);
+    await loadedAgain;
+    await idsAgain;
     const remove = page.getByTestId('tutor-favorite-button').getByRole('button');
     await expect(remove).toHaveAttribute('aria-label', 'הסרה ממועדפים');
     await remove.scrollIntoViewIfNeeded();

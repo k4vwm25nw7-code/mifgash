@@ -11,13 +11,16 @@ import { after, afterEach, before, describe, it } from 'node:test';
 
 import {
   addDays,
+  CATEGORY_TEMPLATES,
   computeSlots,
   distanceKm,
   expandSeries,
   jerusalemDay,
   MUSIC_SUBJECTS,
   pgArrayLiteral,
+  presetRules,
   SUBJECTS,
+  weekdayOf,
   zonedToUtc,
 } from '../../src/lib/domain.ts';
 import {
@@ -365,7 +368,99 @@ describe('schema', () => {
       .single();
     assert.ifError(ins.error);
     assert.ifError((await tutorA.client.from('lesson_types').delete().eq('id', ins.data.id)).error);
-    assert.equal((await tutorA.client.from('lesson_types').insert({ tutor_id: tutorA.id, name: 'x', minutes: 45, price_ils: 0 })).error?.code, '23514');
+    assert.equal((await tutorA.client.from('lesson_types').insert({ tutor_id: tutorA.id, name: 'x', minutes: 45, price_ils: -1 })).error?.code, '23514');
+  });
+
+  it('a free (0) lesson type is accepted; the starting price is the lowest paid one, or 0 when all are free', async () => {
+    const t = await makeUser('tutor');
+    const priceOf = async () => (await admin.from('tutors').select('price_ils').eq('id', t.id).single()).data.price_ils;
+    const insert = async (name, price_ils) => {
+      const r = await t.client.from('lesson_types').insert({ tutor_id: t.id, name, minutes: 30, price_ils }).select('id').single();
+      assert.ifError(r.error);
+      return r.data.id;
+    };
+    const free = await insert('שיחת היכרות', 0);
+    assert.equal(await priceOf(), 0);
+    const paid = await insert('שיעור', 140);
+    assert.equal(await priceOf(), 140);
+    await insert('שיעור קצר', 90);
+    assert.equal(await priceOf(), 90);
+    assert.ifError((await t.client.from('lesson_types').update({ price_ils: 0 }).neq('id', free)).error);
+    assert.equal(await priceOf(), 0);
+    assert.equal((await t.client.from('lesson_types').update({ price_ils: -5 }).eq('id', paid)).error?.code, '23514');
+    assert.ifError((await t.client.from('lesson_types').delete().eq('tutor_id', t.id)).error);
+    assert.equal(await priceOf(), null);
+  });
+
+  it('a punch card is optional display data: both columns or neither, and it does not change the lesson price', async () => {
+    const [grants] = await managementQuery(`
+      select has_column_privilege('anon', 'public.lesson_types', 'package_sessions', 'select') as anon_select,
+             has_column_privilege('anon', 'public.lesson_types', 'package_sessions', 'insert') as anon_insert,
+             has_column_privilege('authenticated', 'public.lesson_types', 'package_price_ils', 'update') as auth_update`);
+    assert.equal(grants.anon_select, true);
+    assert.equal(grants.anon_insert, false);
+    assert.equal(grants.auth_update, true);
+
+    const t = await makeUser('tutor');
+    const bad = async (row) => {
+      const rejected = await t.client.from('lesson_types').insert({
+        tutor_id: t.id,
+        name: 'חבילה',
+        minutes: 60,
+        price_ils: 180,
+        ...row,
+      });
+      assert.equal(rejected.error?.code, '23514', JSON.stringify(row));
+    };
+    await bad({ package_sessions: 10 });
+    await bad({ package_price_ils: 1600 });
+    await bad({ package_sessions: 0, package_price_ils: 1600 });
+    await bad({ package_sessions: 10, package_price_ils: 0 });
+    await bad({ package_sessions: 1000, package_price_ils: 1600 });
+    await bad({ package_sessions: 10, package_price_ils: 10000001 });
+
+    const inserted = await t.client
+      .from('lesson_types')
+      .insert({ tutor_id: t.id, name: 'אימון', minutes: 60, price_ils: 180, package_sessions: 10, package_price_ils: 1600 })
+      .select('id, package_sessions, package_price_ils')
+      .single();
+    assert.ifError(inserted.error);
+    assert.deepEqual(
+      { package_sessions: inserted.data.package_sessions, package_price_ils: inserted.data.package_price_ils },
+      { package_sessions: 10, package_price_ils: 1600 },
+    );
+    assert.equal((await admin.from('tutors').select('price_ils').eq('id', t.id).single()).data.price_ils, 180);
+
+    const hidden = await anon.from('lesson_types').select('package_sessions').eq('id', inserted.data.id);
+    assert.deepEqual(hidden.data, []);
+    assert.ifError(
+      (await t.client.from('availability_rules').insert({ tutor_id: t.id, weekday: 0, start_min: 480, end_min: 720 })).error,
+    );
+    assert.ifError((await adm.client.rpc('admin_set_tutor_status', { p_tutor_id: t.id, p_status: 'approved' })).error);
+    const pub = await anon.from('lesson_types').select('package_sessions, package_price_ils').eq('id', inserted.data.id).single();
+    assert.ifError(pub.error);
+    assert.deepEqual(pub.data, { package_sessions: 10, package_price_ils: 1600 });
+
+    const studentWrite = await studentA.client
+      .from('lesson_types')
+      .update({ package_sessions: 4, package_price_ils: 100 })
+      .eq('id', inserted.data.id)
+      .select('package_sessions');
+    assert.deepEqual(studentWrite.data ?? [], []);
+    const kept = await admin.from('lesson_types').select('price_ils, package_sessions, package_price_ils').eq('id', inserted.data.id).single();
+    assert.deepEqual(kept.data, { price_ils: 180, package_sessions: 10, package_price_ils: 1600 });
+
+    const half = await t.client.from('lesson_types').update({ package_sessions: null }).eq('id', inserted.data.id);
+    assert.equal(half.error?.code, '23514');
+    const cleared = await t.client
+      .from('lesson_types')
+      .update({ package_sessions: null, package_price_ils: null })
+      .eq('id', inserted.data.id)
+      .select('package_sessions, package_price_ils')
+      .single();
+    assert.ifError(cleared.error);
+    assert.deepEqual(cleared.data, { package_sessions: null, package_price_ils: null });
+    assert.equal((await admin.from('tutors').select('price_ils').eq('id', t.id).single()).data.price_ils, 180);
   });
 
   it('concurrent lesson type writes leave price_ils at the true minimum', async () => {
@@ -1701,6 +1796,87 @@ describe('parity', () => {
     assert.equal(march[0], '2027-03-26T05:00:00.000Z'); // 08:00 IDT
     const march25 = await serverSlots(tutorDST, '2027-03-25', new Date('2027-03-24T00:00:00Z'));
     assert.equal(march25[0], '2027-03-25T06:00:00.000Z'); // 08:00 IST
+  });
+  it('weekend preset: Friday 08:00-14:00 and Saturday 19:00-22:00 are saved, bookable and count this week', async () => {
+    const tutor = await makeApprovedTutor({ rules: presetRules(['weekend'], CATEGORY_TEMPLATES.fitness.hours) });
+    const rules = await anon.from('availability_rules').select('weekday, start_min, end_min').eq('tutor_id', tutor.id).order('weekday');
+    assert.ifError(rules.error);
+    assert.deepEqual(rules.data, [
+      { weekday: 5, start_min: 480, end_min: 840 },
+      { weekday: 6, start_min: 1140, end_min: 1320 },
+    ]);
+    // The next Friday and Saturday at least two days ahead, clear of the notice period.
+    const ahead = [2, 3, 4, 5, 6, 7, 8].map((i) => addDays(today, i));
+    const friday = ahead.find((d) => weekdayOf(d) === 5);
+    const saturday = addDays(friday, 1);
+    const now = new Date();
+    const fri = await serverSlots(tutor, friday, now);
+    const sat = await serverSlots(tutor, saturday, now);
+    assert.deepEqual(await clientSlots(tutor, friday, now), fri);
+    assert.deepEqual(await clientSlots(tutor, saturday, now), sat);
+    assert.deepEqual([fri[0], fri.at(-1), fri.length], [at(friday, '08:00'), at(friday, '13:00'), 21]);
+    assert.deepEqual([sat[0], sat.at(-1), sat.length], [at(saturday, '19:00'), at(saturday, '21:00'), 9]);
+    assert.deepEqual(await serverSlots(tutor, addDays(friday, 2), now), [], 'no Sunday hours');
+
+    const { data: week, error } = await anon.rpc('tutors_available_week');
+    assert.ifError(error);
+    assert.ok(week.includes(tutor.id), 'weekend hours count as free this week');
+    assertBooked(await book(studentA, tutor.lessonTypes[0].id, at(saturday, '19:00')), 'pending');
+    assert.ok(!(await serverSlots(tutor, saturday, now)).includes(at(saturday, '19:00')), 'booked slot is taken');
+  });
+
+  it('custom duration: 10–300 step 5 is stored, and a 125-minute service blocks 125 minutes', async () => {
+    const t = await makeUser('tutor');
+    for (const minutes of [0, 9, 11, 12, 301, 305]) {
+      const rejected = await t.client.from('lesson_types').insert({ tutor_id: t.id, name: 'רע', minutes, price_ils: 10 });
+      assert.equal(rejected.error?.code, '23514', `minutes ${minutes}`);
+    }
+    for (const minutes of [10, 15, 300]) {
+      const accepted = await t.client
+        .from('lesson_types')
+        .insert({ tutor_id: t.id, name: `m${minutes}`, minutes, price_ils: minutes === 10 ? 0 : 10 })
+        .select('minutes')
+        .single();
+      assert.ifError(accepted.error);
+      assert.equal(accepted.data.minutes, minutes);
+    }
+
+    const day = addDays(today, 2);
+    const tutor = await makeApprovedTutor({
+      settings: { min_notice_hours: 0, buffer_min: 0, horizon_days: 30 },
+      lessonTypes: [{ name: 'ארוך', minutes: 125, price_ils: 100 }],
+      rules: [{ weekday: weekdayOf(day), start_min: 16 * 60, end_min: 20 * 60 }],
+    });
+    const now = new Date();
+    const slotsOf = async () => {
+      const { data, error } = await admin.rpc('free_slots_at', {
+        p_tutor: tutor.id,
+        p_lesson_type: tutor.lessonTypes[0].id,
+        p_day: day,
+        p_now: now.toISOString(),
+      });
+      assert.ifError(error);
+      return data.map((s) => new Date(s).toISOString());
+    };
+    const expected = computeSlots({
+      day,
+      now,
+      lessonMinutes: 125,
+      rules: [{ weekday: weekdayOf(day), start_min: 16 * 60, end_min: 20 * 60 }],
+      timeOff: [],
+      busy: [],
+      settings: { buffer_min: 0, horizon_days: 30, min_notice_hours: 0 },
+    }).map((d) => d.toISOString());
+    assert.deepEqual(await slotsOf(), expected);
+    assert.deepEqual([expected[0], expected.at(-1), expected.length], [at(day, '16:00'), at(day, '17:45'), 8]);
+
+    const id = assertBooked(await book(studentA, tutor.lessonTypes[0].id, at(day, '16:00')), 'pending');
+    const row = await admin.from('bookings').select('starts_at, ends_at').eq('id', id).single();
+    assert.ifError(row.error);
+    assert.equal(Date.parse(row.data.ends_at) - Date.parse(row.data.starts_at), 125 * 60_000);
+    // 16:00–18:05 is taken, and 18:00 would run past 20:00, so the window is full.
+    assert.deepEqual(await slotsOf(), []);
+    assertNotBooked(await book(studentA, tutor.lessonTypes[0].id, at(day, '17:45')), 'overlaps the 125-minute lesson');
   });
 });
 

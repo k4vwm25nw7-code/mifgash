@@ -345,12 +345,14 @@ export async function setBookingPaid(id: string, paidVia: PaidVia | null): Promi
 
 export type Calendar = { lessonTypes: LessonType[]; rules: AvailabilityRule[]; timeOff: TimeOff[] };
 
+const LESSON_TYPE_COLUMNS = 'id, tutor_id, name, minutes, price_ils, package_sessions, package_price_ils';
+
 export async function getCalendar(tutorId: string): Promise<Calendar> {
   const db = getSupabase();
   const [lessonTypes, rules, timeOff] = await Promise.all([
     db
       .from('lesson_types')
-      .select('id, tutor_id, name, minutes, price_ils')
+      .select(LESSON_TYPE_COLUMNS)
       .eq('tutor_id', tutorId)
       .order('minutes')
       .order('id')
@@ -376,7 +378,7 @@ export async function getLessonType(id: string): Promise<LessonType | null> {
   return check(
     await getSupabase()
       .from('lesson_types')
-      .select('id, tutor_id, name, minutes, price_ils')
+      .select(LESSON_TYPE_COLUMNS)
       .eq('id', id)
       .maybeSingle<LessonType>(),
   );
@@ -386,7 +388,10 @@ export async function addLessonType(input: Omit<LessonType, 'id'>): Promise<void
   check(await getSupabase().from('lesson_types').insert(input));
 }
 
-export async function updateLessonType(id: string, patch: Pick<LessonType, 'name' | 'minutes' | 'price_ils'>): Promise<void> {
+export async function updateLessonType(
+  id: string,
+  patch: Pick<LessonType, 'name' | 'minutes' | 'price_ils' | 'package_sessions' | 'package_price_ils'>,
+): Promise<void> {
   check(await getSupabase().from('lesson_types').update(patch).eq('id', id));
 }
 
