@@ -195,3 +195,76 @@ test('tutor marks a past regular lesson', async () => {
   await page.getByRole('checkbox', { name: 'לא סומן' }).click();
   await expect(page.getByRole('checkbox', { name: 'לא סומן' })).toBeChecked();
 });
+
+test('tutor keeps a manual punch card on the student card', async () => {
+  assertOk(
+    await admin
+      .from('lesson_types')
+      .update({ package_sessions: 10, package_price_ils: 1600 })
+      .eq('tutor_id', tutor.id),
+    'package',
+  );
+  const { data: student, error } = await admin
+    .from('tutor_students')
+    .select('id')
+    .eq('tutor_id', tutor.id)
+    .eq('name', studentName)
+    .single();
+  if (error) throw error;
+
+  const page = await context.newPage();
+  await page.goto(`tutor-student?id=${student.id}`);
+  await expect(page.getByText('מונה ידני, בלי הורדה אוטומטית.')).toBeVisible();
+  await expect(page.getByText('התשלום נעשה ישירות בין הלקוח לבעל המקצוע.')).toBeVisible();
+  await expect(page.getByText('כרטיסייה של 10 ב-\u2066₪1,600\u2069')).toBeVisible();
+  const size = page.getByLabel('מספר מפגשים');
+  await expect(size).toHaveValue('10');
+  await size.fill('2');
+  await page.getByRole('button', { name: 'פתיחת כרטיסייה' }).click();
+  await expect(page.getByText('הכרטיסייה נפתחה')).toBeVisible();
+  await expect(page.getByText('נשארו 2 מתוך 2', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'כרטיסייה חדשה' })).toBeDisabled();
+  await expect(page.getByText('נשאר מפגש אחרון')).toHaveCount(0);
+
+  // Marking the lesson does not spend a meeting.
+  await page.getByRole('checkbox', { name: 'לא הגיע' }).click();
+  await expect(page.getByRole('checkbox', { name: 'לא הגיע' })).toBeChecked();
+  await expect(page.getByText('נשארו 2 מתוך 2', { exact: true })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'לא סומן' }).click();
+  await expect(page.getByRole('checkbox', { name: 'לא סומן' })).toBeChecked();
+
+  await page.getByRole('button', { name: 'הפחתת מפגש' }).click();
+  await expect(page.getByText('נשאר 1 מתוך 2', { exact: true })).toBeVisible();
+  await expect(page.getByText('נשאר מפגש אחרון')).toBeVisible();
+  await page.getByRole('button', { name: 'הפחתת מפגש' }).click();
+  await expect(page.getByText('נשארו 0 מתוך 2', { exact: true })).toBeVisible();
+  await expect(page.getByText('הכרטיסייה נגמרה')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'הפחתת מפגש' })).toBeDisabled();
+  await page.getByRole('button', { name: 'הוספת מפגש' }).click();
+  await expect(page.getByText('נשאר 1 מתוך 2', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'כרטיסייה חדשה' }).click();
+  await expect(page.getByText('נפתחה כרטיסייה חדשה')).toBeVisible();
+  await expect(page.getByText('נשארו 2 מתוך 2', { exact: true })).toBeVisible();
+  await expect(page.getByText('הכרטיסייה נגמרה')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'הוספת מפגש' })).toBeDisabled();
+
+  await page.reload();
+  await expect(page.getByText('נשארו 2 מתוך 2', { exact: true })).toBeVisible();
+
+  await page.goto('dashboard');
+  const summary = page.getByRole('group', { name: 'סיכום החודש' });
+  const low = summary.getByRole('button', { name: new RegExp(`${studentName}, נשארו 2 מתוך 2`) });
+  await expect(low).toBeVisible();
+  await low.click();
+  // The dashboard stays mounted under the card, so the same line exists twice.
+  await expect(page.getByRole('heading', { name: studentName })).toBeVisible();
+  await expect(page.locator('[aria-live="polite"]', { hasText: 'נשארו 2 מתוך 2' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'הסרת כרטיסייה' }).click();
+  await page.getByRole('button', { name: 'כן, להסיר' }).click();
+  await expect(page.getByText('הכרטיסייה הוסרה')).toBeVisible();
+  await expect(page.getByLabel('מספר מפגשים')).toBeVisible();
+
+  await page.goto('dashboard');
+  await expect(page.getByRole('group', { name: 'סיכום החודש' }).getByText('כרטיסיות שנגמרות')).toHaveCount(0);
+});

@@ -8,6 +8,7 @@ import { Button } from '@/components/Button';
 import { Enter } from '@/components/Enter';
 import { BottomSheet } from '@/components/LazySheet';
 import { LessonNoteSheet } from '@/components/LessonNoteSheet';
+import { PunchCard } from '@/components/PunchCard';
 import { AutoHideNotice } from '@/components/AutoHideNotice';
 import { backTo, ScreenShell } from '@/components/ScreenShell';
 import { Banner, Section } from '@/components/Section';
@@ -25,6 +26,7 @@ import {
   listLessonSeries,
   saveLessonNote,
   setLessonMark,
+  setStudentPunch,
   updateTutorStudent,
   type Calendar,
   type LessonMarkRow,
@@ -38,7 +40,10 @@ import {
   formatIsraeliPhone,
   jerusalemDay,
   mapLessonError,
+  mapPunchError,
+  punchPair,
   shortTutorUrl,
+  suggestedPunch,
   studentLessons,
   WEEKDAYS,
   type LessonEntry,
@@ -126,10 +131,12 @@ function StudentCard({ tutorId, id }: { tutorId: string; id: string }) {
   const [seriesSheet, setSeriesSheet] = useState<Mount<LessonSeries | null> | null>(null);
   const [note, setNote] = useState<Mount<Occurrence> | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Mount<null> | null>(null);
+  const [confirmPunch, setConfirmPunch] = useState<Mount<null> | null>(null);
   const [shareResult, setShareResult] = useState<ShareResult>(null);
   const origin = usePublicOrigin();
   const session = useRef(0);
   const latest = useRef(0);
+  const punchLock = useRef(false);
   const clock = useNow();
 
   const load = useCallback(() => {
@@ -198,6 +205,34 @@ function StudentCard({ tutorId, id }: { tutorId: string; id: string }) {
     } catch (e) {
       setError(mapLessonError(e instanceof Error ? e.message : ''));
     } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changePunch(action: () => Promise<unknown>, message: string | null) {
+    if (busy || markBusy || punchLock.current) return;
+    punchLock.current = true;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await action();
+      if (message) setNotice(message);
+      setConfirmPunch(close);
+      const request = ++latest.current;
+      try {
+        const loaded = await fetchData(tutorId, id);
+        if (request === latest.current) {
+          setData(loaded);
+          setLoadError(false);
+        }
+      } catch {
+        if (request === latest.current) setLoadError(true);
+      }
+    } catch (e) {
+      setError(mapPunchError(e instanceof Error ? e.message : ''));
+    } finally {
+      punchLock.current = false;
       setBusy(false);
     }
   }
@@ -307,6 +342,17 @@ function StudentCard({ tutorId, id }: { tutorId: string; id: string }) {
         {shareResult === 'shared' ? <Text style={styles.shareOk}>הקישור שותף</Text> : null}
         {shareResult === 'failed' ? <Text style={ui.error}>השליחה נכשלה. נסו שוב.</Text> : null}
       </Section>
+
+      <PunchCard
+        key={student.punch_size == null ? 'none' : 'card'}
+        punch={punchPair(student.punch_size, student.punch_remaining)}
+        suggested={suggestedPunch(running, calendar.lessonTypes)}
+        busy={busy || markBusy !== null}
+        onOpen={(size) => void changePunch(() => setStudentPunch(student.id, 'open', size), 'הכרטיסייה נפתחה')}
+        onAdjust={(delta) => void changePunch(() => setStudentPunch(student.id, delta === 1 ? 'up' : 'down'), null)}
+        onRenew={() => void changePunch(() => setStudentPunch(student.id, 'renew'), 'נפתחה כרטיסייה חדשה')}
+        onRemove={() => setConfirmPunch(mount(null))}
+      />
 
       <Section title="שיעורים קבועים" hint="השעות האלה לא מוצעות להזמנה באפליקציה.">
         {running.length === 0 ? <Text style={ui.muted}>אין שיעור קבוע כרגע.</Text> : null}
@@ -427,6 +473,28 @@ function StudentCard({ tutorId, id }: { tutorId: string; id: string }) {
             load();
           }}
         />
+      ) : null}
+      {confirmPunch ? (
+        <BottomSheet
+          key={confirmPunch.session}
+          open={confirmPunch.open}
+          onClose={() => !busy && setConfirmPunch(close)}
+          title="להסיר את הכרטיסייה?">
+          <View style={styles.confirm}>
+            <Text style={styles.confirmText}>המונה יימחק. אפשר לפתוח כרטיסייה חדשה אחר כך.</Text>
+            {error ? <Banner tone="danger" message={error} /> : null}
+            <View style={ui.row}>
+              <Button
+                title="כן, להסיר"
+                variant="destructive"
+                onPress={() => void changePunch(() => setStudentPunch(student.id, 'close'), 'הכרטיסייה הוסרה')}
+                busy={busy}
+                disabled={busy}
+              />
+              <Button title="חזרה" variant="secondary" onPress={() => setConfirmPunch(close)} disabled={busy} />
+            </View>
+          </View>
+        </BottomSheet>
       ) : null}
       {confirmDelete ? (
         <BottomSheet

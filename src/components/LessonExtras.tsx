@@ -12,9 +12,12 @@ import {
   lessonMarkChoices,
   openLessonsNote,
   paidLabel,
+  punchHint,
+  punchLine,
   tutorShareUrl,
   type BookingStatus,
   type LessonMark,
+  type LowPunch,
   type PaidVia,
   type TutorMonthStats,
   type UnmarkedMonthLesson,
@@ -172,6 +175,8 @@ export function MonthStats({
   canNext,
   busyKey,
   onMark,
+  lowPunches = [],
+  onOpenStudent,
 }: {
   month: string;
   stats: TutorMonthStats;
@@ -180,6 +185,8 @@ export function MonthStats({
   canNext: boolean;
   busyKey: string | null;
   onMark: (lesson: UnmarkedMonthLesson, mark: LessonMark | null) => void;
+  lowPunches?: readonly LowPunch[];
+  onOpenStudent?: (studentId: string) => void;
 }) {
   const openNote = openLessonsNote(stats.openLessons);
   return (
@@ -203,6 +210,27 @@ export function MonthStats({
         ) : null}
         {openNote ? <Text style={styles.openNote}>{openNote}</Text> : null}
       </View>
+      {lowPunches.length > 0 ? (
+        <View style={styles.unmarkedBlock}>
+          <Text style={styles.unmarkedTitle}>כרטיסיות שנגמרות</Text>
+          {lowPunches.map((card) => {
+            const line = punchLine(card.remaining, card.size);
+            const hint = punchHint(card.remaining);
+            return (
+              <PressableScale
+                key={card.studentId}
+                accessibilityRole="button"
+                accessibilityLabel={`${card.name}, ${line}`}
+                onPress={() => onOpenStudent?.(card.studentId)}
+                style={styles.unmarkedRow}>
+                <Text style={styles.unmarkedName}>{card.name}</Text>
+                <Text style={styles.openNote}>{line}</Text>
+                {hint ? <Text style={styles.punchHint}>{hint}</Text> : null}
+              </PressableScale>
+            );
+          })}
+        </View>
+      ) : null}
       <View style={styles.unmarkedBlock}>
         <Text style={styles.unmarkedTitle}>עדיין לא סומן</Text>
         {stats.unmarked.length === 0 ? <Text style={ui.muted}>אין שיעורים שצריך לסמן</Text> : null}
@@ -327,6 +355,7 @@ const styles = StyleSheet.create({
   moneyLabel: { ...type.label, color: colors.text },
   moneyValue: { ...type.label, fontWeight: fonts.bold, color: colors.text, fontVariant: ['tabular-nums'] },
   openNote: { ...type.small, color: colors.muted },
+  punchHint: { ...type.small, color: colors.warning },
   unmarkedBlock: { gap: space.sm },
   unmarkedTitle: { ...type.label, fontWeight: fonts.bold, color: colors.text },
   unmarkedRow: {

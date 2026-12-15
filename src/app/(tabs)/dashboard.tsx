@@ -58,6 +58,7 @@ import {
   israelMonth,
   jerusalemDay,
   lessonHistory,
+  lowPunchCards,
   monthBounds,
   shiftMonth,
   shortTutorUrl,
@@ -648,6 +649,8 @@ function TutorDashboard({ userId }: { userId: string }) {
         canNext={monthOffset < 0}
         busyKey={busyId}
         onMark={markFromSummary}
+        lowPunches={lowPunchCards(regular.students)}
+        onOpenStudent={(studentId) => router.push({ pathname: '/tutor-student', params: { id: studentId } })}
       />
       {reminder ? (
         <LessonReminder

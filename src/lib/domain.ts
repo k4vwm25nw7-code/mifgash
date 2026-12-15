@@ -1410,6 +1410,89 @@ export function packageColumns(pkg: LessonPackage | null): { package_sessions: n
     : { package_sessions: null, package_price_ils: null };
 }
 
+// A private punch counter on a regular student (migration 0062). The size
+// matches a display-only package. Nothing decrements it except a manual tap.
+export const PUNCH_LOW_REMAINING = 2;
+
+export type PunchState = { size: number; remaining: number };
+
+// Null unless both numbers are a valid card: size 1..999, remaining 0..size.
+export function punchPair(size: number | null | undefined, remaining: number | null | undefined): PunchState | null {
+  if (size == null || remaining == null) return null;
+  if (!Number.isInteger(size) || !Number.isInteger(remaining)) return null;
+  if (size < 1 || size > PACKAGE_SESSIONS_MAX || remaining < 0 || remaining > size) return null;
+  return { size, remaining };
+}
+
+// "נשארו 2 מתוך 10". One left uses the singular.
+export function punchLine(remaining: number, size: number): string {
+  if (remaining === 1) return `נשאר 1 מתוך ${size}`;
+  return `נשארו ${remaining} מתוך ${size}`;
+}
+
+// A quiet note when the card is about to run out. Two left stays on the
+// month list (PUNCH_LOW_REMAINING) without this extra line.
+export function punchHint(remaining: number): string | null {
+  if (remaining <= 0) return 'הכרטיסייה נגמרה';
+  if (remaining === 1) return 'נשאר מפגש אחרון';
+  return null;
+}
+
+// Empty, zero, or above the package bound is an error. A blank is not zero.
+export function parsePunchSize(raw: string): number | { error: string } {
+  const text = raw.trim();
+  if (!text) return { error: 'יש להזין מספר מפגשים' };
+  if (!/^\d+$/.test(text)) return { error: 'יש להזין מספר שלם וחיובי' };
+  const n = Number(text);
+  if (!Number.isInteger(n) || n < 1) return { error: 'יש להזין מספר שלם וחיובי' };
+  if (n > PACKAGE_SESSIONS_MAX) return { error: 'עד 999 מפגשים' };
+  return n;
+}
+
+export type PunchSuggestion = { sessions: number; priceIls: number | null };
+
+type PunchSeries = { lesson_type_id: string | null };
+type PunchLessonType = { id: string; package_sessions: number | null; package_price_ils: number | null };
+
+function packageOffer(t: PunchLessonType): { sessions: number; priceIls: number } | null {
+  if (packageLabel(t.package_sessions, t.package_price_ils) === null) return null;
+  return { sessions: t.package_sessions as number, priceIls: t.package_price_ils as number };
+}
+
+// One shared session count, and the price only when every offer agrees on it.
+function onePunchSize(offers: readonly { sessions: number; priceIls: number }[]): PunchSuggestion | null {
+  if (offers.length === 0) return null;
+  const sessions = new Set(offers.map((o) => o.sessions));
+  if (sessions.size !== 1) return null;
+  const prices = new Set(offers.map((o) => o.priceIls));
+  return { sessions: offers[0].sessions, priceIls: prices.size === 1 ? offers[0].priceIls : null };
+}
+
+// Default size for a new card. Linked services win: one package size among
+// them is the default, and two different sizes are not guessed. With no
+// linked package, the tutor's services are used only when they all share one size.
+export function suggestedPunch(series: readonly PunchSeries[], lessonTypes: readonly PunchLessonType[]): PunchSuggestion | null {
+  const byId = new Map(lessonTypes.map((t) => [t.id, t]));
+  const linked: { sessions: number; priceIls: number }[] = [];
+  let linkedType = false;
+  for (const s of series) {
+    if (!s.lesson_type_id) continue;
+    const type = byId.get(s.lesson_type_id);
+    if (!type) continue;
+    linkedType = true;
+    const offer = packageOffer(type);
+    if (offer) linked.push(offer);
+  }
+  if (linked.length > 0) return onePunchSize(linked);
+  if (linkedType) return null;
+  return onePunchSize(lessonTypes.flatMap((t) => {
+    const offer = packageOffer(t);
+    return offer ? [offer] : [];
+  }));
+}
+
+export type LowPunch = { studentId: string; name: string; size: number; remaining: number };
+
 export function formatPrice(ils: number): string {
   return ils === 0 ? FREE_PRICE_LABEL : `₪${ils}`;
 }
@@ -2017,6 +2100,35 @@ export const DELETED_TUTOR_LABEL = 'החשבון של המורה נמחק';
 export const ANONYMOUS_STUDENT_NAME = 'תלמיד/ה';
 export const ANONYMOUS_STUDENT_LABEL = 'ללא שם';
 
+// Active students whose card has PUNCH_LOW_REMAINING or fewer meetings left.
+// Former students stay on their own card and off the month list.
+export function lowPunchCards(
+  students: readonly {
+    id: string;
+    name: string;
+    active: boolean;
+    punch_size: number | null;
+    punch_remaining: number | null;
+  }[],
+): LowPunch[] {
+  const rows: LowPunch[] = [];
+  for (const s of students) {
+    if (!s.active) continue;
+    const punch = punchPair(s.punch_size, s.punch_remaining);
+    if (!punch || punch.remaining > PUNCH_LOW_REMAINING) continue;
+    rows.push({
+      studentId: s.id,
+      name: s.name.trim() || ANONYMOUS_STUDENT_LABEL,
+      size: punch.size,
+      remaining: punch.remaining,
+    });
+  }
+  rows.sort(
+    (a, b) => a.remaining - b.remaining || a.name.localeCompare(b.name, 'he') || (a.studentId < b.studentId ? -1 : 1),
+  );
+  return rows;
+}
+
 // A student profile or member name as shown; the stored placeholder becomes a neutral label.
 export function studentDisplayName(name: string): string {
   const trimmed = name.trim();
@@ -2115,6 +2227,9 @@ export type TutorStudent = {
   parent_phone: string | null;
   active: boolean;
   created_at: string;
+  // Private punch counter. Both null, or a valid pair. Manual only.
+  punch_size: number | null;
+  punch_remaining: number | null;
 };
 
 export type LessonSeries = {
@@ -2285,6 +2400,16 @@ export function seriesEndDay(series: Pick<LessonSeries, 'weekday' | 'start_min'>
 // Series still running on or after `day`.
 export function activeSeries<T extends Pick<LessonSeries, 'last_day'>>(series: readonly T[], day: string): T[] {
   return series.filter((s) => s.last_day === null || s.last_day >= day);
+}
+
+/** Server punch RPC error text -> Hebrew UI copy. The counter never charges. */
+export function mapPunchError(message: string): string {
+  if (/punch full/.test(message)) return 'הכרטיסייה מלאה.';
+  if (/punch empty/.test(message)) return 'לא נשארו מפגשים להורדה.';
+  if (/invalid punch/.test(message)) return 'מספר המפגשים לא תקין.';
+  if (/only tutors/.test(message)) return 'רק מורים יכולים לעדכן כרטיסייה.';
+  if (/no punch|punch exists|student not found/.test(message)) return 'הכרטיסייה לא עודכנה. כדאי לרענן.';
+  return 'העדכון נכשל. נסו שוב.';
 }
 
 /** Server lesson RPC error text -> Hebrew UI copy. */
