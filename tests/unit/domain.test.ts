@@ -61,7 +61,15 @@ import {
   lessonHistory,
   shortTutorId,
   shortTutorUrl,
+  formatIls,
+  formatMonthTitle,
+  israelMonth,
+  monthBounds,
+  openLessonsNote,
+  shiftMonth,
   tutorMonthStats,
+  type MonthStatsBooking,
+  type MonthStatsOccurrence,
   upcomingReminder,
   shareProfileLinkHint,
   validateSettings,
@@ -892,21 +900,173 @@ describe('lessonHistory', () => {
   });
 });
 
+describe('israel months', () => {
+  it('uses the Israel calendar, including the year boundary and February', () => {
+    assert.equal(israelMonth(new Date('2026-12-31T21:30:00Z')), '2026-12');
+    assert.equal(israelMonth(new Date('2026-12-31T22:30:00Z')), '2027-01');
+    assert.equal(shiftMonth('2026-12', 1), '2027-01');
+    assert.equal(shiftMonth('2026-01', -1), '2025-12');
+    assert.deepEqual(monthBounds('2026-02'), { from: '2026-02-01', to: '2026-02-28' });
+    assert.deepEqual(monthBounds('2024-02'), { from: '2024-02-01', to: '2024-02-29' });
+    assert.equal(formatMonthTitle('2026-12').includes('דצמבר'), true);
+    assert.equal(formatMonthTitle('2026-12').includes('2026'), true);
+    assert.equal(formatMonthTitle('2026-12').includes('/'), false);
+  });
+
+  it('notes lessons that have not ended, without a slash form', () => {
+    assert.equal(openLessonsNote(0), null);
+    assert.equal(openLessonsNote(1), 'שיעור אחד עדיין לא נגמר');
+    assert.equal(openLessonsNote(3), '3 שיעורים עדיין לא נגמרו');
+    assert.equal(openLessonsNote(1)?.includes('/'), false);
+    assert.equal(openLessonsNote(3)?.includes('/'), false);
+  });
+});
+
 describe('tutorMonthStats', () => {
-  it('counts confirmed lessons in the current Israel month and their distinct student profiles', () => {
+  const now = new Date('2026-12-31T21:30:00Z');
+  const prices = new Map<string, number>([
+    ['lt', 100],
+    ['free', 0],
+  ]);
+
+  const booking = (partial: Partial<MonthStatsBooking> & Pick<MonthStatsBooking, 'id' | 'starts_at' | 'status'>): MonthStatsBooking => ({
+    ends_at: new Date(Date.parse(partial.starts_at) + 3_600_000).toISOString(),
+    student_profile_id: 's1',
+    student_name: 'נועה',
+    lesson_type_id: 'lt',
+    cancel_reason: null,
+    paid_via: null,
+    ...partial,
+  });
+
+  const occurrence = (
+    partial: Partial<MonthStatsOccurrence> & Pick<MonthStatsOccurrence, 'seriesId' | 'start'>,
+  ): MonthStatsOccurrence => ({
+    studentId: 'reg-1',
+    studentName: 'דנה',
+    day: '2026-12-01',
+    end: new Date(Date.parse(partial.start) + 3_600_000).toISOString(),
+    cancelled: false,
+    lessonTypeId: 'lt',
+    ...partial,
+  });
+
+  const count = (
+    rows: { bookings?: MonthStatsBooking[]; occurrences?: MonthStatsOccurrence[] },
+    marks?: { bookingMarks?: [string, 'cash' | 'bit' | 'paybox' | 'no_show'][]; lessonMarks?: [string, 'cash' | 'bit' | 'paybox' | 'no_show'][] },
+    month = '2026-12',
+  ) =>
+    tutorMonthStats(
+      {
+        bookings: rows.bookings ?? [],
+        occurrences: rows.occurrences ?? [],
+        bookingMarks: new Map(marks?.bookingMarks ?? []),
+        lessonMarks: new Map(marks?.lessonMarks ?? []),
+        prices,
+      },
+      month,
+      now,
+    );
+
+  it('keeps the Israel month boundary for confirmed lessons and their profiles', () => {
     // 2026-12-31 23:30 in Israel is still December; 22:30Z on Nov 30 is already December there.
-    const now = new Date('2026-12-31T21:30:00Z');
-    const rows = [
-      { status: 'confirmed' as const, starts_at: '2026-11-30T22:30:00Z', student_profile_id: 's1' },
-      { status: 'confirmed' as const, starts_at: '2026-12-15T10:00:00Z', student_profile_id: 's1' },
-      { status: 'confirmed' as const, starts_at: '2026-12-31T21:00:00Z', student_profile_id: 's2' },
-      { status: 'cancelled' as const, starts_at: '2026-12-16T10:00:00Z', student_profile_id: 's3' },
-      { status: 'pending' as const, starts_at: '2026-12-17T10:00:00Z', student_profile_id: 's4' },
-      { status: 'confirmed' as const, starts_at: '2026-11-30T21:30:00Z', student_profile_id: 's5' },
-      { status: 'confirmed' as const, starts_at: '2026-12-31T22:00:00Z', student_profile_id: 's6' },
-    ];
-    assert.deepEqual(tutorMonthStats(rows, now), { lessons: 3, students: 2 });
-    assert.deepEqual(tutorMonthStats([], now), { lessons: 0, students: 0 });
+    const stats = count({
+      bookings: [
+        booking({ id: 'dec-early', status: 'confirmed', starts_at: '2026-11-30T22:30:00Z', lesson_type_id: null }),
+        booking({ id: 'dec-mid', status: 'confirmed', starts_at: '2026-12-15T10:00:00Z', lesson_type_id: null }),
+        booking({ id: 'dec-late', status: 'confirmed', starts_at: '2026-12-31T21:00:00Z', student_profile_id: 's2', lesson_type_id: null }),
+        booking({ id: 'cancelled', status: 'cancelled', starts_at: '2026-12-16T10:00:00Z', student_profile_id: 's3', lesson_type_id: null }),
+        booking({ id: 'pending', status: 'pending', starts_at: '2026-12-17T10:00:00Z', student_profile_id: 's4', lesson_type_id: null }),
+        booking({ id: 'nov', status: 'confirmed', starts_at: '2026-11-30T21:30:00Z', student_profile_id: 's5', lesson_type_id: null }),
+        booking({ id: 'jan', status: 'confirmed', starts_at: '2026-12-31T22:00:00Z', student_profile_id: 's6', lesson_type_id: null }),
+      ],
+    });
+    assert.equal(stats.lessons, 3);
+    assert.equal(stats.students, 2);
+    assert.equal(stats.cancellations, 1);
+    assert.equal(stats.openLessons, 1);
+    const empty = count({});
+    assert.equal(empty.lessons, 0);
+    assert.equal(empty.students, 0);
+    assert.deepEqual(empty.unmarked, []);
+  });
+
+  it('adds regular lessons, paid marks and no-shows, and leaves missing prices out of the sum', () => {
+    const stats = count(
+      {
+        bookings: [
+          booking({ id: 'paid', status: 'confirmed', starts_at: '2026-12-01T10:00:00Z', paid_via: 'bit' }),
+          booking({ id: 'cash', status: 'confirmed', starts_at: '2026-12-02T10:00:00Z' }),
+          booking({ id: 'noshow', status: 'confirmed', starts_at: '2026-12-03T10:00:00Z', student_profile_id: 's2' }),
+          booking({ id: 'plain', status: 'confirmed', starts_at: '2026-12-04T10:00:00Z', student_name: 'תלמיד/ה', student_profile_id: null, lesson_type_id: null }),
+          booking({ id: 'free', status: 'confirmed', starts_at: '2026-12-05T10:00:00Z', lesson_type_id: 'free' }),
+          booking({ id: 'moved', status: 'cancelled', starts_at: '2026-12-06T10:00:00Z', cancel_reason: 'rescheduled' }),
+          booking({ id: 'declined', status: 'declined', starts_at: '2026-12-07T10:00:00Z' }),
+          booking({ id: 'later', status: 'confirmed', starts_at: '2026-12-31T21:00:00Z' }),
+        ],
+        occurrences: [
+          occurrence({ seriesId: 'ser', start: '2026-12-10T08:00:00Z', day: '2026-12-10' }),
+          occurrence({ seriesId: 'ser', start: '2026-12-17T08:00:00Z', day: '2026-12-17', studentId: 'reg-2', studentName: '  ', cancelled: true }),
+          occurrence({ seriesId: 'ser', start: '2026-12-24T08:00:00Z', day: '2026-12-24', lessonTypeId: null }),
+          occurrence({ seriesId: 'ser', start: '2027-01-02T08:00:00Z', day: '2026-12-31' }),
+        ],
+      },
+      {
+        bookingMarks: [
+          ['cash', 'cash'],
+          ['noshow', 'no_show'],
+        ],
+        lessonMarks: [['ser|2026-12-24', 'paybox']],
+      },
+    );
+
+    // paid, cash, plain (no profile), free, later, regular Dec 10, regular Dec 24. Not the no-show, cancellation, reschedule, declined, or January start.
+    assert.equal(stats.lessons, 7);
+    assert.equal(stats.noShows, 1);
+    assert.equal(stats.cancellations, 1);
+    // s1 (several), s2 (no-show), reg-1. The unpriced booking has no profile. The cancelled regular is not a student.
+    assert.equal(stats.students, 3);
+    // paid 100, cash 100, free 0, later 100, regular 100. Plain and the typeless regular stay out. The no-show stays out.
+    assert.equal(stats.expectedIls, 400);
+    assert.equal(stats.paidIls, 200);
+    assert.equal(stats.unpriced, 2);
+    assert.equal(stats.openLessons, 1);
+    assert.deepEqual(
+      stats.unmarked.map((row) => [row.kind, row.studentName, row.priceIls]),
+      [
+        ['booking', 'ללא שם', null],
+        ['booking', 'נועה', 0],
+        ['regular', 'דנה', 100],
+      ],
+    );
+    assert.equal(JSON.stringify(stats).includes('/'), false);
+  });
+
+  it('counts a moved regular lesson by the day it actually starts', () => {
+    const movedAway = count(
+      { occurrences: [occurrence({ seriesId: 'ser', start: '2027-01-02T08:00:00Z', day: '2026-12-31' })] },
+      { lessonMarks: [['ser|2026-12-31', 'cash']] },
+    );
+    assert.equal(movedAway.lessons, 0);
+    const landed = count(
+      { occurrences: [occurrence({ seriesId: 'ser', start: '2027-01-02T08:00:00Z', day: '2026-12-31' })] },
+      { lessonMarks: [['ser|2026-12-31', 'cash']] },
+      '2027-01',
+    );
+    assert.equal(landed.lessons, 1);
+    assert.equal(landed.paidIls, 100);
+    assert.equal(landed.unmarked.length, 0);
+  });
+
+  it('prefers a no-show mark over an older paid column', () => {
+    const stats = count(
+      { bookings: [booking({ id: 'b', status: 'confirmed', starts_at: '2026-12-02T10:00:00Z', paid_via: 'bit' })] },
+      { bookingMarks: [['b', 'no_show']] },
+    );
+    assert.equal(stats.lessons, 0);
+    assert.equal(stats.noShows, 1);
+    assert.equal(stats.expectedIls, 0);
+    assert.equal(stats.paidIls, 0);
   });
 });
 

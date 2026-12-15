@@ -6,13 +6,18 @@ import type { Booking } from '@/lib/api';
 import { googleCalendarUrl, lessonEvent } from '@/lib/calendar';
 import {
   addDays,
+  formatIls,
+  formatMonthTitle,
   jerusalemDay,
   lessonMarkChoices,
+  openLessonsNote,
   paidLabel,
   tutorShareUrl,
   type BookingStatus,
   type LessonMark,
   type PaidVia,
+  type TutorMonthStats,
+  type UnmarkedMonthLesson,
 } from '@/lib/domain';
 import { formatDayLabel, formatTimeRange } from '@/lib/format';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
@@ -104,15 +109,18 @@ export function PaymentToggle({
   onChange,
   busy,
   ended = false,
+  label,
 }: {
   value: LessonMark | null;
   onChange: (next: LessonMark | null) => void;
   busy: boolean;
   ended?: boolean;
+  // Set when more than one toggle is on the page, so each group has its own name.
+  label?: string;
 }) {
   const options = lessonMarkChoices(ended);
   return (
-    <View role="group" aria-label={ended ? 'סימון השיעור' : 'סטטוס תשלום'} style={styles.payment}>
+    <View role="group" aria-label={label ?? (ended ? 'סימון השיעור' : 'סטטוס תשלום')} style={styles.payment}>
       <Text style={ui.muted}>{ended ? 'סימון' : 'תשלום'}</Text>
       <View style={[ui.row, busy && styles.busy]}>
         {options.map((option) => (
@@ -155,11 +163,88 @@ export function AddToCalendar({ booking, viewer }: { booking: Booking; viewer: V
   );
 }
 
-export function MonthStats({ students, lessons }: { students: number; lessons: number }) {
+// One Israel month: app bookings and regular lessons, shekels, and what is still unmarked.
+export function MonthStats({
+  month,
+  stats,
+  onPrevious,
+  onNext,
+  canNext,
+  busyKey,
+  onMark,
+}: {
+  month: string;
+  stats: TutorMonthStats;
+  onPrevious: () => void;
+  onNext: () => void;
+  canNext: boolean;
+  busyKey: string | null;
+  onMark: (lesson: UnmarkedMonthLesson, mark: LessonMark | null) => void;
+}) {
+  const openNote = openLessonsNote(stats.openLessons);
   return (
-    <View style={styles.stats} role="group" aria-label="החודש">
-      <Stat value={lessons} label="שיעורים החודש" />
-      <Stat value={students} label="תלמידים החודש" />
+    <View style={styles.month} role="group" aria-label="סיכום החודש">
+      <Text style={styles.monthTitle}>{formatMonthTitle(month)}</Text>
+      <View style={styles.monthNav}>
+        <MonthStep label="חודש שלפני" onPress={onPrevious} />
+        <MonthStep label="חודש שאחרי" onPress={onNext} disabled={!canNext} />
+      </View>
+      <View style={styles.stats}>
+        <Stat value={stats.lessons} label="שיעורים" />
+        <Stat value={stats.students} label="תלמידים" />
+        <Stat value={stats.noShows} label="אי-הגעות" />
+        <Stat value={stats.cancellations} label="ביטולים" />
+      </View>
+      <View style={styles.money}>
+        <MoneyLine label="מחיר השיעורים" value={`\u2066${formatIls(stats.expectedIls)}\u2069`} />
+        <MoneyLine label="סומן כשולם" value={`\u2066${formatIls(stats.paidIls)}\u2069`} />
+        {stats.unpriced > 0 ? (
+          <MoneyLine label="בלי מחיר" value={stats.unpriced === 1 ? 'שיעור אחד' : `${stats.unpriced} שיעורים`} />
+        ) : null}
+        {openNote ? <Text style={styles.openNote}>{openNote}</Text> : null}
+      </View>
+      <View style={styles.unmarkedBlock}>
+        <Text style={styles.unmarkedTitle}>עדיין לא סומן</Text>
+        {stats.unmarked.length === 0 ? <Text style={ui.muted}>אין שיעורים שצריך לסמן</Text> : null}
+        {stats.unmarked.map((item) => (
+          <View key={item.key} style={styles.unmarkedRow}>
+            <Text style={styles.unmarkedName}>{item.studentName}</Text>
+            <Text style={ui.muted}>
+              {`${formatDayLabel(jerusalemDay(new Date(item.startsAt)))} · ${formatTimeRange(item.startsAt, item.endsAt)}`}
+            </Text>
+            <Text style={ui.muted}>{item.priceIls === null ? 'בלי מחיר' : `\u2066${formatIls(item.priceIls)}\u2069`}</Text>
+            <PaymentToggle
+              label={`סימון ${item.studentName}, ${formatDayLabel(jerusalemDay(new Date(item.startsAt)))}, ${formatTimeRange(item.startsAt, item.endsAt)}`}
+              value={null}
+              ended
+              busy={busyKey === item.key}
+              onChange={(mark) => onMark(item, mark)}
+            />
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function MonthStep({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.monthStep, disabled && styles.monthStepDisabled]}>
+      <Text style={styles.monthStepLabel}>{label}</Text>
+    </PressableScale>
+  );
+}
+
+function MoneyLine({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.moneyLine}>
+      <Text style={styles.moneyLabel}>{label}</Text>
+      <Text style={styles.moneyValue}>{value}</Text>
     </View>
   );
 }
@@ -201,9 +286,25 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm,
     overflow: 'hidden',
   },
-  stats: { flexDirection: 'row', gap: space.md },
+  month: { gap: space.md },
+  monthTitle: { ...type.heading, color: colors.text, textAlign: 'center' },
+  monthNav: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm },
+  monthStep: {
+    minHeight: 44,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthStepDisabled: { opacity: 0.4 },
+  monthStepLabel: { ...type.label, color: colors.primary },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   stat: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '40%',
     gap: 2,
     padding: space.lg,
     borderRadius: radius.xl,
@@ -214,4 +315,28 @@ const styles = StyleSheet.create({
   },
   statValue: { ...type.title, color: colors.primary, fontVariant: ['tabular-nums'] },
   statLabel: { ...type.small, color: colors.muted },
+  money: {
+    gap: space.sm,
+    padding: space.lg,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+  },
+  moneyLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.md },
+  moneyLabel: { ...type.label, color: colors.text },
+  moneyValue: { ...type.label, fontWeight: fonts.bold, color: colors.text, fontVariant: ['tabular-nums'] },
+  openNote: { ...type.small, color: colors.muted },
+  unmarkedBlock: { gap: space.sm },
+  unmarkedTitle: { ...type.label, fontWeight: fonts.bold, color: colors.text },
+  unmarkedRow: {
+    gap: space.xs,
+    padding: space.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: 'flex-start',
+  },
+  unmarkedName: { ...type.label, fontWeight: fonts.bold, color: colors.text },
 });
