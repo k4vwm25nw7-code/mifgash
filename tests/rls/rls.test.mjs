@@ -392,6 +392,77 @@ describe('schema', () => {
     assert.equal(await priceOf(), null);
   });
 
+  it('a punch card is optional display data: both columns or neither, and it does not change the lesson price', async () => {
+    const [grants] = await managementQuery(`
+      select has_column_privilege('anon', 'public.lesson_types', 'package_sessions', 'select') as anon_select,
+             has_column_privilege('anon', 'public.lesson_types', 'package_sessions', 'insert') as anon_insert,
+             has_column_privilege('authenticated', 'public.lesson_types', 'package_price_ils', 'update') as auth_update`);
+    assert.equal(grants.anon_select, true);
+    assert.equal(grants.anon_insert, false);
+    assert.equal(grants.auth_update, true);
+
+    const t = await makeUser('tutor');
+    const bad = async (row) => {
+      const rejected = await t.client.from('lesson_types').insert({
+        tutor_id: t.id,
+        name: 'חבילה',
+        minutes: 60,
+        price_ils: 180,
+        ...row,
+      });
+      assert.equal(rejected.error?.code, '23514', JSON.stringify(row));
+    };
+    await bad({ package_sessions: 10 });
+    await bad({ package_price_ils: 1600 });
+    await bad({ package_sessions: 0, package_price_ils: 1600 });
+    await bad({ package_sessions: 10, package_price_ils: 0 });
+    await bad({ package_sessions: 1000, package_price_ils: 1600 });
+    await bad({ package_sessions: 10, package_price_ils: 10000001 });
+
+    const inserted = await t.client
+      .from('lesson_types')
+      .insert({ tutor_id: t.id, name: 'אימון', minutes: 60, price_ils: 180, package_sessions: 10, package_price_ils: 1600 })
+      .select('id, package_sessions, package_price_ils')
+      .single();
+    assert.ifError(inserted.error);
+    assert.deepEqual(
+      { package_sessions: inserted.data.package_sessions, package_price_ils: inserted.data.package_price_ils },
+      { package_sessions: 10, package_price_ils: 1600 },
+    );
+    assert.equal((await admin.from('tutors').select('price_ils').eq('id', t.id).single()).data.price_ils, 180);
+
+    const hidden = await anon.from('lesson_types').select('package_sessions').eq('id', inserted.data.id);
+    assert.deepEqual(hidden.data, []);
+    assert.ifError(
+      (await t.client.from('availability_rules').insert({ tutor_id: t.id, weekday: 0, start_min: 480, end_min: 720 })).error,
+    );
+    assert.ifError((await adm.client.rpc('admin_set_tutor_status', { p_tutor_id: t.id, p_status: 'approved' })).error);
+    const pub = await anon.from('lesson_types').select('package_sessions, package_price_ils').eq('id', inserted.data.id).single();
+    assert.ifError(pub.error);
+    assert.deepEqual(pub.data, { package_sessions: 10, package_price_ils: 1600 });
+
+    const studentWrite = await studentA.client
+      .from('lesson_types')
+      .update({ package_sessions: 4, package_price_ils: 100 })
+      .eq('id', inserted.data.id)
+      .select('package_sessions');
+    assert.deepEqual(studentWrite.data ?? [], []);
+    const kept = await admin.from('lesson_types').select('price_ils, package_sessions, package_price_ils').eq('id', inserted.data.id).single();
+    assert.deepEqual(kept.data, { price_ils: 180, package_sessions: 10, package_price_ils: 1600 });
+
+    const half = await t.client.from('lesson_types').update({ package_sessions: null }).eq('id', inserted.data.id);
+    assert.equal(half.error?.code, '23514');
+    const cleared = await t.client
+      .from('lesson_types')
+      .update({ package_sessions: null, package_price_ils: null })
+      .eq('id', inserted.data.id)
+      .select('package_sessions, package_price_ils')
+      .single();
+    assert.ifError(cleared.error);
+    assert.deepEqual(cleared.data, { package_sessions: null, package_price_ils: null });
+    assert.equal((await admin.from('tutors').select('price_ils').eq('id', t.id).single()).data.price_ils, 180);
+  });
+
   it('concurrent lesson type writes leave price_ils at the true minimum', async () => {
     const prices = [95, 90, 85, 80, 75, 70];
     const results = await Promise.all(

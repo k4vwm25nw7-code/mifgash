@@ -67,6 +67,8 @@ import {
   coverageDetail,
   DEMO_TUTOR_LABEL,
   formatPrice,
+  PACKAGE_PAYMENT_NOTE,
+  packageLabel,
   DEMO_TUTOR_NOTE,
   extraLocalityCount,
   formatTutorSubjectLine,
@@ -163,35 +165,41 @@ function Services({
   canBook: boolean;
   onBook: (id: string) => void;
 }) {
+  const hasPackage = types.some((t) => packageLabel(t.package_sessions, t.package_price_ils));
   return (
     <View style={styles.services}>
       <Text role="heading" aria-level={2} style={styles.sectionHeading}>
         שירותים
       </Text>
       <View style={styles.servicesCard}>
-        {types.map((t, i) => (
-          <View key={t.id}>
-            {i > 0 ? <View style={styles.hairline} /> : null}
-            <View style={styles.serviceRow}>
-              <View style={styles.serviceText}>
-                <Text style={styles.serviceName}>{t.name}</Text>
-                <Text style={ui.muted}>
-                  {t.minutes} דק׳ · {formatPrice(t.price_ils)}
-                </Text>
+        {types.map((t, i) => {
+          const pkg = packageLabel(t.package_sessions, t.package_price_ils);
+          return (
+            <View key={t.id}>
+              {i > 0 ? <View style={styles.hairline} /> : null}
+              <View style={styles.serviceRow}>
+                <View style={styles.serviceText}>
+                  <Text style={styles.serviceName}>{t.name}</Text>
+                  <Text style={ui.muted}>
+                    {t.minutes} דק׳ · {formatPrice(t.price_ils)}
+                  </Text>
+                  {pkg ? <Text style={ui.muted}>{pkg}</Text> : null}
+                </View>
+                {canBook ? (
+                  <PressableScale
+                    accessibilityRole="button"
+                    accessibilityLabel={`לקביעה: ${t.name}`}
+                    onPress={() => onBook(t.id)}
+                    style={styles.serviceBook}>
+                    <Text style={styles.serviceBookLabel}>לקביעה</Text>
+                  </PressableScale>
+                ) : null}
               </View>
-              {canBook ? (
-                <PressableScale
-                  accessibilityRole="button"
-                  accessibilityLabel={`לקביעה: ${t.name}`}
-                  onPress={() => onBook(t.id)}
-                  style={styles.serviceBook}>
-                  <Text style={styles.serviceBookLabel}>לקביעה</Text>
-                </PressableScale>
-              ) : null}
             </View>
-          </View>
-        ))}
+          );
+        })}
       </View>
+      {hasPackage ? <Text style={ui.muted}>{PACKAGE_PAYMENT_NOTE}</Text> : null}
     </View>
   );
 }
