@@ -73,7 +73,12 @@ import {
   bookingStudentName,
   deleteAccountConfirmOk,
   showDeletedTutorLabel,
+  activeFilterCount,
+  formatModeParam,
   hasActiveFilters,
+  parseModeParam,
+  teachingModesSummary,
+  toggleTeachingMode,
   paidLabel,
   tutorReadinessLabels,
   hiddenFromSearch,
@@ -241,6 +246,40 @@ describe('tutorQueryFilters', () => {
     assert.deepEqual(tutorQueryFilters({ locality: 8600, mode: 'online' }), [
       { column: 'online', operator: 'eq', value: 'true' },
     ]);
+  });
+  it('matches any of several modes, and only the in-person ones need coverage', () => {
+    assert.deepEqual(tutorQueryFilters({ mode: ['online', 'at_home'] }), [
+      { or: 'online.is.true,at_home.is.true' },
+    ]);
+    assert.deepEqual(tutorQueryFilters({ mode: ['online', 'at_home'], locality: 8600 }), [
+      { or: 'online.is.true,and(at_home.is.true,coverage_locality_ids.cs.{8600})' },
+    ]);
+    assert.deepEqual(tutorQueryFilters({ mode: ['in_person', 'at_home'], locality: 8600 }), [
+      {
+        or: 'and(in_person.is.true,coverage_locality_ids.cs.{8600}),and(at_home.is.true,coverage_locality_ids.cs.{8600})',
+      },
+    ]);
+    assert.deepEqual(tutorQueryFilters({ mode: ['online'] }), tutorQueryFilters({ mode: 'online' }));
+    assert.deepEqual(tutorQueryFilters({ mode: [], locality: 8600 }), tutorQueryFilters({ locality: 8600 }));
+  });
+  it('toggles location picks around הכול and keeps URL values compatible', () => {
+    assert.equal(toggleTeachingMode(['online', 'at_home'], 'all'), undefined);
+    assert.deepEqual(toggleTeachingMode(undefined, 'online'), ['online']);
+    assert.deepEqual(toggleTeachingMode('online', 'at_home'), ['online', 'at_home']);
+    assert.deepEqual(toggleTeachingMode(['online', 'at_home'], 'online'), ['at_home']);
+    assert.equal(toggleTeachingMode(['at_home'], 'at_home'), undefined);
+    assert.equal(teachingModesSummary(undefined), 'הכול');
+    assert.equal(teachingModesSummary(['online', 'at_home'], 'fitness'), 'אונליין, אצל המאמן');
+    assert.equal(teachingModesSummary(['at_home']), 'אצל המורה');
+    assert.equal(hasActiveFilters({ mode: [] }), false);
+    assert.equal(activeFilterCount({ mode: ['online', 'at_home'], domain: 'fitness' }), 2);
+    assert.deepEqual(parseModeParam('online'), ['online']);
+    assert.deepEqual(parseModeParam('at_home,online'), ['online', 'at_home']);
+    assert.deepEqual(parseModeParam(['online', 'at_home']), ['online', 'at_home']);
+    assert.equal(parseModeParam('studio'), undefined);
+    assert.equal(formatModeParam(['at_home', 'online']), 'online,at_home');
+    assert.equal(formatModeParam('online'), 'online');
+    assert.equal(formatModeParam(undefined), undefined);
   });
   it('a locality keeps OR within and AND across subjects and levels', () => {
     assert.deepEqual(tutorQueryFilters({ locality: 3000, subjects: ['מתמטיקה', 'גיטרה'], levels: ['יסודי', 'מתחילים'] }), [

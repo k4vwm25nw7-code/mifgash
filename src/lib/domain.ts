@@ -707,7 +707,10 @@ export type TutorFilters = {
   /** Selected bagrut unit tokens when filtering בגרויות. */
   units?: string[];
   // Online, in person in the student's area, or at the tutor's place (at_home).
-  mode?: TeachingMode;
+  // One value or a list: a tutor matches when they offer any selected mode.
+  // Absent or empty is no filter ("הכול"). A single string stays valid so older
+  // saved searches and `?mode=online` links keep working.
+  mode?: TeachingMode | TeachingMode[];
   maxPrice?: number;
   // Tutors with a free slot in the next 7 days (tutors_available_week).
   week?: boolean;
@@ -716,6 +719,59 @@ export type TutorFilters = {
 };
 
 export type TeachingMode = 'online' | 'in_person' | 'at_home';
+export const TEACHING_MODES: readonly TeachingMode[] = ['online', 'in_person', 'at_home'];
+
+// Known modes, in display order. A lone value and a list both work; anything else is dropped.
+export function selectedModes(
+  mode: TeachingMode | readonly string[] | null | undefined,
+): TeachingMode[] | undefined {
+  if (mode == null) return undefined;
+  const list = typeof mode === 'string' ? [mode] : mode;
+  const next = TEACHING_MODES.filter((m) => list.includes(m));
+  return next.length > 0 ? next : undefined;
+}
+
+// "הכול" clears the list. Picking a mode drops "הכול". Clearing the last mode returns to "הכול".
+export function toggleTeachingMode(
+  current: TeachingMode | readonly TeachingMode[] | null | undefined,
+  value: TeachingMode | 'all',
+): TeachingMode[] | undefined {
+  if (value === 'all') return undefined;
+  const selected = new Set(selectedModes(current));
+  if (selected.has(value)) selected.delete(value);
+  else selected.add(value);
+  const next = TEACHING_MODES.filter((m) => selected.has(m));
+  return next.length > 0 ? next : undefined;
+}
+
+// "אצל המאמן" for fitness, "אצל המורה" otherwise.
+export function teachingModeLabel(mode: TeachingMode, domain?: Domain): string {
+  if (mode === 'online') return 'אונליין';
+  if (mode === 'in_person') return 'פרונטלי';
+  return `אצל ה${domainTerms(domain).pro}`;
+}
+
+// Collapsed-row summary. No picks is "הכול"; several are joined in display order.
+export function teachingModesSummary(
+  mode: TeachingMode | readonly TeachingMode[] | null | undefined,
+  domain?: Domain,
+): string {
+  const modes = selectedModes(mode);
+  return modes ? modes.map((m) => teachingModeLabel(m, domain)).join(', ') : 'הכול';
+}
+
+// `?mode=online` and `?mode=online,at_home` (also repeated params). Unknown tokens are ignored.
+export function parseModeParam(value: string | readonly string[] | null | undefined): TeachingMode[] | undefined {
+  if (value == null) return undefined;
+  const tokens = (Array.isArray(value) ? value : [value]).flatMap((part) => part.split(',')).map((part) => part.trim());
+  return selectedModes(tokens.filter(Boolean));
+}
+
+export function formatModeParam(
+  mode: TeachingMode | readonly TeachingMode[] | null | undefined,
+): string | undefined {
+  return selectedModes(mode)?.join(',');
+}
 
 // tutors.gender: optional, checked in the database to these two values.
 export type TutorGender = 'women' | 'men';
@@ -736,7 +792,8 @@ export function asksGender(subjects: readonly string[]): boolean {
 
 // Whether the search has any filter at all, the locality included ("ניקוי הכול").
 export function hasActiveFilters(q: TutorFilters & { day?: string }): boolean {
-  return [q.domain, q.locality, q.mode, q.maxPrice, q.day, q.gender].some((v) => v !== undefined) ||
+  return [q.domain, q.locality, q.maxPrice, q.day, q.gender].some((v) => v !== undefined) ||
+    !!selectedModes(q.mode)?.length ||
     !!q.week ||
     !!q.levels?.length ||
     !!q.subjects?.length ||
@@ -749,7 +806,8 @@ export function activeFilterCount(q: TutorFilters & { day?: string }): number {
   let n = (q.subjects?.length ?? 0) + (q.levels?.length ?? 0) + (q.units?.length ?? 0);
   if (q.locality !== undefined) n += 1;
   if (q.domain) n += 1;
-  if (q.mode) n += 1;
+  // The location row is one filter however many modes are picked.
+  if (selectedModes(q.mode)) n += 1;
   if (q.day) n += 1;
   if (q.week) n += 1;
   if (q.gender) n += 1;
@@ -770,9 +828,17 @@ export function pgArrayLiteral(values: readonly string[]): string {
   return `{${values.map((v) => `"${v.replace(/[\\"]/g, '\\$&')}"`).join(',')}}`;
 }
 
+// One PostgREST condition for a mode. Online ignores the student's locality;
+// in-person and at-home must cover it.
+function modeClause(mode: TeachingMode, locality: number | undefined): string {
+  if (locality === undefined || mode === 'online') return `${mode}.is.true`;
+  return `and(${mode}.is.true,coverage_locality_ids.cs.{${locality}})`;
+}
+
 // Server-side browse filters for the tutors table. With a locality, in-person
 // and at-home tutors must cover it; "online" ignores it, and no mode also admits
-// online tutors. `week` and `day` are applied by id lists, not here.
+// online tutors. Several modes match a tutor who offers any of them. `week` and
+// `day` are applied by id lists, not here.
 export function tutorQueryFilters(f: TutorFilters): QueryFilter[] {
   const out: QueryFilter[] = [];
   if (f.domain) out.push({ column: 'subjects', operator: 'ov', value: pgArrayLiteral(subjectsOf(f.domain)) });
@@ -794,12 +860,17 @@ export function tutorQueryFilters(f: TutorFilters): QueryFilter[] {
       });
     }
   }
-  if (f.mode) out.push({ column: f.mode, operator: 'eq', value: 'true' });
-  if (f.locality !== undefined && f.mode !== 'online') {
-    const covers = `coverage_locality_ids.cs.{${f.locality}}`;
-    // at_home tutors teach in person (the form requires it), so their area is the coverage.
-    if (f.mode === 'in_person' || f.mode === 'at_home') out.push({ column: 'coverage_locality_ids', operator: 'cs', value: `{${f.locality}}` });
-    else out.push({ or: `online.is.true,and(in_person.is.true,${covers})` });
+  const modes = selectedModes(f.mode);
+  if (modes?.length === 1) {
+    const mode = modes[0];
+    out.push({ column: mode, operator: 'eq', value: 'true' });
+    if (f.locality !== undefined && mode !== 'online') {
+      out.push({ column: 'coverage_locality_ids', operator: 'cs', value: `{${f.locality}}` });
+    }
+  } else if (modes && modes.length > 1) {
+    out.push({ or: modes.map((mode) => modeClause(mode, f.locality)).join(',') });
+  } else if (f.locality !== undefined) {
+    out.push({ or: `online.is.true,and(in_person.is.true,coverage_locality_ids.cs.{${f.locality}})` });
   }
   if (f.maxPrice !== undefined) out.push({ column: 'price_ils', operator: 'lte', value: String(f.maxPrice) });
   if (f.gender && hasGenderFilter(f.domain)) out.push({ column: 'gender', operator: 'eq', value: f.gender });

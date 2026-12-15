@@ -74,7 +74,7 @@ async function makeListable(admin, tutorId, price = 100) {
 }
 
 // A throwaway approved tutor (deleted by the global teardown).
-async function approvedTutor(admin, state, displayName, subjects, levels) {
+async function approvedTutor(admin, state, displayName, subjects, levels, flags = {}) {
   const tutor = await createUser(admin, state, process.env.E2E_STATE_FILE);
   assertOk(
     await admin.from('tutors').insert({
@@ -84,8 +84,9 @@ async function approvedTutor(admin, state, displayName, subjects, levels) {
       subjects,
       levels,
       regions: ['מרכז'],
-      online: true,
-      in_person: false,
+      online: flags.online ?? true,
+      in_person: flags.in_person ?? false,
+      at_home: flags.at_home ?? false,
       email: 'e2e-tutor-contact@example.com',
     }),
     'tutor row',
@@ -222,6 +223,54 @@ test('d. several subjects or several levels show the union of their tutors', asy
   await expectUnion(page, levelsBefore, 'levels', levels);
   await expect(throwaways).toHaveCount(2);
   await expect(throwaways.filter({ hasText: name('כימיה') })).toHaveCount(0);
+});
+
+test('e. session location is multi-select and matches any chosen mode', async ({ page }) => {
+  const state = readState();
+  const admin = adminClient();
+  const name = (tag) => `מורה מיקום ${tag} ${state.run}-WH`;
+  await approvedTutor(admin, state, name('אונליין'), ['מתמטיקה'], ['בגרויות'], { online: true });
+  await approvedTutor(admin, state, name('בית'), ['פיזיקה'], ['בגרויות'], { online: false, at_home: true });
+  await approvedTutor(admin, state, name('פרונטלי'), ['כימיה'], ['בגרויות'], { online: false, in_person: true });
+
+  await page.goto('');
+  await expect(cards(page).first()).toBeVisible();
+  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'סינון' });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: 'אופן הלימוד: הכול', exact: true }).click();
+  const all = sheet.getByRole('checkbox', { name: 'הכול', exact: true });
+  const online = sheet.getByRole('checkbox', { name: 'אונליין', exact: true });
+  const atHome = sheet.getByRole('checkbox', { name: 'אצל המורה', exact: true });
+  await expect(all).toBeChecked();
+  await online.click();
+  await expect(all).not.toBeChecked();
+  await atHome.click();
+  await expect(online).toBeChecked();
+  await expect(atHome).toBeChecked();
+  await expect(sheet.getByRole('button', { name: 'אופן הלימוד: אונליין, אצל המורה', exact: true })).toBeVisible();
+  await all.click();
+  await expect(all).toBeChecked();
+  await expect(online).not.toBeChecked();
+  await expect(atHome).not.toBeChecked();
+  await online.click();
+  await atHome.click();
+  await (await shownCount(sheet)).button.click();
+  await expect(sheet).toBeHidden();
+  await expect(cards(page).filter({ hasText: name('אונליין') })).toHaveCount(1);
+  await expect(cards(page).filter({ hasText: name('בית') })).toHaveCount(1);
+  await expect(cards(page).filter({ hasText: name('פרונטלי') })).toHaveCount(0);
+  await expect.poll(() => new URL(page.url()).searchParams.get('mode')).toBe('online,at_home');
+
+  // A single legacy value still filters, and the reversed list is the same OR.
+  await page.goto('?mode=online');
+  await expect(cards(page).filter({ hasText: name('אונליין') })).toHaveCount(1);
+  await expect(cards(page).filter({ hasText: name('בית') })).toHaveCount(0);
+  await expect(cards(page).filter({ hasText: name('פרונטלי') })).toHaveCount(0);
+  await page.goto('?mode=at_home,online');
+  await expect(cards(page).filter({ hasText: name('אונליין') })).toHaveCount(1);
+  await expect(cards(page).filter({ hasText: name('בית') })).toHaveCount(1);
+  await expect(cards(page).filter({ hasText: name('פרונטלי') })).toHaveCount(0);
 });
 
 test('f. sort sheet: default chip, price order and nearest only with a locality', async ({ page }) => {

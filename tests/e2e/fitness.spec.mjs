@@ -76,7 +76,27 @@ test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services b
   await week.click();
   await expect(week).toBeChecked();
   await filters.getByRole('button', { name: 'איפה מתאמנים: הכול', exact: true }).click();
-  await filters.getByRole('radio', { name: 'אצל המאמן', exact: true }).click();
+  const everywhere = filters.getByRole('checkbox', { name: 'הכול', exact: true });
+  const online = filters.getByRole('checkbox', { name: 'אונליין', exact: true });
+  const atHome = filters.getByRole('checkbox', { name: 'אצל המאמן', exact: true });
+  await expect(everywhere).toBeChecked();
+  await online.click();
+  await expect(everywhere).not.toBeChecked();
+  await expect(online).toBeChecked();
+  await atHome.click();
+  await expect(atHome).toBeChecked();
+  await expect(online).toBeChecked();
+  await expect(filters.getByRole('button', { name: 'איפה מתאמנים: אונליין, אצל המאמן', exact: true })).toBeVisible();
+  // הכול clears the specific picks; picking the last one off returns to הכול.
+  await everywhere.click();
+  await expect(everywhere).toBeChecked();
+  await expect(online).not.toBeChecked();
+  await atHome.click();
+  await expect(everywhere).not.toBeChecked();
+  await atHome.click();
+  await expect(everywhere).toBeChecked();
+  await atHome.click();
+  await expect(everywhere).not.toBeChecked();
   await filters.getByRole('button', { name: /^הצגת / }).click();
   await expect(filters).toBeHidden();
   await expect(card).toBeVisible();

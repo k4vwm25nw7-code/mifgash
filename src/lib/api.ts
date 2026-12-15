@@ -14,6 +14,7 @@ import {
   type MyReview,
   type PaidVia,
   type TimeOff,
+  type TeachingMode,
   type Tutor,
   type TutorContact,
   type TutorFilters,
@@ -600,20 +601,22 @@ export type TutorAlert = {
   subjects: string[] | null;
   levels: string[] | null;
   locality: number | null;
-  mode: TutorFilters['mode'] | null;
+  mode: TeachingMode | null;
+  modes: TeachingMode[] | null;
   max_price: number | null;
   active: boolean;
   created_at: string;
 };
 
-const TUTOR_ALERT_COLUMNS = 'id, domain, subjects, levels, locality, mode, max_price, active, created_at';
+const TUTOR_ALERT_COLUMNS = 'id, domain, subjects, levels, locality, mode, modes, max_price, active, created_at';
 
 export type TutorAlertInsert = {
   domain?: TutorFilters['domain'];
   subjects?: string[];
   levels?: string[];
   locality?: number;
-  mode?: TutorFilters['mode'];
+  mode?: TeachingMode;
+  modes?: TeachingMode[];
   max_price?: number;
 };
 

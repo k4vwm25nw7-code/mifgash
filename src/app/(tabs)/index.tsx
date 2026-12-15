@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Extrapolation,
@@ -52,9 +52,11 @@ import {
   countLabel,
   DOMAINS,
   domainTerms,
+  formatModeParam,
   GENDER_LABELS,
   localityMatch,
   parseDomain,
+  parseModeParam,
   pickSummary,
   pruneBagrutUnits,
   SORT_LABELS,
@@ -200,8 +202,25 @@ function AppliedChip({ label, onRemove }: { label: string; onRemove: () => void 
 }
 
 export default function Browse() {
-  const { deleted, c } = useLocalSearchParams<{ deleted?: string; c?: string }>();
-  const [query, setQuery] = useState<BrowseQuery>({});
+  const { deleted, c, mode: modeParam } = useLocalSearchParams<{ deleted?: string; c?: string; mode?: string | string[] }>();
+  const [query, setQueryState] = useState<BrowseQuery>({});
+  // Set when a query change is about to write `mode` into the URL, so the
+  // param echo does not apply the same value again. The flag distinguishes a
+  // cleared mode (undefined) from "nothing waiting".
+  const modeEchoOn = useRef(false);
+  const modeEcho = useRef<string | undefined>(undefined);
+  const pendingModeParam = useRef<{ key: string | undefined } | null>(null);
+  const modeParamKey = formatModeParam(parseModeParam(modeParam)) ?? '';
+  const setQuery: typeof setQueryState = useCallback((action) => {
+    setQueryState((prev) => {
+      const next = typeof action === 'function' ? action(prev) : action;
+      if (next === prev) return prev;
+      const prevKey = formatModeParam(prev.mode);
+      const nextKey = formatModeParam(next.mode);
+      if (prevKey !== nextKey) pendingModeParam.current = { key: nextKey };
+      return next;
+    });
+  }, []);
   // /?c=fitness opens on that category (links in ads and shares). Applied in an
   // effect: query params are not known to the static render.
   // The ref survives StrictMode re-runs, so each link value applies once.
@@ -211,7 +230,28 @@ export default function Browse() {
     if (!linkDomain || appliedLink.current === linkDomain) return;
     appliedLink.current = linkDomain;
     setQuery((q) => withDomain(q, linkDomain));
-  }, [linkDomain]);
+  }, [linkDomain, setQuery]);
+  // `?mode=online` and `?mode=online,at_home` open with that location filter.
+  // Applied after paint: the static render does not know the query string.
+  useEffect(() => {
+    const key = modeParamKey || undefined;
+    if (modeEchoOn.current && modeEcho.current === key) {
+      modeEchoOn.current = false;
+      return;
+    }
+    const parsed = parseModeParam(modeParamKey);
+    setQueryState((q) => (formatModeParam(q.mode) === key ? q : { ...q, mode: parsed }));
+  }, [modeParamKey]);
+  useEffect(() => {
+    const pending = pendingModeParam.current;
+    if (!pending) return;
+    pendingModeParam.current = null;
+    const urlKey = modeParamKey || undefined;
+    if (urlKey === pending.key) return;
+    modeEchoOn.current = true;
+    modeEcho.current = pending.key;
+    router.setParams({ mode: pending.key });
+  }, [query.mode, modeParamKey]);
   // Dates depend on the current day, so they appear only after hydration.
   const today = useToday();
   // Results are tagged with the query they answer; anything else counts as loading.
