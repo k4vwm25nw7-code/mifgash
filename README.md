@@ -69,7 +69,7 @@ EAS profiles (`eas.json`, run with `npx eas-cli@latest build --profile <name>`):
 - [ ] **Gilad:** Apple Developer Program ($99/year).
 - [ ] **Gilad:** Google Play developer account ($25 one-time).
 - [ ] Coordinator: add `mifgash://**` to the Supabase auth redirect allow-list (Management API).
-- [ ] First development build on a device: check RTL mirroring (`textAlign: 'left'`, absolute offsets), Heebo weights, the keyboard on Android (edge to edge), magic-link sign-in, photo upload, `.ics` sharing.
+- [ ] First development build on a device: check RTL mirroring (`textAlign: 'left'`, absolute offsets), Heebo weights, the keyboard on Android (edge to edge), magic-link sign-in, photo upload, the Google Calendar link.
 - [ ] **Gilad:** push credentials: the Expo project id above (the app skips push without it), an APNs key from the Apple Developer account (`eas credentials`, iOS), and FCM V1 credentials from a Firebase project for Android (`eas credentials`, Android). See [Push notifications](#push-notifications).
 - [ ] **Gilad:** first TestFlight and Play internal-testing submission (`eas build --profile production`, then `eas submit`).
 

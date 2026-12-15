@@ -1,11 +1,9 @@
-import { File, Paths } from 'expo-file-system';
 import * as Linking from 'expo-linking';
-import * as Sharing from 'expo-sharing';
 import { createElement } from 'react';
 import { Platform, StyleSheet, Text, View, type TextStyle } from 'react-native';
 
 import type { Booking } from '@/lib/api';
-import { buildIcs, googleCalendarUrl, icsDataUrl, icsFileName, lessonEvent, type CalendarEvent } from '@/lib/calendar';
+import { googleCalendarUrl, lessonEvent } from '@/lib/calendar';
 import {
   addDays,
   jerusalemDay,
@@ -23,25 +21,11 @@ import { colors, fonts, radius, space, type, ui } from './theme';
 
 type Viewer = 'student' | 'tutor';
 
-function CalendarLink({
-  href,
-  download,
-  external,
-  style,
-  children,
-  onPress,
-}: {
-  // Native only: what pressing the button does.
-  onPress: () => void;
-  href: string;
-  download?: string;
-  external?: boolean;
-  style: TextStyle;
-  children: string;
-}) {
+// Opens a link in a new tab on web and in the browser on native.
+function ExternalLink({ href, style, children }: { href: string; style: TextStyle; children: string }) {
   if (Platform.OS !== 'web') {
     return (
-      <PressableScale accessibilityRole="button" onPress={onPress}>
+      <PressableScale accessibilityRole="button" onPress={() => void Linking.openURL(href).catch(() => undefined)}>
         <Text style={style}>{children}</Text>
       </PressableScale>
     );
@@ -49,21 +33,11 @@ function CalendarLink({
   // A raw <a> reads a numeric lineHeight as a multiplier, not pixels.
   const flat = StyleSheet.flatten(style) ?? {};
   const lineHeight = typeof flat.lineHeight === 'number' ? `${flat.lineHeight}px` : flat.lineHeight;
-  const attrs: Record<string, string> = { href, role: 'link' };
-  if (download) attrs.download = download;
-  if (external) {
-    attrs.target = '_blank';
-    attrs.rel = 'noopener noreferrer';
-  }
-  return createElement('a', { ...attrs, style: { ...flat, lineHeight } }, children);
-}
-
-// Native: writes the event to a cache file and opens the share sheet, which
-// offers the calendar apps.
-async function shareIcs(event: CalendarEvent, ics: string) {
-  const file = new File(Paths.cache, icsFileName(event));
-  await file.write(ics);
-  await Sharing.shareAsync(file.uri, { mimeType: 'text/calendar', UTI: 'com.apple.ical.ics' });
+  return createElement(
+    'a',
+    { href, role: 'link', target: '_blank', rel: 'noopener noreferrer', style: { ...flat, lineHeight } },
+    children,
+  );
 }
 
 // "היום" / "מחר" / "יום שני 14/12" for an instant, relative to now (Israel time).
@@ -148,13 +122,12 @@ export function PaymentToggle({
   );
 }
 
-// .ics download and a Google Calendar link for a confirmed lesson. Rendered
-// only after the client has loaded the booking, so window is available.
+// A Google Calendar link for a confirmed lesson. Rendered only after the
+// client has loaded the booking, so window is available.
 export function AddToCalendar({ booking, viewer }: { booking: Booking; viewer: Viewer }) {
   const origin = usePublicOrigin();
   if (!origin) return null;
   const event = lessonEvent({
-    id: booking.id,
     starts_at: booking.starts_at,
     ends_at: booking.ends_at,
     note: booking.note,
@@ -166,26 +139,12 @@ export function AddToCalendar({ booking, viewer }: { booking: Booking; viewer: V
         ? tutorShareUrl(origin, publicBase(), booking.tutor_id)
         : `${origin}${publicBase()}/dashboard`,
   });
-  const ics = buildIcs(event, new Date());
   return (
     <View style={styles.calendar}>
       <Text style={ui.muted}>הוספה ליומן</Text>
-      <View style={ui.row}>
-        <CalendarLink
-          href={icsDataUrl(ics)}
-          download="mifgash-lesson.ics"
-          onPress={() => void shareIcs(event, ics).catch(() => undefined)}
-          style={styles.calendarLink}>
-          הורדת קובץ יומן (.ics)
-        </CalendarLink>
-        <CalendarLink
-          href={googleCalendarUrl(event)}
-          external
-          onPress={() => void Linking.openURL(googleCalendarUrl(event)).catch(() => undefined)}
-          style={styles.calendarLink}>
-          Google Calendar
-        </CalendarLink>
-      </View>
+      <ExternalLink href={googleCalendarUrl(event)} style={styles.calendarLink}>
+        Google Calendar
+      </ExternalLink>
     </View>
   );
 }
