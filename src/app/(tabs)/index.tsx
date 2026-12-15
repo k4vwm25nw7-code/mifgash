@@ -76,16 +76,19 @@ const logo = require('@/assets/images/logo.webp');
 const handshake = require('@/assets/images/hq-shaded.webp');
 
 const BAR_HEIGHT = 60;
-const HEADLINE_LINE = 52;
+const HEADLINE_SIZE = 52;
+const HEADLINE_SIZE_MAX = 60;
+const HEADLINE_LINE = 62;
+const HEADLINE_LINE_MAX = 72;
 const SEARCH_PILL = 60;
 // Gradient under the pill. The sheet covers radius.xl of it; the rest stays visible.
 const HERO_BELOW_PILL = 70;
 // Floor. A taller illustration grows the hero (minHeight) so it stays off the pill.
 const HERO_HEIGHT = heroChromeHeight(BAR_HEIGHT, space.xl, HEADLINE_LINE, SEARCH_PILL, HERO_BELOW_PILL);
-// Title inset from the column edge: hero padding plus the row padding. The art's
-// outer inset is that same padding; the gap before the title matches it (~6% of a phone).
+// Title inset from the column edge: hero padding plus the row's end spacer.
+// The gap before the title matches it. The art takes the rest, up to its height cap.
 const HERO_TITLE_INSET = space.lg + space.sm;
-const heroArt = heroArtFrame(HERO_TITLE_INSET);
+const heroArt = heroArtFrame(HERO_TITLE_INSET, space.sm, HEADLINE_LINE);
 const SKELETON_CARDS = 4;
 const webScrollHide = { scrollbarWidth: 'none' };
 
@@ -551,9 +554,11 @@ export default function Browse() {
           <Animated.View style={[styles.stage, stageStyle]} />
           <View style={[styles.heroInner, { paddingTop: top + BAR_HEIGHT + space.xl }]}>
             <Animated.View style={[styles.heroText, titleStyle]}>
+              <View style={styles.heroEdge} />
               <Text accessibilityRole="header" style={[styles.headline, Platform.OS === 'web' ? styles.headlineWeb : null]}>
                 קל לקבוע
               </Text>
+              <View style={styles.heroGap} />
               <View
                 style={styles.handshakeBox}
                 aria-hidden
@@ -566,6 +571,7 @@ export default function Browse() {
                   testID="hero-illustration"
                 />
               </View>
+              <View style={styles.heroEdge} />
             </Animated.View>
             <Animated.View
               style={[styles.pillRow, pillStyle]}
@@ -774,19 +780,23 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   heroText: {
-    paddingHorizontal: space.sm,
+    width: '100%',
     transformOrigin: 'right top',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: heroArt.gap,
   },
+  // End spacers and the gap share leftover width once the art hits its cap,
+  // so the outer inset stays equal to the gap. Minimums sum to HERO_TITLE_INSET
+  // together with the hero padding.
+  heroEdge: heroArt.edgeSpacer,
+  heroGap: heroArt.gapSpacer,
   // Display line beside the handshake. Wide web steps up via headlineWeb.
   // Does not shrink: the illustration takes the space that is left.
   headline: {
     flexShrink: 0,
     fontFamily: fonts.family,
     fontWeight: fonts.black,
-    fontSize: 44,
+    fontSize: HEADLINE_SIZE,
     lineHeight: HEADLINE_LINE,
     letterSpacing: -0.6,
     color: colors.onPrimary,
@@ -794,11 +804,11 @@ const styles = StyleSheet.create({
   // Slightly larger once the viewport clears a phone. clamp keeps the static
   // HTML and the first client render on the same rule.
   headlineWeb: {
-    fontSize: 'clamp(44px, 5vw, 52px)' as unknown as number,
-    lineHeight: 'clamp(52px, 5.9vw, 62px)' as unknown as number,
+    fontSize: `clamp(${HEADLINE_SIZE}px, 5vw, ${HEADLINE_SIZE_MAX}px)` as unknown as number,
+    lineHeight: `clamp(${HEADLINE_LINE}px, 5.9vw, ${HEADLINE_LINE_MAX}px)` as unknown as number,
   },
-  // Fills the row between the title and the same inset the title keeps from the edge.
-  // Aspect ratio sets the height; the hero grows (minHeight) when that passes the line.
+  // Remaining width, capped at ~1.4 headline lines. Aspect ratio sets the
+  // other side; the hero grows (minHeight) when the drawing passes the line.
   handshakeBox: heroArt.box,
   // Depth: a tight contact shadow. The shading inside the hands is baked into the image.
   handshake: {
