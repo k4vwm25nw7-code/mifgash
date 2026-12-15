@@ -40,6 +40,8 @@ import {
   parseTimeOfDay,
   SETTINGS_LIMITS,
   digitsOnly,
+  formatPrice,
+  parsePrice,
   validateSettings,
   WEEKDAYS,
   type AvailabilityRule,
@@ -50,7 +52,7 @@ import {
   type TutorSettings,
 } from '@/lib/domain';
 
-// lesson_types.price_ils is a Postgres integer; any positive value is valid (as in v1).
+// lesson_types.price_ils is a Postgres integer; any value from 0 (free) up is valid.
 const MAX_PRICE_ILS = 2147483647;
 
 function Shell({ children }: { children: ReactNode }) {
@@ -359,12 +361,13 @@ function LessonTypes({ userId, calendar, run, busy }: SectionProps) {
       setInvalid('יש לתת שם לסוג השיעור');
       return;
     }
-    if (!/^\d+$/.test(price) || Number(price) < 1 || Number(price) > MAX_PRICE_ILS) {
+    const priceIls = parsePrice(price, MAX_PRICE_ILS);
+    if (priceIls === null) {
       setInvalid('יש להזין מחיר בשקלים, במספר שלם');
       return;
     }
     setInvalid(null);
-    const values = { name: name.trim(), minutes, price_ils: Number(price) };
+    const values = { name: name.trim(), minutes, price_ils: priceIls };
     const saved = await run(() =>
       editingId ? updateLessonType(editingId, values) : addLessonType({ tutor_id: userId, ...values }),
     );
@@ -380,7 +383,7 @@ function LessonTypes({ userId, calendar, run, busy }: SectionProps) {
         <ItemRow
           key={t.id}
           title={t.name}
-          meta={`${t.minutes} דקות · ₪${t.price_ils}`}
+          meta={`${t.minutes} דקות · ${formatPrice(t.price_ils)}`}
           label={t.name}
           onEdit={() => edit(t)}
           onRemove={async () => {

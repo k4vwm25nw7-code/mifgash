@@ -1259,6 +1259,27 @@ export function digitsOnly(text: string): string {
   return text.replace(/\D/g, '');
 }
 
+// Whole shekels in 0..max (0 is a free service); else null.
+export function parsePrice(raw: string, max: number): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const n = Number(raw);
+  return n <= max ? n : null;
+}
+
+export const FREE_PRICE_LABEL = 'חינם';
+
+export function formatPrice(ils: number): string {
+  return ils === 0 ? FREE_PRICE_LABEL : `₪${ils}`;
+}
+
+// The "החל מ-" price: the lowest paid price, or 0 when every service is free.
+// Mirrors lesson_types_sync_price, which keeps tutors.price_ils on this value.
+export function startingPrice(prices: number[]): number | null {
+  const paid = prices.filter((p) => p > 0);
+  if (paid.length > 0) return Math.min(...paid);
+  return prices.length > 0 ? 0 : null;
+}
+
 export function validateSettings(s: TutorSettings): string | null {
   for (const key of Object.keys(SETTINGS_LIMITS) as NumericSetting[]) {
     const { min, max, label } = SETTINGS_LIMITS[key];

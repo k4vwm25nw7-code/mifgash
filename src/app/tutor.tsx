@@ -66,6 +66,7 @@ import {
   cancelAllowedPhrase,
   coverageDetail,
   DEMO_TUTOR_LABEL,
+  formatPrice,
   DEMO_TUTOR_NOTE,
   extraLocalityCount,
   formatTutorSubjectLine,
@@ -175,7 +176,7 @@ function Services({
               <View style={styles.serviceText}>
                 <Text style={styles.serviceName}>{t.name}</Text>
                 <Text style={ui.muted}>
-                  {t.minutes} דק׳ · ₪{t.price_ils}
+                  {t.minutes} דק׳ · {formatPrice(t.price_ils)}
                 </Text>
               </View>
               {canBook ? (
@@ -678,13 +679,13 @@ function TutorProfile({ id }: { id?: string }) {
   const heroTutor = data?.tutor ?? expandOrigin?.tutor ?? null;
   const displayName = heroTutor?.display_name ?? '';
   const heroPriceLabel =
-    heroTutor?.price_ils !== null && heroTutor?.price_ils !== undefined ? `₪${heroTutor.price_ils}` : null;
+    heroTutor?.price_ils !== null && heroTutor?.price_ils !== undefined ? formatPrice(heroTutor.price_ils) : null;
 
   const calendar = data?.calendar;
   const lessonType = calendar?.lessonTypes.find((t) => t.id === typeId) ?? calendar?.lessonTypes[0];
   const isDemo = data?.tutor.is_demo ?? false;
   const canBook = data ? data.tutor.status === 'approved' && !isDemo && !!lessonType : false;
-  const priceLabel = data && data.tutor.price_ils !== null ? `₪${data.tutor.price_ils}` : null;
+  const priceLabel = data && data.tutor.price_ils !== null ? formatPrice(data.tutor.price_ils) : null;
   const terms = tutorTerms(heroTutor?.subjects ?? []);
   return (
     <View style={styles.screen}>
@@ -733,7 +734,7 @@ function TutorProfile({ id }: { id?: string }) {
                   <HeroSubjects tutor={heroTutor} />
                   {heroPriceLabel ? (
                     <View style={styles.heroPriceCol}>
-                      <Text style={styles.heroPriceCaption}>החל מ-</Text>
+                      {heroTutor.price_ils ? <Text style={styles.heroPriceCaption}>החל מ-</Text> : null}
                       <Text style={styles.heroPrice}>{heroPriceLabel}</Text>
                     </View>
                   ) : null}
@@ -831,7 +832,7 @@ function TutorProfile({ id }: { id?: string }) {
               <Text style={styles.ctaSub}>בחירת סוג {terms.session} ומועד</Text>
             </View>
             <View style={styles.ctaPriceCol}>
-              <Text style={styles.ctaPriceCaption}>החל מ-</Text>
+              {data?.tutor.price_ils ? <Text style={styles.ctaPriceCaption}>החל מ-</Text> : null}
               <Text style={styles.ctaPrice}>{priceLabel}</Text>
             </View>
           </PressableScale>
@@ -848,7 +849,7 @@ function TutorProfile({ id }: { id?: string }) {
                 {data.calendar.lessonTypes.map((t) => (
                   <Chip
                     key={t.id}
-                    label={`${t.name} · ${t.minutes} דק׳ · ₪${t.price_ils}`}
+                    label={`${t.name} · ${t.minutes} דק׳ · ${formatPrice(t.price_ils)}`}
                     selected={t.id === lessonType.id}
                     onPress={() => setTypeId(t.id)}
                   />

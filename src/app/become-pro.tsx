@@ -26,13 +26,16 @@ import {
   DOMAIN_KEYS,
   DOMAINS,
   FITNESS_SUBJECT_GROUPS,
+  FREE_PRICE_LABEL,
   levelsOf,
   parseDomain,
+  parsePrice,
   parseTutorContact,
   presetRules,
   pruneCoverageEdits,
   shareMessage,
   shortTutorUrl,
+  startingPrice,
   subjectLevelError,
   subjectsOf,
   teachingModeError,
@@ -101,8 +104,7 @@ function withCategory(d: Draft, domain: Domain): Draft {
 }
 
 function servicePrice(s: Service): number | null {
-  const n = Number(s.price);
-  return s.price !== '' && Number.isInteger(n) && n >= 1 && n <= PRICE_MAX ? n : null;
+  return parsePrice(s.price, PRICE_MAX);
 }
 
 // Hebrew error for the step, or null when it may move on.
@@ -568,10 +570,12 @@ function PhotoChoice({
 
 // "כך הלקוחות רואים אותך": the card shape of the search results.
 function Preview({ draft, photo }: { draft: Draft; photo: PickedAvatar | null }) {
-  const prices = draft.services.filter((s) => s.on).map((s) => ({ s, price: servicePrice(s) }));
-  const cheapest = prices
-    .filter((p): p is { s: Service; price: number } => p.price !== null)
-    .sort((a, b) => a.price - b.price)[0];
+  const priced = draft.services
+    .filter((s) => s.on)
+    .map((s) => ({ s, price: servicePrice(s) }))
+    .filter((p): p is { s: Service; price: number } => p.price !== null);
+  const from = startingPrice(priced.map((p) => p.price));
+  const cheapest = priced.find((p) => p.price === from);
   return (
     <Section title="כך הלקוחות רואים אותך">
       <View style={styles.preview}>
@@ -583,7 +587,7 @@ function Preview({ draft, photo }: { draft: Draft; photo: PickedAvatar | null })
           </Text>
           {cheapest ? (
             <Text style={styles.previewPrice}>
-              מ-₪{cheapest.price} ל-{cheapest.s.minutes} דק׳
+              {cheapest.price === 0 ? FREE_PRICE_LABEL : `מ-₪${cheapest.price} ל-${cheapest.s.minutes} דק׳`}
             </Text>
           ) : null}
         </View>
