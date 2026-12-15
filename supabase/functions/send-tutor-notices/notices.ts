@@ -213,22 +213,36 @@ export function newTutorPriceCopy(priceIls: number): { plain: string; html: stri
   };
 }
 
+// tutors.gender is optional ('women' | 'men' | null). Other values stay off the mail.
+const GENDER_NOTICE_LINE: Record<string, string> = {
+  women: 'מגדר: אישה',
+  men: 'מגדר: גבר',
+};
+
+export function genderNoticeLine(gender: string | null | undefined): string | null {
+  if (!gender) return null;
+  return GENDER_NOTICE_LINE[gender] ?? null;
+}
+
 export function buildNewTutorAlertEmail({
   tutorName,
   tutorId,
   subjects,
   priceIls,
+  gender,
   unsubscribeUrl,
 }: {
   tutorName: string;
   tutorId: string;
   subjects: string[];
   priceIls: number;
+  gender?: string | null;
   unsubscribeUrl: string;
 }): { subject: string; text: string; html: string } {
   const name = tutorName.trim();
   const subjectLine = subjects.length ? subjects.join(', ') : 'מקצועות שונים';
   const price = newTutorPriceCopy(priceIls);
+  const genderLine = genderNoticeLine(gender);
   const profileUrl = `${PUBLIC_APP_BASE}/tutor?id=${encodeURIComponent(tutorId)}`;
   const subject = name ? `פרופיל מורה חדש במפגש: ${name}` : 'פרופיל מורה חדש במפגש';
   const plain = [
@@ -238,6 +252,7 @@ export function buildNewTutorAlertEmail({
       ? `פרופיל מורה חדש שמתאים לסינון ששמרת: ${name} (${subjectLine}).`
       : `פרופיל מורה חדש שמתאים לסינון ששמרת (${subjectLine}).`,
     price.plain,
+    ...(genderLine ? [genderLine] : []),
     '',
     `פרופיל המורה: ${profileUrl}`,
     '',
@@ -256,6 +271,7 @@ export function buildNewTutorAlertEmail({
         : `פרופיל מורה חדש שמתאים לסינון ששמרת (${escapeHtml(subjectLine)}).`,
     ),
     pRtl(price.html),
+    ...(genderLine ? [pRtl(escapeHtml(genderLine))] : []),
     pCenter(`<a href="${escapeHtml(profileUrl)}" style="${btn}">לפרופיל המורה</a>`),
     pRtl(`<a href="${escapeHtml(unsubscribeUrl)}" style="font-size:14px;color:#555">ביטול התראה זו</a>`),
     pRtl('מפגש'),

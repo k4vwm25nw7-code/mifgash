@@ -210,6 +210,33 @@ describe('buildNewTutorAlertEmail', () => {
     assert.ok(text.includes('פרופיל מורה חדש שמתאים לסינון ששמרת (מתמטיקה).'), text);
     assert.ok(html.includes('פרופיל מורה חדש שמתאים לסינון ששמרת (מתמטיקה).'), html);
   });
+
+  it('adds a gender line only when gender is women or men', () => {
+    const base = {
+      tutorName: 'דנה',
+      tutorId: 't1',
+      subjects: ['יוגה'],
+      priceIls: 120,
+      unsubscribeUrl: 'https://example.test/u',
+    };
+    const women = buildNewTutorAlertEmail({ ...base, gender: 'women' });
+    assert.equal(women.subject, 'פרופיל מורה חדש במפגש: דנה');
+    assertRlmLines(women.text);
+    assert.ok(women.text.includes('מגדר: אישה'), women.text);
+    assert.ok(women.html.includes('מגדר: אישה'), women.html);
+    assert.ok(!women.text.includes('מגדר: גבר'), women.text);
+    assert.doesNotMatch(women.text, /מורה\/ה/);
+    assert.doesNotMatch(women.html, /מורה\/ה/);
+    const men = buildNewTutorAlertEmail({ ...base, gender: 'men' });
+    assert.ok(men.text.includes('מגדר: גבר'), men.text);
+    assert.ok(men.html.includes('מגדר: גבר'), men.html);
+    assert.ok(!men.text.includes('מגדר: אישה'), men.text);
+    for (const gender of [null, undefined, 'other'] as const) {
+      const { text, html } = buildNewTutorAlertEmail({ ...base, gender });
+      assert.ok(!text.includes('מגדר'), text);
+      assert.ok(!html.includes('מגדר'), html);
+    }
+  });
 });
 
 describe('escapeHtml', () => {

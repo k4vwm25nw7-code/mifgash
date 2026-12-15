@@ -230,7 +230,7 @@ Deno.serve(async (req) => {
     }
     const { data: tutor } = await db
       .from('tutors')
-      .select('display_name, subjects, price_ils')
+      .select('display_name, subjects, price_ils, gender')
       .eq('id', row.tutor_id)
       .maybeSingle();
     if (!tutor) {
@@ -243,6 +243,7 @@ Deno.serve(async (req) => {
       tutorId: row.tutor_id,
       subjects: tutor.subjects ?? [],
       priceIls: tutor.price_ils ?? 0,
+      gender: tutor.gender,
       unsubscribeUrl,
     });
     try {
@@ -511,7 +512,7 @@ Deno.serve(async (req) => {
       }
       const { data: tutor } = await db
         .from('tutors')
-        .select('display_name, subjects, price_ils')
+        .select('display_name, subjects, price_ils, gender')
         .eq('id', row.tutor_id)
         .maybeSingle();
       if (!tutor) {
@@ -526,6 +527,7 @@ Deno.serve(async (req) => {
         tutorName: tutor.display_name ?? '',
         subjects: tutor.subjects ?? [],
         priceIls: tutor.price_ils ?? 0,
+        gender: tutor.gender,
       });
       try {
         await transport.sendMail({
