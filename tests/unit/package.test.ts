@@ -61,7 +61,24 @@ describe('display-only package', () => {
 
   it('treats a started punch card as a started custom service', () => {
     assert.equal(customServiceStarted({ name: '', minutes: '60', price: '', packageSessions: '10', packagePrice: '' }), true);
+    assert.equal(customServiceStarted({ name: '', minutes: '60', price: '', packageSessions: '', packagePrice: '1600' }), true);
+    assert.equal(customServiceStarted({ name: '', minutes: '60', price: '', packageSessions: '  ', packagePrice: ' ' }), false);
     assert.equal(customServiceStarted({ name: '', minutes: '60', price: '' }), false);
+  });
+
+  it('trims input and hides a stored pair outside the check bounds', () => {
+    assert.deepEqual(parsePackage(' 10 ', ' 1600 '), { sessions: 10, price_ils: 1600 });
+    assert.equal(formatPackage(10, PACKAGE_PRICE_MAX), 'כרטיסייה של 10 ב-\u2066₪10,000,000\u2069');
+    assert.equal(packageLabel(10, PACKAGE_PRICE_MAX), formatPackage(10, PACKAGE_PRICE_MAX));
+    for (const pair of [
+      [1.5, 1600],
+      [10, 1.5],
+      [PACKAGE_SESSIONS_MAX + 1, 1600],
+      [10, PACKAGE_PRICE_MAX + 1],
+      [-1, 1600],
+    ] as const) {
+      assert.equal(packageLabel(pair[0], pair[1]), null, String(pair));
+    }
   });
 });
 

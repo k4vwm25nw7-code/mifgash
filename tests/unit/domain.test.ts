@@ -754,6 +754,10 @@ describe('tutorShareUrl', () => {
       tutorShareUrl('https://mifgash-il.pages.dev', '', 'abc-123'),
       'https://mifgash-il.pages.dev/tutor?id=abc-123',
     );
+    assert.equal(
+      tutorShareUrl('https://mifgash-il.pages.dev', '', 'id with space'),
+      'https://mifgash-il.pages.dev/tutor?id=id%20with%20space',
+    );
   });
 });
 
@@ -836,6 +840,15 @@ describe('shareProfileLinkHint', () => {
   it('promises booking only for listed approved tutors', () => {
     assert.match(shareProfileLinkHint('approved', false), /יכולים לקבוע/);
     assert.match(shareProfileLinkHint('pending', false), /יאושר/);
+    assert.equal(shareProfileLinkHint('rejected', false), shareProfileLinkHint('pending', true));
+    for (const hint of [
+      shareProfileLinkHint('approved', false),
+      shareProfileLinkHint('approved', true),
+      shareProfileLinkHint('pending', false),
+      shareProfileLinkHint('rejected', false),
+    ]) {
+      assert.equal(hint.includes('/'), false, hint);
+    }
   });
 });
 
@@ -919,6 +932,10 @@ describe('short tutor links', () => {
   });
   it('builds the short URL under the base path', () => {
     assert.equal(shortTutorUrl('https://x.netlify.app', '', ids[0]), `https://x.netlify.app/t?id=${'A'.repeat(22)}`);
+    assert.equal(
+      shortTutorUrl('https://mifgash-il.pages.dev', '/app', ids[2]),
+      `https://mifgash-il.pages.dev/app/t?id=${shortTutorId(ids[2])}`,
+    );
   });
 });
 

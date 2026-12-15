@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 
-import { shareLink } from '../../src/lib/share.ts';
+import { copyText, shareLink } from '../../src/lib/share.ts';
 
 const original = globalThis.navigator;
 
@@ -76,5 +76,64 @@ describe('shareLink', () => {
     });
     assert.equal(await shareLink('הדף שלי במפגש', 'https://x.test/t?id=a', 'שלום'), 'copied');
     assert.equal(copied, 'שלום\nhttps://x.test/t?id=a');
+  });
+
+  it('omits the line from the sheet when the caller passes none', async () => {
+    let payload: { title?: string; text?: string; url?: string } | undefined;
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: {
+        share: async (data: { title?: string; text?: string; url?: string }) => {
+          payload = data;
+        },
+      },
+    });
+    assert.equal(await shareLink('הפרופיל שלי במפגש', 'https://x.test/t?id=a'), 'shared');
+    assert.deepEqual(payload, { title: 'הפרופיל שלי במפגש', url: 'https://x.test/t?id=a' });
+  });
+
+  it('treats a blank line like no line and copies only the link', async () => {
+    let copied = '';
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: { clipboard: { writeText: async (text: string) => { copied = text; } } },
+    });
+    assert.equal(await shareLink('הדף שלי במפגש', 'https://x.test/t?id=a', ''), 'copied');
+    assert.equal(copied, 'https://x.test/t?id=a');
+  });
+
+  it('returns failed when the sheet and the clipboard both refuse', async () => {
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: {
+        share: async () => {
+          throw new Error('unsupported');
+        },
+        clipboard: { writeText: async () => { throw new Error('denied'); } },
+      },
+    });
+    assert.equal(await shareLink('הדף שלי במפגש', 'https://x.test/t?id=a', 'שלום'), 'failed');
+  });
+
+  it('copies after a non-Error sheet rejection, and reports failed when that copy throws', async () => {
+    let copied = '';
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: {
+        share: async () => {
+          throw 'unsupported';
+        },
+        clipboard: { writeText: async (text: string) => { copied = text; } },
+      },
+    });
+    assert.equal(await shareLink('הדף שלי במפגש', 'https://x.test/t?id=a', 'שלום'), 'copied');
+    assert.equal(copied, 'שלום\nhttps://x.test/t?id=a');
+
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: { clipboard: { writeText: async () => { throw new Error('denied'); } } },
+    });
+    assert.equal(await copyText('https://x.test/t?id=a'), false);
+    assert.equal(await shareLink('הדף שלי במפגש', 'https://x.test/t?id=a'), 'failed');
   });
 });
