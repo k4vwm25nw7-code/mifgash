@@ -46,6 +46,7 @@ const tutor = {
   excluded_locality_ids: [] as number[],
   coverage_locality_ids: [],
   at_home: false,
+  gender: null,
 };
 
 describe('isRealRect', () => {

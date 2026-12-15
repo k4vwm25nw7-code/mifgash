@@ -7,6 +7,7 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Enter } from '@/components/Enter';
 import { Field } from '@/components/Field';
+import { GenderChoice } from '@/components/GenderChoice';
 import { LinkCard } from '@/components/LinkCard';
 import { LocalityCoverage, type Coverage } from '@/components/LocalityCoverage';
 import { PressableScale } from '@/components/PressableScale';
@@ -20,6 +21,7 @@ import { fetchLocalities, getTutor, getTutorPrivate, removeAvatar, saveTutor, up
 import { useAuth } from '@/lib/auth';
 import { AvatarError, chooseAndUploadAvatar, chooseAvatar, type PickedAvatar } from '@/lib/avatar';
 import {
+  asksGender,
   bagrutSubjectsWithUnitChoice,
   bagrutUnitOptions,
   bagrutUnitToken,
@@ -45,6 +47,7 @@ import {
   valuesIn,
   type ContactErrors,
   type TutorContact,
+  type TutorGender,
   type TutorStatus,
 } from '@/lib/domain';
 import { groupStartsOpen, nextSteps, photoPreviewUri, selectedCountLabel } from '@/lib/tutorJoin';
@@ -67,6 +70,7 @@ type Form = Coverage & {
   whatsapp: string;
   // The WhatsApp number is the phone number.
   whatsapp_same: boolean;
+  gender: TutorGender | null;
 };
 
 const EMPTY: Form = {
@@ -92,6 +96,7 @@ const EMPTY: Form = {
   email: '',
   whatsapp: '',
   whatsapp_same: true,
+  gender: null,
 };
 
 const STATUS_TONE = { pending: 'warning', approved: 'success', rejected: 'danger' } as const;
@@ -430,6 +435,7 @@ function TutorForm({ userId }: { userId: string }) {
                 // Starts on when both are equal, including both empty.
                 whatsapp_same: tutor.whatsapp === tutor.phone,
                 whatsapp: tutor.whatsapp && tutor.whatsapp !== tutor.phone ? formatIsraeliPhone(tutor.whatsapp) : '',
+                gender: tutor.gender,
               }
             : EMPTY,
         );
@@ -489,6 +495,8 @@ function TutorForm({ userId }: { userId: string }) {
           regions: form.regions,
           online: form.online,
           in_person: form.in_person,
+          // Kept only while the pro works in a category with the gender filter.
+          gender: asksGender(form.subjects) ? form.gender : null,
           ...coverage,
           ...contact,
         },
@@ -586,6 +594,7 @@ function TutorForm({ userId }: { userId: string }) {
             onDraftChange={status ? undefined : setDraftPhoto}
           />
           <Field label="קצת עליי" value={form.bio} onChangeText={update('bio')} multiline maxLength={2000} />
+          {asksGender(form.subjects) ? <GenderChoice value={form.gender} onChange={update('gender')} /> : null}
         </Section>
       </Enter>
       <Enter index={1}>

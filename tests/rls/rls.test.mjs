@@ -2072,6 +2072,44 @@ describe('subject and level vocabulary', () => {
     assert.deepEqual(data.bagrut_units, []);
   });
 
+  const yoga = { subjects: ['יוגה'], levels: ['מתחילים'] };
+
+  it('gender: a tutor sets and clears their own; other values fail with 23514; others and anon cannot write it', async () => {
+    const tutor = await makeUser('tutor', yoga);
+    const read = async () => (await admin.from('tutors').select('gender').eq('id', tutor.id).single()).data.gender;
+    assert.equal(await read(), null, 'defaults to null');
+    assert.ifError((await tutor.client.from('tutors').update({ gender: 'women' }).eq('id', tutor.id)).error);
+    assert.equal(await read(), 'women');
+    for (const bad of ['female', 'WOMEN', '']) {
+      const { error } = await tutor.client.from('tutors').update({ gender: bad }).eq('id', tutor.id);
+      assert.equal(error?.code, '23514', bad);
+    }
+    const other = await makeUser('student');
+    const upd = await other.client.from('tutors').update({ gender: 'men' }).eq('id', tutor.id).select('id');
+    assert.deepEqual(upd.data ?? [], []);
+    const anonUpd = await anon.from('tutors').update({ gender: 'men' }).eq('id', tutor.id);
+    assert.ok(anonUpd.error, 'anon has no update grant');
+    assert.equal(await read(), 'women');
+    assert.ifError((await tutor.client.from('tutors').update({ gender: null }).eq('id', tutor.id)).error);
+    assert.equal(await read(), null);
+  });
+
+  it('gender: anon reads it on listed tutors and filters by it', async () => {
+    const tutor = await makeUser('tutor', { ...yoga, gender: 'men' });
+    const lessonType = await tutor.client
+      .from('lesson_types')
+      .insert({ tutor_id: tutor.id, name: 'אימון', minutes: 60, price_ils: 100 });
+    assert.ifError(lessonType.error);
+    assert.ifError((await tutor.client.from('availability_rules').insert({ tutor_id: tutor.id, ...LISTING_RULE })).error);
+    assert.ifError((await admin.from('tutors').update({ status: 'approved' }).eq('id', tutor.id)).error);
+    const men = await anon.from('tutors').select('id, gender').eq('id', tutor.id).eq('gender', 'men');
+    assert.ifError(men.error);
+    assert.deepEqual(men.data, [{ id: tutor.id, gender: 'men' }]);
+    const women = await anon.from('tutors').select('id').eq('id', tutor.id).eq('gender', 'women');
+    assert.ifError(women.error);
+    assert.deepEqual(women.data, []);
+  });
+
   it('anon overlap on music subjects returns the music demos and not the academic ones', async () => {
     const { data: demos, error } = await anon
       .from('tutors')
