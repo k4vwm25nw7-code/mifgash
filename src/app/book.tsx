@@ -21,6 +21,7 @@ import {
   changeTimeQuestion,
   DEMO_TUTOR_LABEL,
   DEMO_TUTOR_NOTE,
+  formatPrice,
   mapBookingError,
   NOTE_MAX,
   validateBooking,
@@ -214,7 +215,7 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
         <View style={styles.footer}>
           <View>
             <Text style={styles.footerCaption}>{lessonType.minutes} דקות</Text>
-            <Text style={styles.footerPrice}>₪{lessonType.price_ils}</Text>
+            <Text style={styles.footerPrice}>{formatPrice(lessonType.price_ils)}</Text>
           </View>
           <View style={styles.flex}>
             <Button title="הזמנת השיעור" onPress={submit} busy={busy} block />
@@ -237,7 +238,7 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
           <View style={styles.facts}>
             <Fact label="תאריך" value={formatDate(start)} />
             <Fact label="שעה" value={formatTimeRange(start, end)} caption="שעון ישראל" />
-            <Fact label="מחיר" value={`₪${lessonType.price_ils}`} strong />
+            <Fact label="מחיר" value={formatPrice(lessonType.price_ils)} strong />
           </View>
         </Section>
       </Enter>

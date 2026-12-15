@@ -368,7 +368,28 @@ describe('schema', () => {
       .single();
     assert.ifError(ins.error);
     assert.ifError((await tutorA.client.from('lesson_types').delete().eq('id', ins.data.id)).error);
-    assert.equal((await tutorA.client.from('lesson_types').insert({ tutor_id: tutorA.id, name: 'x', minutes: 45, price_ils: 0 })).error?.code, '23514');
+    assert.equal((await tutorA.client.from('lesson_types').insert({ tutor_id: tutorA.id, name: 'x', minutes: 45, price_ils: -1 })).error?.code, '23514');
+  });
+
+  it('a free (0) lesson type is accepted; the starting price is the lowest paid one, or 0 when all are free', async () => {
+    const t = await makeUser('tutor');
+    const priceOf = async () => (await admin.from('tutors').select('price_ils').eq('id', t.id).single()).data.price_ils;
+    const insert = async (name, price_ils) => {
+      const r = await t.client.from('lesson_types').insert({ tutor_id: t.id, name, minutes: 30, price_ils }).select('id').single();
+      assert.ifError(r.error);
+      return r.data.id;
+    };
+    const free = await insert('שיחת היכרות', 0);
+    assert.equal(await priceOf(), 0);
+    const paid = await insert('שיעור', 140);
+    assert.equal(await priceOf(), 140);
+    await insert('שיעור קצר', 90);
+    assert.equal(await priceOf(), 90);
+    assert.ifError((await t.client.from('lesson_types').update({ price_ils: 0 }).neq('id', free)).error);
+    assert.equal(await priceOf(), 0);
+    assert.equal((await t.client.from('lesson_types').update({ price_ils: -5 }).eq('id', paid)).error?.code, '23514');
+    assert.ifError((await t.client.from('lesson_types').delete().eq('tutor_id', t.id)).error);
+    assert.equal(await priceOf(), null);
   });
 
   it('concurrent lesson type writes leave price_ils at the true minimum', async () => {

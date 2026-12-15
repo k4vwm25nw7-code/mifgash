@@ -123,7 +123,8 @@ test('b. become-pro: four steps from the fitness template create the profile, se
 
     await expect(page.getByText('צעד 3 מתוך 4: שירותים ושעות')).toBeVisible();
     await page.getByLabel('מחיר בשקלים: אימון זוגי').fill('260');
-    await page.getByRole('button', { name: 'הסרה: שיחת היכרות' }).click();
+    // A free service: 0 is a valid price.
+    await page.getByLabel('מחיר בשקלים: שיחת היכרות').fill('0');
     await page.getByRole('checkbox', { name: 'ערבים א׳-ה׳ 17:00-21:00' }).click();
     await page.getByRole('checkbox', { name: 'סופ״ש ו׳ 08:00-14:00, ש׳ 19:00-22:00' }).click();
     await page.getByRole('button', { name: 'הבא' }).click();
@@ -151,6 +152,7 @@ test('b. become-pro: four steps from the fitness template create the profile, se
     const types = await admin.from('lesson_types').select('name, minutes, price_ils').eq('tutor_id', user.id).order('price_ils');
     assertOk(types, 'lesson types');
     expect(types.data).toEqual([
+      { name: 'שיחת היכרות', minutes: 30, price_ils: 0 },
       { name: 'אימון אישי', minutes: 60, price_ils: 180 },
       { name: 'אימון זוגי', minutes: 60, price_ils: 260 },
     ]);
@@ -171,6 +173,10 @@ test('b. become-pro: four steps from the fitness template create the profile, se
     await page.goto('availability');
     await expect(page.getByText('08:00–14:00', { exact: true })).toBeVisible();
     await expect(page.getByText('19:00–22:00', { exact: true })).toBeVisible();
+    await expect(page.getByText('30 דקות · חינם', { exact: true })).toBeVisible();
+    const starting = await admin.from('tutors').select('price_ils').eq('id', user.id).single();
+    assertOk(starting, 'starting price');
+    expect(starting.data.price_ils).toBe(180);
 
     // An existing profile is edited on become-tutor.
     await page.goto('become-pro');

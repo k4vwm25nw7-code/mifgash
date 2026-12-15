@@ -3,7 +3,7 @@ import { memo, useRef, type ComponentRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { distanceLabel, tutorSubjectsDisplayLine, type LocalityMatch, type Tutor, type TutorStats } from '@/lib/domain';
+import { distanceLabel, FREE_PRICE_LABEL, tutorSubjectsDisplayLine, type LocalityMatch, type Tutor, type TutorStats } from '@/lib/domain';
 
 import { Avatar } from './Avatar';
 import { Badge } from './Badge';
@@ -67,7 +67,6 @@ export const TutorCard = memo(function TutorCard({ tutor, index = 0, match, favo
     if (avatar && name) setExpandOrigin({ tutor, avatar, name });
   }
 
-  const priced = tutor.price_ils !== null;
   const ratingLine = tutorRatingLine(stats);
 
   return (
@@ -96,7 +95,9 @@ export const TutorCard = memo(function TutorCard({ tutor, index = 0, match, favo
         {/* Outside the link: a button may not sit in an anchor on the web. */}
         <View style={styles.sideCol}>
           {favorite ? <FavoriteButton tutorId={tutor.id} /> : null}
-          {priced ? (
+          {tutor.price_ils === 0 ? (
+            <Text style={styles.price}>{FREE_PRICE_LABEL}</Text>
+          ) : tutor.price_ils !== null ? (
             <>
               <Text style={styles.priceCaption}>החל מ-</Text>
               <Text style={styles.price}>₪{tutor.price_ils}</Text>
