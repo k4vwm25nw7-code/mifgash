@@ -97,7 +97,7 @@ export type BookingResult = { booking_id: string; booking_status: BookingStatus 
 const TUTOR_COLUMNS =
   'id, display_name, photo_url, bio, subjects, levels, bagrut_units, regions, online, in_person, price_ils, status, is_demo, ' +
   'phone, email, whatsapp, buffer_min, horizon_days, min_notice_hours, cancel_window_hours, auto_confirm, ' +
-  'base_locality_id, radius_km, extra_locality_ids, excluded_locality_ids, coverage_locality_ids, at_home';
+  'base_locality_id, radius_km, extra_locality_ids, excluded_locality_ids, coverage_locality_ids, at_home, gender';
 const BOOKING_COLUMNS =
   'id, student_profile_id, student_name, booked_by_name, tutor_id, lesson_type_id, starts_at, ends_at, note, status, created_at, cancel_window_hours, paid_via, cancel_reason, rescheduled_to, ' +
   'tutors(display_name, photo_url, phone, email, whatsapp, online, in_person, regions, base_locality:localities(name_he)), ' +

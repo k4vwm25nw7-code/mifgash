@@ -685,6 +685,8 @@ export type Tutor = {
   coverage_locality_ids: number[];
   // Students can come to the tutor's home.
   at_home: boolean;
+  // Optional; only the gender filter of some categories reads it.
+  gender: TutorGender | null;
 } & TutorContact &
   TutorSettings;
 
@@ -709,13 +711,32 @@ export type TutorFilters = {
   maxPrice?: number;
   // Tutors with a free slot in the next 7 days (tutors_available_week).
   week?: boolean;
+  // Only in a domain with the gender filter (GENDER_FILTER_DOMAINS).
+  gender?: TutorGender;
 };
 
 export type TeachingMode = 'online' | 'in_person' | 'at_home';
 
+// tutors.gender: optional, checked in the database to these two values.
+export type TutorGender = 'women' | 'men';
+export const TUTOR_GENDERS: readonly TutorGender[] = ['women', 'men'];
+export const GENDER_LABELS: Record<TutorGender, string> = { women: 'אישה', men: 'גבר' };
+
+// Categories whose clients may care who the pro is (recurring-proposal.md, phase 2).
+export const GENDER_FILTER_DOMAINS: readonly Domain[] = ['fitness'];
+
+export function hasGenderFilter(domain: Domain | null | undefined): boolean {
+  return !!domain && GENDER_FILTER_DOMAINS.includes(domain);
+}
+
+// The profile form asks for the gender when the pro works in such a category.
+export function asksGender(subjects: readonly string[]): boolean {
+  return GENDER_FILTER_DOMAINS.some((d) => subjects.some((s) => subjectsOf(d).includes(s)));
+}
+
 // Whether the search has any filter at all, the locality included ("ניקוי הכול").
 export function hasActiveFilters(q: TutorFilters & { day?: string }): boolean {
-  return [q.domain, q.locality, q.mode, q.maxPrice, q.day].some((v) => v !== undefined) ||
+  return [q.domain, q.locality, q.mode, q.maxPrice, q.day, q.gender].some((v) => v !== undefined) ||
     !!q.week ||
     !!q.levels?.length ||
     !!q.subjects?.length ||
@@ -723,7 +744,7 @@ export function hasActiveFilters(q: TutorFilters & { day?: string }): boolean {
 }
 
 // The number on the filter buttons: every subject, level and unit, plus one each
-// for locality, domain, mode, day, week and maxPrice when set.
+// for locality, domain, mode, day, week, gender and maxPrice when set.
 export function activeFilterCount(q: TutorFilters & { day?: string }): number {
   let n = (q.subjects?.length ?? 0) + (q.levels?.length ?? 0) + (q.units?.length ?? 0);
   if (q.locality !== undefined) n += 1;
@@ -731,6 +752,7 @@ export function activeFilterCount(q: TutorFilters & { day?: string }): number {
   if (q.mode) n += 1;
   if (q.day) n += 1;
   if (q.week) n += 1;
+  if (q.gender) n += 1;
   if (q.maxPrice !== undefined) n += 1;
   return n;
 }
@@ -780,6 +802,7 @@ export function tutorQueryFilters(f: TutorFilters): QueryFilter[] {
     else out.push({ or: `online.is.true,and(in_person.is.true,${covers})` });
   }
   if (f.maxPrice !== undefined) out.push({ column: 'price_ils', operator: 'lte', value: String(f.maxPrice) });
+  if (f.gender && hasGenderFilter(f.domain)) out.push({ column: 'gender', operator: 'eq', value: f.gender });
   return out;
 }
 

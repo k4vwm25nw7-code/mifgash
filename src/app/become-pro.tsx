@@ -6,6 +6,7 @@ import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Field } from '@/components/Field';
+import { GenderChoice } from '@/components/GenderChoice';
 import { DOMAIN_ICONS } from '@/components/FilterSheet';
 import { Icon } from '@/components/Icon';
 import { LinkCard } from '@/components/LinkCard';
@@ -29,6 +30,7 @@ import {
   DOMAINS,
   FITNESS_SUBJECT_GROUPS,
   FREE_PRICE_LABEL,
+  hasGenderFilter,
   levelsOf,
   customServiceStarted,
   PACKAGE_PAYMENT_NOTE,
@@ -50,6 +52,7 @@ import {
   whatsappShareLink,
   type ContactErrors,
   type Domain,
+  type TutorGender,
 } from '@/lib/domain';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 import { copyText, shareLink, type ShareResult } from '@/lib/share';
@@ -71,6 +74,7 @@ type Draft = Coverage & {
   email: string;
   whatsapp: string;
   whatsapp_same: boolean;
+  gender: TutorGender | null;
 };
 
 const EMPTY: Draft = {
@@ -92,6 +96,7 @@ const EMPTY: Draft = {
   email: '',
   whatsapp: '',
   whatsapp_same: true,
+  gender: null,
 };
 
 const EMPTY_CUSTOM = { name: '', minutes: '60', price: '', packageSessions: '', packagePrice: '' };
@@ -309,6 +314,7 @@ function Wizard({ userId }: { userId: string }) {
           regions: [],
           online: draft.online,
           in_person: draft.in_person,
+          gender: hasGenderFilter(draft.domain) ? draft.gender : null,
           ...coverage,
           ...contact.values,
         },
@@ -601,6 +607,9 @@ function Wizard({ userId }: { userId: string }) {
               multiline
               maxLength={2000}
             />
+            {hasGenderFilter(domain) ? (
+              <GenderChoice value={draft.gender} onChange={(gender) => patch({ gender })} />
+            ) : null}
           </Section>
           <Section title="פרטי קשר (יוצגו לכולם אחרי האישור)" hint="יש להזין לפחות טלפון או מייל.">
             <Field

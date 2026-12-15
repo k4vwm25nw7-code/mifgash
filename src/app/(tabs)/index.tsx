@@ -52,6 +52,7 @@ import {
   countLabel,
   DOMAINS,
   domainTerms,
+  GENDER_LABELS,
   localityMatch,
   parseDomain,
   pickSummary,
@@ -416,6 +417,9 @@ export default function Browse() {
   for (const token of query.units ?? []) {
     const label = bagrutUnitFilterChipLabel(token);
     if (label) activeChips.push({ key: `unit-${token}`, label, clear: () => toggleUnit(token) });
+  }
+  if (query.gender) {
+    activeChips.push({ key: 'gender', label: `מגדר: ${GENDER_LABELS[query.gender]}`, clear: () => set('gender', undefined) });
   }
   if (query.maxPrice !== undefined) {
     activeChips.push({ key: 'price', label: priceLabel(query.maxPrice), clear: () => set('maxPrice', undefined) });

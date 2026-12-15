@@ -13,7 +13,9 @@ import {
   DOMAINS,
   domainTerms,
   FITNESS_SUBJECT_GROUPS,
+  GENDER_LABELS,
   hasActiveFilters,
+  hasGenderFilter,
   keepFilter,
   levelsOf,
   pickSummary,
@@ -22,6 +24,7 @@ import {
   subjectsOf,
   toggleBagrutUnit,
   toggleFilter,
+  TUTOR_GENDERS,
   weekdayOf,
   WEEKDAYS,
   type Domain,
@@ -70,6 +73,13 @@ const PRICE_OPTIONS = [
   ...PRICE_CAPS.map((p) => ({ value: String(p), label: `עד ₪${p}` })),
 ];
 
+const GENDER_TITLE = 'מגדר בעל המקצוע';
+const ANY_GENDER = 'לא משנה';
+const GENDER_OPTIONS = [
+  { value: 'all' as const, label: ANY_GENDER },
+  ...TUTOR_GENDERS.map((g) => ({ value: g, label: GENDER_LABELS[g] })),
+];
+
 // The pill's place when no locality is chosen.
 export const ANYWHERE = 'כל הארץ';
 export const ANY_TIME = 'מתי שנוח';
@@ -89,6 +99,7 @@ export const priceLabel = (maxPrice: number | undefined) =>
   maxPrice === undefined ? 'ללא הגבלה' : `עד ₪${maxPrice}`;
 
 // Subjects and levels outside the new domain are dropped, the rest stay ("הכול" is no domain).
+// The gender filter stays only in a domain that offers it.
 export function withDomain(q: BrowseQuery, domain: Domain | undefined): BrowseQuery {
   const subjects = domain ? keepFilter(q.subjects, subjectsOf(domain)) : q.subjects;
   const levels = domain ? keepFilter(q.levels, levelsOf(domain)) : q.levels;
@@ -98,13 +109,14 @@ export function withDomain(q: BrowseQuery, domain: Domain | undefined): BrowseQu
     subjects,
     levels,
     units: pruneBagrutUnits(q.units, subjects ?? [], levels ?? []),
+    gender: hasGenderFilter(domain) ? q.gender : undefined,
   };
 }
 
 // Clearing the filters keeps the remembered locality.
 export const clearedQuery = (q: BrowseQuery): BrowseQuery => (q.locality === undefined ? {} : { locality: q.locality });
 
-type SectionId = 'domain' | 'subject' | 'level' | 'mode' | 'day' | 'price';
+type SectionId = 'domain' | 'subject' | 'level' | 'mode' | 'gender' | 'day' | 'price';
 
 function Chevron({ open }: { open: boolean }) {
   return <View style={[styles.chevron, { transform: [{ rotate: open ? '-135deg' : '45deg' }] }]} />;
@@ -555,6 +567,21 @@ export function FilterSheet({
             onChange={(v) => set('mode')(v === 'all' ? undefined : v)}
           />
         </Section>
+        {hasGenderFilter(domain) ? (
+          <Section
+            title={GENDER_TITLE}
+            value={query.gender ? GENDER_LABELS[query.gender] : ANY_GENDER}
+            active={!!query.gender}
+            open={section === 'gender'}
+            onToggle={toggle('gender')}>
+            <Segmented
+              label={GENDER_TITLE}
+              options={GENDER_OPTIONS}
+              value={query.gender ?? 'all'}
+              onChange={(v) => set('gender')(v === 'all' ? undefined : v)}
+            />
+          </Section>
+        ) : null}
         {today ? (
           <Section
             title="מתי"

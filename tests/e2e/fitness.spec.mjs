@@ -156,6 +156,9 @@ test('b. become-pro: four steps from the fitness template create the profile, se
     await page.getByLabel('כמה מילים עליך').fill('מאמנת כבר עשר שנים, עובדת לפי מטרה.');
     await page.getByLabel('שם לתצוגה').fill(`מאמנת אשף ${state.run}`);
     await page.getByLabel('טלפון נייד').fill('050-1234567');
+    const gender = page.getByRole('radiogroup', { name: 'מגדר (לא חובה)' });
+    await expect(gender.getByRole('radio', { name: 'לא לציין' })).toBeChecked();
+    await gender.getByRole('radio', { name: 'אישה' }).click();
     await expect(page.getByText('מ-₪180 ל-60 דק׳')).toBeVisible();
     await page.getByRole('button', { name: 'שליחה לאישור' }).click();
 
@@ -163,7 +166,7 @@ test('b. become-pro: four steps from the fitness template create the profile, se
     await expect(page.getByText(/\/t\?id=[A-Za-z0-9_-]{22}$/)).toBeVisible();
     await expect(page.getByRole('img', { name: /^קוד QR לקישור / })).toBeVisible();
 
-    const tutor = await admin.from('tutors').select('status, subjects, levels, online, phone, bio').eq('id', user.id).single();
+    const tutor = await admin.from('tutors').select('status, subjects, levels, online, phone, bio, gender').eq('id', user.id).single();
     assertOk(tutor, 'tutor read');
     expect(tutor.data).toEqual({
       status: 'pending',
@@ -172,6 +175,7 @@ test('b. become-pro: four steps from the fitness template create the profile, se
       online: true,
       phone: '+972501234567',
       bio: 'מאמנת כבר עשר שנים, עובדת לפי מטרה.',
+      gender: 'women',
     });
     const types = await admin.from('lesson_types').select('name, minutes, price_ils, package_sessions, package_price_ils').eq('tutor_id', user.id).order('price_ils');
     assertOk(types, 'lesson types');
@@ -219,7 +223,65 @@ test('b. become-pro: four steps from the fitness template create the profile, se
     // An existing profile is edited on become-tutor.
     await page.goto('become-pro');
     await expect(page).toHaveURL(/\/become-tutor$/);
+    await expect(
+      page.getByRole('radiogroup', { name: 'מגדר (לא חובה)' }).getByRole('radio', { name: 'אישה' }),
+    ).toBeChecked();
   } finally {
     await context.close();
   }
+});
+
+test('c. the gender filter in fitness keeps or drops a trainer by gender, and leaves with the category', async ({ page }) => {
+  const name = `מאמנת מגדר ${state.run}-GEN`;
+  const trainer = await createUser(admin, state, process.env.E2E_STATE_FILE);
+  assertOk(
+    await admin.from('tutors').insert({
+      id: trainer.id,
+      display_name: name,
+      bio: 'פרופיל אוטומטי של בדיקת פילטר מגדר.',
+      subjects: ['יוגה'],
+      levels: ['מתחילים'],
+      regions: [],
+      online: true,
+      in_person: false,
+      email: 'e2e-tutor-contact@example.com',
+      gender: 'women',
+    }),
+    'tutor row',
+  );
+  assertOk(
+    await admin.from('lesson_types').insert({ tutor_id: trainer.id, name: 'אימון אישי', minutes: 60, price_ils: 150 }),
+    'lesson type',
+  );
+  assertOk(await admin.from('availability_rules').insert(ALL_WEEK.map((r) => ({ tutor_id: trainer.id, ...r }))), 'hours');
+  assertOk(await admin.from('tutors').update({ status: 'approved' }).eq('id', trainer.id), 'approve');
+
+  await page.goto('?c=fitness');
+  const card = cards(page).filter({ hasText: name });
+  await expect(card).toBeVisible();
+  const filters = page.getByRole('dialog', { name: 'סינון' });
+  const pickGender = async (label) => {
+    await page.getByRole('button', { name: /^חיפוש מאמנים:/ }).click();
+    await expect(filters).toBeVisible();
+    await filters.getByRole('button', { name: /^מגדר בעל המקצוע: / }).click();
+    await filters.getByRole('radio', { name: label, exact: true }).click();
+    await filters.getByRole('button', { name: /^(הצגת |אין מורים)/ }).click();
+    await expect(filters).toBeHidden();
+  };
+
+  await pickGender('גבר');
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^חיפוש מאמנים: .*, 2 מסננים פעילים$/ })).toBeVisible();
+  await pickGender('אישה');
+  await expect(card).toBeVisible();
+  await expect(page.getByText('מגדר: אישה', { exact: true })).toBeVisible();
+
+  // Music has no gender filter: the section is gone and the pick is dropped.
+  await page.getByRole('button', { name: /^חיפוש מאמנים:/ }).click();
+  await expect(filters).toBeVisible();
+  await filters.getByRole('button', { name: 'תחום: ספורט', exact: true }).click();
+  await filters.getByRole('radio', { name: 'מוזיקה', exact: true }).click();
+  await expect(filters.getByRole('button', { name: /^מגדר בעל המקצוע/ })).toHaveCount(0);
+  await filters.getByRole('button', { name: /^(הצגת |אין מורים)/ }).click();
+  await expect(page.getByText('מגדר: אישה', { exact: true })).toHaveCount(0);
 });
