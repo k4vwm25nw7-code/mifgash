@@ -83,11 +83,27 @@ test('regular student: weekly lesson in the calendar, cancel one, move one, note
 
   // Week view: the lesson is an outlined block; tapping it opens the day.
   await page.goto('dashboard');
+  const reminder = page.getByRole('link', { name: new RegExp(`וואטסאפ תזכורת ל${studentName}`) });
+  await expect(reminder).toBeVisible();
+  const reminderHref = await reminder.getAttribute('href');
+  expect(reminderHref).toContain('https://wa.me/972501234567?text=');
+  const reminderText = decodeURIComponent(reminderHref.split('text=')[1]);
+  expect(reminderText).toContain(studentName);
+  expect(reminderText).toContain('תזכורת');
+  expect(reminderText).toContain('17:00');
+  expect(reminderText).toContain('18:00');
   if (weekday === 0) await page.getByRole('button', { name: 'הבא' }).click();
   await page.getByRole('button', { name: `17:00 ${studentName}` }).click();
-  await expect(page.getByText(studentName)).toBeVisible();
+  await expect(page.getByText(studentName).first()).toBeVisible();
   await page.getByRole('button', { name: 'ביטול הפעם' }).click();
   await expect(page.getByText('השיעור בוטל הפעם')).toBeVisible();
+  const cancelDraft = page.getByRole('link', { name: new RegExp(`וואטסאפ ביטול ל${studentName}`) });
+  await expect(cancelDraft).toBeVisible();
+  await expect(reminder).toHaveCount(0);
+  const cancelText = decodeURIComponent((await cancelDraft.getAttribute('href')).split('text=')[1]);
+  expect(cancelText).toContain('מבוטל');
+  expect(cancelText).toContain(studentName);
+  expect(cancelText).toContain('17:00');
   await expect(page.getByRole('button', { name: 'החזרת השיעור' })).toBeVisible();
 
   // The next week's lesson moves to 18:30 and gets a note.
@@ -98,6 +114,13 @@ test('regular student: weekly lesson in the calendar, cancel one, move one, note
   await page.getByLabel('שעת התחלה').fill('18:30');
   await page.getByRole('button', { name: 'העברה למועד הזה' }).click();
   await expect(page.getByText(/השיעור הועבר/)).toBeVisible();
+  const moveDraft = page.getByRole('link', { name: new RegExp(`וואטסאפ העברה ל${studentName}`) });
+  await expect(moveDraft).toBeVisible();
+  const moveText = decodeURIComponent((await moveDraft.getAttribute('href')).split('text=')[1]);
+  expect(moveText).toContain('18:30');
+  expect(moveText).toContain('19:30');
+  expect(moveText).toContain(studentName);
+  expect(moveText).toContain('17:00');
   await page.getByRole('button', { name: 'הערה', exact: true }).click();
   await page.getByRole('textbox', { name: 'הערה', exact: true }).fill('שברים ועשרוניים');
   await page.getByRole('button', { name: 'שמירה' }).click();
@@ -267,4 +290,47 @@ test('tutor keeps a manual punch card on the student card', async () => {
 
   await page.goto('dashboard');
   await expect(page.getByRole('group', { name: 'סיכום החודש' }).getByText('כרטיסיות שנגמרות')).toHaveCount(0);
+});
+
+test('a lesson without a saved phone copies the draft and hides WhatsApp', async () => {
+  const name = `בלי טלפון ${state.run}`;
+  const tomorrow = addDays(jerusalemDay(new Date()), 1);
+  const { data: student, error } = await admin
+    .from('tutor_students')
+    .insert({ tutor_id: tutor.id, name })
+    .select('id')
+    .single();
+  if (error) throw error;
+  assertOk(
+    await admin.from('tutor_lesson_series').insert({
+      tutor_id: tutor.id,
+      tutor_student_id: student.id,
+      weekday: weekdayOf(tomorrow),
+      start_min: 9 * 60,
+      minutes: 45,
+      first_day: tomorrow,
+      last_day: tomorrow,
+    }),
+    'phoneless series',
+  );
+
+  const page = await context.newPage();
+  await page.goto('dashboard');
+  await expect(page.getByRole('link', { name: new RegExp(`וואטסאפ תזכורת ל${name}`) })).toHaveCount(0);
+  const copy = page.getByRole('button', { name: new RegExp(`העתקת הודעה תזכורת ל${name}`) });
+  await expect(copy).toBeVisible();
+  await page.evaluate(() => {
+    window.__copied = null;
+    navigator.clipboard.writeText = async (text) => {
+      window.__copied = text;
+    };
+  });
+  await copy.click();
+  await expect(page.getByText('ההודעה הועתקה')).toBeVisible();
+  const copied = await page.evaluate(() => window.__copied);
+  expect(copied).toContain(name);
+  expect(copied).toContain('תזכורת');
+  expect(copied).toContain('09:00');
+  expect(copied).toContain('09:45');
+  await page.close();
 });

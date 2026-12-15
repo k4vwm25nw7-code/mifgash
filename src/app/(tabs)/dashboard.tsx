@@ -19,6 +19,7 @@ import { LessonNoteSheet } from '@/components/LessonNoteSheet';
 import { MoveLessonSheet } from '@/components/MoveLessonSheet';
 import { MoveOccurrenceSheet } from '@/components/MoveOccurrenceSheet';
 import { OccurrenceCard } from '@/components/OccurrenceCard';
+import { WhatsAppDraftButton, WhatsAppDraftRow } from '@/components/WhatsAppDraftButton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { WeekCalendar } from '@/components/WeekCalendar';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
@@ -80,6 +81,13 @@ import { formatDayLabel, formatTime, formatTimeRange } from '@/lib/format';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 import { copyText, shareLink, type ShareResult } from '@/lib/share';
 import { useNow } from '@/lib/useNow';
+import {
+  contactPhone,
+  occurrenceActionDraft,
+  reminderDraft,
+  weeklySlot,
+  type WhatsAppDraftInput,
+} from '@/lib/whatsappDraft';
 
 const STATUS_COPY = {
   pending: 'הפרופיל ממתין לאישור מנהל.',
@@ -111,6 +119,7 @@ type OccurrenceMount = { occurrence: Occurrence; open: boolean; session: number 
 type DayItem =
   | { kind: 'booking'; key: string; start: string; booking: Booking }
   | { kind: 'lesson'; key: string; start: string; occurrence: Occurrence };
+type DraftFollowUp = { key: string; studentId: string; draft: WhatsAppDraftInput };
 
 const occurrenceKey = (o: Occurrence) => `${o.seriesId}|${o.day}`;
 
@@ -193,6 +202,7 @@ function TutorDashboard({ userId }: { userId: string }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const [draftFollowUp, setDraftFollowUp] = useState<DraftFollowUp | null>(null);
   // Only the newest fetch may update data or the load error.
   const latest = useRef(0);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -304,6 +314,30 @@ function TutorDashboard({ userId }: { userId: string }) {
     ),
   ].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
   const studentName = (o: Occurrence) => studentById.get(o.studentId)?.name ?? '';
+  const phoneFor = (studentId: string) => contactPhone(studentById.get(studentId));
+  const actionDraftFor = (o: Occurrence) => {
+    const series = seriesById.get(o.seriesId);
+    const previous = o.moved && series ? weeklySlot(o.day, series.start_min, series.minutes) : null;
+    return occurrenceActionDraft(
+      {
+        studentName: studentName(o),
+        start: o.start,
+        end: o.end,
+        cancelled: o.cancelled,
+        moved: o.moved,
+        previousStart: previous?.start,
+        previousEnd: previous?.end,
+      },
+      clock,
+    );
+  };
+  const tomorrowLessons = occurrencesIn(addDays(today, 1), addDays(today, 1)).flatMap((o) => {
+    const draft = reminderDraft(
+      { studentName: studentName(o), start: o.start, end: o.end, cancelled: o.cancelled },
+      clock,
+    );
+    return draft ? [{ key: occurrenceKey(o), studentId: o.studentId, draft }] : [];
+  });
   const lessonTypeName = (o: Occurrence) => {
     const typeId = seriesById.get(o.seriesId)?.lesson_type_id;
     return calendar.lessonTypes.find((t) => t.id === typeId)?.name;
@@ -424,6 +458,15 @@ function TutorDashboard({ userId }: { userId: string }) {
       setError(mapLessonError(e instanceof Error ? e.message : ''));
       releaseBusy(key);
       return;
+    }
+    if (change.cancelled) {
+      setDraftFollowUp({
+        key,
+        studentId: o.studentId,
+        draft: { kind: 'cancel', studentName: studentName(o), start: o.start, end: o.end },
+      });
+    } else if (change.movedTo === null) {
+      setDraftFollowUp((current) => (current?.key === key ? null : current));
     }
     setSuccessBanner(message);
     await silentReload();
@@ -672,6 +715,20 @@ function TutorDashboard({ userId }: { userId: string }) {
         </AutoHideNotice>
       ) : null}
       {error ? <Banner tone="danger" message={error} /> : null}
+      {tomorrowLessons.length > 0 ? (
+        <Section title="מחר" hint="טיוטה לוואטסאפ. ההודעה נפתחת מוכנה, והשליחה נשארת אצלך.">
+          {tomorrowLessons.map((item) => (
+            <WhatsAppDraftRow key={item.key} draft={item.draft} phone={phoneFor(item.studentId)} />
+          ))}
+        </Section>
+      ) : null}
+      {draftFollowUp ? (
+        <Section
+          title={draftFollowUp.draft.kind === 'cancel' ? 'הודעה על הביטול' : 'הודעה על ההעברה'}
+          hint="הטיוטה מוכנה. השליחה נשארת אצלך.">
+          <WhatsAppDraftRow draft={draftFollowUp.draft} phone={phoneFor(draftFollowUp.studentId)} />
+        </Section>
+      ) : null}
 
       {pending.length > 0 ? (
         <View style={styles.list}>
@@ -751,6 +808,9 @@ function TutorDashboard({ userId }: { userId: string }) {
                   }>
                   {occurrenceMark(item.occurrence)}
                   {lessonActions(item.occurrence)}
+                  {draftFollowUp?.key === item.key ? null : (
+                    <LessonDraft draft={actionDraftFor(item.occurrence)} phone={phoneFor(item.occurrence.studentId)} />
+                  )}
                 </OccurrenceCard>
               )}
             </Enter>
@@ -780,7 +840,20 @@ function TutorDashboard({ userId }: { userId: string }) {
           rules={calendar.rules}
           today={today}
           now={clock}
-          onMoved={(message) => {
+          onMoved={(message, slot) => {
+            const o = moveLesson.occurrence;
+            setDraftFollowUp({
+              key: occurrenceKey(o),
+              studentId: o.studentId,
+              draft: {
+                kind: 'reschedule',
+                studentName: studentName(o),
+                start: slot.start,
+                end: slot.end,
+                previousStart: o.start,
+                previousEnd: o.end,
+              },
+            });
             setSuccessBanner(message);
             void silentReload();
           }}
@@ -812,6 +885,11 @@ function TutorDashboard({ userId }: { userId: string }) {
       ) : null}
     </Shell>
   );
+}
+
+function LessonDraft({ draft, phone }: { draft: WhatsAppDraftInput | null; phone: string | null }) {
+  if (!draft) return null;
+  return <WhatsAppDraftButton draft={draft} phone={phone} />;
 }
 
 function ShareProfile({ url, hint }: { url: string; hint: string }) {
