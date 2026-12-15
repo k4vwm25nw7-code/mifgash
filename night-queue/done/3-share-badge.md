@@ -4,7 +4,16 @@ Task: (a) "שליחת קישור" from the pro's client card (the regular-client
 
 
 ---
-## Result (2026-12-15 11:14)
-Status: success, turns: 1, cost: $0, 0 min
+## Result (2026-12-15 14:55)
+Status: success, engine: $e, turns: n/a, cost: n/a, 15 min
 
-You've hit your weekly limit · resets 3am (UTC)
+I'll start from the phase 2 spec and the existing share and week-availability code so the booking-link button and "פנוי השבוע" badge match the current patterns.The spec wants a share button on the client card and a week-availability badge on search cards. I'll look at how sharing and the week filter already work.The client card and week filter are already in place. I'll add a share button that reuses the existing share helper, and a search-card badge driven by the same week-availability call.The week check was holding up the whole search list. I'll let the cards render first and attach the badge when that one shared result comes back.The pro can share a booking link from a client card, and search cards show who is free this week.
+
+**What changed.** On the client card (`התלמידים שלי`), **שליחת קישור** opens the share sheet with the short booking link (`/t?id=`) and the line "שלום! אפשר לראות את הדף שלי ולקבוע מפגש". On the web, `navigator.share` is used, and the same text plus the link is copied if there is no share sheet. Search cards show a **פנוי השבוע** badge when `tutors_available_week` includes that pro. That is one call for the whole page, the same call the week filter already uses, and the list still appears if the call fails while the filter is off.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/153  
+**Merged:** yes (squash). No migration, and the PR had no status checks.  
+**Migration applied:** no  
+**Tests:** `tsc` and `expo lint` passed. `npm test`: 472 passed, 0 failed. Playwright (`--workers=1`, `E2E_PORT=8081`): browse, fitness, and tutor-students, 9 passed, 0 failed. No RLS run, because there is no migration.  
+**Deploy:** success — [Deploy to Cloudflare Pages](https://github.com/k4vwm25nw7-code/mifgash/actions/runs/49544254713) on main.  
+**Live search:** 14 approved profiles: the 13 demo tutors plus גילעד "בדיקה בדיקה" (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`). `cleanup:test-users` deleted 0 users.The share-link button and the "פנוי השבוע" badge are on main. Playwright passed (9, then the search specs again after the list was unblocked), and the Cloudflare Pages deploy finished successfully. The live search shows the 13 demo tutors and "בדיקה בדיקה" only.
