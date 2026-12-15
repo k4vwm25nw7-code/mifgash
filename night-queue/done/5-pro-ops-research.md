@@ -2,3 +2,9 @@ Common rules: read AGENTS.md first. Phase 2 spec is in docs/proposals/recurring-
 
 Task: RESEARCH ONLY, docs only, no app code changes. Gilad wants tutors and trainers on Mifgash to have the simplest, easiest possible life managing the "envelope" of their work and their schedule (scheduling, rescheduling, cancellations, regular students, reminders, payments tracking without in-app payment, availability, packages, no-shows, end-of-month overview, etc.). Think deeply: read the current app code (pro dashboard, availability, bookings, regular-students list, packages) and study how the best tools do it (e.g. Calendly, Acuity, Setmore, Fresha, Mindbody, TeachWorks, My Music Staff, Israeli apps). Find the biggest pains of a solo private teacher/coach in Israel and what removes them with the least effort for the pro.
 Deliver docs/proposals/pro-ops-proposal.md in Hebrew: top pains, then a prioritized list of concrete features (each: what it does, why it saves time, effort S/M/L, what already exists in the app), a recommended first phase of 3-5 items, and things deliberately NOT to build. Respect the product rules: no in-app payments (payment is directly Bit/PayBox/cash), no slash gender forms, keep the app simple. Ship the document: branch from latest origin/main, add only docs/proposals/pro-ops-proposal.md (commit with git -c user.name="k4vwm25nw7-code" -c user.email="k4vwm25nw7@private.icloud.com"), push, open a PR titled "Pro ops proposal", and squash-merge it (docs only, no deploy check needed). Report: the file path and PR URL and the recommended first phase in 5 lines.
+
+---
+## Result (2026-12-15 11:14)
+Status: success, turns: 1, cost: $0, 0 min
+
+You've hit your weekly limit · resets 3am (UTC)
