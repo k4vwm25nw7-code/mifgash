@@ -131,7 +131,7 @@ describe('category templates', () => {
     );
     assert.deepEqual(
       f.hours.map((h) => h.label),
-      ['בקרים א׳-ה׳ 06:00-10:00', 'ערבים א׳-ה׳ 17:00-21:00'],
+      ['בקרים א׳-ה׳ 06:00-10:00', 'ערבים א׳-ה׳ 17:00-21:00', 'סופ״ש ו׳ 08:00-14:00, ש׳ 19:00-22:00'],
     );
     const mornings = presetRules(['mornings'], f.hours);
     assert.deepEqual(
@@ -140,6 +140,12 @@ describe('category templates', () => {
     );
     assert.deepEqual(mornings[0], { weekday: 0, start_min: 360, end_min: 600 });
     assert.deepEqual(presetRules([], f.hours), []);
+    // The weekend: Friday morning to early afternoon, Saturday evening only.
+    assert.deepEqual(presetRules(['weekend'], f.hours), [
+      { weekday: 5, start_min: 480, end_min: 840 },
+      { weekday: 6, start_min: 1140, end_min: 1320 },
+    ]);
+    assert.equal(presetRules(['mornings', 'evenings', 'weekend'], f.hours).length, 12);
   });
 
   it('fills the bio draft with the chosen subjects, or a blank', () => {
@@ -152,7 +158,7 @@ describe('category templates', () => {
     assert.equal(rulesOverlap([{ weekday: 1, start_min: 600, end_min: 720 }, { weekday: 1, start_min: 720, end_min: 800 }]), false);
     assert.equal(rulesOverlap([{ weekday: 1, start_min: 600, end_min: 720 }, { weekday: 2, start_min: 600, end_min: 720 }]), false);
     const twice = CATEGORY_TEMPLATES.fitness.hours.map((h) => ({ ...h, key: 'x' }));
-    assert.equal(presetRules(['x'], [...twice, ...twice]).length, 10);
+    assert.equal(presetRules(['x'], [...twice, ...twice]).length, 12);
   });
 
   it('words a fitness-only pro as מאמן and everyone else as מורה', () => {

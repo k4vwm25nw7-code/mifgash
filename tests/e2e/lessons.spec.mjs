@@ -1,6 +1,5 @@
 // Lesson extras: reminders, payment status, add-to-calendar, tutor share/stats,
 // history and the short profile link. Uses its own throwaway tutor and student.
-import { readFile } from 'node:fs/promises';
 
 import { expect, test } from '@playwright/test';
 
@@ -192,31 +191,16 @@ test('tutor marks paid and the student sees it', async () => {
 test('add-to-calendar links include lesson details', async () => {
   const page = await studentContext.newPage();
   await page.goto('my-bookings');
-  const ics = page.getByRole('link', { name: 'הורדת קובץ יומן (.ics)' }).first();
   const google = page.getByRole('link', { name: 'Google Calendar' }).first();
-  await expect(ics).toBeVisible();
   await expect(google).toBeVisible();
   await expect(page.getByText('הוספה ליומן').first()).toBeVisible();
-  expect((await ics.boundingBox()).height).toBeLessThan(60);
+  await expect(page.getByText(/קובץ יומן|\.ics/)).toHaveCount(0);
+  expect((await google.boundingBox()).height).toBeLessThan(60);
 
-  const icsHref = await ics.getAttribute('href');
   const googleHref = await google.getAttribute('href');
-  expect(icsHref).toMatch(/^data:text\/calendar/);
-  expect(icsHref).not.toMatch(/^\/(?!\/)/);
-  expect(decodeURIComponent(icsHref)).toContain(lessons.tutorName);
   expect(googleHref).toMatch(/^https:\/\/calendar\.google\.com\//);
   expect(googleHref).not.toMatch(/^\/(?!\/)/);
   expect(decodeURIComponent(googleHref)).toContain(lessons.tutorName);
-
-  const downloadPromise = page.waitForEvent('download');
-  await ics.click();
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe('mifgash-lesson.ics');
-  const file = await download.path();
-  const body = await readFile(file, 'utf8');
-  expect(body).toContain('BEGIN:VCALENDAR');
-  expect(body).toContain(lessons.tutorName);
-  expect(body).toMatch(/\r\n/);
 });
 
 test('tutor reaches add-to-calendar from the week view', async () => {
@@ -236,32 +220,19 @@ test('tutor reaches add-to-calendar from the week view', async () => {
   await page.getByRole('button', { name: `${time} שיעור בדיקת שיעורים` }).click();
 
   // The week grid has no calendar links: seeing them means the day view opened.
-  const ics = page.getByRole('link', { name: 'הורדת קובץ יומן (.ics)' }).first();
   const google = page.getByRole('link', { name: 'Google Calendar' }).first();
-  await expect(ics).toBeVisible();
   await expect(google).toBeVisible();
+  await expect(page.getByText(/קובץ יומן|\.ics/)).toHaveCount(0);
 
-  const icsHref = await ics.getAttribute('href');
   const googleHref = await google.getAttribute('href');
-  expect(icsHref).toMatch(/^data:text\/calendar/);
   expect(googleHref).toMatch(/^https:\/\/calendar\.google\.com\//);
-  expect(decodeURIComponent(googleHref)).toContain('שיעור בדיקת שיעורים');
-  expect(decodeURIComponent(googleHref)).not.toContain('ללא שם');
-  expect(decodeURIComponent(googleHref)).not.toContain(lessons.student.email);
-
-  const downloadPromise = page.waitForEvent('download');
-  await ics.click();
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe('mifgash-lesson.ics');
-  // Unfold 75-octet continuation lines before matching text.
-  const body = (await readFile(await download.path(), 'utf8')).replace(/\r\n[ \t]/g, '');
-  expect(body).toContain('BEGIN:VCALENDAR');
-  expect(body).toContain('שיעור בדיקת שיעורים');
-  expect(body).not.toContain('ללא שם');
+  const details = decodeURIComponent(googleHref);
+  expect(details).toContain('שיעור בדיקת שיעורים');
+  expect(details).not.toContain('ללא שם');
   // The tutor cannot read the student's profile: no student contact in the event.
-  expect(body).not.toContain(lessons.student.email);
-  expect(body).not.toContain(lessons.student.id);
-  expect(body).not.toMatch(/טלפון|מייל|וואטסאפ|mailto:/);
+  expect(details).not.toContain(lessons.student.email);
+  expect(details).not.toContain(lessons.student.id);
+  expect(details).not.toMatch(/טלפון|מייל|וואטסאפ|mailto:/);
 });
 
 test('tutor history lists a past lesson', async () => {
