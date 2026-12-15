@@ -4,7 +4,17 @@ Task: RESEARCH ONLY, docs only, no app code changes. Gilad wants tutors and trai
 Deliver docs/proposals/pro-ops-proposal.md in Hebrew: top pains, then a prioritized list of concrete features (each: what it does, why it saves time, effort S/M/L, what already exists in the app), a recommended first phase of 3-5 items, and things deliberately NOT to build. Respect the product rules: no in-app payments (payment is directly Bit/PayBox/cash), no slash gender forms, keep the app simple. Ship the document: branch from latest origin/main, add only docs/proposals/pro-ops-proposal.md (commit with git -c user.name="k4vwm25nw7-code" -c user.email="k4vwm25nw7@private.icloud.com"), push, open a PR titled "Pro ops proposal", and squash-merge it (docs only, no deploy check needed). Report: the file path and PR URL and the recommended first phase in 5 lines.
 
 ---
-## Result (2026-12-15 11:14)
-Status: success, turns: 1, cost: $0, 0 min
+## Result (2026-12-15 15:38)
+Status: success, engine: $e, turns: n/a, cost: n/a, 4 min
 
-You've hit your weekly limit · resets 3am (UTC)
+I'll research how pros manage schedule and money in the app today, then write a Hebrew proposal and ship it as a docs-only PR. First I'm reading the phase 2 spec and the current pro screens.The schedule tools are already in place; the gap is the end-of-month envelope: who came, who paid, and what is left on the card. I’m writing that up as the proposal.ההצעה נשמרה ב-`docs/proposals/pro-ops-proposal.md` ומוזגה: https://github.com/k4vwm25nw7-code/mifgash/pull/155
+
+השלב הראשון:
+
+1. מעטפת החודש: הזמנות ושיעורים קבועים, שקלים, ומה שעדיין לא סומן.
+2. סימון בסוף השיעור: התקיים, לא הגיע או בוטל, וליד זה Bit, PayBox, מזומן או "לא סומן".
+3. כרטיסייה על כרטיס התלמיד, עם פלוס ומינוס, בלי הורדה אוטומטית.
+4. טיוטת וואטסאפ למחר, להעברה ולביטול. נפתחת מוכנה, ולא נשלחת לבד.
+5. בלי סליקה ובלי חשבוניות. התשלום נשאר ישירות בין בעל המקצוע ללקוח.
+
+מוזג: כן (מסמך בלבד, בלי בדיקות חובה). מיגרציה: לא. בדיקות: לא רלוונטי. פריסה: לא נדרשה.
