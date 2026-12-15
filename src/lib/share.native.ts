@@ -13,11 +13,13 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export async function shareLink(title: string, url: string): Promise<ShareResult> {
+export async function shareLink(title: string, url: string, text?: string): Promise<ShareResult> {
+  // Android reads `message` and ignores `url`, so the link stays in the message.
+  const message = text ? `${text}\n${url}` : url;
   try {
-    const result = await Share.share({ title, message: url, url });
+    const result = await Share.share({ title, message, url });
     return result.action === Share.dismissedAction ? null : 'shared';
   } catch {
-    return (await copyText(url)) ? 'copied' : 'failed';
+    return (await copyText(message)) ? 'copied' : 'failed';
   }
 }

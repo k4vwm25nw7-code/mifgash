@@ -61,6 +61,7 @@ test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services b
   await expect(search).toBeVisible();
   const card = cards(page).filter({ hasText: name });
   await expect(card).toBeVisible();
+  await expect(card.getByText('פנוי השבוע', { exact: true })).toBeVisible();
   await expect(page.getByText(/^(נמצא מאמן אחד|נמצאו \d+ מאמנים)$/)).toBeVisible();
 
   await search.click();

@@ -29,10 +29,12 @@ import { useAuth } from '@/lib/auth';
 import {
   activeSeries,
   addDays,
+  bookingShareLine,
   expandSeries,
   formatIsraeliPhone,
   jerusalemDay,
   mapLessonError,
+  shortTutorUrl,
   studentLessons,
   WEEKDAYS,
   type LessonEntry,
@@ -41,6 +43,8 @@ import {
   type TutorStudent,
 } from '@/lib/domain';
 import { formatDayLabel, formatMinutesRange, formatTimeRange } from '@/lib/format';
+import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
+import { shareLink, type ShareResult } from '@/lib/share';
 import { useNow } from '@/lib/useNow';
 
 // Upcoming lessons shown ahead, and past lessons per page.
@@ -106,6 +110,8 @@ function StudentCard({ tutorId, id }: { tutorId: string; id: string }) {
   const [seriesSheet, setSeriesSheet] = useState<Mount<LessonSeries | null> | null>(null);
   const [note, setNote] = useState<Mount<Occurrence> | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Mount<null> | null>(null);
+  const [shareResult, setShareResult] = useState<ShareResult>(null);
+  const origin = usePublicOrigin();
   const session = useRef(0);
   const latest = useRef(0);
   const clock = useNow();
@@ -155,6 +161,7 @@ function StudentCard({ tutorId, id }: { tutorId: string; id: string }) {
 
   const { student, series, entries, calendar } = data;
   const today = jerusalemDay(clock);
+  const shareUrl = origin ? shortTutorUrl(origin, publicBase(), tutorId) : null;
   const running = activeSeries(series, today);
   const firstDay = series.reduce((min, s) => (s.first_day < min ? s.first_day : min), today);
   const all = expandSeries(series, entries, calendar.timeOff, firstDay, addDays(today, UPCOMING_WEEKS * 7));
@@ -176,6 +183,12 @@ function StudentCard({ tutorId, id }: { tutorId: string; id: string }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function sendLink() {
+    if (!shareUrl) return;
+    setShareResult(null);
+    setShareResult(await shareLink('הדף שלי במפגש', shareUrl, bookingShareLine()));
   }
 
   async function remove() {
@@ -234,7 +247,11 @@ function StudentCard({ tutorId, id }: { tutorId: string; id: string }) {
         <Detail label="טלפון של ההורה" value={student.parent_phone ? formatIsraeliPhone(student.parent_phone) : null} />
         <View style={ui.row}>
           <Button title="עריכת פרטים" variant="secondary" onPress={() => setEditing(mount(null))} disabled={busy} />
+          <Button title="שליחת קישור" variant="secondary" onPress={() => void sendLink()} disabled={!shareUrl} />
         </View>
+        {shareResult === 'copied' ? <Text style={styles.shareOk}>הקישור הועתק</Text> : null}
+        {shareResult === 'shared' ? <Text style={styles.shareOk}>הקישור שותף</Text> : null}
+        {shareResult === 'failed' ? <Text style={ui.error}>השליחה נכשלה. נסו שוב.</Text> : null}
       </Section>
 
       <Section title="שיעורים קבועים" hint="השעות האלה לא מוצעות להזמנה באפליקציה.">
@@ -396,6 +413,7 @@ const styles = StyleSheet.create({
   detailLabel: { ...type.small, color: colors.muted },
   detailValue: { ...type.body, color: colors.text, fontWeight: fonts.medium },
   detailEmpty: { color: colors.muted, fontWeight: fonts.regular },
+  shareOk: { ...type.small, color: colors.success },
   series: {
     flexDirection: 'row',
     alignItems: 'center',

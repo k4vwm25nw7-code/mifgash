@@ -44,6 +44,8 @@ type CardProps = {
   match?: LocalityMatch | null;
   favorite?: boolean;
   stats?: TutorStats;
+  // True when tutors_available_week includes this tutor. One list for the page.
+  availableThisWeek?: boolean;
 };
 
 function tutorRatingLine(stats: TutorStats | undefined): string | null {
@@ -53,7 +55,14 @@ function tutorRatingLine(stats: TutorStats | undefined): string | null {
 }
 
 // Memoized: the search list re-renders on hero collapse and sheet changes.
-export const TutorCard = memo(function TutorCard({ tutor, index = 0, match, favorite = true, stats }: CardProps) {
+export const TutorCard = memo(function TutorCard({
+  tutor,
+  index = 0,
+  match,
+  favorite = true,
+  stats,
+  availableThisWeek = false,
+}: CardProps) {
   const avatarRef = useRef<ComponentRef<typeof View>>(null);
   const nameRef = useRef<ComponentRef<typeof Text>>(null);
   const entering = useEnter(index);
@@ -89,6 +98,11 @@ export const TutorCard = memo(function TutorCard({ tutor, index = 0, match, favo
                 <Badge label={mode} tone="brand" clip={false} />
                 {place ? <Badge label={place} clip={false} /> : null}
               </View>
+              {availableThisWeek ? (
+                <View style={styles.badges}>
+                  <Badge label="פנוי השבוע" tone="brand" clip={false} />
+                </View>
+              ) : null}
             </View>
           </PressableScale>
         </Link>
