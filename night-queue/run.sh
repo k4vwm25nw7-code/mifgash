@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Night queue runner (GitHub Actions). Runs each night-queue/pending/*.md brief with
-# Claude Code, in name order, then moves it to night-queue/done/ with its result.
-# On a usage limit it waits 30 minutes and retries while time remains; a brief that
-# did not finish stays in pending/ for the next night.
+# Claude Code (ENGINE=claude, default) or the Cursor CLI (ENGINE=cursor), in name
+# order, then moves it to night-queue/done/ with its result.
+# On a usage limit it waits 30 minutes and retries while time remains; a weekly limit
+# stops the queue at once. A brief that did not finish stays in pending/.
 set -uo pipefail
 
 Q=night-queue
+ENGINE="${ENGINE:-claude}"
+source "$(dirname "$0")/limit.sh"
 WORK="$(mktemp -d)"
 SUMMARY="$WORK/summary.md"
 LIMIT_WAIT=1800
@@ -38,10 +41,16 @@ $(cat "$WORK/$n.brief")"
     start=$(date +%s)
     while :; do
       git fetch -q origin && git checkout -q -f -B "night/$n" origin/main && git clean -fdq
-      claude -p --model opus --permission-mode acceptEdits --allowedTools "Bash" --max-turns 200 \
-        --output-format json "$prompt" > "$WORK/$n.json" 2> "$WORK/$n.err" < /dev/null
-      if grep -qi 'usage limit\|rate limit\|limit reached\|resets at' "$WORK/$n.json" "$WORK/$n.err" \
-         && ! grep -q '"subtype":"success"' "$WORK/$n.json"; then
+      if [[ "$ENGINE" == cursor ]]; then
+        cursor-agent -p --force --trust --model grok-4.7-medium --output-format json "$prompt" \
+          > "$WORK/$n.json" 2> "$WORK/$n.err" < /dev/null
+      else
+        claude -p --model opus --permission-mode acceptEdits --allowedTools "Bash" --max-turns 200 \
+          --output-format json "$prompt" > "$WORK/$n.json" 2> "$WORK/$n.err" < /dev/null
+      fi
+      kind="$(limit_kind "$WORK/$n.json" "$WORK/$n.err")"
+      if [[ "$kind" == weekly ]]; then status=limit; break; fi
+      if [[ -n "$kind" ]]; then
         if (( $(date +%s) + LIMIT_WAIT + 600 > deadline )); then status=limit; break; fi
         echo "$n: usage limit, waiting 30 min"; sleep "$LIMIT_WAIT"; continue
       fi
@@ -50,13 +59,13 @@ $(cat "$WORK/$n.brief")"
     done
     minutes=$(( ($(date +%s) - start) / 60 ))
     if [[ "$status" == limit || "$status" == infra ]]; then
-      printf '\n## %s\nNot finished (%s) after %s min; left in pending.\n' "$n" "$status" "$minutes" >> "$SUMMARY"
+      printf '\n## %s\nNot finished (%s, %s) after %s min; left in pending.\n' "$n" "$status" "$ENGINE" "$minutes" >> "$SUMMARY"
       tail -c 600 "$WORK/$n.err" | sed 's/^/    /' >> "$SUMMARY"
       stopped=$status; break
     fi
-    result="$(jq -r --arg m "$minutes" '"Status: \(.subtype), turns: \(.num_turns), cost: $\(.total_cost_usd), \($m) min\n\n" + ((.result // "") | .[-2500:])' "$WORK/$n.json")"
+    result="$(jq -r --arg m "$minutes" --arg e "$ENGINE" '"Status: \(.subtype), engine: $e, turns: \(.num_turns // "n/a"), cost: \(if .total_cost_usd then "$\(.total_cost_usd)" else "n/a" end), \($m) min\n\n" + ((.result // "") | .[-2500:])' "$WORK/$n.json")"
   fi
-  printf '\n## %s (%s min, %s)\n%s\n' "$n" "$minutes" "$status" "$result" >> "$SUMMARY"
+  printf '\n## %s (%s min, %s, %s)\n%s\n' "$n" "$minutes" "$status" "$ENGINE" "$result" >> "$SUMMARY"
 
   git fetch -q origin && git checkout -q -f -B main origin/main && git clean -fdq
   mkdir -p $Q/done
