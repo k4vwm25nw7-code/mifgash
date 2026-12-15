@@ -167,6 +167,37 @@ describe('buildNewTutorAlertEmail', () => {
     assert.ok(!html.includes('<script>'));
   });
 
+  it('says ללא תשלום when every service is free (price 0)', () => {
+    const { text, html } = buildNewTutorAlertEmail({
+      tutorName: 'דנה',
+      tutorId: 't1',
+      subjects: ['מתמטיקה'],
+      priceIls: 0,
+      unsubscribeUrl: 'https://example.test/u',
+    });
+    assert.ok(text.includes('ללא תשלום'), text);
+    assert.ok(html.includes('ללא תשלום'), html);
+    assert.ok(!text.includes('₪'), text);
+    assert.ok(!html.includes('₪'), html);
+    assert.ok(!text.includes('החל מ-'), text);
+  });
+
+  it('uses the lowest paid price when some services are free', () => {
+    const { text, html } = buildNewTutorAlertEmail({
+      tutorName: 'דנה',
+      tutorId: 't1',
+      subjects: ['מתמטיקה'],
+      priceIls: 80,
+      unsubscribeUrl: 'https://example.test/u',
+    });
+    assert.ok(text.includes('החל מ-₪80 לשיעור'), text);
+    assert.ok(html.includes('החל מ-<bdi dir="ltr">₪80</bdi> לשיעור'), html);
+    assert.ok(!text.includes('ללא תשלום'), text);
+    assert.ok(!html.includes('ללא תשלום'), html);
+    assert.ok(!text.includes('₪0'), text);
+    assert.ok(!html.includes('₪0'), html);
+  });
+
   it('drops the name part when the tutor has no name', () => {
     const { subject, text, html } = buildNewTutorAlertEmail({
       tutorName: ' ',
