@@ -74,7 +74,9 @@ import {
   deleteAccountConfirmOk,
   showDeletedTutorLabel,
   hasActiveFilters,
+  lessonMarkChoices,
   paidLabel,
+  shownLessonMark,
   tutorReadinessLabels,
   hiddenFromSearch,
   bayesRating,
@@ -987,6 +989,32 @@ describe('paidLabel', () => {
     assert.equal(paidLabel('cancelled', 'paybox'), null);
     assert.equal(paidLabel('declined', 'bit'), null);
     assert.equal(paidLabel('pending', 'bit'), null);
+  });
+});
+
+describe('lesson marks', () => {
+  it('offers cash and a no-show only after the lesson ends, and never a slash form', () => {
+    assert.deepEqual(
+      lessonMarkChoices(false).map((choice) => choice.label),
+      ['לא שולם', 'שולם ב-Bit', 'שולם ב-PayBox'],
+    );
+    const ended = lessonMarkChoices(true);
+    assert.deepEqual(
+      ended.map((choice) => choice.value),
+      [null, 'cash', 'bit', 'paybox', 'no_show'],
+    );
+    assert.deepEqual(
+      ended.map((choice) => choice.label),
+      ['לא סומן', 'שולם במזומן', 'שולם ב-Bit', 'שולם ב-PayBox', 'לא הגיע'],
+    );
+    for (const choice of [...lessonMarkChoices(false), ...ended]) assert.equal(choice.label.includes('/'), false);
+  });
+
+  it('prefers the private mark and falls back to the older payment column', () => {
+    assert.equal(shownLessonMark(null, null), null);
+    assert.equal(shownLessonMark('bit', null), 'bit');
+    assert.equal(shownLessonMark('bit', 'cash'), 'cash');
+    assert.equal(shownLessonMark('paybox', 'no_show'), 'no_show');
   });
 });
 

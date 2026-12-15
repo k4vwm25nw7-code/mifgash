@@ -180,6 +180,8 @@ test('tutor marks paid and the student sees it', async () => {
   if (lessonDay !== jerusalemDay(new Date())) {
     await tutorPage.getByRole('button', { name: 'הבא' }).click();
   }
+  await expect(tutorPage.getByRole('checkbox', { name: 'לא הגיע' })).toHaveCount(0);
+  await expect(tutorPage.getByRole('checkbox', { name: 'שולם במזומן' })).toHaveCount(0);
   await tutorPage.getByRole('group', { name: 'סטטוס תשלום' }).getByRole('checkbox', { name: 'שולם ב-Bit' }).click();
   await expect(tutorPage.getByText('שולם ב-Bit', { exact: true }).first()).toBeVisible();
 
@@ -233,6 +235,65 @@ test('tutor reaches add-to-calendar from the week view', async () => {
   expect(details).not.toContain(lessons.student.email);
   expect(details).not.toContain(lessons.student.id);
   expect(details).not.toMatch(/טלפון|מייל|וואטסאפ|mailto:/);
+});
+
+test('tutor marks a finished lesson and the student does not see the mark', async () => {
+  const profileRow = await admin
+    .from('family_members')
+    .select('student_profile_id, family_id')
+    .eq('user_id', lessons.student.id)
+    .single();
+  assertOk(profileRow, 'family member');
+  let profileId = profileRow.data.student_profile_id;
+  if (!profileId) {
+    const prof = await admin
+      .from('student_profiles')
+      .select('id')
+      .eq('family_id', profileRow.data.family_id)
+      .order('created_at')
+      .limit(1)
+      .single();
+    assertOk(prof, 'profile');
+    profileId = prof.data.id;
+  }
+  // Older than the review spec's lesson, so that one stays the latest review target.
+  const startsAt = new Date(Date.now() - 10 * 24 * 3_600_000).toISOString();
+  const endsAt = new Date(Date.parse(startsAt) + 60 * 60_000).toISOString();
+  assertOk(
+    await admin.from('bookings').insert({
+      tutor_id: lessons.tutor.id,
+      booked_by: lessons.student.id,
+      student_profile_id: profileId,
+      starts_at: startsAt,
+      ends_at: endsAt,
+      blocked: `[${startsAt},${endsAt})`,
+      note: 'סימון שיעור שעבר',
+      status: 'confirmed',
+    }),
+    'past mark booking',
+  );
+
+  const tutorPage = await tutorContext.newPage();
+  await tutorPage.goto('dashboard');
+  await tutorPage.getByRole('radio', { name: 'היסטוריה' }).click();
+  const group = tutorPage.getByRole('group', { name: 'סימון השיעור' });
+  await expect(group.getByRole('checkbox', { name: 'לא סומן' })).toBeChecked();
+  await group.getByRole('checkbox', { name: 'שולם במזומן' }).click();
+  await expect(group.getByRole('checkbox', { name: 'שולם במזומן' })).toBeChecked();
+
+  const studentPage = await studentContext.newPage();
+  await studentPage.goto('my-bookings');
+  await studentPage.getByRole('radio', { name: /עברו/ }).click();
+  await expect(studentPage.getByText('סימון שיעור שעבר')).toBeVisible();
+  await expect(studentPage.getByText('שולם במזומן')).toHaveCount(0);
+  await expect(studentPage.getByText('לא הגיע')).toHaveCount(0);
+
+  await group.getByRole('checkbox', { name: 'לא הגיע' }).click();
+  await expect(group.getByRole('checkbox', { name: 'לא הגיע' })).toBeChecked();
+  await studentPage.reload();
+  await studentPage.getByRole('radio', { name: /עברו/ }).click();
+  await expect(studentPage.getByText('לא הגיע')).toHaveCount(0);
+  await expect(studentPage.getByText('שולם במזומן')).toHaveCount(0);
 });
 
 test('tutor history lists a past lesson', async () => {

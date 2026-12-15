@@ -12,6 +12,7 @@ import {
   type LessonType,
   type Locality,
   type MyReview,
+  type LessonMark,
   type PaidVia,
   type TimeOff,
   type Tutor,
@@ -336,9 +337,23 @@ export async function setBookingStatus(id: string, status: BookingStatus): Promi
   check(await getSupabase().rpc('set_booking_status', { p_booking: id, p_status: status }));
 }
 
-// Only the booking's tutor, on a confirmed booking; null marks it unpaid.
-export async function setBookingPaid(id: string, paidVia: PaidVia | null): Promise<void> {
-  check(await getSupabase().rpc('set_booking_paid', { p_booking: id, p_paid_via: paidVia }));
+// Only the booking's tutor, on a confirmed booking. Null clears the mark.
+// Cash and no-show are accepted only after the lesson has ended.
+export async function setBookingPaid(id: string, mark: LessonMark | null): Promise<void> {
+  check(await getSupabase().rpc('set_booking_paid', { p_booking: id, p_paid_via: mark }));
+}
+
+export type BookingMark = { booking_id: string; mark: LessonMark };
+
+// The tutor's private marks on app bookings (migration 0061).
+export async function listBookingMarks(tutorId: string): Promise<BookingMark[]> {
+  return check(
+    await getSupabase()
+      .from('booking_lesson_marks')
+      .select('booking_id, mark')
+      .eq('tutor_id', tutorId)
+      .returns<BookingMark[]>(),
+  );
 }
 
 // Calendar -------------------------------------------------------------------
@@ -908,6 +923,25 @@ export async function listLessonSeries(filter: { tutorId: string; studentId?: st
 }
 
 // Every entry of the tutor's series (or of the given ones), paged.
+export type LessonMarkRow = { series_id: string; occurrence_day: string; mark: LessonMark };
+
+// Private marks on regular lessons. An empty series list reads nothing.
+export async function listLessonMarks(seriesIds: string[]): Promise<LessonMarkRow[]> {
+  if (seriesIds.length === 0) return [];
+  return check(
+    await getSupabase()
+      .from('tutor_lesson_marks')
+      .select('series_id, occurrence_day, mark')
+      .in('series_id', seriesIds)
+      .returns<LessonMarkRow[]>(),
+  );
+}
+
+// Marks one past regular lesson, or clears it. The lesson must already have ended.
+export async function setLessonMark(seriesId: string, day: string, mark: LessonMark | null): Promise<void> {
+  check(await getSupabase().rpc('set_lesson_mark', { p_series: seriesId, p_day: day, p_mark: mark }));
+}
+
 export async function listLessonEntries(filter: { tutorId: string; seriesIds?: string[] }): Promise<LessonEntry[]> {
   if (filter.seriesIds?.length === 0) return [];
   return fetchAll<LessonEntry>(async (offset, wantCount) => {

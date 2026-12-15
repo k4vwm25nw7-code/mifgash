@@ -1158,6 +1158,16 @@ describe('payment status', () => {
     assert.ifError(error);
     return data.paid_via;
   };
+  const bookingMark = async (id) => {
+    const { data, error } = await admin.from('booking_lesson_marks').select('mark').eq('booking_id', id).maybeSingle();
+    assert.ifError(error);
+    return data?.mark ?? null;
+  };
+  const bookingStatus = async (id) => {
+    const { data, error } = await admin.from('bookings').select('status').eq('id', id).single();
+    assert.ifError(error);
+    return data.status;
+  };
   let confirmedId, pendingPayId;
 
   before(async () => {
@@ -1169,13 +1179,16 @@ describe('payment status', () => {
   it('the booking’s tutor marks a confirmed lesson paid via Bit or PayBox and clears it; the student reads it', async () => {
     assert.ifError((await setPaid(tutor1.client, confirmedId, 'bit')).error);
     assert.equal(await paidVia(confirmedId), 'bit');
+    assert.equal(await bookingMark(confirmedId), 'bit');
     const seen = await studentR.client.from('bookings').select('paid_via').eq('id', confirmedId).single();
     assert.ifError(seen.error);
     assert.equal(seen.data.paid_via, 'bit');
     assert.ifError((await setPaid(tutor1.client, confirmedId, 'paybox')).error);
     assert.equal(await paidVia(confirmedId), 'paybox');
+    assert.equal(await bookingMark(confirmedId), 'paybox');
     assert.ifError((await setPaid(tutor1.client, confirmedId, null)).error);
     assert.equal(await paidVia(confirmedId), null);
+    assert.equal(await bookingMark(confirmedId), null);
   });
 
   it('the student, another tutor, an admin and anon cannot change it', async () => {
@@ -1203,11 +1216,50 @@ describe('payment status', () => {
 
   it('a pending booking or an unknown method is rejected; there is no direct update', async () => {
     assert.equal((await setPaid(tutor1.client, pendingPayId, 'bit')).error?.code, '22023', 'pending');
-    assert.equal((await setPaid(tutor1.client, confirmedId, 'cash')).error?.code, '22023', 'method');
+    assert.equal((await setPaid(tutor1.client, confirmedId, 'card')).error?.code, '22023', 'method');
+    const futureCash = await setPaid(tutor1.client, confirmedId, 'cash');
+    assert.equal(futureCash.error?.code, '22023', 'cash before the lesson ends');
+    assert.match(futureCash.error?.message ?? '', /finished lesson/);
     const direct = await tutor1.client.from('bookings').update({ paid_via: 'bit' }).eq('id', confirmedId);
     assert.equal(direct.error?.code, '42501', 'direct update');
+    const directMark = await tutor1.client.from('booking_lesson_marks').insert({
+      booking_id: confirmedId,
+      tutor_id: tutor1.id,
+      mark: 'cash',
+    });
+    assert.equal(directMark.error?.code, '42501', 'direct mark insert');
     assert.equal(await paidVia(confirmedId), null);
     assert.equal(await paidVia(pendingPayId), null);
+    assert.equal(await bookingMark(confirmedId), null);
+  });
+
+  it('a finished lesson can be marked cash or no-show without changing its status or the shared payment line', async () => {
+    const pastId = await fixtureBooking({
+      tutorId: tutor1.id,
+      studentId: studentR.id,
+      startsAt: new Date(Date.now() - 48 * HOUR).toISOString(),
+      status: 'confirmed',
+    });
+    assert.ifError((await setPaid(tutor1.client, pastId, 'cash')).error);
+    assert.equal(await paidVia(pastId), null);
+    assert.equal(await bookingMark(pastId), 'cash');
+    assert.equal(await bookingStatus(pastId), 'confirmed');
+    const own = await tutor1.client.from('booking_lesson_marks').select('mark').eq('booking_id', pastId).single();
+    assert.ifError(own.error);
+    assert.equal(own.data.mark, 'cash');
+    assertHidden(await studentR.client.from('booking_lesson_marks').select('mark').eq('booking_id', pastId));
+    assertHidden(await studentB.client.from('booking_lesson_marks').select('mark').eq('booking_id', pastId));
+    assertHidden(await adm.client.from('booking_lesson_marks').select('mark').eq('booking_id', pastId));
+    assert.ifError((await setPaid(tutor1.client, pastId, 'no_show')).error);
+    assert.equal(await paidVia(pastId), null);
+    assert.equal(await bookingMark(pastId), 'no_show');
+    assert.equal(await bookingStatus(pastId), 'confirmed');
+    assert.ifError((await setPaid(tutor1.client, pastId, 'bit')).error);
+    assert.equal(await paidVia(pastId), 'bit');
+    assert.equal(await bookingMark(pastId), 'bit');
+    assert.ifError((await setPaid(tutor1.client, pastId, null)).error);
+    assert.equal(await bookingMark(pastId), null);
+    assert.equal(await paidVia(pastId), null);
   });
 
   it('another student cannot read the payment status', async () => {
@@ -4437,6 +4489,194 @@ describe('tutor students (0052)', () => {
          and grantee = 'anon'`,
     );
     assert.deepEqual(tableGrants, []);
+  });
+});
+
+describe('lesson marks (0061)', () => {
+  const past = addDays(today, -14);
+  const older = addDays(today, -28);
+  const weekday = new Date(`${past}T12:00:00Z`).getUTCDay();
+  let tutor, other, demoted, outsider, studentId, seriesId;
+
+  const mark = (client, series, day, value) =>
+    client.rpc('set_lesson_mark', { p_series: series, p_day: day, p_mark: value });
+  const saved = async (series, day) => {
+    const { data, error } = await admin
+      .from('tutor_lesson_marks')
+      .select('mark')
+      .eq('series_id', series)
+      .eq('occurrence_day', day)
+      .maybeSingle();
+    assert.ifError(error);
+    return data?.mark ?? null;
+  };
+
+  before(async () => {
+    [tutor, other, demoted, outsider] = await Promise.all([
+      makeApprovedTutor(),
+      makeApprovedTutor(),
+      makeApprovedTutor(),
+      makeUser('student'),
+    ]);
+    const insertStudent = async (owner, name) => {
+      assert.ifError((await owner.client.from('tutor_students').insert({ tutor_id: owner.id, name })).error);
+      const { data, error } = await owner.client.from('tutor_students').select('id').eq('name', name).single();
+      assert.ifError(error);
+      return data.id;
+    };
+    studentId = await insertStudent(tutor, 'תלמיד לסימון');
+    const created = await tutor.client.rpc('save_lesson_series', {
+      p_id: null,
+      p_student: studentId,
+      p_weekday: weekday,
+      p_start_min: 10 * 60,
+      p_minutes: 60,
+      p_lesson_type: null,
+      p_first_day: older,
+    });
+    assert.ifError(created.error);
+    seriesId = created.data;
+    const demotedStudent = await insertStudent(demoted, 'תלמיד של מורה לשעבר');
+    const demotedSeries = await demoted.client.rpc('save_lesson_series', {
+      p_id: null,
+      p_student: demotedStudent,
+      p_weekday: weekday,
+      p_start_min: 12 * 60,
+      p_minutes: 60,
+      p_lesson_type: null,
+      p_first_day: past,
+    });
+    assert.ifError(demotedSeries.error);
+    assert.ifError((await mark(demoted.client, demotedSeries.data, past, 'bit')).error);
+    assert.ifError((await adm.client.rpc('admin_set_role', { p_user_id: demoted.id, p_role: 'student' })).error);
+    demoted.seriesId = demotedSeries.data;
+  });
+
+  it('the owner marks a past lesson, changes it and clears it; others cannot read or write', async () => {
+    assert.ifError((await mark(tutor.client, seriesId, past, 'cash')).error);
+    assert.equal(await saved(seriesId, past), 'cash');
+    const own = await tutor.client.from('tutor_lesson_marks').select('mark').eq('series_id', seriesId).eq('occurrence_day', past).single();
+    assert.ifError(own.error);
+    assert.equal(own.data.mark, 'cash');
+    assert.ifError((await mark(tutor.client, seriesId, past, 'no_show')).error);
+    assert.equal(await saved(seriesId, past), 'no_show');
+    assert.ifError((await mark(tutor.client, seriesId, past, 'paybox')).error);
+    assert.equal(await saved(seriesId, past), 'paybox');
+    assert.ifError((await mark(tutor.client, seriesId, past, null)).error);
+    assert.equal(await saved(seriesId, past), null);
+    assert.ifError((await tutor.client.from('tutor_students').update({ active: false }).eq('id', studentId)).error);
+    assert.ifError((await mark(tutor.client, seriesId, past, 'cash')).error);
+    assert.equal(await saved(seriesId, past), 'cash');
+    assert.ifError((await mark(tutor.client, seriesId, past, null)).error);
+    assert.ifError((await tutor.client.from('tutor_students').update({ active: true }).eq('id', studentId)).error);
+
+    for (const user of [other, outsider, adm]) {
+      assertHidden(await user.client.from('tutor_lesson_marks').select('mark').eq('series_id', seriesId));
+    }
+    assert.equal((await mark(other.client, seriesId, past, 'cash')).error?.code, 'P0002');
+    assert.equal((await mark(outsider.client, seriesId, past, 'cash')).error?.code, '42501');
+    assert.equal((await mark(adm.client, seriesId, past, 'cash')).error?.code, '42501');
+    const anonMark = await mark(anon, seriesId, past, 'cash');
+    assert.equal(anonMark.error?.code, '42501');
+    assertHidden(await anon.from('tutor_lesson_marks').select('mark').eq('series_id', seriesId));
+    const direct = await tutor.client.from('tutor_lesson_marks').insert({
+      tutor_id: tutor.id,
+      series_id: seriesId,
+      occurrence_day: past,
+      mark: 'cash',
+    });
+    assert.equal(direct.error?.code, '42501');
+    assert.equal(await saved(seriesId, past), null);
+  });
+
+  it('refuses a future lesson, a cancelled one, a day off, a bad day and a bad value', async () => {
+    const future = addDays(today, 7);
+    const notYet = await mark(tutor.client, seriesId, future, 'cash');
+    assert.equal(notYet.error?.code, '22023');
+    assert.match(notYet.error?.message ?? '', /finished lesson/);
+    const wrongDay = await mark(tutor.client, seriesId, addDays(past, 1), 'bit');
+    assert.equal(wrongDay.error?.code, '22023');
+    assert.match(wrongDay.error?.message ?? '', /not an occurrence/);
+    const bad = await mark(tutor.client, seriesId, past, 'card');
+    assert.equal(bad.error?.code, '22023');
+    assert.equal(await saved(seriesId, past), null);
+
+    const dayOff = addDays(today, -21);
+    assert.ifError((await tutor.client.from('time_off').insert({ tutor_id: tutor.id, first_day: dayOff, last_day: dayOff })).error);
+    const off = await mark(tutor.client, seriesId, dayOff, 'cash');
+    assert.equal(off.error?.code, '22023');
+    assert.match(off.error?.message ?? '', /not an occurrence/);
+    assert.ifError((await tutor.client.from('time_off').delete().eq('tutor_id', tutor.id)).error);
+    assert.ifError((await mark(tutor.client, seriesId, dayOff, 'cash')).error);
+    assert.equal(await saved(seriesId, dayOff), 'cash');
+
+    assert.ifError((await tutor.client.rpc('set_series_occurrence', {
+      p_series: seriesId,
+      p_day: older,
+      p_cancelled: true,
+      p_moved_to: null,
+    })).error);
+    const cancelled = await mark(tutor.client, seriesId, older, 'no_show');
+    assert.equal(cancelled.error?.code, '22023');
+    assert.match(cancelled.error?.message ?? '', /cancelled lesson/);
+    assert.equal(await saved(seriesId, older), null);
+  });
+
+  it('a moved lesson is marked by when it actually ended', async () => {
+    const movedDay = addDays(today, -7);
+    const futureMove = await admin.from('tutor_lesson_entries').insert({
+      tutor_id: tutor.id,
+      series_id: seriesId,
+      occurrence_day: movedDay,
+      moved_to: at(addDays(today, 7), '16:00'),
+    });
+    assert.ifError(futureMove.error);
+    const early = await mark(tutor.client, seriesId, movedDay, 'bit');
+    assert.equal(early.error?.code, '22023');
+    assert.match(early.error?.message ?? '', /finished lesson/);
+    assert.ifError(
+      (await admin.from('tutor_lesson_entries').update({ moved_to: at(movedDay, '11:00') }).eq('series_id', seriesId).eq('occurrence_day', movedDay)).error,
+    );
+    assert.ifError((await mark(tutor.client, seriesId, movedDay, 'bit')).error);
+    assert.equal(await saved(seriesId, movedDay), 'bit');
+  });
+
+  it('a demoted tutor still reads its mark but cannot change it', async () => {
+    const rows = await demoted.client.from('tutor_lesson_marks').select('mark').eq('series_id', demoted.seriesId);
+    assert.ifError(rows.error);
+    assert.deepEqual(rows.data, [{ mark: 'bit' }]);
+    const denied = await mark(demoted.client, demoted.seriesId, past, 'cash');
+    assert.equal(denied.error?.code, '42501');
+    assert.match(denied.error?.message ?? '', /only tutors/);
+  });
+
+  it('deleting the student deletes the marks; anon and authenticated cannot write the table', async () => {
+    assert.ifError((await tutor.client.from('tutor_students').delete().eq('id', studentId)).error);
+    const { count } = await admin.from('tutor_lesson_marks').select('mark', { count: 'exact', head: true }).eq('series_id', seriesId);
+    assert.equal(count, 0);
+    const grants = await managementQuery(
+      `select grantee, table_name, privilege_type, column_name from information_schema.column_privileges
+       where table_schema = 'public'
+         and table_name in ('booking_lesson_marks', 'tutor_lesson_marks')
+         and grantee in ('anon', 'authenticated')`,
+    );
+    const of = (table, privilege) =>
+      grants
+        .filter((g) => g.table_name === table && g.privilege_type === privilege)
+        .map((g) => `${g.grantee}:${g.column_name}`)
+        .sort();
+    assert.deepEqual(of('booking_lesson_marks', 'SELECT'), ['authenticated:booking_id', 'authenticated:mark', 'authenticated:tutor_id']);
+    assert.deepEqual(of('tutor_lesson_marks', 'SELECT'), ['authenticated:mark', 'authenticated:occurrence_day', 'authenticated:series_id', 'authenticated:tutor_id']);
+    for (const privilege of ['INSERT', 'UPDATE', 'DELETE']) {
+      assert.deepEqual(of('booking_lesson_marks', privilege), [], privilege);
+      assert.deepEqual(of('tutor_lesson_marks', privilege), [], privilege);
+    }
+    const entries = await managementQuery(
+      `select column_name from information_schema.column_privileges
+       where table_schema = 'public' and table_name = 'tutor_lesson_entries'
+         and grantee = 'authenticated' and privilege_type = 'UPDATE'`,
+    );
+    assert.deepEqual(entries.map((row) => row.column_name).sort(), ['note']);
   });
 });
 

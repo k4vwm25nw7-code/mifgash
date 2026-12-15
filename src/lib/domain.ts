@@ -1680,8 +1680,44 @@ export function tutorShareUrl(origin: string, baseUrl: string, tutorId: string):
 export type PaidVia = 'bit' | 'paybox';
 export const PAID_VIA_LABEL: Record<PaidVia, string> = { bit: 'שולם ב-Bit', paybox: 'שולם ב-PayBox' };
 
+// Tutor-only end-of-lesson mark. Cash and no-show are not written to paid_via,
+// so the family keeps seeing only Bit and PayBox.
+export type LessonMark = PaidVia | 'cash' | 'no_show';
+export const LESSON_MARK_LABEL: Record<LessonMark, string> = {
+  cash: 'שולם במזומן',
+  bit: 'שולם ב-Bit',
+  paybox: 'שולם ב-PayBox',
+  no_show: 'לא הגיע',
+};
+
+// The chip the tutor last chose. A booking marked before lesson marks existed
+// has only paid_via.
+export function shownLessonMark(paidVia: PaidVia | null, mark: LessonMark | null): LessonMark | null {
+  return mark ?? paidVia;
+}
+
+// Upcoming confirmed lessons keep the payment chips. A lesson that has ended
+// can also be marked cash or no-show; unmarked stays the default.
+export function lessonMarkChoices(ended: boolean): { value: LessonMark | null; label: string }[] {
+  if (!ended) {
+    return [
+      { value: null, label: 'לא שולם' },
+      { value: 'bit', label: LESSON_MARK_LABEL.bit },
+      { value: 'paybox', label: LESSON_MARK_LABEL.paybox },
+    ];
+  }
+  return [
+    { value: null, label: 'לא סומן' },
+    { value: 'cash', label: LESSON_MARK_LABEL.cash },
+    { value: 'bit', label: LESSON_MARK_LABEL.bit },
+    { value: 'paybox', label: LESSON_MARK_LABEL.paybox },
+    { value: 'no_show', label: LESSON_MARK_LABEL.no_show },
+  ];
+}
+
 // The payment line on a lesson card: only a confirmed lesson counts as paid
-// (a cancelled booking keeps the paid_via it had while confirmed).
+// (a cancelled booking keeps the paid_via it had while confirmed). Cash and
+// no-show are not on this line; they stay on the tutor's mark.
 export function paidLabel(status: BookingStatus, paidVia: PaidVia | null): string | null {
   return status === 'confirmed' && paidVia ? PAID_VIA_LABEL[paidVia] : null;
 }
