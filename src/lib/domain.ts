@@ -1084,7 +1084,16 @@ export const SETTINGS_LIMITS = {
 
 export type NumericSetting = keyof typeof SETTINGS_LIMITS;
 
-export type LessonType = { id: string; tutor_id: string; name: string; minutes: number; price_ils: number };
+export type LessonType = {
+  id: string;
+  tutor_id: string;
+  name: string;
+  minutes: number;
+  price_ils: number;
+  // Display-only punch card. Both null, or both set. Never the booked price.
+  package_sessions: number | null;
+  package_price_ils: number | null;
+};
 export type AvailabilityRule = { id: string; tutor_id: string; weekday: number; start_min: number; end_min: number };
 export type TimeOff = { id: string; tutor_id: string; first_day: string; last_day: string };
 // A blocked time range [start, end). Rows without a status come from
@@ -1273,7 +1282,13 @@ export function serviceNameError(name: string): string | null {
   return null;
 }
 
-export type CustomServiceInput = { name: string; minutes: string; price: string };
+export type CustomServiceInput = {
+  name: string;
+  minutes: string;
+  price: string;
+  packageSessions?: string;
+  packagePrice?: string;
+};
 
 // A filled-in custom service, or the first Hebrew error. Price is whole shekels, 0 included.
 export function parseCustomService(
@@ -1289,9 +1304,14 @@ export function parseCustomService(
   return { name: input.name.trim(), minutes, price };
 }
 
-// True when the custom-service form has a name or a price, so leaving the step should keep it.
+// True when the custom-service form has a name, a price or a punch card, so leaving the step should keep it.
 export function customServiceStarted(input: CustomServiceInput): boolean {
-  return input.name.trim() !== '' || input.price.trim() !== '';
+  return (
+    input.name.trim() !== '' ||
+    input.price.trim() !== '' ||
+    (input.packageSessions ?? '').trim() !== '' ||
+    (input.packagePrice ?? '').trim() !== ''
+  );
 }
 
 // Whole shekels in 0..max (0 is a free service); else null.
@@ -1302,6 +1322,64 @@ export function parsePrice(raw: string, max: number): number | null {
 }
 
 export const FREE_PRICE_LABEL = 'חינם';
+
+// A punch card is display-only. Bounds match lesson_types_package_check.
+export const PACKAGE_SESSIONS_MAX = 999;
+export const PACKAGE_PRICE_MAX = 10_000_000;
+export const PACKAGE_PAYMENT_NOTE = 'התשלום נעשה ישירות בין הלקוח לבעל המקצוע.';
+
+export type LessonPackage = { sessions: number; price_ils: number };
+
+function groupedIls(n: number): string {
+  return `₪${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
+}
+
+// "כרטיסייה של 10 ב-₪1,600". The price is an LTR isolate so the shekel sign stays with the amount.
+export function formatPackage(sessions: number, priceIls: number): string {
+  return `כרטיסייה של ${sessions} ב-\u2066${groupedIls(priceIls)}\u2069`;
+}
+
+// Null unless both stored columns are a valid pair. A half-filled row is not shown.
+export function packageLabel(sessions: number | null | undefined, priceIls: number | null | undefined): string | null {
+  if (sessions == null || priceIls == null) return null;
+  if (!Number.isInteger(sessions) || !Number.isInteger(priceIls)) return null;
+  if (sessions < 1 || priceIls < 1 || sessions > PACKAGE_SESSIONS_MAX || priceIls > PACKAGE_PRICE_MAX) return null;
+  return formatPackage(sessions, priceIls);
+}
+
+function positiveInt(raw: string, max: number): number | null {
+  if (!/^\d+$/.test(raw) || raw.length > String(max).length) return null;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1 || n > max) return null;
+  return n;
+}
+
+// Empty fields mean no punch card. One side alone, zero, or a non-integer is an error.
+export function parsePackage(sessionsRaw: string, priceRaw: string): LessonPackage | null | { error: string } {
+  const sessions = sessionsRaw.trim();
+  const price = priceRaw.trim();
+  if (!sessions && !price) return null;
+  if (!sessions || !price) return { error: 'כרטיסייה צריכה מספר מפגשים ומחיר' };
+  const sessionsN = positiveInt(sessions, PACKAGE_SESSIONS_MAX);
+  const priceN = positiveInt(price, PACKAGE_PRICE_MAX);
+  if (sessionsN === null || priceN === null) {
+    const digits = /^\d+$/.test(sessions) && /^\d+$/.test(price);
+    const over =
+      digits &&
+      (sessions.length > String(PACKAGE_SESSIONS_MAX).length ||
+        price.length > String(PACKAGE_PRICE_MAX).length ||
+        Number(sessions) > PACKAGE_SESSIONS_MAX ||
+        Number(price) > PACKAGE_PRICE_MAX);
+    return { error: over ? 'עד 999 מפגשים, ובמחיר עד ₪10,000,000' : 'יש להזין מספר שלם וחיובי' };
+  }
+  return { sessions: sessionsN, price_ils: priceN };
+}
+
+export function packageColumns(pkg: LessonPackage | null): { package_sessions: number | null; package_price_ils: number | null } {
+  return pkg
+    ? { package_sessions: pkg.sessions, package_price_ils: pkg.price_ils }
+    : { package_sessions: null, package_price_ils: null };
+}
 
 export function formatPrice(ils: number): string {
   return ils === 0 ? FREE_PRICE_LABEL : `₪${ils}`;
