@@ -320,8 +320,9 @@ export type CategoryTemplate = {
 
 const SUNDAY_TO_THURSDAY = [0, 1, 2, 3, 4];
 
+const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+
 function weekdayRange(start: string, end: string): HoursPreset['rules'] {
-  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
   return SUNDAY_TO_THURSDAY.map((weekday) => ({ weekday, start_min: toMin(start), end_min: toMin(end) }));
 }
 
@@ -332,6 +333,15 @@ const AFTERNOONS: HoursPreset = {
   rules: weekdayRange('14:00', '17:00'),
 };
 const EVENINGS: HoursPreset = { key: 'evenings', label: 'ערבים א׳-ה׳ 17:00-21:00', rules: weekdayRange('17:00', '21:00') };
+// Friday until before Shabbat, Saturday only after it ends.
+const WEEKEND: HoursPreset = {
+  key: 'weekend',
+  label: 'סופ״ש ו׳ 08:00-14:00, ש׳ 19:00-22:00',
+  rules: [
+    { weekday: 5, start_min: toMin('08:00'), end_min: toMin('14:00') },
+    { weekday: 6, start_min: toMin('19:00'), end_min: toMin('22:00') },
+  ],
+};
 
 const listing = (subjects: readonly string[]) => (subjects.length ? subjects.join(', ') : '___');
 
@@ -370,7 +380,7 @@ export const CATEGORY_TEMPLATES: Record<Domain, CategoryTemplate> = {
       { name: 'אימון זוגי', minutes: 60, price_ils: 250 },
       { name: 'שיחת היכרות', minutes: 30, price_ils: 50 },
     ],
-    hours: [MORNINGS, EVENINGS],
+    hours: [MORNINGS, EVENINGS, WEEKEND],
     bio: (subjects) =>
       `מאמנים כבר ___ שנים, ומתמחים ב${listing(subjects)}. ` +
       'כל תוכנית אימון נבנית לפי המטרה, הכושר והזמן שיש לך. ' +

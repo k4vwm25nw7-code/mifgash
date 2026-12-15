@@ -11,13 +11,16 @@ import { after, afterEach, before, describe, it } from 'node:test';
 
 import {
   addDays,
+  CATEGORY_TEMPLATES,
   computeSlots,
   distanceKm,
   expandSeries,
   jerusalemDay,
   MUSIC_SUBJECTS,
   pgArrayLiteral,
+  presetRules,
   SUBJECTS,
+  weekdayOf,
   zonedToUtc,
 } from '../../src/lib/domain.ts';
 import {
@@ -1701,6 +1704,33 @@ describe('parity', () => {
     assert.equal(march[0], '2027-03-26T05:00:00.000Z'); // 08:00 IDT
     const march25 = await serverSlots(tutorDST, '2027-03-25', new Date('2027-03-24T00:00:00Z'));
     assert.equal(march25[0], '2027-03-25T06:00:00.000Z'); // 08:00 IST
+  });
+  it('weekend preset: Friday 08:00-14:00 and Saturday 19:00-22:00 are saved, bookable and count this week', async () => {
+    const tutor = await makeApprovedTutor({ rules: presetRules(['weekend'], CATEGORY_TEMPLATES.fitness.hours) });
+    const rules = await anon.from('availability_rules').select('weekday, start_min, end_min').eq('tutor_id', tutor.id).order('weekday');
+    assert.ifError(rules.error);
+    assert.deepEqual(rules.data, [
+      { weekday: 5, start_min: 480, end_min: 840 },
+      { weekday: 6, start_min: 1140, end_min: 1320 },
+    ]);
+    // The next Friday and Saturday at least two days ahead, clear of the notice period.
+    const ahead = [2, 3, 4, 5, 6, 7, 8].map((i) => addDays(today, i));
+    const friday = ahead.find((d) => weekdayOf(d) === 5);
+    const saturday = addDays(friday, 1);
+    const now = new Date();
+    const fri = await serverSlots(tutor, friday, now);
+    const sat = await serverSlots(tutor, saturday, now);
+    assert.deepEqual(await clientSlots(tutor, friday, now), fri);
+    assert.deepEqual(await clientSlots(tutor, saturday, now), sat);
+    assert.deepEqual([fri[0], fri.at(-1), fri.length], [at(friday, '08:00'), at(friday, '13:00'), 21]);
+    assert.deepEqual([sat[0], sat.at(-1), sat.length], [at(saturday, '19:00'), at(saturday, '21:00'), 9]);
+    assert.deepEqual(await serverSlots(tutor, addDays(friday, 2), now), [], 'no Sunday hours');
+
+    const { data: week, error } = await anon.rpc('tutors_available_week');
+    assert.ifError(error);
+    assert.ok(week.includes(tutor.id), 'weekend hours count as free this week');
+    assertBooked(await book(studentA, tutor.lessonTypes[0].id, at(saturday, '19:00')), 'pending');
+    assert.ok(!(await serverSlots(tutor, saturday, now)).includes(at(saturday, '19:00')), 'booked slot is taken');
   });
 });
 

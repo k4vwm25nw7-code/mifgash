@@ -125,6 +125,7 @@ test('b. become-pro: four steps from the fitness template create the profile, se
     await page.getByLabel('מחיר בשקלים: אימון זוגי').fill('260');
     await page.getByRole('button', { name: 'הסרה: שיחת היכרות' }).click();
     await page.getByRole('checkbox', { name: 'ערבים א׳-ה׳ 17:00-21:00' }).click();
+    await page.getByRole('checkbox', { name: 'סופ״ש ו׳ 08:00-14:00, ש׳ 19:00-22:00' }).click();
     await page.getByRole('button', { name: 'הבא' }).click();
 
     await expect(page.getByText('צעד 4 מתוך 4: תמונה וקשר')).toBeVisible();
@@ -155,10 +156,21 @@ test('b. become-pro: four steps from the fitness template create the profile, se
     ]);
     const rules = await admin.from('availability_rules').select('weekday, start_min, end_min').eq('tutor_id', user.id);
     assertOk(rules, 'rules');
-    expect(rules.data).toHaveLength(10);
+    expect(rules.data).toHaveLength(12);
+    expect(rules.data.filter((r) => r.weekday >= 5)).toEqual(
+      expect.arrayContaining([
+        { weekday: 5, start_min: 480, end_min: 840 },
+        { weekday: 6, start_min: 1140, end_min: 1320 },
+      ]),
+    );
     const priv = await admin.from('tutor_private').select('payment_url, accepts_bit, accepts_paybox, accepts_cash').eq('tutor_id', user.id).single();
     assertOk(priv, 'tutor_private');
     expect(priv.data).toEqual({ payment_url: null, accepts_bit: false, accepts_paybox: false, accepts_cash: false });
+
+    // The weekend hours show in the pro's calendar and can be edited there.
+    await page.goto('availability');
+    await expect(page.getByText('08:00–14:00', { exact: true })).toBeVisible();
+    await expect(page.getByText('19:00–22:00', { exact: true })).toBeVisible();
 
     // An existing profile is edited on become-tutor.
     await page.goto('become-pro');
