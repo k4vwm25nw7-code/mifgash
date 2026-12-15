@@ -4,7 +4,21 @@ Task: FINISH open PR #146 "Gender filter for pros" (branch night/1-gender, alrea
 
 
 ---
-## Result (2026-12-15 11:16)
-Status: success, turns: 1, cost: $0, 0 min
+## Result (2026-12-15 17:33)
+Status: success, engine: $e, turns: n/a, cost: n/a, 114 min
 
-You've hit your weekly limit · resets 3am (UTC)
+I'll finish PR #146 on `night/1-gender`: read the gender-filter spec, sync the branch with main, then close any gaps before checks and merge.The spec adds optional `tutors.gender` and a fitness (and care) search filter. I'll check out `night/1-gender`, merge main, and compare the PR to that.The gender filter is already in the branch. I resolved the merge with main and I’m running typecheck, lint, and unit tests.RLS is green (207 passed). The gender migration only adds a nullable column and matching grants, so I’ll squash-merge PR #146 and then apply it.Optional `tutors.gender` (`null`, `women`, or `men`) is live, with a fitness-only search filter and an optional profile field.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/146  
+**Merged:** yes (squash). Migration `0056_tutor_gender` is additive: a nullable column, a check, and column grants like the other public profile columns.  
+**Migration applied:** yes. It was already recorded as `0056 tutor_gender`. `db:apply` after the merge reported the database up to date.
+
+Fitness pros can set מגדר (לא חובה): לא לציין / אישה / גבר in the become-pro wizard and on profile edit. The search sheet shows מגדר בעל המקצוע (לא משנה / אישה / גבר) only for ספורט. טיפול והתפתחות is in the spec but is not a category yet, so the filter is not shown there.
+
+**Tests:** `tsc` pass, lint pass, unit 486 pass / 0 fail, Playwright `fitness.spec.mjs` 3 pass / 0 fail. RLS first run 193 pass / 15 fail, all from the management API returning 503 during maintenance. Rerun after 15:00 UTC: 207 pass / 0 fail.  
+**Deploy:** success — [Deploy to Cloudflare Pages](https://github.com/k4vwm25nw7-code/mifgash/actions/runs/49576240128) on `7a23bba`.  
+**Live search:** 13 demo tutors plus בדיקה בדיקה (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`), and no one else. `cleanup:test-users` deleted 0 users.
+
+**Open:** new-tutor email alerts still do not store gender (same as day and week).The gender filter is on main. PR #146 was squash-merged, the Cloudflare Pages deploy of that commit succeeded, and the live search still shows the 13 demo tutors plus בדיקה בדיקה.
+
+The first RLS run failed only because the Supabase management API was in maintenance (15 failures, all HTTP 503). The rerun after that window finished with 207 passed and 0 failed. The fitness Playwright spec passed 3 tests.
