@@ -214,9 +214,12 @@ export default function Browse() {
   // Dates depend on the current day, so they appear only after hydration.
   const today = useToday();
   // Results are tagged with the query they answer; anything else counts as loading.
-  const [result, setResult] = useState<{ query: BrowseQuery; tutors?: Tutor[]; stats?: Map<string, TutorStats> } | null>(
-    null,
-  );
+  const [result, setResult] = useState<{
+    query: BrowseQuery;
+    tutors?: Tutor[];
+    stats?: Map<string, TutorStats>;
+    weekIds?: Set<string>;
+  } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
@@ -279,23 +282,48 @@ export default function Browse() {
     const controller = new AbortController();
     const { signal } = controller;
     const timer = setTimeout(() => {
-      const ids = query.day ? availableOn(query.day, signal) : query.week ? availableThisWeek(signal) : null;
-      const tutorsP = ids
-        ? ids.then((list) => listApprovedTutors(query, signal, list))
-        : listApprovedTutors(query, signal);
+      // One week-availability call for the whole page. The week filter reuses
+      // it. Otherwise the list renders first and the badges follow; a failure
+      // only blanks the badges.
+      let weekIds: string[] = [];
+      const weekP = availableThisWeek(signal).then(
+        (ids) => {
+          weekIds = ids;
+          return ids;
+        },
+        (err: unknown) => {
+          if (query.week) throw err;
+          weekIds = [];
+          return [] as string[];
+        },
+      );
+      const tutorsP = query.day
+        ? availableOn(query.day, signal).then((list) => listApprovedTutors(query, signal, list))
+        : query.week
+          ? weekP.then((list) => listApprovedTutors(query, signal, list))
+          : listApprovedTutors(query, signal);
+      const publish = (list: Tutor[], stats: TutorStats[]) => {
+        if (signal.aborted) return;
+        setResult({
+          query,
+          tutors: list,
+          stats: new Map(stats.map((s) => [s.tutor_id, s])),
+          weekIds: new Set(weekIds),
+        });
+      };
       Promise.all([tutorsP, listTutorStats()])
-        .then(([list, stats]) => {
-          if (!signal.aborted) {
-            setResult({
-              query,
-              tutors: list,
-              stats: new Map(stats.map((s) => [s.tutor_id, s])),
-            });
-          }
-        })
+        .then(([list, stats]) => publish(list, stats))
         .catch(() => {
           if (!signal.aborted) setResult({ query });
         });
+      if (!query.week) {
+        weekP.then(() => {
+          if (signal.aborted) return;
+          setResult((prev) =>
+            prev && prev.query === query && prev.tutors ? { ...prev, weekIds: new Set(weekIds) } : prev,
+          );
+        });
+      }
     }, 250);
     return () => {
       controller.abort();
@@ -599,7 +627,14 @@ export default function Browse() {
                 </View>
               ) : null}
               {sorted?.map(({ tutor, match }, i) => (
-                <TutorCard key={tutor.id} tutor={tutor} index={i} match={match} stats={statsMap?.get(tutor.id)} />
+                <TutorCard
+                  key={tutor.id}
+                  tutor={tutor}
+                  index={i}
+                  match={match}
+                  stats={statsMap?.get(tutor.id)}
+                  availableThisWeek={current?.weekIds?.has(tutor.id) ?? false}
+                />
               ))}
             </View>
           </View>

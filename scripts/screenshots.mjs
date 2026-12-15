@@ -603,6 +603,8 @@ function buildFixtures(demos, demoCalendar, { tutor, student: studentUser }, lea
     // tutors free that day: every other demo.
     searchDay,
     availableOnSearchDay: demos.filter((_, i) => i % 2 === 0).map((d) => d.id),
+    // Same ids the home cards badge with "פנוי השבוע" (one list, not per card).
+    availableThisWeek: demos.filter((_, i) => i % 2 === 0).map((d) => d.id),
     // The student's saved tutors, newest first: an academic and a music demo.
     favorites: [false, true]
       .map((music) => demos.find((d) => d.subjects.some((s) => MUSIC_SUBJECTS.includes(s)) === music))
@@ -836,6 +838,7 @@ async function serveFixtures(cdp, demos, fx, users) {
         rows = fx.busy.slice(offset, offset + Math.min(3, Number(params.get('limit') ?? 3)));
       }
       if (pathname === '/rest/v1/rpc/tutors_available_on') rows = fx.availableOnSearchDay;
+      if (pathname === '/rest/v1/rpc/tutors_available_week') rows = fx.availableThisWeek;
       if (pathname === '/rest/v1/rpc/my_reviewed_tutors') rows = [];
       if (pathname === '/rest/v1/rpc/my_reviews') rows = fx.myReviews;
       if (pathname === '/rest/v1/rpc/tutor_stats') rows = fx.tutorStats.slice(offset, offset + Number(params.get('limit') ?? 1000));

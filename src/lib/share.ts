@@ -11,15 +11,16 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 // Shares through the system sheet when the browser has one, else copies.
-// null means the user closed the share sheet.
-export async function shareLink(title: string, url: string): Promise<ShareResult> {
+// `text` is a short line shown with the link. null means the user closed the sheet.
+export async function shareLink(title: string, url: string, text?: string): Promise<ShareResult> {
+  const copied = text ? `${text}\n${url}` : url;
   if (typeof navigator.share === 'function') {
     try {
-      await navigator.share({ title, url });
+      await navigator.share(text ? { title, text, url } : { title, url });
       return 'shared';
     } catch (e) {
       if (e instanceof Error && e.name === 'AbortError') return null;
     }
   }
-  return (await copyText(url)) ? 'copied' : 'failed';
+  return (await copyText(copied)) ? 'copied' : 'failed';
 }

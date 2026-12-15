@@ -420,6 +420,12 @@ export function shareMessage(domain: Domain | undefined, url: string): string {
   return `שלום! אפשר לראות את הפרופיל שלי ולקבוע ${session} במפגש: ${url}`;
 }
 
+// Short line shared with a booking link from a client's card. The link itself
+// is passed separately to the share sheet.
+export function bookingShareLine(): string {
+  return 'שלום! אפשר לראות את הדף שלי ולקבוע מפגש';
+}
+
 // Israeli localities (CBS). Pure helpers for distance, coverage preview and search.
 export type Locality = {
   id: number;

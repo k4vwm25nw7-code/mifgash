@@ -115,4 +115,18 @@ test('regular student: weekly lesson in the calendar, cancel one, move one, note
   await expect(page.getByText('הועבר', { exact: true })).toBeVisible();
   await expect(page.getByText('שברים ועשרוניים')).toBeVisible();
   await expect(page.getByText(/18:30/).first()).toBeVisible();
+
+  await page.evaluate(() => {
+    window.__shared = null;
+    navigator.share = async (data) => {
+      window.__shared = data;
+    };
+  });
+  await page.getByRole('button', { name: 'שליחת קישור' }).click();
+  await expect(page.getByText('הקישור שותף')).toBeVisible();
+  const shared = await page.evaluate(() => window.__shared);
+  expect(shared.title).toBe('הדף שלי במפגש');
+  expect(shared.text).toBe('שלום! אפשר לראות את הדף שלי ולקבוע מפגש');
+  expect(shared.url).toContain('/t?id=');
+  expect(shared.url).not.toContain(tutor.id);
 });
