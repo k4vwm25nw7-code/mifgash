@@ -1,6 +1,6 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -69,8 +69,16 @@ import {
   type TutorStats,
 } from '@/lib/domain';
 import { heroArtFrame, heroChromeHeight } from '@/lib/heroArt';
+import { pullRefreshesSearch, searchResultOnFailure } from '@/lib/searchRefresh';
 import { loadStudentLocality, saveStudentLocality } from '@/lib/studentLocality';
 import { useToday } from '@/lib/useToday';
+
+function touchListY(list: readonly { pageY?: number; clientY?: number }[] | undefined): number | null {
+  const point = list?.[0];
+  if (!point) return null;
+  if (typeof point.pageY === 'number') return point.pageY;
+  return typeof point.clientY === 'number' ? point.clientY : null;
+}
 
 const logo = require('@/assets/images/logo.webp');
 const handshake = require('@/assets/images/hq-shaded.webp');
@@ -274,6 +282,30 @@ export default function Browse() {
     weekIds?: Set<string>;
   } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Bumped when search is opened again, the app returns to the foreground, or
+  // the list is pulled down. The tab stays mounted, so the query alone does not.
+  const [reloadId, setReloadId] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const reload = useCallback(() => setReloadId((n) => n + 1), []);
+  const refresh = useCallback(() => {
+    setRefreshing(true);
+    setReloadId((n) => n + 1);
+  }, []);
+  const pullStart = useRef<number | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      reload();
+    }, [reload]),
+  );
+  useEffect(() => {
+    let prev = AppState.currentState;
+    const sub = AppState.addEventListener('change', (next) => {
+      const returned = prev !== 'active' && next === 'active';
+      prev = next;
+      if (returned) reload();
+    });
+    return () => sub.remove();
+  }, [reload]);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
   const [sort, setSort] = useState<TutorSort>('recommended');
@@ -327,9 +359,10 @@ export default function Browse() {
   const tutors = current?.tutors ?? null;
   const error = current && !tutors ? 'לא הצלחנו לטעון את רשימת המורים' : null;
 
-  // Refetches after a short pause whenever the query changes, or on retry; a
-  // superseded request's result is discarded. The sheet's live count reads
-  // the same result.
+  // Refetches after a short pause whenever the query changes, the screen is
+  // opened again, or the list is pulled to refresh. A superseded request's
+  // result is discarded. A failed reload keeps the list already on screen.
+  // The sheet's live count reads the same result.
   useEffect(() => {
     if (!ready) return;
     const controller = new AbortController();
@@ -367,7 +400,10 @@ export default function Browse() {
       Promise.all([tutorsP, listTutorStats()])
         .then(([list, stats]) => publish(list, stats))
         .catch(() => {
-          if (!signal.aborted) setResult({ query });
+          if (!signal.aborted) setResult((prev) => searchResultOnFailure(prev, query));
+        })
+        .finally(() => {
+          if (!signal.aborted) setRefreshing(false);
         });
       if (!query.week) {
         weekP.then(() => {
@@ -382,7 +418,7 @@ export default function Browse() {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [query, attempt, ready]);
+  }, [query, attempt, ready, reloadId]);
 
   const set = <K extends keyof BrowseQuery>(key: K, v: BrowseQuery[K]) =>
     setQuery((q) => (Object.is(q[key], v) ? q : { ...q, [key]: v }));
@@ -535,7 +571,23 @@ export default function Browse() {
   }, [deleted]);
 
   return (
-    <View style={styles.screen}>
+    <View
+      style={styles.screen}
+      onTouchStart={(e) => {
+        // Native uses RefreshControl. A sheet drag must not reload the list behind it.
+        if (Platform.OS !== 'web' || sheetOpen || sortOpen || scrollY.value > 1) {
+          pullStart.current = null;
+          return;
+        }
+        pullStart.current = touchListY(e.nativeEvent.touches);
+      }}
+      onTouchEnd={(e) => {
+        const start = pullStart.current;
+        pullStart.current = null;
+        const end = touchListY(e.nativeEvent.changedTouches);
+        if (start == null || end == null || sheetOpen || sortOpen) return;
+        if (pullRefreshesSearch(scrollY.value <= 1, end - start)) refresh();
+      }}>
       <PageTitle />
       {showDeletedBanner ? (
         // The header bar is absolutely positioned, so clear it (plus the safe area).
@@ -549,6 +601,11 @@ export default function Browse() {
         onScroll={onScroll}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          Platform.OS === 'web' ? undefined : (
+            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />
+          )
+        }
         style={Platform.OS === 'web' ? (webScrollHide as object) : undefined}>
         <View style={[styles.hero, { minHeight: HERO_HEIGHT + top }]}>
           <Animated.View style={[styles.stage, stageStyle]} />
