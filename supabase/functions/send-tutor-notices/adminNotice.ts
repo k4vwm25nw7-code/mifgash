@@ -2,6 +2,7 @@
 
 import {
   escapeHtml,
+  genderNoticeLine,
   newTutorPriceCopy,
   PUBLIC_APP_BASE,
   pRtl,
@@ -17,14 +18,17 @@ export function buildAdminNewTutorEmail({
   tutorName,
   subjects,
   priceIls,
+  gender,
 }: {
   tutorName: string;
   subjects: string[];
   priceIls: number;
+  gender?: string | null;
 }): { subject: string; text: string; html: string } {
   const name = collapseWhitespace(tutorName);
   const subjectLine = subjects.length ? subjects.join(', ') : 'מקצועות שונים';
   const price = newTutorPriceCopy(priceIls);
+  const genderLine = genderNoticeLine(gender);
   const adminUrl = `${PUBLIC_APP_BASE}/admin`;
   const subject = name ? `פרופיל מורה חדש במפגש: ${name}` : 'פרופיל מורה חדש במפגש';
   const intro = name
@@ -35,6 +39,7 @@ export function buildAdminNewTutorEmail({
     '',
     intro,
     price.plain,
+    ...(genderLine ? [genderLine] : []),
     '',
     `אישור בעמוד הניהול: ${adminUrl}`,
     '',
@@ -50,6 +55,7 @@ export function buildAdminNewTutorEmail({
     pRtl('שלום,'),
     pRtl(introHtml),
     pRtl(price.html),
+    ...(genderLine ? [pRtl(escapeHtml(genderLine))] : []),
     pRtl(`<a href="${escapeHtml(adminUrl)}" style="${btn}">אישור בעמוד הניהול</a>`, 'center'),
     pRtl('מפגש'),
   ].join('\n');

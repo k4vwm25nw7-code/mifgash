@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 import { buildAdminNewTutorEmail } from '../../supabase/functions/send-tutor-notices/adminNotice.ts';
@@ -81,5 +82,42 @@ describe('buildAdminNewTutorEmail', () => {
     assert.ok(text.includes('ממתין לאישור'), text);
     assert.ok(html.includes('/admin'), html);
     for (const part of [subject, text, html]) assert.ok(!ADDRESS_RE.test(part), part);
+  });
+
+  it('adds a gender line only when gender is women or men', () => {
+    const base = { tutorName: 'דנה', subjects: ['יוגה'], priceIls: 120 };
+    const women = buildAdminNewTutorEmail({ ...base, gender: 'women' });
+    assert.equal(women.subject, 'פרופיל מורה חדש במפגש: דנה');
+    assert.ok(women.text.includes('מגדר: אישה'), women.text);
+    assert.ok(women.html.includes('מגדר: אישה'), women.html);
+    assert.ok(!women.text.includes('מגדר: גבר'), women.text);
+    assertRlmLines(women.text);
+    assert.doesNotMatch(women.text, /מורה\/ה/);
+    assert.doesNotMatch(women.html, /מורה\/ה/);
+    const men = buildAdminNewTutorEmail({ ...base, gender: 'men' });
+    assert.ok(men.text.includes('מגדר: גבר'), men.text);
+    assert.ok(men.html.includes('מגדר: גבר'), men.html);
+    assert.ok(!men.text.includes('מגדר: אישה'), men.text);
+    for (const gender of [null, undefined, 'other'] as const) {
+      const { text, html } = buildAdminNewTutorEmail({ ...base, gender });
+      assert.ok(!text.includes('מגדר'), text);
+      assert.ok(!html.includes('מגדר'), html);
+    }
+  });
+
+  it('selects tutors.gender for both new-tutor notice queries', () => {
+    const src = readFileSync(
+      new URL('../../supabase/functions/send-tutor-notices/index.ts', import.meta.url),
+      'utf8',
+    );
+    const selects = [...src.matchAll(/\.from\('tutors'\)\s*\.select\('([^']+)'\)/g)].map((m) => m[1]);
+    const profileSelects = selects.filter((s) => s.includes('price_ils') && s.includes('subjects'));
+    assert.equal(profileSelects.length, 2);
+    for (const columns of profileSelects) {
+      assert.ok(
+        columns.split(',').map((c) => c.trim()).includes('gender'),
+        columns,
+      );
+    }
   });
 });
