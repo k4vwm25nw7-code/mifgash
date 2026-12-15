@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { formatPrice, parsePrice, startingPrice } from '../../src/lib/domain.ts';
+import { formatIls, formatPrice, parsePrice, startingPrice } from '../../src/lib/domain.ts';
 
 describe('parsePrice', () => {
   it('accepts 0 for a free service', () => {
@@ -25,6 +25,14 @@ describe('formatPrice', () => {
   });
   it('shows other prices in shekels', () => {
     assert.equal(formatPrice(150), '₪150');
+  });
+});
+
+describe('formatIls', () => {
+  it('keeps zero as a shekel sum and groups thousands', () => {
+    assert.equal(formatIls(0), '₪0');
+    assert.equal(formatIls(150), '₪150');
+    assert.equal(formatIls(1800), '₪1,800');
   });
 });
 

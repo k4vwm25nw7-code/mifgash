@@ -55,11 +55,15 @@ import {
   mapLessonError,
   occurrenceBlocked,
   shareProfileLinkHint,
+  israelMonth,
   jerusalemDay,
   lessonHistory,
+  monthBounds,
+  shiftMonth,
   shortTutorUrl,
   shownLessonMark,
   tutorMonthStats,
+  type UnmarkedMonthLesson,
   upcomingReminder,
   weekdayOf,
   type BookingStatus,
@@ -182,6 +186,8 @@ function TutorDashboard({ userId }: { userId: string }) {
   const [view, setView] = useState<'day' | 'week' | 'history'>('week');
   // null means today; set by navigation.
   const [chosenDay, setChosenDay] = useState<string | null>(null);
+  // 0 is the current Israel month. The summary can move back, not ahead.
+  const [monthOffset, setMonthOffset] = useState(0);
   // Fetch failures apart from failed actions.
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -271,7 +277,6 @@ function TutorDashboard({ userId }: { userId: string }) {
   const today = jerusalemDay(clock);
   const selectedDay = chosenDay ?? today;
   const shareUrl = data.tutor && origin ? shortTutorUrl(origin, publicBase(), data.tutor.id) : '';
-  const monthStats = tutorMonthStats(bookings, clock);
   const reminder = upcomingReminder(bookings, clock);
   const history = lessonHistory(bookings, clock);
 
@@ -302,6 +307,41 @@ function TutorDashboard({ userId }: { userId: string }) {
     const typeId = seriesById.get(o.seriesId)?.lesson_type_id;
     return calendar.lessonTypes.find((t) => t.id === typeId)?.name;
   };
+
+  // Ended lessons of a student who is no longer active still belong to that
+  // month. Lessons that have not ended count only while the student is active,
+  // matching the week (inactive series are not on the calendar).
+  const summaryMonth = shiftMonth(israelMonth(clock), monthOffset);
+  const summaryBounds = monthBounds(summaryMonth);
+  const activeStudentIds = new Set(regular.students.filter((s) => s.active).map((s) => s.id));
+  const monthOccurrences = expandSeries(
+    regular.series,
+    regular.entries,
+    calendar.timeOff,
+    summaryBounds.from,
+    summaryBounds.to,
+  ).filter((o) => activeStudentIds.has(o.studentId) || Date.parse(o.end) <= clock.getTime());
+  const monthOccurrenceByKey = new Map(monthOccurrences.map((o) => [occurrenceKey(o), o]));
+  const monthStats = tutorMonthStats(
+    {
+      bookings,
+      occurrences: monthOccurrences.map((o) => ({
+        seriesId: o.seriesId,
+        studentId: o.studentId,
+        studentName: studentById.get(o.studentId)?.name ?? '',
+        day: o.day,
+        start: o.start,
+        end: o.end,
+        cancelled: o.cancelled,
+        lessonTypeId: seriesById.get(o.seriesId)?.lesson_type_id ?? null,
+      })),
+      bookingMarks,
+      lessonMarks,
+      prices: new Map(calendar.lessonTypes.map((t) => [t.id, t.price_ils])),
+    },
+    summaryMonth,
+    clock,
+  );
 
   // Bookings and other regular lessons around a day, for the move sheet.
   const busyAround =
@@ -387,6 +427,15 @@ function TutorDashboard({ userId }: { userId: string }) {
     setSuccessBanner(message);
     await silentReload();
     releaseBusy(key);
+  }
+
+  function markFromSummary(item: UnmarkedMonthLesson, mark: LessonMark | null) {
+    if (item.kind === 'booking' && item.bookingId) {
+      void setPaid(item.bookingId, mark);
+      return;
+    }
+    const occurrence = monthOccurrenceByKey.get(item.key);
+    if (occurrence) void setOccurrenceMark(occurrence, mark);
   }
 
   async function setOccurrenceMark(o: Occurrence, mark: LessonMark | null) {
@@ -591,7 +640,15 @@ function TutorDashboard({ userId }: { userId: string }) {
       {shareUrl ? (
         <ShareProfile url={shareUrl} hint={shareProfileLinkHint(tutor.status, hidden)} />
       ) : null}
-      <MonthStats students={monthStats.students} lessons={monthStats.lessons} />
+      <MonthStats
+        month={summaryMonth}
+        stats={monthStats}
+        onPrevious={() => setMonthOffset((n) => n - 1)}
+        onNext={() => setMonthOffset((n) => (n < 0 ? n + 1 : n))}
+        canNext={monthOffset < 0}
+        busyKey={busyId}
+        onMark={markFromSummary}
+      />
       {reminder ? (
         <LessonReminder
           booking={reminder}

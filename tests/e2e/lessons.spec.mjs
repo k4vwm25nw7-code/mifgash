@@ -151,7 +151,16 @@ test('reminder banner shows for tutor and student', async () => {
 test('tutor share link and monthly stats on the dashboard', async () => {
   const page = await tutorContext.newPage();
   await page.goto('dashboard');
-  await expect(page.getByRole('group', { name: 'החודש' })).toContainText('1');
+  const summary = page.getByRole('group', { name: 'סיכום החודש' });
+  await expect(summary).toContainText('1');
+  await expect(summary.getByText('מחיר השיעורים')).toBeVisible();
+  await expect(summary.getByText('סומן כשולם')).toBeVisible();
+  await expect(summary.getByText('עדיין לא סומן')).toBeVisible();
+  await expect(summary.getByRole('button', { name: 'חודש שאחרי' })).toBeDisabled();
+  await summary.getByRole('button', { name: 'חודש שלפני' }).click();
+  await expect(summary.getByRole('button', { name: 'חודש שאחרי' })).toBeEnabled();
+  await summary.getByRole('button', { name: 'חודש שאחרי' }).click();
+  await expect(summary.getByRole('button', { name: 'חודש שאחרי' })).toBeDisabled();
   await expect(page.getByRole('heading', { name: 'הקישור לפרופיל שלי' })).toBeVisible();
   const copyLink = page.getByRole('button', { name: /העתקת קישור/ });
   await expect(copyLink).toBeVisible();

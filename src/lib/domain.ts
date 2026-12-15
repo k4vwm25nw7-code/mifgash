@@ -1414,6 +1414,12 @@ export function formatPrice(ils: number): string {
   return ils === 0 ? FREE_PRICE_LABEL : `₪${ils}`;
 }
 
+// A sum of shekels, including 0. A free lesson is a real price (formatPrice);
+// this is for totals, where "חינם" would hide an empty month.
+export function formatIls(n: number): string {
+  return groupedIls(n);
+}
+
 // The "החל מ-" price: the lowest paid price, or 0 when every service is free.
 // Mirrors lesson_types_sync_price, which keeps tutors.price_ils on this value.
 export function startingPrice(prices: number[]): number | null {
@@ -1779,17 +1785,230 @@ export function lessonHistory<T extends Lesson>(bookings: readonly T[], now: Dat
     .sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at));
 }
 
-// Confirmed lessons starting in the current Israel month, and how many
-// distinct student profiles they are for.
-export function tutorMonthStats(
-  bookings: readonly { status: BookingStatus; starts_at: string; student_profile_id: string | null }[],
-  now: Date,
-): { lessons: number; students: number } {
-  const month = jerusalemDay(now).slice(0, 7);
-  const lessons = bookings.filter((b) => b.status === 'confirmed' && jerusalemDay(new Date(b.starts_at)).slice(0, 7) === month);
+const monthTitleFormat = new Intl.DateTimeFormat('he-IL', {
+  timeZone: TIME_ZONE,
+  month: 'long',
+  year: 'numeric',
+});
+
+// "דצמבר 2026" for an Israel "YYYY-MM". Noon on the 15th stays inside that month.
+export function formatMonthTitle(month: string): string {
+  return monthTitleFormat.format(zonedToUtc(`${month}-15`, 12 * 60));
+}
+
+// "YYYY-MM" of an instant in Israel.
+export function israelMonth(now: Date): string {
+  return jerusalemDay(now).slice(0, 7);
+}
+
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}`;
+}
+
+// First and last Israel calendar day of a "YYYY-MM" month.
+export function monthBounds(month: string): { from: string; to: string } {
+  const [y, m] = month.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return { from: `${month}-01`, to: `${month}-${pad(last)}` };
+}
+
+// One line under the month totals when some counted lessons have not ended,
+// so the shekel gap is not read as "forgot to mark".
+export function openLessonsNote(n: number): string | null {
+  if (n <= 0) return null;
+  if (n === 1) return 'שיעור אחד עדיין לא נגמר';
+  return `${n} שיעורים עדיין לא נגמרו`;
+}
+
+export type MonthStatsBooking = {
+  id: string;
+  status: BookingStatus;
+  starts_at: string;
+  ends_at: string;
+  student_profile_id: string | null;
+  student_name: string;
+  lesson_type_id: string | null;
+  cancel_reason: string | null;
+  paid_via: PaidVia | null;
+};
+
+// A regular lesson already expanded onto its actual start (after a move).
+// `day` is the series occurrence key, which is what lesson marks use.
+export type MonthStatsOccurrence = {
+  seriesId: string;
+  studentId: string;
+  studentName: string;
+  day: string;
+  start: string;
+  end: string;
+  cancelled: boolean;
+  lessonTypeId: string | null;
+};
+
+export type UnmarkedMonthLesson = {
+  key: string;
+  kind: 'booking' | 'regular';
+  studentName: string;
+  startsAt: string;
+  endsAt: string;
+  priceIls: number | null;
+  bookingId: string | null;
+  seriesId: string | null;
+  day: string | null;
+};
+
+export type TutorMonthStats = {
+  lessons: number;
+  students: number;
+  noShows: number;
+  cancellations: number;
+  // Sum of lesson-type prices for counted lessons. Missing types stay out
+  // (unpriced) instead of adding zero. No-shows and cancellations stay out.
+  expectedIls: number;
+  paidIls: number;
+  unpriced: number;
+  // Counted lessons that have not ended yet (still in the lesson total).
+  openLessons: number;
+  unmarked: UnmarkedMonthLesson[];
+};
+
+export type MonthStatsInput = {
+  bookings: readonly MonthStatsBooking[];
+  occurrences: readonly MonthStatsOccurrence[];
+  bookingMarks: ReadonlyMap<string, LessonMark>;
+  lessonMarks: ReadonlyMap<string, LessonMark>;
+  prices: ReadonlyMap<string, number>;
+};
+
+function inIsraelMonth(instant: string, month: string): boolean {
+  return jerusalemDay(new Date(instant)).slice(0, 7) === month;
+}
+
+// Null when the lesson has no type, or the type is no longer on the tutor.
+// Zero is a real (free) price.
+function lessonPrice(typeId: string | null, prices: ReadonlyMap<string, number>): number | null {
+  if (typeId === null || !prices.has(typeId)) return null;
+  return prices.get(typeId) ?? null;
+}
+
+function isPaidMark(mark: LessonMark | null): boolean {
+  return mark === 'cash' || mark === 'bit' || mark === 'paybox';
+}
+
+// App bookings and regular lessons in one Israel month.
+// A lesson is a confirmed booking, or a regular occurrence that was not
+// cancelled, and that was not marked as a no-show. A rescheduled booking is
+// the old row of a move: the replacement is the lesson, so the old row is
+// neither a lesson nor a cancellation. Days off never become occurrences.
+// Students are app profiles and regular students counted apart (they are not
+// linked). A lesson with no price is a lesson, and it does not enter the sum.
+export function tutorMonthStats(input: MonthStatsInput, month: string, now: Date): TutorMonthStats {
+  const students = new Set<string>();
+  const unmarked: UnmarkedMonthLesson[] = [];
+  let lessons = 0;
+  let noShows = 0;
+  let cancellations = 0;
+  let expectedIls = 0;
+  let paidIls = 0;
+  let unpriced = 0;
+  let openLessons = 0;
+  const nowMs = now.getTime();
+
+  const take = (row: {
+    cancelled: boolean;
+    rescheduled: boolean;
+    mark: LessonMark | null;
+    price: number | null;
+    ended: boolean;
+    studentKey: string | null;
+    item: UnmarkedMonthLesson;
+  }) => {
+    if (row.rescheduled) return;
+    if (row.cancelled) {
+      cancellations += 1;
+      return;
+    }
+    if (row.mark === 'no_show') {
+      noShows += 1;
+      if (row.studentKey) students.add(row.studentKey);
+      return;
+    }
+    lessons += 1;
+    if (row.studentKey) students.add(row.studentKey);
+    if (!row.ended) openLessons += 1;
+    if (row.price === null) unpriced += 1;
+    else {
+      expectedIls += row.price;
+      if (isPaidMark(row.mark)) paidIls += row.price;
+    }
+    if (row.ended && row.mark === null) unmarked.push(row.item);
+  };
+
+  for (const b of input.bookings) {
+    if (!inIsraelMonth(b.starts_at, month)) continue;
+    if (b.status === 'pending' || b.status === 'declined') continue;
+    const mark = shownLessonMark(b.paid_via, input.bookingMarks.get(b.id) ?? null);
+    const price = lessonPrice(b.lesson_type_id, input.prices);
+    take({
+      cancelled: b.status === 'cancelled',
+      rescheduled: b.status === 'cancelled' && b.cancel_reason === 'rescheduled',
+      mark,
+      price,
+      ended: Date.parse(b.ends_at) <= nowMs,
+      studentKey: b.student_profile_id ? `p:${b.student_profile_id}` : null,
+      item: {
+        key: b.id,
+        kind: 'booking',
+        studentName: bookingStudentLabel(b.student_name),
+        startsAt: b.starts_at,
+        endsAt: b.ends_at,
+        priceIls: price,
+        bookingId: b.id,
+        seriesId: null,
+        day: null,
+      },
+    });
+  }
+
+  for (const o of input.occurrences) {
+    if (!inIsraelMonth(o.start, month)) continue;
+    const mark = input.lessonMarks.get(`${o.seriesId}|${o.day}`) ?? null;
+    const price = lessonPrice(o.lessonTypeId, input.prices);
+    const name = o.studentName.trim();
+    take({
+      cancelled: o.cancelled,
+      rescheduled: false,
+      mark,
+      price,
+      ended: Date.parse(o.end) <= nowMs,
+      studentKey: `r:${o.studentId}`,
+      item: {
+        key: `${o.seriesId}|${o.day}`,
+        kind: 'regular',
+        studentName: name || ANONYMOUS_STUDENT_LABEL,
+        startsAt: o.start,
+        endsAt: o.end,
+        priceIls: price,
+        bookingId: null,
+        seriesId: o.seriesId,
+        day: o.day,
+      },
+    });
+  }
+
+  unmarked.sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   return {
-    lessons: lessons.length,
-    students: new Set(lessons.map((b) => b.student_profile_id).filter((id): id is string => id != null)).size,
+    lessons,
+    students: students.size,
+    noShows,
+    cancellations,
+    expectedIls,
+    paidIls,
+    unpriced,
+    openLessons,
+    unmarked,
   };
 }
 

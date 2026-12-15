@@ -346,14 +346,18 @@ export async function setBookingPaid(id: string, mark: LessonMark | null): Promi
 export type BookingMark = { booking_id: string; mark: LessonMark };
 
 // The tutor's private marks on app bookings (migration 0061).
+// Every private mark. Paged: the month summary adds them up, and a row cap would
+// drop paid lessons out of the shekel total.
 export async function listBookingMarks(tutorId: string): Promise<BookingMark[]> {
-  return check(
-    await getSupabase()
+  return fetchAll<BookingMark>(async (offset, wantCount) => {
+    const res = await getSupabase()
       .from('booking_lesson_marks')
-      .select('booking_id, mark')
+      .select('booking_id, mark', wantCount ? { count: 'exact' } : undefined)
       .eq('tutor_id', tutorId)
-      .returns<BookingMark[]>(),
-  );
+      .order('booking_id', { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1);
+    return { rows: check<BookingMark[]>(res), total: wantCount ? (res.count ?? null) : null };
+  });
 }
 
 // Calendar -------------------------------------------------------------------
@@ -928,13 +932,16 @@ export type LessonMarkRow = { series_id: string; occurrence_day: string; mark: L
 // Private marks on regular lessons. An empty series list reads nothing.
 export async function listLessonMarks(seriesIds: string[]): Promise<LessonMarkRow[]> {
   if (seriesIds.length === 0) return [];
-  return check(
-    await getSupabase()
+  return fetchAll<LessonMarkRow>(async (offset, wantCount) => {
+    const res = await getSupabase()
       .from('tutor_lesson_marks')
-      .select('series_id, occurrence_day, mark')
+      .select('series_id, occurrence_day, mark', wantCount ? { count: 'exact' } : undefined)
       .in('series_id', seriesIds)
-      .returns<LessonMarkRow[]>(),
-  );
+      .order('series_id', { ascending: true })
+      .order('occurrence_day', { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1);
+    return { rows: check<LessonMarkRow[]>(res), total: wantCount ? (res.count ?? null) : null };
+  });
 }
 
 // Marks one past regular lesson, or clears it. The lesson must already have ended.
