@@ -4798,3 +4798,202 @@ describe('fitness subjects (0054)', () => {
     assert.equal(await matches(domainAlert.data.id, yoga.id), true);
   });
 });
+
+describe('student punch card (0062)', () => {
+  const past = addDays(today, -14);
+  let tutor, other, demoted, outsider, studentId;
+
+  const punch = (client, op, size = null, id = studentId) =>
+    client.rpc('set_student_punch', { p_student: id, p_op: op, p_size: size });
+  const saved = async (id = studentId) => {
+    const { data, error } = await admin
+      .from('tutor_students')
+      .select('punch_size, punch_remaining')
+      .eq('id', id)
+      .single();
+    assert.ifError(error);
+    return data;
+  };
+
+  before(async () => {
+    [tutor, other, demoted, outsider] = await Promise.all([
+      makeApprovedTutor(),
+      makeApprovedTutor(),
+      makeApprovedTutor(),
+      makeUser('student'),
+    ]);
+    const insert = async (owner, name) => {
+      assert.ifError((await owner.client.from('tutor_students').insert({ tutor_id: owner.id, name })).error);
+      const { data, error } = await owner.client.from('tutor_students').select('id').eq('name', name).single();
+      assert.ifError(error);
+      return data.id;
+    };
+    studentId = await insert(tutor, 'תלמיד כרטיסייה');
+    const demotedStudent = await insert(demoted, 'תלמיד של מורה שהורד');
+    assert.ifError((await punch(demoted.client, 'open', 8, demotedStudent)).error);
+    assert.ifError((await adm.client.rpc('admin_set_role', { p_user_id: demoted.id, p_role: 'student' })).error);
+    demoted.studentId = demotedStudent;
+  });
+
+  it('the owner opens, steps, renews and closes; others cannot read or write', async () => {
+    assert.deepEqual(await saved(), { punch_size: null, punch_remaining: null });
+    assert.ifError((await punch(tutor.client, 'open', 10)).error);
+    assert.deepEqual(await saved(), { punch_size: 10, punch_remaining: 10 });
+    const own = await tutor.client.from('tutor_students').select('punch_size, punch_remaining').eq('id', studentId).single();
+    assert.ifError(own.error);
+    assert.deepEqual(own.data, { punch_size: 10, punch_remaining: 10 });
+
+    const again = await punch(tutor.client, 'open', 4);
+    assert.equal(again.error?.code, '22023');
+    assert.match(again.error?.message ?? '', /punch exists/);
+    assert.deepEqual(await saved(), { punch_size: 10, punch_remaining: 10 });
+
+    assert.ifError((await punch(tutor.client, 'down')).error);
+    assert.ifError((await punch(tutor.client, 'down')).error);
+    assert.deepEqual(await saved(), { punch_size: 10, punch_remaining: 8 });
+    const [first, second] = await Promise.all([punch(tutor.client, 'down'), punch(tutor.client, 'down')]);
+    assert.ifError(first.error);
+    assert.ifError(second.error);
+    assert.deepEqual(await saved(), { punch_size: 10, punch_remaining: 6 });
+
+    const resized = await punch(tutor.client, 'down', 3);
+    assert.equal(resized.error?.code, '22023');
+    assert.match(resized.error?.message ?? '', /invalid punch/);
+    assert.deepEqual(await saved(), { punch_size: 10, punch_remaining: 6 });
+
+    assert.ifError((await punch(tutor.client, 'renew')).error);
+    assert.deepEqual(await saved(), { punch_size: 10, punch_remaining: 10 });
+    const full = await punch(tutor.client, 'up');
+    assert.equal(full.error?.code, '22023');
+    assert.match(full.error?.message ?? '', /punch full/);
+    assert.deepEqual(await saved(), { punch_size: 10, punch_remaining: 10 });
+
+    assert.ifError((await tutor.client.from('tutor_students').update({ name: 'תלמיד אחרי עדכון' }).eq('id', studentId)).error);
+    assert.deepEqual(await saved(), { punch_size: 10, punch_remaining: 10 });
+
+    for (const user of [other, outsider, adm]) {
+      assertHidden(await user.client.from('tutor_students').select('punch_remaining').eq('id', studentId));
+    }
+    assert.equal((await punch(other.client, 'down')).error?.code, 'P0002');
+    assert.equal((await punch(outsider.client, 'down')).error?.code, '42501');
+    assert.equal((await punch(adm.client, 'down')).error?.code, '42501');
+    assert.equal((await punch(anon, 'down')).error?.code, '42501');
+    assertHidden(await anon.from('tutor_students').select('punch_remaining').eq('id', studentId));
+    assert.deepEqual(await saved(), { punch_size: 10, punch_remaining: 10 });
+
+    const direct = await tutor.client.from('tutor_students').update({ punch_size: 4, punch_remaining: 1 }).eq('id', studentId);
+    assert.equal(direct.error?.code, '42501');
+    const injected = await tutor.client.from('tutor_students').insert({
+      tutor_id: tutor.id,
+      name: 'עם מונה',
+      punch_size: 4,
+      punch_remaining: 1,
+    });
+    assert.equal(injected.error?.code, '42501');
+    assert.deepEqual(await saved(), { punch_size: 10, punch_remaining: 10 });
+  });
+
+  it('refuses an empty card, a bad size and a half-filled pair', async () => {
+    const empty = await punch(tutor.client, 'up');
+    assert.equal(empty.error?.code, '22023');
+    assert.match(empty.error?.message ?? '', /punch full/);
+    for (const size of [0, 1000, null]) {
+      const bad = await punch(tutor.client, 'open', size);
+      assert.equal(bad.error?.code, '22023', String(size));
+    }
+    assert.ifError((await punch(tutor.client, 'close')).error);
+    assert.deepEqual(await saved(), { punch_size: null, punch_remaining: null });
+    const down = await punch(tutor.client, 'down');
+    assert.equal(down.error?.code, '22023');
+    assert.match(down.error?.message ?? '', /no punch/);
+    assert.ifError((await punch(tutor.client, 'open', 1)).error);
+    assert.ifError((await punch(tutor.client, 'down')).error);
+    assert.deepEqual(await saved(), { punch_size: 1, punch_remaining: 0 });
+    const below = await punch(tutor.client, 'down');
+    assert.equal(below.error?.code, '22023');
+    assert.match(below.error?.message ?? '', /punch empty/);
+    assert.deepEqual(await saved(), { punch_size: 1, punch_remaining: 0 });
+
+    for (const patch of [
+      { punch_size: 10, punch_remaining: null },
+      { punch_size: null, punch_remaining: 1 },
+      { punch_size: 2, punch_remaining: 3 },
+      { punch_size: 0, punch_remaining: 0 },
+      { punch_size: 1000, punch_remaining: 1 },
+    ]) {
+      const { error } = await admin.from('tutor_students').update(patch).eq('id', studentId);
+      assert.equal(error?.code, '23514', JSON.stringify(patch));
+    }
+    assert.deepEqual(await saved(), { punch_size: 1, punch_remaining: 0 });
+  });
+
+  it('a lesson mark does not change the counter', async () => {
+    assert.ifError((await punch(tutor.client, 'close')).error);
+    assert.ifError((await punch(tutor.client, 'open', 5)).error);
+    const created = await tutor.client.rpc('save_lesson_series', {
+      p_id: null,
+      p_student: studentId,
+      p_weekday: weekdayOf(past),
+      p_start_min: 10 * 60,
+      p_minutes: 60,
+      p_lesson_type: null,
+      p_first_day: past,
+    });
+    assert.ifError(created.error);
+    assert.ifError((await tutor.client.rpc('set_lesson_mark', { p_series: created.data, p_day: past, p_mark: 'no_show' })).error);
+    assert.ifError((await tutor.client.rpc('set_lesson_mark', { p_series: created.data, p_day: past, p_mark: 'cash' })).error);
+    assert.deepEqual(await saved(), { punch_size: 5, punch_remaining: 5 });
+  });
+
+  it('a demoted tutor still reads the counter but cannot change it', async () => {
+    const rows = await demoted.client.from('tutor_students').select('punch_size, punch_remaining').eq('id', demoted.studentId);
+    assert.ifError(rows.error);
+    assert.deepEqual(rows.data, [{ punch_size: 8, punch_remaining: 8 }]);
+    const denied = await punch(demoted.client, 'down', null, demoted.studentId);
+    assert.equal(denied.error?.code, '42501');
+    const { data, error } = await admin.from('tutor_students').select('punch_remaining').eq('id', demoted.studentId).single();
+    assert.ifError(error);
+    assert.equal(data.punch_remaining, 8);
+  });
+
+  it('keeps the old tutor_students policies and does not grant writes on the new columns', async () => {
+    const policies = await managementQuery(
+      `select polname from pg_policy p
+       join pg_class c on c.oid = p.polrelid
+       join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relname = 'tutor_students'
+       order by polname`,
+    );
+    assert.deepEqual(
+      policies.map((row) => row.polname),
+      [
+        'tutor_students_delete_own',
+        'tutor_students_insert_own',
+        'tutor_students_select_own',
+        'tutor_students_update_own',
+      ],
+    );
+    const grants = await managementQuery(
+      `select grantee, privilege_type from information_schema.column_privileges
+       where table_schema = 'public' and table_name = 'tutor_students'
+         and column_name in ('punch_size', 'punch_remaining')
+         and grantee in ('anon', 'authenticated')`,
+    );
+    assert.deepEqual(
+      grants.map((row) => `${row.grantee}:${row.privilege_type}`).sort(),
+      ['authenticated:SELECT', 'authenticated:SELECT'],
+    );
+    const [fn] = await managementQuery(
+      `select p.prosecdef as definer, p.proconfig::text as config
+       from pg_proc p
+       join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and p.proname = 'set_student_punch'`,
+    );
+    assert.equal(fn.definer, true);
+    assert.match(fn.config, /search_path=/);
+    const [applied] = await managementQuery(
+      `select count(*)::int as n from supabase_migrations.schema_migrations where version = '0062'`,
+    );
+    assert.equal(applied.n, 1);
+  });
+});

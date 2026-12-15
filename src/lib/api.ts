@@ -882,7 +882,8 @@ export async function unsubscribeTutorAlert(token: string): Promise<string | nul
 
 // Regular students (migration 0052): private to the tutor ----------------------
 
-const TUTOR_STUDENT_COLUMNS = 'id, tutor_id, name, phone, parent_name, parent_phone, active, created_at';
+const TUTOR_STUDENT_COLUMNS =
+  'id, tutor_id, name, phone, parent_name, parent_phone, active, created_at, punch_size, punch_remaining';
 const SERIES_COLUMNS = 'id, tutor_id, tutor_student_id, weekday, start_min, minutes, lesson_type_id, first_day, last_day';
 const ENTRY_COLUMNS = 'id, series_id, occurrence_day, cancelled, moved_to, note';
 
@@ -917,6 +918,14 @@ export async function updateTutorStudent(
 
 export async function deleteTutorStudent(id: string): Promise<void> {
   check(await getSupabase().from('tutor_students').delete().eq('id', id));
+}
+
+export type PunchOp = 'open' | 'up' | 'down' | 'renew' | 'close';
+
+// Opens, steps, renews or removes the student's punch card. There is no
+// direct update grant on the columns, and attendance does not call this.
+export async function setStudentPunch(studentId: string, op: PunchOp, size: number | null = null): Promise<void> {
+  check(await getSupabase().rpc('set_student_punch', { p_student: studentId, p_op: op, p_size: size }));
 }
 
 // The tutor's series, or one student's.
