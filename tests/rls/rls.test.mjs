@@ -1753,6 +1753,60 @@ describe('parity', () => {
     assertBooked(await book(studentA, tutor.lessonTypes[0].id, at(saturday, '19:00')), 'pending');
     assert.ok(!(await serverSlots(tutor, saturday, now)).includes(at(saturday, '19:00')), 'booked slot is taken');
   });
+
+  it('custom duration: 10–300 step 5 is stored, and a 125-minute service blocks 125 minutes', async () => {
+    const t = await makeUser('tutor');
+    for (const minutes of [0, 9, 11, 12, 301, 305]) {
+      const rejected = await t.client.from('lesson_types').insert({ tutor_id: t.id, name: 'רע', minutes, price_ils: 10 });
+      assert.equal(rejected.error?.code, '23514', `minutes ${minutes}`);
+    }
+    for (const minutes of [10, 15, 300]) {
+      const accepted = await t.client
+        .from('lesson_types')
+        .insert({ tutor_id: t.id, name: `m${minutes}`, minutes, price_ils: minutes === 10 ? 0 : 10 })
+        .select('minutes')
+        .single();
+      assert.ifError(accepted.error);
+      assert.equal(accepted.data.minutes, minutes);
+    }
+
+    const day = addDays(today, 2);
+    const tutor = await makeApprovedTutor({
+      settings: { min_notice_hours: 0, buffer_min: 0, horizon_days: 30 },
+      lessonTypes: [{ name: 'ארוך', minutes: 125, price_ils: 100 }],
+      rules: [{ weekday: weekdayOf(day), start_min: 16 * 60, end_min: 20 * 60 }],
+    });
+    const now = new Date();
+    const slotsOf = async () => {
+      const { data, error } = await admin.rpc('free_slots_at', {
+        p_tutor: tutor.id,
+        p_lesson_type: tutor.lessonTypes[0].id,
+        p_day: day,
+        p_now: now.toISOString(),
+      });
+      assert.ifError(error);
+      return data.map((s) => new Date(s).toISOString());
+    };
+    const expected = computeSlots({
+      day,
+      now,
+      lessonMinutes: 125,
+      rules: [{ weekday: weekdayOf(day), start_min: 16 * 60, end_min: 20 * 60 }],
+      timeOff: [],
+      busy: [],
+      settings: { buffer_min: 0, horizon_days: 30, min_notice_hours: 0 },
+    }).map((d) => d.toISOString());
+    assert.deepEqual(await slotsOf(), expected);
+    assert.deepEqual([expected[0], expected.at(-1), expected.length], [at(day, '16:00'), at(day, '17:45'), 8]);
+
+    const id = assertBooked(await book(studentA, tutor.lessonTypes[0].id, at(day, '16:00')), 'pending');
+    const row = await admin.from('bookings').select('starts_at, ends_at').eq('id', id).single();
+    assert.ifError(row.error);
+    assert.equal(Date.parse(row.data.ends_at) - Date.parse(row.data.starts_at), 125 * 60_000);
+    // 16:00–18:05 is taken, and 18:00 would run past 20:00, so the window is full.
+    assert.deepEqual(await slotsOf(), []);
+    assertNotBooked(await book(studentA, tutor.lessonTypes[0].id, at(day, '17:45')), 'overlaps the 125-minute lesson');
+  });
 });
 
 describe('admin', () => {

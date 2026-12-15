@@ -13,6 +13,7 @@ import { LocalityCoverage, type Coverage } from '@/components/LocalityCoverage';
 import { PressableScale } from '@/components/PressableScale';
 import { QrCode } from '@/components/QrCode';
 import { ScreenShell } from '@/components/ScreenShell';
+import { ServiceMinutesField } from '@/components/ServiceMinutesField';
 import { Banner, GroupLabel, Section } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { ErrorState, LoadingState } from '@/components/States';
@@ -28,10 +29,13 @@ import {
   FITNESS_SUBJECT_GROUPS,
   FREE_PRICE_LABEL,
   levelsOf,
+  customServiceStarted,
+  parseCustomService,
   parseDomain,
   parsePrice,
   parseTutorContact,
   presetRules,
+  serviceFormTitle,
   pruneCoverageEdits,
   shareMessage,
   shortTutorUrl,
@@ -59,8 +63,6 @@ type Draft = Coverage & {
   hours: string[];
   display_name: string;
   bio: string;
-  // The bio still holds the generated draft, so it follows the chosen subjects.
-  bioDrafted: boolean;
   phone: string;
   email: string;
   whatsapp: string;
@@ -75,7 +77,6 @@ const EMPTY: Draft = {
   hours: [],
   display_name: '',
   bio: '',
-  bioDrafted: true,
   online: false,
   in_person: false,
   at_home: false,
@@ -89,7 +90,9 @@ const EMPTY: Draft = {
   whatsapp_same: true,
 };
 
-// A new category starts from its template: services, the first hours preset and the bio draft.
+const EMPTY_CUSTOM = { name: '', minutes: '60', price: '' };
+
+// A new category starts from its template: services and the first hours preset. The bio stays as typed.
 function withCategory(d: Draft, domain: Domain): Draft {
   const t = CATEGORY_TEMPLATES[domain];
   return {
@@ -99,7 +102,6 @@ function withCategory(d: Draft, domain: Domain): Draft {
     levels: [],
     services: t.services.map((s) => ({ name: s.name, minutes: s.minutes, price: String(s.price_ils), on: true })),
     hours: [t.hours[0].key],
-    bio: d.bioDrafted ? t.bio([]) : d.bio,
   };
 }
 
@@ -117,6 +119,7 @@ function stepError(step: number, d: Draft): string | null {
   if (step === 2) {
     const on = d.services.filter((s) => s.on);
     if (on.length === 0) return 'יש להשאיר לפחות שירות אחד';
+    if (new Set(on.map((s) => s.name.trim())).size !== on.length) return 'כבר יש שירות בשם הזה';
     if (on.some((s) => servicePrice(s) === null)) return 'יש להזין מחיר בשקלים לכל שירות';
     if (d.hours.length === 0) return 'יש לבחור לפחות טווח שעות אחד';
     return null;
@@ -159,6 +162,8 @@ function Wizard({ userId }: { userId: string }) {
   const [phase, setPhase] = useState<'checking' | 'ready' | 'failed' | 'done'>('checking');
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [custom, setCustom] = useState(EMPTY_CUSTOM);
+  const [customError, setCustomError] = useState<string | null>(null);
   const [photo, setPhoto] = useState<PickedAvatar | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [contactErrors, setContactErrors] = useState<ContactErrors>({});
@@ -219,12 +224,29 @@ function Wizard({ userId }: { userId: string }) {
   const domain = draft.domain;
   const terms = CATEGORY_TEMPLATES[domain ?? 'academic'].terms;
   const toggleIn = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-  const setSubjects = (subjects: string[]) =>
-    setDraft((d) => ({
-      ...d,
-      subjects,
-      bio: d.bioDrafted && d.domain ? CATEGORY_TEMPLATES[d.domain].bio(subjects) : d.bio,
-    }));
+  const setSubjects = (subjects: string[]) => patch({ subjects });
+
+  // Adds the custom-service form onto the list, or returns a Hebrew error.
+  function addedCustom(services: Service[]): { services: Service[] } | { error: string } {
+    const parsed = parseCustomService(custom, PRICE_MAX);
+    if ('error' in parsed) return parsed;
+    if (services.some((s) => s.on && s.name.trim() === parsed.name)) return { error: 'כבר יש שירות בשם הזה' };
+    return {
+      services: [...services, { name: parsed.name, minutes: parsed.minutes, price: String(parsed.price), on: true }],
+    };
+  }
+
+  function addCustom() {
+    const result = addedCustom(draft.services);
+    if ('error' in result) {
+      setCustomError(result.error);
+      setError(result.error);
+      return;
+    }
+    patch({ services: result.services });
+    setCustom(EMPTY_CUSTOM);
+    setCustomError(null);
+  }
 
   async function submit() {
     const invalid = stepError(3, draft);
@@ -300,7 +322,20 @@ function Wizard({ userId }: { userId: string }) {
   }
 
   const next = () => {
-    const invalid = stepError(step, draft);
+    let current = draft;
+    if (step === 2 && customServiceStarted(custom)) {
+      const result = addedCustom(draft.services);
+      if ('error' in result) {
+        setCustomError(result.error);
+        setError(result.error);
+        return;
+      }
+      current = { ...draft, services: result.services };
+      setDraft(current);
+      setCustom(EMPTY_CUSTOM);
+      setCustomError(null);
+    }
+    const invalid = stepError(step, current);
     setError(invalid);
     if (!invalid) setStep((s) => s + 1);
   };
@@ -335,7 +370,11 @@ function Wizard({ userId }: { userId: string }) {
                   aria-checked={selected}
                   accessibilityLabel={DOMAINS[d]}
                   onPress={() => {
-                    if (!selected) setDraft((x) => withCategory(x, d));
+                    if (!selected) {
+                      setDraft((x) => withCategory(x, d));
+                      setCustom(EMPTY_CUSTOM);
+                      setCustomError(null);
+                    }
                     setError(null);
                   }}
                   style={[styles.tile, selected && styles.tileSelected]}>
@@ -404,9 +443,9 @@ function Wizard({ userId }: { userId: string }) {
       ) : null}
       {step === 2 ? (
         <>
-          <Section title="שירותים" hint="טיוטה מוכנה לפי הקטגוריה. אפשר לשנות מחיר או להסיר שירות.">
+          <Section title="שירותים" hint="טיוטה מוכנה לפי הקטגוריה. אפשר לשנות מחיר, להסיר שירות או להוסיף שירות משלכם.">
             {draft.services.map((s, i) => (
-              <View key={s.name} style={[styles.service, !s.on && styles.serviceOff]}>
+              <View key={`${s.name}-${i}`} style={[styles.service, !s.on && styles.serviceOff]}>
                 <View style={styles.serviceHead}>
                   <Text style={styles.serviceName}>
                     {s.name} · {s.minutes} דק׳
@@ -434,6 +473,43 @@ function Wizard({ userId }: { userId: string }) {
                 ) : null}
               </View>
             ))}
+            <View style={styles.custom}>
+              <GroupLabel>{serviceFormTitle(domain, false)}</GroupLabel>
+              <Field
+                label="שם השירות"
+                value={custom.name}
+                onChangeText={(name) => {
+                  setCustomError(null);
+                  setCustom((c) => ({ ...c, name }));
+                }}
+                maxLength={40}
+                placeholder="השם שיופיע ללקוחות"
+              />
+              <ServiceMinutesField
+                value={custom.minutes}
+                onChange={(minutes) => {
+                  setCustomError(null);
+                  setCustom((c) => ({ ...c, minutes }));
+                }}
+              />
+              <Field
+                label="מחיר (₪)"
+                value={custom.price}
+                onChangeText={(price) => {
+                  setCustomError(null);
+                  setCustom((c) => ({ ...c, price: digitsOnly(price) }));
+                }}
+                inputMode="numeric"
+                maxLength={6}
+                style={styles.ltr}
+              />
+              {customError ? (
+                <Text role="alert" accessibilityLiveRegion="polite" style={styles.fieldError}>
+                  {customError}
+                </Text>
+              ) : null}
+              <Button title="הוספה" accessibilityLabel={serviceFormTitle(domain, false)} onPress={addCustom} />
+            </View>
           </Section>
           <Section title="שעות פעילות" hint="אפשר לבחור יותר מאחד, ולשנות אחר כך ביומן.">
             <View style={ui.row}>
@@ -461,9 +537,9 @@ function Wizard({ userId }: { userId: string }) {
             <PhotoChoice name={draft.display_name} photo={photo} onChange={setPhoto} />
             <Field
               label="כמה מילים עליך"
-              hint="טיוטה לפי הקטגוריה: משלימים את החסר ומשנים כרצונך."
               value={draft.bio}
-              onChangeText={(bio) => patch({ bio, bioDrafted: false })}
+              onChangeText={(bio) => patch({ bio })}
+              placeholder="ספרו בקצרה על הניסיון שלכם ועל הדרך שבה אתם עובדים"
               multiline
               maxLength={2000}
             />
@@ -670,6 +746,14 @@ const styles = StyleSheet.create({
   tileLabelSelected: { color: colors.primary },
   tileHint: { ...type.caption, color: colors.muted },
   service: { gap: space.xs, paddingBottom: space.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
+  custom: {
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderStyle: 'dashed',
+  },
   serviceOff: { opacity: 0.6 },
   serviceHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   serviceName: { ...type.label, color: colors.text, flex: 1 },

@@ -314,8 +314,6 @@ export type CategoryTemplate = {
   hint: string;
   services: readonly ServiceDraft[];
   hours: readonly HoursPreset[];
-  // Bio draft with blanks to fill in ("___").
-  bio: (subjects: readonly string[]) => string;
 };
 
 const SUNDAY_TO_THURSDAY = [0, 1, 2, 3, 4];
@@ -343,8 +341,6 @@ const WEEKEND: HoursPreset = {
   ],
 };
 
-const listing = (subjects: readonly string[]) => (subjects.length ? subjects.join(', ') : '___');
-
 export const CATEGORY_TEMPLATES: Record<Domain, CategoryTemplate> = {
   academic: {
     terms: { pro: 'מורה', pros: 'מורים', session: 'שיעור', sessions: 'שיעורים', client: 'תלמיד', clients: 'תלמידים' },
@@ -354,10 +350,6 @@ export const CATEGORY_TEMPLATES: Record<Domain, CategoryTemplate> = {
       { name: 'שיעור כפול', minutes: 90, price_ils: 220 },
     ],
     hours: [AFTERNOONS, EVENINGS],
-    bio: (subjects) =>
-      `מלמדים ${listing(subjects)} כבר ___ שנים. ` +
-      'השיעורים מותאמים לקצב של כל תלמיד ותלמידה, עם תרגול ממוקד לקראת מבחנים. ' +
-      'ניסיון קודם: ___.',
   },
   music: {
     terms: { pro: 'מורה', pros: 'מורים', session: 'שיעור', sessions: 'שיעורים', client: 'תלמיד', clients: 'תלמידים' },
@@ -367,10 +359,6 @@ export const CATEGORY_TEMPLATES: Record<Domain, CategoryTemplate> = {
       { name: 'שיעור נגינה ארוך', minutes: 60, price_ils: 180 },
     ],
     hours: [AFTERNOONS, EVENINGS],
-    bio: (subjects) =>
-      `מלמדים ${listing(subjects)} כבר ___ שנים. ` +
-      'מתחילים מהשירים שאוהבים לנגן, ובונים טכניקה צעד אחר צעד. ' +
-      'הופעות והרכבים: ___.',
   },
   fitness: {
     terms: { pro: 'מאמן', pros: 'מאמנים', session: 'אימון', sessions: 'אימונים', client: 'מתאמן', clients: 'מתאמנים' },
@@ -381,10 +369,6 @@ export const CATEGORY_TEMPLATES: Record<Domain, CategoryTemplate> = {
       { name: 'שיחת היכרות', minutes: 30, price_ils: 50 },
     ],
     hours: [MORNINGS, EVENINGS, WEEKEND],
-    bio: (subjects) =>
-      `מאמנים כבר ___ שנים, ומתמחים ב${listing(subjects)}. ` +
-      'כל תוכנית אימון נבנית לפי המטרה, הכושר והזמן שיש לך. ' +
-      'הכשרה ותעודות: ___.',
   },
 };
 
@@ -393,6 +377,12 @@ const DEFAULT_TERMS = CATEGORY_TEMPLATES.academic.terms;
 // The wording for one category, or the default (מורה, שיעור) when none is chosen.
 export function domainTerms(domain: Domain | undefined): DomainTerms {
   return domain ? CATEGORY_TEMPLATES[domain].terms : DEFAULT_TERMS;
+}
+
+// The add/edit label for a service. Sport says אימון; every other category says שיעור.
+export function serviceFormTitle(domain: Domain | null | undefined, editing: boolean): string {
+  const noun = domain === 'fitness' ? 'סוג אימון' : 'סוג שיעור';
+  return `${editing ? 'עריכת' : 'הוספת'} ${noun}`;
 }
 
 // A tutor's wording: their category's when all their subjects are in one category.
@@ -1065,7 +1055,15 @@ export const TIME_ZONE = 'Asia/Jerusalem';
 export const SLOT_STEP_MIN = 15;
 export const DAY_START_MIN = 6 * 60;
 export const DAY_END_MIN = 24 * 60;
+// Weekly lessons for regular students (tutor_lesson_series). Lesson types use the wider range below.
 export const LESSON_MINUTES = [30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180] as const;
+// A service the pro names themselves: 10–300 minutes, in steps of 5. Quick chips cover the common lengths.
+export const SERVICE_NAME_MAX = 40;
+export const SERVICE_MINUTES_MIN = 10;
+export const SERVICE_MINUTES_MAX = 300;
+export const SERVICE_MINUTES_STEP = 5;
+export const SERVICE_MINUTE_CHIPS = [30, 45, 60, 90, 120] as const;
+export const SERVICE_MINUTES_ERROR = 'משך בין 10 ל-300 דקות, בקפיצות של 5';
 export const REVIEW_MAX = 500;
 export const WEEKDAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'] as const;
 
@@ -1257,6 +1255,43 @@ export function parseDay(input: string): string | null {
 // ASCII digits only; for numeric text fields (typing and paste).
 export function digitsOnly(text: string): string {
   return text.replace(/\D/g, '');
+}
+
+// A custom service length: whole minutes from 10 to 300, in steps of 5. Else null.
+export function parseServiceMinutes(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const n = Number(raw);
+  if (n < SERVICE_MINUTES_MIN || n > SERVICE_MINUTES_MAX || n % SERVICE_MINUTES_STEP !== 0) return null;
+  return n;
+}
+
+// Required service name, at most SERVICE_NAME_MAX characters after trimming.
+export function serviceNameError(name: string): string | null {
+  const trimmed = name.trim();
+  if (!trimmed) return 'יש לתת שם לשירות';
+  if (trimmed.length > SERVICE_NAME_MAX) return 'השם יכול להכיל עד 40 תווים';
+  return null;
+}
+
+export type CustomServiceInput = { name: string; minutes: string; price: string };
+
+// A filled-in custom service, or the first Hebrew error. Price is whole shekels, 0 included.
+export function parseCustomService(
+  input: CustomServiceInput,
+  priceMax: number,
+): { name: string; minutes: number; price: number } | { error: string } {
+  const name = serviceNameError(input.name);
+  if (name) return { error: name };
+  const minutes = parseServiceMinutes(input.minutes);
+  if (minutes === null) return { error: SERVICE_MINUTES_ERROR };
+  const price = parsePrice(input.price, priceMax);
+  if (price === null) return { error: 'יש להזין מחיר בשקלים, במספר שלם' };
+  return { name: input.name.trim(), minutes, price };
+}
+
+// True when the custom-service form has a name or a price, so leaving the step should keep it.
+export function customServiceStarted(input: CustomServiceInput): boolean {
+  return input.name.trim() !== '' || input.price.trim() !== '';
 }
 
 // Whole shekels in 0..max (0 is a free service); else null.

@@ -115,7 +115,7 @@ describe('category templates', () => {
       }
       const all = presetRules(t.hours.map((h) => h.key), t.hours);
       assert.equal(rulesOverlap(all), false, d);
-      assert.ok(!/\//.test(t.bio([])), `${d} bio has no slash forms`);
+      assert.equal('bio' in t, false);
     }
   });
 
@@ -146,11 +146,6 @@ describe('category templates', () => {
       { weekday: 6, start_min: 1140, end_min: 1320 },
     ]);
     assert.equal(presetRules(['mornings', 'evenings', 'weekend'], f.hours).length, 12);
-  });
-
-  it('fills the bio draft with the chosen subjects, or a blank', () => {
-    assert.match(CATEGORY_TEMPLATES.fitness.bio(['פילאטיס מזרן', 'יוגה']), /מתמחים בפילאטיס מזרן, יוגה/);
-    assert.match(CATEGORY_TEMPLATES.fitness.bio([]), /מתמחים ב___/);
   });
 
   it('detects overlapping weekly ranges and dedupes identical ones', () => {
