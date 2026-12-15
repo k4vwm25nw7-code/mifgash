@@ -201,6 +201,18 @@ export function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+// tutors.price_ils is the lowest price above 0, or 0 when every service is free
+// (lesson_types_sync_price / startingPrice). A zero must not read as "החל מ-₪0".
+export function newTutorPriceCopy(priceIls: number): { plain: string; html: string } {
+  if (!(priceIls > 0)) {
+    return { plain: 'ללא תשלום', html: 'ללא תשלום' };
+  }
+  return {
+    plain: `החל מ-₪${priceIls} לשיעור`,
+    html: `החל מ-<bdi dir="ltr">₪${priceIls}</bdi> לשיעור`,
+  };
+}
+
 export function buildNewTutorAlertEmail({
   tutorName,
   tutorId,
@@ -216,7 +228,7 @@ export function buildNewTutorAlertEmail({
 }): { subject: string; text: string; html: string } {
   const name = tutorName.trim();
   const subjectLine = subjects.length ? subjects.join(', ') : 'מקצועות שונים';
-  const priceLine = `החל מ-₪${priceIls} לשיעור`;
+  const price = newTutorPriceCopy(priceIls);
   const profileUrl = `${PUBLIC_APP_BASE}/tutor?id=${encodeURIComponent(tutorId)}`;
   const subject = name ? `פרופיל מורה חדש במפגש: ${name}` : 'פרופיל מורה חדש במפגש';
   const plain = [
@@ -225,7 +237,7 @@ export function buildNewTutorAlertEmail({
     name
       ? `פרופיל מורה חדש שמתאים לסינון ששמרת: ${name} (${subjectLine}).`
       : `פרופיל מורה חדש שמתאים לסינון ששמרת (${subjectLine}).`,
-    priceLine,
+    price.plain,
     '',
     `פרופיל המורה: ${profileUrl}`,
     '',
@@ -236,7 +248,6 @@ export function buildNewTutorAlertEmail({
   const btn =
     'display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;' +
     'text-decoration:none;border-radius:6px;font-weight:bold;';
-  const priceHtml = `החל מ-<bdi dir="ltr">₪${priceIls}</bdi> לשיעור`;
   const inner = [
     pRtl('שלום,'),
     pRtl(
@@ -244,7 +255,7 @@ export function buildNewTutorAlertEmail({
         ? `פרופיל מורה חדש שמתאים לסינון ששמרת: <strong>${escapeHtml(name)}</strong> (${escapeHtml(subjectLine)}).`
         : `פרופיל מורה חדש שמתאים לסינון ששמרת (${escapeHtml(subjectLine)}).`,
     ),
-    pRtl(priceHtml),
+    pRtl(price.html),
     pCenter(`<a href="${escapeHtml(profileUrl)}" style="${btn}">לפרופיל המורה</a>`),
     pRtl(`<a href="${escapeHtml(unsubscribeUrl)}" style="font-size:14px;color:#555">ביטול התראה זו</a>`),
     pRtl('מפגש'),

@@ -43,6 +43,33 @@ describe('buildAdminNewTutorEmail', () => {
     for (const part of [subject, text, html]) assert.ok(!ADDRESS_RE.test(part), part);
   });
 
+  it('says ללא תשלום when every service is free (price 0)', () => {
+    const { text, html } = buildAdminNewTutorEmail({
+      tutorName: 'דנה',
+      subjects: ['מתמטיקה'],
+      priceIls: 0,
+    });
+    assert.ok(text.includes('ללא תשלום'), text);
+    assert.ok(html.includes('ללא תשלום'), html);
+    assert.ok(!text.includes('₪'), text);
+    assert.ok(!html.includes('₪'), html);
+    assert.ok(!text.includes('החל מ-'), text);
+  });
+
+  it('uses the lowest paid price when some services are free', () => {
+    const { text, html } = buildAdminNewTutorEmail({
+      tutorName: 'דנה',
+      subjects: ['מתמטיקה'],
+      priceIls: 80,
+    });
+    assert.ok(text.includes('החל מ-₪80 לשיעור'), text);
+    assert.ok(html.includes('החל מ-<bdi dir="ltr">₪80</bdi> לשיעור'), html);
+    assert.ok(!text.includes('ללא תשלום'), text);
+    assert.ok(!html.includes('ללא תשלום'), html);
+    assert.ok(!text.includes('₪0'), text);
+    assert.ok(!html.includes('₪0'), html);
+  });
+
   it('subject without name when tutor name is blank', () => {
     const { subject, text, html } = buildAdminNewTutorEmail({
       tutorName: '  \n  ',

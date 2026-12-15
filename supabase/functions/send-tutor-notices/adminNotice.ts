@@ -2,6 +2,7 @@
 
 import {
   escapeHtml,
+  newTutorPriceCopy,
   PUBLIC_APP_BASE,
   pRtl,
   rlmPlainText,
@@ -23,7 +24,7 @@ export function buildAdminNewTutorEmail({
 }): { subject: string; text: string; html: string } {
   const name = collapseWhitespace(tutorName);
   const subjectLine = subjects.length ? subjects.join(', ') : 'מקצועות שונים';
-  const priceLine = `החל מ-₪${priceIls} לשיעור`;
+  const price = newTutorPriceCopy(priceIls);
   const adminUrl = `${PUBLIC_APP_BASE}/admin`;
   const subject = name ? `פרופיל מורה חדש במפגש: ${name}` : 'פרופיל מורה חדש במפגש';
   const intro = name
@@ -33,7 +34,7 @@ export function buildAdminNewTutorEmail({
     'שלום,',
     '',
     intro,
-    priceLine,
+    price.plain,
     '',
     `אישור בעמוד הניהול: ${adminUrl}`,
     '',
@@ -42,14 +43,13 @@ export function buildAdminNewTutorEmail({
   const btn =
     'display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;' +
     'text-decoration:none;border-radius:6px;font-weight:bold;';
-  const priceHtml = `החל מ-<bdi dir="ltr">₪${priceIls}</bdi> לשיעור`;
   const introHtml = name
     ? `פרופיל מורה חדש ממתין לאישור: <strong>${escapeHtml(name)}</strong> (${escapeHtml(subjectLine)}).`
     : `פרופיל מורה חדש ממתין לאישור (${escapeHtml(subjectLine)}).`;
   const inner = [
     pRtl('שלום,'),
     pRtl(introHtml),
-    pRtl(priceHtml),
+    pRtl(price.html),
     pRtl(`<a href="${escapeHtml(adminUrl)}" style="${btn}">אישור בעמוד הניהול</a>`, 'center'),
     pRtl('מפגש'),
   ].join('\n');
