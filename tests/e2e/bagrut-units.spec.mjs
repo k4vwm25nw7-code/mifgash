@@ -53,7 +53,7 @@ test('i. bagrut unit filter count matches the tutor list', async ({ page }) => {
   await expect(cards(page).first()).toBeVisible();
   await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
   const sheet = page.getByRole('dialog', { name: 'סינון' });
-  await sheet.getByRole('button', { name: 'מקצוע או כלי: הכול' }).click();
+  await sheet.getByRole('button', { name: 'מקצוע או תחום: הכול' }).click();
   await sheet.getByRole('checkbox', { name: 'מתמטיקה', exact: true }).click();
   await sheet.getByRole('button', { name: /^שלב או רמה:/ }).click();
   await sheet.getByRole('checkbox', { name: 'בגרויות', exact: true }).click();

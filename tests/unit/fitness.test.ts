@@ -16,6 +16,7 @@ import {
   FITNESS_SUBJECT_GROUPS,
   FITNESS_SUBJECTS,
   hasActiveFilters,
+  keepFilter,
   LESSON_MINUTES,
   LEVELS,
   levelsOf,
@@ -186,6 +187,43 @@ describe('where and week filters', () => {
     assert.deepEqual(tutorQueryFilters({ domain: 'fitness' }), [
       { column: 'subjects', operator: 'ov', value: pgArrayLiteral(FITNESS_SUBJECTS) },
     ]);
+  });
+
+  it('quotes sports names that contain a slash or an apostrophe, and ANDs shared levels', () => {
+    const awkward = ['טיפוס/בולדרינג', "ג'יו-ג'יטסו ברזילאי"];
+    assert.equal(pgArrayLiteral(awkward), '{"טיפוס/בולדרינג","ג\'יו-ג\'יטסו ברזילאי"}');
+    assert.deepEqual(
+      tutorQueryFilters({
+        domain: 'fitness',
+        subjects: awkward,
+        levels: ['מתחילים', 'מקצוענים', 'אחרי לידה'],
+        mode: 'at_home',
+        locality: 5000,
+        week: true,
+      }),
+      [
+        { column: 'subjects', operator: 'ov', value: pgArrayLiteral(FITNESS_SUBJECTS) },
+        { column: 'levels', operator: 'ov', value: pgArrayLiteral(['מתחילים', 'מקצוענים', 'אחרי לידה']) },
+        { column: 'subjects', operator: 'ov', value: pgArrayLiteral(awkward) },
+        { column: 'at_home', operator: 'eq', value: 'true' },
+        { column: 'coverage_locality_ids', operator: 'cs', value: '{5000}' },
+      ],
+    );
+    // Week is an id list from tutors_available_week, not a tutors column.
+    assert.equal(
+      tutorQueryFilters({ domain: 'fitness', week: true }).some((f) => 'column' in f && f.column === 'week'),
+      false,
+    );
+  });
+
+  it('keeps levels shared with music when the category changes, and drops the rest', () => {
+    assert.deepEqual(keepFilter(['מתחילים', 'בגרויות', 'אחרי לידה'], FITNESS_LEVELS), ['מתחילים', 'אחרי לידה']);
+    assert.deepEqual(keepFilter(['מתחילים', 'אחרי לידה', 'מקצוענים'], MUSIC_LEVELS), ['מתחילים', 'מקצוענים']);
+    assert.deepEqual(keepFilter(['טיפוס/בולדרינג', "ג'יו-ג'יטסו ברזילאי", 'מתמטיקה'], FITNESS_SUBJECTS), [
+      'טיפוס/בולדרינג',
+      "ג'יו-ג'יטסו ברזילאי",
+    ]);
+    assert.equal(keepFilter(['בגרויות'], FITNESS_LEVELS), undefined);
   });
 
   it('counts the week chip and keeps it out of saved alerts', () => {

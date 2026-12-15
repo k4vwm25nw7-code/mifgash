@@ -129,4 +129,32 @@ test('regular student: weekly lesson in the calendar, cancel one, move one, note
   expect(shared.text).toBe('שלום! אפשר לראות את הדף שלי ולקבוע מפגש');
   expect(shared.url).toContain('/t?id=');
   expect(shared.url).not.toContain(tutor.id);
+
+  // The sheet can fail; the same button then copies the line and the short link.
+  await page.evaluate(() => {
+    window.__copied = null;
+    navigator.share = async () => {
+      throw new Error('unsupported');
+    };
+    navigator.clipboard.writeText = async (text) => {
+      window.__copied = text;
+    };
+  });
+  await page.getByRole('button', { name: 'שליחת קישור' }).click();
+  await expect(page.getByText('הקישור הועתק')).toBeVisible();
+  await expect(page.getByText('הקישור שותף')).toHaveCount(0);
+  const copied = await page.evaluate(() => window.__copied);
+  expect(copied).toBe(`שלום! אפשר לראות את הדף שלי ולקבוע מפגש\n${shared.url}`);
+
+  await page.evaluate(() => {
+    navigator.share = async () => {
+      throw new Error('unsupported');
+    };
+    navigator.clipboard.writeText = async () => {
+      throw new Error('denied');
+    };
+  });
+  await page.getByRole('button', { name: 'שליחת קישור' }).click();
+  await expect(page.getByText('השליחה נכשלה. נסו שוב.')).toBeVisible();
+  await expect(page.getByText('הקישור הועתק')).toHaveCount(0);
 });
