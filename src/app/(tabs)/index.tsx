@@ -68,15 +68,24 @@ import {
   type TutorSort,
   type TutorStats,
 } from '@/lib/domain';
+import { heroArtFrame, heroChromeHeight } from '@/lib/heroArt';
 import { loadStudentLocality, saveStudentLocality } from '@/lib/studentLocality';
 import { useToday } from '@/lib/useToday';
 
 const logo = require('@/assets/images/logo.webp');
 const handshake = require('@/assets/images/hq-shaded.webp');
 
-// Bar, the headline at 390px and the pill; the sheet-shaped body overlaps the hero bottom.
-const HERO_HEIGHT = 290;
 const BAR_HEIGHT = 60;
+const HEADLINE_LINE = 52;
+const SEARCH_PILL = 60;
+// Gradient under the pill. The sheet covers radius.xl of it; the rest stays visible.
+const HERO_BELOW_PILL = 70;
+// Floor. A taller illustration grows the hero (minHeight) so it stays off the pill.
+const HERO_HEIGHT = heroChromeHeight(BAR_HEIGHT, space.xl, HEADLINE_LINE, SEARCH_PILL, HERO_BELOW_PILL);
+// Title inset from the column edge: hero padding plus the row padding. The art's
+// outer inset is that same padding; the gap before the title matches it (~6% of a phone).
+const HERO_TITLE_INSET = space.lg + space.sm;
+const heroArt = heroArtFrame(HERO_TITLE_INSET);
 const SKELETON_CARDS = 4;
 const webScrollHide = { scrollbarWidth: 'none' };
 
@@ -538,7 +547,7 @@ export default function Browse() {
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         style={Platform.OS === 'web' ? (webScrollHide as object) : undefined}>
-        <View style={[styles.hero, { height: HERO_HEIGHT + top }]}>
+        <View style={[styles.hero, { minHeight: HERO_HEIGHT + top }]}>
           <Animated.View style={[styles.stage, stageStyle]} />
           <View style={[styles.heroInner, { paddingTop: top + BAR_HEIGHT + space.xl }]}>
             <Animated.View style={[styles.heroText, titleStyle]}>
@@ -550,7 +559,12 @@ export default function Browse() {
                 aria-hidden
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants">
-                <Image source={handshake} style={styles.handshake} accessibilityIgnoresInvertColors />
+                <Image
+                  source={handshake}
+                  style={styles.handshake}
+                  accessibilityIgnoresInvertColors
+                  testID="hero-illustration"
+                />
               </View>
             </Animated.View>
             <Animated.View
@@ -753,6 +767,7 @@ const styles = StyleSheet.create({
   stage: { ...StyleSheet.absoluteFill, backgroundColor: colors.brandDeep, backgroundImage: heroGradient },
   heroInner: {
     paddingHorizontal: space.lg,
+    paddingBottom: HERO_BELOW_PILL,
     gap: space.xl,
     width: '100%',
     maxWidth: 640,
@@ -763,15 +778,16 @@ const styles = StyleSheet.create({
     transformOrigin: 'right top',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.md,
+    gap: heroArt.gap,
   },
   // Display line beside the handshake. Wide web steps up via headlineWeb.
+  // Does not shrink: the illustration takes the space that is left.
   headline: {
-    flexShrink: 1,
+    flexShrink: 0,
     fontFamily: fonts.family,
     fontWeight: fonts.black,
     fontSize: 44,
-    lineHeight: 52,
+    lineHeight: HEADLINE_LINE,
     letterSpacing: -0.6,
     color: colors.onPrimary,
   },
@@ -781,28 +797,13 @@ const styles = StyleSheet.create({
     fontSize: 'clamp(44px, 5vw, 52px)' as unknown as number,
     lineHeight: 'clamp(52px, 5.9vw, 62px)' as unknown as number,
   },
-  // Sized from the row width so the static HTML fits every screen: 28% is about
-  // 72px tall at 390px, capped near 92px tall on wide screens, and it shrinks into
-  // the space left of the text on narrow ones. Zero height so the art, centred on
-  // the two lines, never makes the hero taller.
-  // Extra end margin (right side in RTL) moves the art a bit further left, away from the headline.
-  handshakeBox: {
-    width: '28%',
-    maxWidth: 122,
-    flexShrink: 1,
-    height: 0,
-    justifyContent: 'center',
-    marginEnd: space.md,
-  },
-  // Depth: a soft dark shadow below the art plus a faint light halo, both following the PNG alpha.
+  // Fills the row between the title and the same inset the title keeps from the edge.
+  // Aspect ratio sets the height; the hero grows (minHeight) when that passes the line.
+  handshakeBox: heroArt.box,
+  // Depth: a tight contact shadow. The shading inside the hands is baked into the image.
   handshake: {
-    width: '100%',
-    height: 'auto',
-    aspectRatio: 960 / 724,
-    // Tight contact shadow only; the depth inside the hands is baked into the PNG.
+    ...heroArt.image,
     filter: 'drop-shadow(0 2px 2px rgba(8, 5, 30, 0.40))',
-    // Nudge the art left and up, away from the headline, without changing the layout.
-    transform: [{ translateX: -12 }, { translateY: -8 }],
   },
   pillRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   pill: {

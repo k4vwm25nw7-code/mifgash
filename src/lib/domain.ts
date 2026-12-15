@@ -1481,8 +1481,97 @@ export function packageColumns(pkg: LessonPackage | null): { package_sessions: n
     : { package_sessions: null, package_price_ils: null };
 }
 
+// A private punch counter on a regular student (migration 0062). The size
+// matches a display-only package. Nothing decrements it except a manual tap.
+export const PUNCH_LOW_REMAINING = 2;
+
+export type PunchState = { size: number; remaining: number };
+
+// Null unless both numbers are a valid card: size 1..999, remaining 0..size.
+export function punchPair(size: number | null | undefined, remaining: number | null | undefined): PunchState | null {
+  if (size == null || remaining == null) return null;
+  if (!Number.isInteger(size) || !Number.isInteger(remaining)) return null;
+  if (size < 1 || size > PACKAGE_SESSIONS_MAX || remaining < 0 || remaining > size) return null;
+  return { size, remaining };
+}
+
+// "נשארו 2 מתוך 10". One left uses the singular.
+export function punchLine(remaining: number, size: number): string {
+  if (remaining === 1) return `נשאר 1 מתוך ${size}`;
+  return `נשארו ${remaining} מתוך ${size}`;
+}
+
+// A quiet note when the card is about to run out. Two left stays on the
+// month list (PUNCH_LOW_REMAINING) without this extra line.
+export function punchHint(remaining: number): string | null {
+  if (remaining <= 0) return 'הכרטיסייה נגמרה';
+  if (remaining === 1) return 'נשאר מפגש אחרון';
+  return null;
+}
+
+// Empty, zero, or above the package bound is an error. A blank is not zero.
+export function parsePunchSize(raw: string): number | { error: string } {
+  const text = raw.trim();
+  if (!text) return { error: 'יש להזין מספר מפגשים' };
+  if (!/^\d+$/.test(text)) return { error: 'יש להזין מספר שלם וחיובי' };
+  const n = Number(text);
+  if (!Number.isInteger(n) || n < 1) return { error: 'יש להזין מספר שלם וחיובי' };
+  if (n > PACKAGE_SESSIONS_MAX) return { error: 'עד 999 מפגשים' };
+  return n;
+}
+
+export type PunchSuggestion = { sessions: number; priceIls: number | null };
+
+type PunchSeries = { lesson_type_id: string | null };
+type PunchLessonType = { id: string; package_sessions: number | null; package_price_ils: number | null };
+
+function packageOffer(t: PunchLessonType): { sessions: number; priceIls: number } | null {
+  if (packageLabel(t.package_sessions, t.package_price_ils) === null) return null;
+  return { sessions: t.package_sessions as number, priceIls: t.package_price_ils as number };
+}
+
+// One shared session count, and the price only when every offer agrees on it.
+function onePunchSize(offers: readonly { sessions: number; priceIls: number }[]): PunchSuggestion | null {
+  if (offers.length === 0) return null;
+  const sessions = new Set(offers.map((o) => o.sessions));
+  if (sessions.size !== 1) return null;
+  const prices = new Set(offers.map((o) => o.priceIls));
+  return { sessions: offers[0].sessions, priceIls: prices.size === 1 ? offers[0].priceIls : null };
+}
+
+// Default size for a new card. Linked services win: one package size among
+// them is the default, and two different sizes are not guessed. With no
+// linked package, the tutor's services are used only when they all share one size.
+export function suggestedPunch(series: readonly PunchSeries[], lessonTypes: readonly PunchLessonType[]): PunchSuggestion | null {
+  const byId = new Map(lessonTypes.map((t) => [t.id, t]));
+  const linked: { sessions: number; priceIls: number }[] = [];
+  let linkedType = false;
+  for (const s of series) {
+    if (!s.lesson_type_id) continue;
+    const type = byId.get(s.lesson_type_id);
+    if (!type) continue;
+    linkedType = true;
+    const offer = packageOffer(type);
+    if (offer) linked.push(offer);
+  }
+  if (linked.length > 0) return onePunchSize(linked);
+  if (linkedType) return null;
+  return onePunchSize(lessonTypes.flatMap((t) => {
+    const offer = packageOffer(t);
+    return offer ? [offer] : [];
+  }));
+}
+
+export type LowPunch = { studentId: string; name: string; size: number; remaining: number };
+
 export function formatPrice(ils: number): string {
   return ils === 0 ? FREE_PRICE_LABEL : `₪${ils}`;
+}
+
+// A sum of shekels, including 0. A free lesson is a real price (formatPrice);
+// this is for totals, where "חינם" would hide an empty month.
+export function formatIls(n: number): string {
+  return groupedIls(n);
 }
 
 // The "החל מ-" price: the lowest paid price, or 0 when every service is free.
@@ -1751,8 +1840,44 @@ export function tutorShareUrl(origin: string, baseUrl: string, tutorId: string):
 export type PaidVia = 'bit' | 'paybox';
 export const PAID_VIA_LABEL: Record<PaidVia, string> = { bit: 'שולם ב-Bit', paybox: 'שולם ב-PayBox' };
 
+// Tutor-only end-of-lesson mark. Cash and no-show are not written to paid_via,
+// so the family keeps seeing only Bit and PayBox.
+export type LessonMark = PaidVia | 'cash' | 'no_show';
+export const LESSON_MARK_LABEL: Record<LessonMark, string> = {
+  cash: 'שולם במזומן',
+  bit: 'שולם ב-Bit',
+  paybox: 'שולם ב-PayBox',
+  no_show: 'לא הגיע',
+};
+
+// The chip the tutor last chose. A booking marked before lesson marks existed
+// has only paid_via.
+export function shownLessonMark(paidVia: PaidVia | null, mark: LessonMark | null): LessonMark | null {
+  return mark ?? paidVia;
+}
+
+// Upcoming confirmed lessons keep the payment chips. A lesson that has ended
+// can also be marked cash or no-show; unmarked stays the default.
+export function lessonMarkChoices(ended: boolean): { value: LessonMark | null; label: string }[] {
+  if (!ended) {
+    return [
+      { value: null, label: 'לא שולם' },
+      { value: 'bit', label: LESSON_MARK_LABEL.bit },
+      { value: 'paybox', label: LESSON_MARK_LABEL.paybox },
+    ];
+  }
+  return [
+    { value: null, label: 'לא סומן' },
+    { value: 'cash', label: LESSON_MARK_LABEL.cash },
+    { value: 'bit', label: LESSON_MARK_LABEL.bit },
+    { value: 'paybox', label: LESSON_MARK_LABEL.paybox },
+    { value: 'no_show', label: LESSON_MARK_LABEL.no_show },
+  ];
+}
+
 // The payment line on a lesson card: only a confirmed lesson counts as paid
-// (a cancelled booking keeps the paid_via it had while confirmed).
+// (a cancelled booking keeps the paid_via it had while confirmed). Cash and
+// no-show are not on this line; they stay on the tutor's mark.
 export function paidLabel(status: BookingStatus, paidVia: PaidVia | null): string | null {
   return status === 'confirmed' && paidVia ? PAID_VIA_LABEL[paidVia] : null;
 }
@@ -1814,17 +1939,230 @@ export function lessonHistory<T extends Lesson>(bookings: readonly T[], now: Dat
     .sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at));
 }
 
-// Confirmed lessons starting in the current Israel month, and how many
-// distinct student profiles they are for.
-export function tutorMonthStats(
-  bookings: readonly { status: BookingStatus; starts_at: string; student_profile_id: string | null }[],
-  now: Date,
-): { lessons: number; students: number } {
-  const month = jerusalemDay(now).slice(0, 7);
-  const lessons = bookings.filter((b) => b.status === 'confirmed' && jerusalemDay(new Date(b.starts_at)).slice(0, 7) === month);
+const monthTitleFormat = new Intl.DateTimeFormat('he-IL', {
+  timeZone: TIME_ZONE,
+  month: 'long',
+  year: 'numeric',
+});
+
+// "דצמבר 2026" for an Israel "YYYY-MM". Noon on the 15th stays inside that month.
+export function formatMonthTitle(month: string): string {
+  return monthTitleFormat.format(zonedToUtc(`${month}-15`, 12 * 60));
+}
+
+// "YYYY-MM" of an instant in Israel.
+export function israelMonth(now: Date): string {
+  return jerusalemDay(now).slice(0, 7);
+}
+
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}`;
+}
+
+// First and last Israel calendar day of a "YYYY-MM" month.
+export function monthBounds(month: string): { from: string; to: string } {
+  const [y, m] = month.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return { from: `${month}-01`, to: `${month}-${pad(last)}` };
+}
+
+// One line under the month totals when some counted lessons have not ended,
+// so the shekel gap is not read as "forgot to mark".
+export function openLessonsNote(n: number): string | null {
+  if (n <= 0) return null;
+  if (n === 1) return 'שיעור אחד עדיין לא נגמר';
+  return `${n} שיעורים עדיין לא נגמרו`;
+}
+
+export type MonthStatsBooking = {
+  id: string;
+  status: BookingStatus;
+  starts_at: string;
+  ends_at: string;
+  student_profile_id: string | null;
+  student_name: string;
+  lesson_type_id: string | null;
+  cancel_reason: string | null;
+  paid_via: PaidVia | null;
+};
+
+// A regular lesson already expanded onto its actual start (after a move).
+// `day` is the series occurrence key, which is what lesson marks use.
+export type MonthStatsOccurrence = {
+  seriesId: string;
+  studentId: string;
+  studentName: string;
+  day: string;
+  start: string;
+  end: string;
+  cancelled: boolean;
+  lessonTypeId: string | null;
+};
+
+export type UnmarkedMonthLesson = {
+  key: string;
+  kind: 'booking' | 'regular';
+  studentName: string;
+  startsAt: string;
+  endsAt: string;
+  priceIls: number | null;
+  bookingId: string | null;
+  seriesId: string | null;
+  day: string | null;
+};
+
+export type TutorMonthStats = {
+  lessons: number;
+  students: number;
+  noShows: number;
+  cancellations: number;
+  // Sum of lesson-type prices for counted lessons. Missing types stay out
+  // (unpriced) instead of adding zero. No-shows and cancellations stay out.
+  expectedIls: number;
+  paidIls: number;
+  unpriced: number;
+  // Counted lessons that have not ended yet (still in the lesson total).
+  openLessons: number;
+  unmarked: UnmarkedMonthLesson[];
+};
+
+export type MonthStatsInput = {
+  bookings: readonly MonthStatsBooking[];
+  occurrences: readonly MonthStatsOccurrence[];
+  bookingMarks: ReadonlyMap<string, LessonMark>;
+  lessonMarks: ReadonlyMap<string, LessonMark>;
+  prices: ReadonlyMap<string, number>;
+};
+
+function inIsraelMonth(instant: string, month: string): boolean {
+  return jerusalemDay(new Date(instant)).slice(0, 7) === month;
+}
+
+// Null when the lesson has no type, or the type is no longer on the tutor.
+// Zero is a real (free) price.
+function lessonPrice(typeId: string | null, prices: ReadonlyMap<string, number>): number | null {
+  if (typeId === null || !prices.has(typeId)) return null;
+  return prices.get(typeId) ?? null;
+}
+
+function isPaidMark(mark: LessonMark | null): boolean {
+  return mark === 'cash' || mark === 'bit' || mark === 'paybox';
+}
+
+// App bookings and regular lessons in one Israel month.
+// A lesson is a confirmed booking, or a regular occurrence that was not
+// cancelled, and that was not marked as a no-show. A rescheduled booking is
+// the old row of a move: the replacement is the lesson, so the old row is
+// neither a lesson nor a cancellation. Days off never become occurrences.
+// Students are app profiles and regular students counted apart (they are not
+// linked). A lesson with no price is a lesson, and it does not enter the sum.
+export function tutorMonthStats(input: MonthStatsInput, month: string, now: Date): TutorMonthStats {
+  const students = new Set<string>();
+  const unmarked: UnmarkedMonthLesson[] = [];
+  let lessons = 0;
+  let noShows = 0;
+  let cancellations = 0;
+  let expectedIls = 0;
+  let paidIls = 0;
+  let unpriced = 0;
+  let openLessons = 0;
+  const nowMs = now.getTime();
+
+  const take = (row: {
+    cancelled: boolean;
+    rescheduled: boolean;
+    mark: LessonMark | null;
+    price: number | null;
+    ended: boolean;
+    studentKey: string | null;
+    item: UnmarkedMonthLesson;
+  }) => {
+    if (row.rescheduled) return;
+    if (row.cancelled) {
+      cancellations += 1;
+      return;
+    }
+    if (row.mark === 'no_show') {
+      noShows += 1;
+      if (row.studentKey) students.add(row.studentKey);
+      return;
+    }
+    lessons += 1;
+    if (row.studentKey) students.add(row.studentKey);
+    if (!row.ended) openLessons += 1;
+    if (row.price === null) unpriced += 1;
+    else {
+      expectedIls += row.price;
+      if (isPaidMark(row.mark)) paidIls += row.price;
+    }
+    if (row.ended && row.mark === null) unmarked.push(row.item);
+  };
+
+  for (const b of input.bookings) {
+    if (!inIsraelMonth(b.starts_at, month)) continue;
+    if (b.status === 'pending' || b.status === 'declined') continue;
+    const mark = shownLessonMark(b.paid_via, input.bookingMarks.get(b.id) ?? null);
+    const price = lessonPrice(b.lesson_type_id, input.prices);
+    take({
+      cancelled: b.status === 'cancelled',
+      rescheduled: b.status === 'cancelled' && b.cancel_reason === 'rescheduled',
+      mark,
+      price,
+      ended: Date.parse(b.ends_at) <= nowMs,
+      studentKey: b.student_profile_id ? `p:${b.student_profile_id}` : null,
+      item: {
+        key: b.id,
+        kind: 'booking',
+        studentName: bookingStudentLabel(b.student_name),
+        startsAt: b.starts_at,
+        endsAt: b.ends_at,
+        priceIls: price,
+        bookingId: b.id,
+        seriesId: null,
+        day: null,
+      },
+    });
+  }
+
+  for (const o of input.occurrences) {
+    if (!inIsraelMonth(o.start, month)) continue;
+    const mark = input.lessonMarks.get(`${o.seriesId}|${o.day}`) ?? null;
+    const price = lessonPrice(o.lessonTypeId, input.prices);
+    const name = o.studentName.trim();
+    take({
+      cancelled: o.cancelled,
+      rescheduled: false,
+      mark,
+      price,
+      ended: Date.parse(o.end) <= nowMs,
+      studentKey: `r:${o.studentId}`,
+      item: {
+        key: `${o.seriesId}|${o.day}`,
+        kind: 'regular',
+        studentName: name || ANONYMOUS_STUDENT_LABEL,
+        startsAt: o.start,
+        endsAt: o.end,
+        priceIls: price,
+        bookingId: null,
+        seriesId: o.seriesId,
+        day: o.day,
+      },
+    });
+  }
+
+  unmarked.sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   return {
-    lessons: lessons.length,
-    students: new Set(lessons.map((b) => b.student_profile_id).filter((id): id is string => id != null)).size,
+    lessons,
+    students: students.size,
+    noShows,
+    cancellations,
+    expectedIls,
+    paidIls,
+    unpriced,
+    openLessons,
+    unmarked,
   };
 }
 
@@ -1832,6 +2170,35 @@ export const DELETED_TUTOR_LABEL = 'החשבון של המורה נמחק';
 // Stored by the database for unnamed or anonymized students; shown as 'ללא שם'.
 export const ANONYMOUS_STUDENT_NAME = 'תלמיד/ה';
 export const ANONYMOUS_STUDENT_LABEL = 'ללא שם';
+
+// Active students whose card has PUNCH_LOW_REMAINING or fewer meetings left.
+// Former students stay on their own card and off the month list.
+export function lowPunchCards(
+  students: readonly {
+    id: string;
+    name: string;
+    active: boolean;
+    punch_size: number | null;
+    punch_remaining: number | null;
+  }[],
+): LowPunch[] {
+  const rows: LowPunch[] = [];
+  for (const s of students) {
+    if (!s.active) continue;
+    const punch = punchPair(s.punch_size, s.punch_remaining);
+    if (!punch || punch.remaining > PUNCH_LOW_REMAINING) continue;
+    rows.push({
+      studentId: s.id,
+      name: s.name.trim() || ANONYMOUS_STUDENT_LABEL,
+      size: punch.size,
+      remaining: punch.remaining,
+    });
+  }
+  rows.sort(
+    (a, b) => a.remaining - b.remaining || a.name.localeCompare(b.name, 'he') || (a.studentId < b.studentId ? -1 : 1),
+  );
+  return rows;
+}
 
 // A student profile or member name as shown; the stored placeholder becomes a neutral label.
 export function studentDisplayName(name: string): string {
@@ -1931,6 +2298,9 @@ export type TutorStudent = {
   parent_phone: string | null;
   active: boolean;
   created_at: string;
+  // Private punch counter. Both null, or a valid pair. Manual only.
+  punch_size: number | null;
+  punch_remaining: number | null;
 };
 
 export type LessonSeries = {
@@ -2101,6 +2471,16 @@ export function seriesEndDay(series: Pick<LessonSeries, 'weekday' | 'start_min'>
 // Series still running on or after `day`.
 export function activeSeries<T extends Pick<LessonSeries, 'last_day'>>(series: readonly T[], day: string): T[] {
   return series.filter((s) => s.last_day === null || s.last_day >= day);
+}
+
+/** Server punch RPC error text -> Hebrew UI copy. The counter never charges. */
+export function mapPunchError(message: string): string {
+  if (/punch full/.test(message)) return 'הכרטיסייה מלאה.';
+  if (/punch empty/.test(message)) return 'לא נשארו מפגשים להורדה.';
+  if (/invalid punch/.test(message)) return 'מספר המפגשים לא תקין.';
+  if (/only tutors/.test(message)) return 'רק מורים יכולים לעדכן כרטיסייה.';
+  if (/no punch|punch exists|student not found/.test(message)) return 'הכרטיסייה לא עודכנה. כדאי לרענן.';
+  return 'העדכון נכשל. נסו שוב.';
 }
 
 /** Server lesson RPC error text -> Hebrew UI copy. */

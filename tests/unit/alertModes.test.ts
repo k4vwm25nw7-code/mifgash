@@ -5,8 +5,8 @@ import { describe, it } from 'node:test';
 
 import { FITNESS_SUBJECTS, MUSIC_SUBJECTS, SUBJECTS } from '../../src/lib/domain.ts';
 
-describe('migration 0061', () => {
-  const sql = readFileSync(new URL('../../supabase/migrations/0061_alert_modes.sql', import.meta.url), 'utf8');
+describe('migration 0063', () => {
+  const sql = readFileSync(new URL('../../supabase/migrations/0063_alert_modes.sql', import.meta.url), 'utf8');
 
   it('adds a nullable modes column and does not delete rows or change policies', () => {
     assert.match(sql, /add column if not exists modes text\[\]/);

@@ -19,6 +19,7 @@ import { LessonNoteSheet } from '@/components/LessonNoteSheet';
 import { MoveLessonSheet } from '@/components/MoveLessonSheet';
 import { MoveOccurrenceSheet } from '@/components/MoveOccurrenceSheet';
 import { OccurrenceCard } from '@/components/OccurrenceCard';
+import { WhatsAppDraftButton, WhatsAppDraftRow } from '@/components/WhatsAppDraftButton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { WeekCalendar } from '@/components/WeekCalendar';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
@@ -27,17 +28,22 @@ import {
   getCalendar,
   getTutor,
   getTutorRejectionReason,
+  listBookingMarks,
   listBookings,
   listLessonEntries,
+  listLessonMarks,
   listLessonSeries,
   listTutorStudents,
   saveLessonNote,
   setBookingPaid,
   setBookingStatus,
+  setLessonMark,
   setSeriesOccurrence,
   type Booking,
+  type BookingMark,
   type BookingResult,
   type Calendar,
+  type LessonMarkRow,
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
@@ -50,18 +56,24 @@ import {
   mapLessonError,
   occurrenceBlocked,
   shareProfileLinkHint,
+  israelMonth,
   jerusalemDay,
   lessonHistory,
+  lowPunchCards,
+  monthBounds,
+  shiftMonth,
   shortTutorUrl,
+  shownLessonMark,
   tutorMonthStats,
+  type UnmarkedMonthLesson,
   upcomingReminder,
   weekdayOf,
   type BookingStatus,
   type BusyRange,
   type LessonEntry,
+  type LessonMark,
   type LessonSeries,
   type Occurrence,
-  type PaidVia,
   type Tutor,
   type TutorStudent,
 } from '@/lib/domain';
@@ -69,6 +81,13 @@ import { formatDayLabel, formatTime, formatTimeRange } from '@/lib/format';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 import { copyText, shareLink, type ShareResult } from '@/lib/share';
 import { useNow } from '@/lib/useNow';
+import {
+  contactPhone,
+  occurrenceActionDraft,
+  reminderDraft,
+  weeklySlot,
+  type WhatsAppDraftInput,
+} from '@/lib/whatsappDraft';
 
 const STATUS_COPY = {
   pending: 'הפרופיל ממתין לאישור מנהל.',
@@ -79,15 +98,28 @@ const HIDDEN_SUBTITLE = 'הפרופיל מאושר, אבל עדיין לא מו�
 const HIDDEN_NOTICE = 'הפרופיל לא מוצג בחיפוש עד שיוגדרו סוגי שיעור ושעות פנויות.';
 
 // Regular students and their weekly lessons (private to the tutor).
-type Regular = { students: TutorStudent[]; series: LessonSeries[]; entries: LessonEntry[] };
+type Regular = {
+  students: TutorStudent[];
+  series: LessonSeries[];
+  entries: LessonEntry[];
+  marks: LessonMarkRow[];
+};
 type Data =
   | { tutor: null }
-  | { tutor: Tutor; bookings: Booking[]; calendar: Calendar; rejectionReason: string | null; regular: Regular };
+  | {
+      tutor: Tutor;
+      bookings: Booking[];
+      bookingMarks: BookingMark[];
+      calendar: Calendar;
+      rejectionReason: string | null;
+      regular: Regular;
+    };
 type SheetMount = { booking: Booking; open: boolean; session: number };
 type OccurrenceMount = { occurrence: Occurrence; open: boolean; session: number };
 type DayItem =
   | { kind: 'booking'; key: string; start: string; booking: Booking }
   | { kind: 'lesson'; key: string; start: string; occurrence: Occurrence };
+type DraftFollowUp = { key: string; studentId: string; draft: WhatsAppDraftInput };
 
 const occurrenceKey = (o: Occurrence) => `${o.seriesId}|${o.day}`;
 
@@ -95,15 +127,17 @@ const occurrenceKey = (o: Occurrence) => `${o.seriesId}|${o.day}`;
 async function fetchData(tutorId: string): Promise<Data> {
   const tutor = await getTutor(tutorId);
   if (!tutor) return { tutor: null };
-  const [bookings, calendar, rejectionReason, students, series, entries] = await Promise.all([
+  const [bookings, bookingMarks, calendar, rejectionReason, students, series, entries] = await Promise.all([
     listBookings({ tutorId }),
+    listBookingMarks(tutorId),
     getCalendar(tutorId),
     tutor.status === 'rejected' ? getTutorRejectionReason(tutorId) : Promise.resolve(null),
     listTutorStudents(tutorId),
     listLessonSeries({ tutorId }),
     listLessonEntries({ tutorId }),
   ]);
-  return { tutor, bookings, calendar, rejectionReason, regular: { students, series, entries } };
+  const marks = await listLessonMarks(series.map((s) => s.id));
+  return { tutor, bookings, bookingMarks, calendar, rejectionReason, regular: { students, series, entries, marks } };
 }
 
 const toProfile = () => router.push('/become-tutor');
@@ -162,10 +196,13 @@ function TutorDashboard({ userId }: { userId: string }) {
   const [view, setView] = useState<'day' | 'week' | 'history'>('week');
   // null means today; set by navigation.
   const [chosenDay, setChosenDay] = useState<string | null>(null);
+  // 0 is the current Israel month. The summary can move back, not ahead.
+  const [monthOffset, setMonthOffset] = useState(0);
   // Fetch failures apart from failed actions.
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const [draftFollowUp, setDraftFollowUp] = useState<DraftFollowUp | null>(null);
   // Only the newest fetch may update data or the load error.
   const latest = useRef(0);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -245,11 +282,12 @@ function TutorDashboard({ userId }: { userId: string }) {
       </Shell>
     );
   }
-  const { tutor, bookings, calendar, rejectionReason, regular } = data;
+  const { tutor, bookings, bookingMarks: bookingMarkRows, calendar, rejectionReason, regular } = data;
+  const bookingMarks = new Map(bookingMarkRows.map((m) => [m.booking_id, m.mark]));
+  const lessonMarks = new Map(regular.marks.map((m) => [`${m.series_id}|${m.occurrence_day}`, m.mark]));
   const today = jerusalemDay(clock);
   const selectedDay = chosenDay ?? today;
   const shareUrl = data.tutor && origin ? shortTutorUrl(origin, publicBase(), data.tutor.id) : '';
-  const monthStats = tutorMonthStats(bookings, clock);
   const reminder = upcomingReminder(bookings, clock);
   const history = lessonHistory(bookings, clock);
 
@@ -276,10 +314,69 @@ function TutorDashboard({ userId }: { userId: string }) {
     ),
   ].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
   const studentName = (o: Occurrence) => studentById.get(o.studentId)?.name ?? '';
+  const phoneFor = (studentId: string) => contactPhone(studentById.get(studentId));
+  const actionDraftFor = (o: Occurrence) => {
+    const series = seriesById.get(o.seriesId);
+    const previous = o.moved && series ? weeklySlot(o.day, series.start_min, series.minutes) : null;
+    return occurrenceActionDraft(
+      {
+        studentName: studentName(o),
+        start: o.start,
+        end: o.end,
+        cancelled: o.cancelled,
+        moved: o.moved,
+        previousStart: previous?.start,
+        previousEnd: previous?.end,
+      },
+      clock,
+    );
+  };
+  const tomorrowLessons = occurrencesIn(addDays(today, 1), addDays(today, 1)).flatMap((o) => {
+    const draft = reminderDraft(
+      { studentName: studentName(o), start: o.start, end: o.end, cancelled: o.cancelled },
+      clock,
+    );
+    return draft ? [{ key: occurrenceKey(o), studentId: o.studentId, draft }] : [];
+  });
   const lessonTypeName = (o: Occurrence) => {
     const typeId = seriesById.get(o.seriesId)?.lesson_type_id;
     return calendar.lessonTypes.find((t) => t.id === typeId)?.name;
   };
+
+  // Ended lessons of a student who is no longer active still belong to that
+  // month. Lessons that have not ended count only while the student is active,
+  // matching the week (inactive series are not on the calendar).
+  const summaryMonth = shiftMonth(israelMonth(clock), monthOffset);
+  const summaryBounds = monthBounds(summaryMonth);
+  const activeStudentIds = new Set(regular.students.filter((s) => s.active).map((s) => s.id));
+  const monthOccurrences = expandSeries(
+    regular.series,
+    regular.entries,
+    calendar.timeOff,
+    summaryBounds.from,
+    summaryBounds.to,
+  ).filter((o) => activeStudentIds.has(o.studentId) || Date.parse(o.end) <= clock.getTime());
+  const monthOccurrenceByKey = new Map(monthOccurrences.map((o) => [occurrenceKey(o), o]));
+  const monthStats = tutorMonthStats(
+    {
+      bookings,
+      occurrences: monthOccurrences.map((o) => ({
+        seriesId: o.seriesId,
+        studentId: o.studentId,
+        studentName: studentById.get(o.studentId)?.name ?? '',
+        day: o.day,
+        start: o.start,
+        end: o.end,
+        cancelled: o.cancelled,
+        lessonTypeId: seriesById.get(o.seriesId)?.lesson_type_id ?? null,
+      })),
+      bookingMarks,
+      lessonMarks,
+      prices: new Map(calendar.lessonTypes.map((t) => [t.id, t.price_ils])),
+    },
+    summaryMonth,
+    clock,
+  );
 
   // Bookings and other regular lessons around a day, for the move sheet.
   const busyAround =
@@ -322,7 +419,7 @@ function TutorDashboard({ userId }: { userId: string }) {
     }
   }
 
-  async function setPaid(id: string, paidVia: PaidVia | null) {
+  async function setPaid(id: string, paidVia: LessonMark | null) {
     setBusyId(id);
     setError(null);
     try {
@@ -362,9 +459,52 @@ function TutorDashboard({ userId }: { userId: string }) {
       releaseBusy(key);
       return;
     }
+    if (change.cancelled) {
+      setDraftFollowUp({
+        key,
+        studentId: o.studentId,
+        draft: { kind: 'cancel', studentName: studentName(o), start: o.start, end: o.end },
+      });
+    } else if (change.movedTo === null) {
+      setDraftFollowUp((current) => (current?.key === key ? null : current));
+    }
     setSuccessBanner(message);
     await silentReload();
     releaseBusy(key);
+  }
+
+  function markFromSummary(item: UnmarkedMonthLesson, mark: LessonMark | null) {
+    if (item.kind === 'booking' && item.bookingId) {
+      void setPaid(item.bookingId, mark);
+      return;
+    }
+    const occurrence = monthOccurrenceByKey.get(item.key);
+    if (occurrence) void setOccurrenceMark(occurrence, mark);
+  }
+
+  async function setOccurrenceMark(o: Occurrence, mark: LessonMark | null) {
+    const key = occurrenceKey(o);
+    setBusyId(key);
+    setError(null);
+    try {
+      await setLessonMark(o.seriesId, o.day, mark);
+    } catch {
+      setError('עדכון הסימון נכשל. נסו שוב.');
+      releaseBusy(key);
+      return;
+    }
+    const request = ++latest.current;
+    try {
+      const loaded = await fetchData(userId);
+      if (request === latest.current) {
+        setData(loaded);
+        setLoadError(null);
+      }
+    } catch {
+      if (request === latest.current) setLoadError('הסימון נשמר, אבל רענון היומן נכשל.');
+    } finally {
+      releaseBusy(key);
+    }
   }
 
   function lessonActions(o: Occurrence) {
@@ -416,9 +556,27 @@ function TutorDashboard({ userId }: { userId: string }) {
     const upcoming = Date.parse(b.ends_at) > now;
     return (
       <>
-        <PaymentToggle value={b.paid_via} onChange={(v) => setPaid(b.id, v)} busy={busyId === b.id} />
+        <PaymentToggle
+          value={shownLessonMark(b.paid_via, bookingMarks.get(b.id) ?? null)}
+          ended={!upcoming}
+          onChange={(v) => setPaid(b.id, v)}
+          busy={busyId === b.id}
+        />
         {upcoming ? <AddToCalendar booking={b} viewer="tutor" /> : null}
       </>
+    );
+  }
+
+  function occurrenceMark(o: Occurrence) {
+    if (o.cancelled || Date.parse(o.end) > now) return null;
+    const key = occurrenceKey(o);
+    return (
+      <PaymentToggle
+        value={lessonMarks.get(key) ?? null}
+        ended
+        onChange={(v) => setOccurrenceMark(o, v)}
+        busy={busyId === key}
+      />
     );
   }
 
@@ -526,7 +684,17 @@ function TutorDashboard({ userId }: { userId: string }) {
       {shareUrl ? (
         <ShareProfile url={shareUrl} hint={shareProfileLinkHint(tutor.status, hidden)} />
       ) : null}
-      <MonthStats students={monthStats.students} lessons={monthStats.lessons} />
+      <MonthStats
+        month={summaryMonth}
+        stats={monthStats}
+        onPrevious={() => setMonthOffset((n) => n - 1)}
+        onNext={() => setMonthOffset((n) => (n < 0 ? n + 1 : n))}
+        canNext={monthOffset < 0}
+        busyKey={busyId}
+        onMark={markFromSummary}
+        lowPunches={lowPunchCards(regular.students)}
+        onOpenStudent={(studentId) => router.push({ pathname: '/tutor-student', params: { id: studentId } })}
+      />
       {reminder ? (
         <LessonReminder
           booking={reminder}
@@ -547,6 +715,20 @@ function TutorDashboard({ userId }: { userId: string }) {
         </AutoHideNotice>
       ) : null}
       {error ? <Banner tone="danger" message={error} /> : null}
+      {tomorrowLessons.length > 0 ? (
+        <Section title="מחר" hint="טיוטה לוואטסאפ. ההודעה נפתחת מוכנה, והשליחה נשארת אצלך.">
+          {tomorrowLessons.map((item) => (
+            <WhatsAppDraftRow key={item.key} draft={item.draft} phone={phoneFor(item.studentId)} />
+          ))}
+        </Section>
+      ) : null}
+      {draftFollowUp ? (
+        <Section
+          title={draftFollowUp.draft.kind === 'cancel' ? 'הודעה על הביטול' : 'הודעה על ההעברה'}
+          hint="הטיוטה מוכנה. השליחה נשארת אצלך.">
+          <WhatsAppDraftRow draft={draftFollowUp.draft} phone={phoneFor(draftFollowUp.studentId)} />
+        </Section>
+      ) : null}
 
       {pending.length > 0 ? (
         <View style={styles.list}>
@@ -624,7 +806,11 @@ function TutorDashboard({ userId }: { userId: string }) {
                   onOpenStudent={() =>
                     router.push({ pathname: '/tutor-student', params: { id: item.occurrence.studentId } })
                   }>
+                  {occurrenceMark(item.occurrence)}
                   {lessonActions(item.occurrence)}
+                  {draftFollowUp?.key === item.key ? null : (
+                    <LessonDraft draft={actionDraftFor(item.occurrence)} phone={phoneFor(item.occurrence.studentId)} />
+                  )}
                 </OccurrenceCard>
               )}
             </Enter>
@@ -654,7 +840,20 @@ function TutorDashboard({ userId }: { userId: string }) {
           rules={calendar.rules}
           today={today}
           now={clock}
-          onMoved={(message) => {
+          onMoved={(message, slot) => {
+            const o = moveLesson.occurrence;
+            setDraftFollowUp({
+              key: occurrenceKey(o),
+              studentId: o.studentId,
+              draft: {
+                kind: 'reschedule',
+                studentName: studentName(o),
+                start: slot.start,
+                end: slot.end,
+                previousStart: o.start,
+                previousEnd: o.end,
+              },
+            });
             setSuccessBanner(message);
             void silentReload();
           }}
@@ -686,6 +885,11 @@ function TutorDashboard({ userId }: { userId: string }) {
       ) : null}
     </Shell>
   );
+}
+
+function LessonDraft({ draft, phone }: { draft: WhatsAppDraftInput | null; phone: string | null }) {
+  if (!draft) return null;
+  return <WhatsAppDraftButton draft={draft} phone={phone} />;
 }
 
 function ShareProfile({ url, hint }: { url: string; hint: string }) {

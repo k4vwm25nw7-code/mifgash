@@ -12,6 +12,7 @@ import {
   type LessonType,
   type Locality,
   type MyReview,
+  type LessonMark,
   type PaidVia,
   type TimeOff,
   type TeachingMode,
@@ -337,9 +338,27 @@ export async function setBookingStatus(id: string, status: BookingStatus): Promi
   check(await getSupabase().rpc('set_booking_status', { p_booking: id, p_status: status }));
 }
 
-// Only the booking's tutor, on a confirmed booking; null marks it unpaid.
-export async function setBookingPaid(id: string, paidVia: PaidVia | null): Promise<void> {
-  check(await getSupabase().rpc('set_booking_paid', { p_booking: id, p_paid_via: paidVia }));
+// Only the booking's tutor, on a confirmed booking. Null clears the mark.
+// Cash and no-show are accepted only after the lesson has ended.
+export async function setBookingPaid(id: string, mark: LessonMark | null): Promise<void> {
+  check(await getSupabase().rpc('set_booking_paid', { p_booking: id, p_paid_via: mark }));
+}
+
+export type BookingMark = { booking_id: string; mark: LessonMark };
+
+// The tutor's private marks on app bookings (migration 0061).
+// Every private mark. Paged: the month summary adds them up, and a row cap would
+// drop paid lessons out of the shekel total.
+export async function listBookingMarks(tutorId: string): Promise<BookingMark[]> {
+  return fetchAll<BookingMark>(async (offset, wantCount) => {
+    const res = await getSupabase()
+      .from('booking_lesson_marks')
+      .select('booking_id, mark', wantCount ? { count: 'exact' } : undefined)
+      .eq('tutor_id', tutorId)
+      .order('booking_id', { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1);
+    return { rows: check<BookingMark[]>(res), total: wantCount ? (res.count ?? null) : null };
+  });
 }
 
 // Calendar -------------------------------------------------------------------
@@ -866,7 +885,8 @@ export async function unsubscribeTutorAlert(token: string): Promise<string | nul
 
 // Regular students (migration 0052): private to the tutor ----------------------
 
-const TUTOR_STUDENT_COLUMNS = 'id, tutor_id, name, phone, parent_name, parent_phone, active, created_at';
+const TUTOR_STUDENT_COLUMNS =
+  'id, tutor_id, name, phone, parent_name, parent_phone, active, created_at, punch_size, punch_remaining';
 const SERIES_COLUMNS = 'id, tutor_id, tutor_student_id, weekday, start_min, minutes, lesson_type_id, first_day, last_day';
 const ENTRY_COLUMNS = 'id, series_id, occurrence_day, cancelled, moved_to, note';
 
@@ -903,6 +923,14 @@ export async function deleteTutorStudent(id: string): Promise<void> {
   check(await getSupabase().from('tutor_students').delete().eq('id', id));
 }
 
+export type PunchOp = 'open' | 'up' | 'down' | 'renew' | 'close';
+
+// Opens, steps, renews or removes the student's punch card. There is no
+// direct update grant on the columns, and attendance does not call this.
+export async function setStudentPunch(studentId: string, op: PunchOp, size: number | null = null): Promise<void> {
+  check(await getSupabase().rpc('set_student_punch', { p_student: studentId, p_op: op, p_size: size }));
+}
+
 // The tutor's series, or one student's.
 export async function listLessonSeries(filter: { tutorId: string; studentId?: string }): Promise<LessonSeries[]> {
   let query = getSupabase().from('tutor_lesson_series').select(SERIES_COLUMNS).eq('tutor_id', filter.tutorId);
@@ -911,6 +939,28 @@ export async function listLessonSeries(filter: { tutorId: string; studentId?: st
 }
 
 // Every entry of the tutor's series (or of the given ones), paged.
+export type LessonMarkRow = { series_id: string; occurrence_day: string; mark: LessonMark };
+
+// Private marks on regular lessons. An empty series list reads nothing.
+export async function listLessonMarks(seriesIds: string[]): Promise<LessonMarkRow[]> {
+  if (seriesIds.length === 0) return [];
+  return fetchAll<LessonMarkRow>(async (offset, wantCount) => {
+    const res = await getSupabase()
+      .from('tutor_lesson_marks')
+      .select('series_id, occurrence_day, mark', wantCount ? { count: 'exact' } : undefined)
+      .in('series_id', seriesIds)
+      .order('series_id', { ascending: true })
+      .order('occurrence_day', { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1);
+    return { rows: check<LessonMarkRow[]>(res), total: wantCount ? (res.count ?? null) : null };
+  });
+}
+
+// Marks one past regular lesson, or clears it. The lesson must already have ended.
+export async function setLessonMark(seriesId: string, day: string, mark: LessonMark | null): Promise<void> {
+  check(await getSupabase().rpc('set_lesson_mark', { p_series: seriesId, p_day: day, p_mark: mark }));
+}
+
 export async function listLessonEntries(filter: { tutorId: string; seriesIds?: string[] }): Promise<LessonEntry[]> {
   if (filter.seriesIds?.length === 0) return [];
   return fetchAll<LessonEntry>(async (offset, wantCount) => {
