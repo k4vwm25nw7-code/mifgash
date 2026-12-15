@@ -1,1 +1,0 @@
-Task: smoke test of the night queue runner. Make NO changes, create no branch and no PR. Report the number of files under src/ and the version in package.json, and confirm which node and claude versions you run with (one line each).
