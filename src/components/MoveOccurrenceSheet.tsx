@@ -36,7 +36,7 @@ type Props = {
   rules: readonly Pick<AvailabilityRule, 'weekday' | 'start_min' | 'end_min'>[];
   today: string;
   now: Date;
-  onMoved: (message: string) => void;
+  onMoved: (message: string, slot: { start: string; end: string }) => void;
 };
 
 // Moves one lesson of a weekly series to another day or time; the rest of the
@@ -76,7 +76,10 @@ export function MoveOccurrenceSheet(props: Props) {
     try {
       await setSeriesOccurrence(occurrence.seriesId, occurrence.day, { cancelled: false, movedTo: start.toISOString() });
       const end = new Date(start.getTime() + minutes * 60_000);
-      onMoved(`השיעור הועבר ל${formatDayLabel(day!)} · ${formatTimeRange(start, end)}`);
+      onMoved(`השיעור הועבר ל${formatDayLabel(day!)} · ${formatTimeRange(start, end)}`, {
+        start: start.toISOString(),
+        end: end.toISOString(),
+      });
       onClose();
     } catch (e) {
       setError(mapLessonError(e instanceof Error ? e.message : ''));

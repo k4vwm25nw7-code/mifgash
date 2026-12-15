@@ -1,5 +1,5 @@
 // Hebrew date/time formatting, always in Israel time.
-import { formatTimeOfDay, TIME_ZONE, weekdayOf, WEEKDAYS } from './domain';
+import { formatTimeOfDay, TIME_ZONE, weekdayOf, WEEKDAYS } from './domain.ts';
 
 const date = new Intl.DateTimeFormat('he-IL', { timeZone: TIME_ZONE, dateStyle: 'full' });
 const time = new Intl.DateTimeFormat('he-IL', { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
