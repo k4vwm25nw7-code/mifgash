@@ -158,3 +158,40 @@ test('regular student: weekly lesson in the calendar, cancel one, move one, note
   await expect(page.getByText('השליחה נכשלה. נסו שוב.')).toBeVisible();
   await expect(page.getByText('הקישור הועתק')).toHaveCount(0);
 });
+
+test('tutor marks a past regular lesson', async () => {
+  const { data: student, error } = await admin
+    .from('tutor_students')
+    .select('id')
+    .eq('tutor_id', tutor.id)
+    .eq('name', studentName)
+    .single();
+  if (error) throw error;
+  const day = addDays(jerusalemDay(new Date()), -7);
+  assertOk(
+    await admin.from('tutor_lesson_series').insert({
+      tutor_id: tutor.id,
+      tutor_student_id: student.id,
+      weekday: weekdayOf(day),
+      start_min: 8 * 60,
+      minutes: 60,
+      first_day: day,
+      last_day: day,
+    }),
+    'past series',
+  );
+
+  const page = await context.newPage();
+  await page.goto(`tutor-student?id=${student.id}`);
+  const group = page.getByRole('group', { name: 'סימון השיעור' });
+  await expect(group).toHaveCount(1);
+  await expect(group.getByRole('checkbox', { name: 'לא סומן' })).toBeChecked();
+  await group.getByRole('checkbox', { name: 'שולם ב-PayBox' }).click();
+  await expect(group.getByRole('checkbox', { name: 'שולם ב-PayBox' })).toBeChecked();
+  await page.reload();
+  await expect(page.getByRole('checkbox', { name: 'שולם ב-PayBox' })).toBeChecked();
+  await page.getByRole('checkbox', { name: 'לא הגיע' }).click();
+  await expect(page.getByRole('checkbox', { name: 'לא הגיע' })).toBeChecked();
+  await page.getByRole('checkbox', { name: 'לא סומן' }).click();
+  await expect(page.getByRole('checkbox', { name: 'לא סומן' })).toBeChecked();
+});

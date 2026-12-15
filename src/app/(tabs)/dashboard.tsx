@@ -27,17 +27,22 @@ import {
   getCalendar,
   getTutor,
   getTutorRejectionReason,
+  listBookingMarks,
   listBookings,
   listLessonEntries,
+  listLessonMarks,
   listLessonSeries,
   listTutorStudents,
   saveLessonNote,
   setBookingPaid,
   setBookingStatus,
+  setLessonMark,
   setSeriesOccurrence,
   type Booking,
+  type BookingMark,
   type BookingResult,
   type Calendar,
+  type LessonMarkRow,
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
@@ -53,15 +58,16 @@ import {
   jerusalemDay,
   lessonHistory,
   shortTutorUrl,
+  shownLessonMark,
   tutorMonthStats,
   upcomingReminder,
   weekdayOf,
   type BookingStatus,
   type BusyRange,
   type LessonEntry,
+  type LessonMark,
   type LessonSeries,
   type Occurrence,
-  type PaidVia,
   type Tutor,
   type TutorStudent,
 } from '@/lib/domain';
@@ -79,10 +85,22 @@ const HIDDEN_SUBTITLE = 'הפרופיל מאושר, אבל עדיין לא מו�
 const HIDDEN_NOTICE = 'הפרופיל לא מוצג בחיפוש עד שיוגדרו סוגי שיעור ושעות פנויות.';
 
 // Regular students and their weekly lessons (private to the tutor).
-type Regular = { students: TutorStudent[]; series: LessonSeries[]; entries: LessonEntry[] };
+type Regular = {
+  students: TutorStudent[];
+  series: LessonSeries[];
+  entries: LessonEntry[];
+  marks: LessonMarkRow[];
+};
 type Data =
   | { tutor: null }
-  | { tutor: Tutor; bookings: Booking[]; calendar: Calendar; rejectionReason: string | null; regular: Regular };
+  | {
+      tutor: Tutor;
+      bookings: Booking[];
+      bookingMarks: BookingMark[];
+      calendar: Calendar;
+      rejectionReason: string | null;
+      regular: Regular;
+    };
 type SheetMount = { booking: Booking; open: boolean; session: number };
 type OccurrenceMount = { occurrence: Occurrence; open: boolean; session: number };
 type DayItem =
@@ -95,15 +113,17 @@ const occurrenceKey = (o: Occurrence) => `${o.seriesId}|${o.day}`;
 async function fetchData(tutorId: string): Promise<Data> {
   const tutor = await getTutor(tutorId);
   if (!tutor) return { tutor: null };
-  const [bookings, calendar, rejectionReason, students, series, entries] = await Promise.all([
+  const [bookings, bookingMarks, calendar, rejectionReason, students, series, entries] = await Promise.all([
     listBookings({ tutorId }),
+    listBookingMarks(tutorId),
     getCalendar(tutorId),
     tutor.status === 'rejected' ? getTutorRejectionReason(tutorId) : Promise.resolve(null),
     listTutorStudents(tutorId),
     listLessonSeries({ tutorId }),
     listLessonEntries({ tutorId }),
   ]);
-  return { tutor, bookings, calendar, rejectionReason, regular: { students, series, entries } };
+  const marks = await listLessonMarks(series.map((s) => s.id));
+  return { tutor, bookings, bookingMarks, calendar, rejectionReason, regular: { students, series, entries, marks } };
 }
 
 const toProfile = () => router.push('/become-tutor');
@@ -245,7 +265,9 @@ function TutorDashboard({ userId }: { userId: string }) {
       </Shell>
     );
   }
-  const { tutor, bookings, calendar, rejectionReason, regular } = data;
+  const { tutor, bookings, bookingMarks: bookingMarkRows, calendar, rejectionReason, regular } = data;
+  const bookingMarks = new Map(bookingMarkRows.map((m) => [m.booking_id, m.mark]));
+  const lessonMarks = new Map(regular.marks.map((m) => [`${m.series_id}|${m.occurrence_day}`, m.mark]));
   const today = jerusalemDay(clock);
   const selectedDay = chosenDay ?? today;
   const shareUrl = data.tutor && origin ? shortTutorUrl(origin, publicBase(), data.tutor.id) : '';
@@ -322,7 +344,7 @@ function TutorDashboard({ userId }: { userId: string }) {
     }
   }
 
-  async function setPaid(id: string, paidVia: PaidVia | null) {
+  async function setPaid(id: string, paidVia: LessonMark | null) {
     setBusyId(id);
     setError(null);
     try {
@@ -365,6 +387,31 @@ function TutorDashboard({ userId }: { userId: string }) {
     setSuccessBanner(message);
     await silentReload();
     releaseBusy(key);
+  }
+
+  async function setOccurrenceMark(o: Occurrence, mark: LessonMark | null) {
+    const key = occurrenceKey(o);
+    setBusyId(key);
+    setError(null);
+    try {
+      await setLessonMark(o.seriesId, o.day, mark);
+    } catch {
+      setError('עדכון הסימון נכשל. נסו שוב.');
+      releaseBusy(key);
+      return;
+    }
+    const request = ++latest.current;
+    try {
+      const loaded = await fetchData(userId);
+      if (request === latest.current) {
+        setData(loaded);
+        setLoadError(null);
+      }
+    } catch {
+      if (request === latest.current) setLoadError('הסימון נשמר, אבל רענון היומן נכשל.');
+    } finally {
+      releaseBusy(key);
+    }
   }
 
   function lessonActions(o: Occurrence) {
@@ -416,9 +463,27 @@ function TutorDashboard({ userId }: { userId: string }) {
     const upcoming = Date.parse(b.ends_at) > now;
     return (
       <>
-        <PaymentToggle value={b.paid_via} onChange={(v) => setPaid(b.id, v)} busy={busyId === b.id} />
+        <PaymentToggle
+          value={shownLessonMark(b.paid_via, bookingMarks.get(b.id) ?? null)}
+          ended={!upcoming}
+          onChange={(v) => setPaid(b.id, v)}
+          busy={busyId === b.id}
+        />
         {upcoming ? <AddToCalendar booking={b} viewer="tutor" /> : null}
       </>
+    );
+  }
+
+  function occurrenceMark(o: Occurrence) {
+    if (o.cancelled || Date.parse(o.end) > now) return null;
+    const key = occurrenceKey(o);
+    return (
+      <PaymentToggle
+        value={lessonMarks.get(key) ?? null}
+        ended
+        onChange={(v) => setOccurrenceMark(o, v)}
+        busy={busyId === key}
+      />
     );
   }
 
@@ -624,6 +689,7 @@ function TutorDashboard({ userId }: { userId: string }) {
                   onOpenStudent={() =>
                     router.push({ pathname: '/tutor-student', params: { id: item.occurrence.studentId } })
                   }>
+                  {occurrenceMark(item.occurrence)}
                   {lessonActions(item.occurrence)}
                 </OccurrenceCard>
               )}

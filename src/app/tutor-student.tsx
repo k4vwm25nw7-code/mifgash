@@ -3,6 +3,7 @@ import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
+import { PaymentToggle } from '@/components/LessonExtras';
 import { Button } from '@/components/Button';
 import { Enter } from '@/components/Enter';
 import { BottomSheet } from '@/components/LazySheet';
@@ -20,10 +21,13 @@ import {
   getCalendar,
   getTutorStudent,
   listLessonEntries,
+  listLessonMarks,
   listLessonSeries,
   saveLessonNote,
+  setLessonMark,
   updateTutorStudent,
   type Calendar,
+  type LessonMarkRow,
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
@@ -38,6 +42,7 @@ import {
   studentLessons,
   WEEKDAYS,
   type LessonEntry,
+  type LessonMark,
   type LessonSeries,
   type Occurrence,
   type TutorStudent,
@@ -51,7 +56,13 @@ import { useNow } from '@/lib/useNow';
 const UPCOMING_WEEKS = 8;
 const PAST_PAGE = 20;
 
-type Data = { student: TutorStudent; series: LessonSeries[]; entries: LessonEntry[]; calendar: Calendar };
+type Data = {
+  student: TutorStudent;
+  series: LessonSeries[];
+  entries: LessonEntry[];
+  marks: LessonMarkRow[];
+  calendar: Calendar;
+};
 type Mount<T> = { value: T; open: boolean; session: number };
 
 function Shell({ title, children }: { title?: string; children: ReactNode }) {
@@ -66,8 +77,12 @@ async function fetchData(tutorId: string, id: string): Promise<Data | null> {
   const student = await getTutorStudent(id);
   if (!student) return null;
   const [series, calendar] = await Promise.all([listLessonSeries({ tutorId, studentId: id }), getCalendar(tutorId)]);
-  const entries = await listLessonEntries({ tutorId, seriesIds: series.map((s) => s.id) });
-  return { student, series, entries, calendar };
+  const seriesIds = series.map((s) => s.id);
+  const [entries, marks] = await Promise.all([
+    listLessonEntries({ tutorId, seriesIds }),
+    listLessonMarks(seriesIds),
+  ]);
+  return { student, series, entries, marks, calendar };
 }
 
 export default function TutorStudentScreen() {
@@ -105,6 +120,7 @@ function StudentCard({ tutorId, id }: { tutorId: string; id: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [markBusy, setMarkBusy] = useState<string | null>(null);
   const [pastShown, setPastShown] = useState(PAST_PAGE);
   const [editing, setEditing] = useState<Mount<null> | null>(null);
   const [seriesSheet, setSeriesSheet] = useState<Mount<LessonSeries | null> | null>(null);
@@ -159,7 +175,8 @@ function StudentCard({ tutorId, id }: { tutorId: string; id: string }) {
     );
   }
 
-  const { student, series, entries, calendar } = data;
+  const { student, series, entries, marks, calendar } = data;
+  const markOf = new Map(marks.map((m) => [`${m.series_id}|${m.occurrence_day}`, m.mark]));
   const today = jerusalemDay(clock);
   const shareUrl = origin ? shortTutorUrl(origin, publicBase(), tutorId) : null;
   const running = activeSeries(series, today);
@@ -204,27 +221,64 @@ function StudentCard({ tutorId, id }: { tutorId: string; id: string }) {
     }
   }
 
-  const lessonRow = (o: Occurrence, i: number) => (
-    <Enter key={`${o.seriesId}|${o.day}`} index={i}>
-      <View style={[styles.lesson, o.cancelled && styles.lessonCancelled]}>
-        <View style={styles.lessonHead}>
-          <Text style={[styles.lessonWhen, o.cancelled && styles.struck]}>
-            {formatDayLabel(jerusalemDay(new Date(o.start)))} · {formatTimeRange(o.start, o.end)}
-          </Text>
-          {o.cancelled ? <Badge label="בוטל" tone="notice" /> : o.moved ? <Badge label="הועבר" /> : null}
+  async function setMark(o: Occurrence, mark: LessonMark | null) {
+    const key = `${o.seriesId}|${o.day}`;
+    if (busy || markBusy) return;
+    setMarkBusy(key);
+    setError(null);
+    try {
+      await setLessonMark(o.seriesId, o.day, mark);
+    } catch {
+      setError('עדכון הסימון נכשל. נסו שוב.');
+      setMarkBusy((current) => (current === key ? null : current));
+      return;
+    }
+    const request = ++latest.current;
+    try {
+      const loaded = await fetchData(tutorId, id);
+      if (request === latest.current) {
+        setData(loaded);
+        setLoadError(false);
+      }
+    } catch {
+      if (request === latest.current) setLoadError(true);
+    } finally {
+      setMarkBusy((current) => (current === key ? null : current));
+    }
+  }
+
+  const lessonRow = (o: Occurrence, i: number, past: boolean) => {
+    const key = `${o.seriesId}|${o.day}`;
+    return (
+      <Enter key={key} index={i}>
+        <View style={[styles.lesson, o.cancelled && styles.lessonCancelled]}>
+          <View style={styles.lessonHead}>
+            <Text style={[styles.lessonWhen, o.cancelled && styles.struck]}>
+              {formatDayLabel(jerusalemDay(new Date(o.start)))} · {formatTimeRange(o.start, o.end)}
+            </Text>
+            {o.cancelled ? <Badge label="בוטל" tone="notice" /> : o.moved ? <Badge label="הועבר" /> : null}
+          </View>
+          {o.note ? <Text style={styles.note}>{o.note}</Text> : null}
+          {past && !o.cancelled ? (
+            <PaymentToggle
+              value={markOf.get(key) ?? null}
+              ended
+              onChange={(mark) => void setMark(o, mark)}
+              busy={busy || markBusy === key}
+            />
+          ) : null}
+          <View style={ui.row}>
+            <Button
+              title={o.note ? 'עריכת הערה' : 'הוספת הערה'}
+              variant="ghost"
+              onPress={() => setNote(mount(o))}
+              disabled={busy || markBusy === key}
+            />
+          </View>
         </View>
-        {o.note ? <Text style={styles.note}>{o.note}</Text> : null}
-        <View style={ui.row}>
-          <Button
-            title={o.note ? 'עריכת הערה' : 'הוספת הערה'}
-            variant="ghost"
-            onPress={() => setNote(mount(o))}
-            disabled={busy}
-          />
-        </View>
-      </View>
-    </Enter>
-  );
+      </Enter>
+    );
+  };
 
   return (
     <Shell title={student.name}>
@@ -298,7 +352,7 @@ function StudentCard({ tutorId, id }: { tutorId: string; id: string }) {
           השיעורים הבאים
         </Text>
         {upcoming.length === 0 ? <Text style={ui.muted}>אין שיעורים קרובים.</Text> : null}
-        {upcoming.map(lessonRow)}
+        {upcoming.map((o, i) => lessonRow(o, i, false))}
       </View>
 
       <View style={styles.list}>
@@ -306,7 +360,7 @@ function StudentCard({ tutorId, id }: { tutorId: string; id: string }) {
           שיעורים קודמים
         </Text>
         {lessons.past.length === 0 ? <Text style={ui.muted}>עדיין אין שיעורים קודמים.</Text> : null}
-        {lessons.past.slice(0, pastShown).map(lessonRow)}
+        {lessons.past.slice(0, pastShown).map((o, i) => lessonRow(o, i, true))}
         {lessons.past.length > pastShown ? (
           <Button title="הצגת שיעורים נוספים" variant="secondary" onPress={() => setPastShown((n) => n + PAST_PAGE)} />
         ) : null}

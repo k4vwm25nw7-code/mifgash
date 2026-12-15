@@ -7,10 +7,11 @@ import { googleCalendarUrl, lessonEvent } from '@/lib/calendar';
 import {
   addDays,
   jerusalemDay,
-  PAID_VIA_LABEL,
+  lessonMarkChoices,
   paidLabel,
   tutorShareUrl,
   type BookingStatus,
+  type LessonMark,
   type PaidVia,
 } from '@/lib/domain';
 import { formatDayLabel, formatTimeRange } from '@/lib/format';
@@ -95,27 +96,32 @@ export function PaidLabel({ status, paidVia }: { status: BookingStatus; paidVia:
   return <Text style={styles.paid}>{label}</Text>;
 }
 
-// The tutor marks a confirmed lesson paid (manually; the money moves in Bit or PayBox).
+// The tutor marks a confirmed lesson. Until it ends, the chips are unpaid, Bit
+// and PayBox. Afterwards they can also record cash or a no-show. Unmarked is
+// the default; nothing here is required, and the money moves outside the app.
 export function PaymentToggle({
   value,
   onChange,
   busy,
+  ended = false,
 }: {
-  value: PaidVia | null;
-  onChange: (next: PaidVia | null) => void;
+  value: LessonMark | null;
+  onChange: (next: LessonMark | null) => void;
   busy: boolean;
+  ended?: boolean;
 }) {
-  const options: [PaidVia | null, string][] = [
-    [null, 'לא שולם'],
-    ['bit', PAID_VIA_LABEL.bit],
-    ['paybox', PAID_VIA_LABEL.paybox],
-  ];
+  const options = lessonMarkChoices(ended);
   return (
-    <View role="group" aria-label="סטטוס תשלום" style={styles.payment}>
-      <Text style={ui.muted}>תשלום</Text>
+    <View role="group" aria-label={ended ? 'סימון השיעור' : 'סטטוס תשלום'} style={styles.payment}>
+      <Text style={ui.muted}>{ended ? 'סימון' : 'תשלום'}</Text>
       <View style={[ui.row, busy && styles.busy]}>
-        {options.map(([v, label]) => (
-          <Chip key={label} label={label} selected={value === v} onPress={() => !busy && value !== v && onChange(v)} />
+        {options.map((option) => (
+          <Chip
+            key={option.value ?? 'none'}
+            label={option.label}
+            selected={value === option.value}
+            onPress={() => !busy && value !== option.value && onChange(option.value)}
+          />
         ))}
       </View>
     </View>
