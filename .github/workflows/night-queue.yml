@@ -2,9 +2,9 @@ name: Night queue
 
 # Runs the briefs in night-queue/pending/ with Claude Code or the Cursor CLI, one after another.
 # 21:00 UTC = 23:00 Asia/Jerusalem in winter (00:00 in summer).
+# Manual only now: queue-supervisor.yml runs night-queue/lanes/ in parallel and moves
+# leftovers from pending/ into lanes/ when this workflow is not running.
 on:
-  schedule:
-    - cron: '0 21 * * *'
   workflow_dispatch:
     inputs:
       engine:
@@ -65,24 +65,6 @@ jobs:
       - name: Count pending briefs before the run
         run: echo "PENDING_BEFORE=$(ls night-queue/pending/*.md 2>/dev/null | wc -l)" >> "$GITHUB_ENV"
       - run: bash night-queue/run.sh
-      - name: Continue in a new run if briefs remain (timeout or cut short)
+      - name: Let the supervisor take over leftovers
         if: always()
-        run: |
-          git fetch -q origin main
-          left=$(git ls-tree --name-only origin/main night-queue/pending/ | grep -c '\.md$' || true)
-          echo "pending before=$PENDING_BEFORE after=$left"
-          # Chain only when this run made progress, so a brief that keeps failing can't loop forever.
-          if [ "$left" -gt 0 ] && [ "$left" -lt "$PENDING_BEFORE" ]; then
-            gh workflow run night-queue.yml --ref main -f engine="$ENGINE" && echo "chained next run"
-          fi
-      - name: Notify the bot that the queue finished
-        if: always()
-        env:
-          URL: ${{ secrets.QUEUE_WEBHOOK_URL }}
-          SECRET: ${{ secrets.QUEUE_WEBHOOK_SECRET }}
-        run: |
-          [ -n "$URL" ] || exit 0
-          body=$(printf '{"run_id":"%s","status":"%s"}' "$GITHUB_RUN_ID" "${{ job.status }}")
-          t=$(date +%s)
-          sig=$(printf '%s.%s' "$t" "$body" | openssl dgst -sha256 -hmac "$SECRET" -hex | sed 's/^.*= //')
-          curl -sS -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -H "X-Queue-Signature: t=$t,v1=$sig" -d "$body" "$URL" || true
+        run: gh workflow run queue-supervisor.yml --ref main || true

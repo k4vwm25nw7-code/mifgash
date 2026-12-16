@@ -1,6 +1,7 @@
 name: Queue lane
+run-name: Lane ${{ inputs.brief }} (${{ inputs.engine }})
 
-# Runs ONE brief from night-queue/lanes/ in parallel with the main night queue.
+# Runs ONE brief from night-queue/lanes/. Dispatched by queue-supervisor.yml (keep the run-name: the supervisor reads it).
 on:
   workflow_dispatch:
     inputs:
@@ -26,7 +27,7 @@ concurrency:
 jobs:
   lane:
     runs-on: ubuntu-latest
-    timeout-minutes: 230
+    timeout-minutes: 135
     env:
       GH_TOKEN: ${{ secrets.NIGHT_QUEUE_GH_TOKEN || github.token }}
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -63,14 +64,6 @@ jobs:
           echo "SUPABASE_SERVICE_ROLE_KEY_FILE=$RUNNER_TEMP/supabase/service-role-key" >> "$GITHUB_ENV"
           echo "SUPABASE_CONFIG_DIR=$RUNNER_TEMP/supabase" >> "$GITHUB_ENV"
       - run: bash night-queue/lane.sh
-      - name: Notify the bot that the queue finished
+      - name: Let the supervisor pick the next brief
         if: always()
-        env:
-          URL: ${{ secrets.QUEUE_WEBHOOK_URL }}
-          SECRET: ${{ secrets.QUEUE_WEBHOOK_SECRET }}
-        run: |
-          [ -n "$URL" ] || exit 0
-          body=$(printf '{"run_id":"%s","status":"%s"}' "$GITHUB_RUN_ID" "${{ job.status }}")
-          t=$(date +%s)
-          sig=$(printf '%s.%s' "$t" "$body" | openssl dgst -sha256 -hmac "$SECRET" -hex | sed 's/^.*= //')
-          curl -sS -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -H "X-Queue-Signature: t=$t,v1=$sig" -d "$body" "$URL" || true
+        run: gh workflow run queue-supervisor.yml --ref main || true

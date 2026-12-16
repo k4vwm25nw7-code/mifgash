@@ -1,0 +1,41 @@
+name: Queue supervisor
+
+# Keeps night-queue/lanes/ moving with no one awake: dispatches lanes, retries with the
+# other engine, gives up after 3 attempts, cancels stalled lanes, takes over leftovers
+# from pending/, and pings the bot once when everything is finished. See night-queue/supervisor.py.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only print decisions
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: queue-supervisor
+  cancel-in-progress: false
+
+jobs:
+  supervise:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.NIGHT_QUEUE_GH_TOKEN || github.token }}
+      DRY_RUN: ${{ inputs.dry_run || 'false' }}
+      MAX_PARALLEL: '4'
+      STALL_MINUTES: '120'
+      MAX_ATTEMPTS: '3'
+      QUEUE_WEBHOOK_URL: ${{ secrets.QUEUE_WEBHOOK_URL }}
+      QUEUE_WEBHOOK_SECRET: ${{ secrets.QUEUE_WEBHOOK_SECRET }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.NIGHT_QUEUE_GH_TOKEN || github.token }}
+      - run: python3 night-queue/supervisor.py
