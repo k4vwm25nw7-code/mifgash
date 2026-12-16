@@ -5085,7 +5085,16 @@ describe('content reports and blocks', () => {
     if (kind === 'admin') {
       assert.ifError((await admin.from('profiles').update({ role: 'admin' }).eq('id', id)).error);
     }
-    const { client } = await signInAs(admin, email);
+    let client;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        ({ client } = await signInAs(admin, email));
+        break;
+      } catch (error) {
+        if (error?.status !== 429 || attempt >= 8) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 30_000));
+      }
+    }
     if (kind === 'tutor') {
       assert.ifError((await client.from('tutors').insert({ id, ...DEFAULT_TUTOR, display_name: 'בדיקת דיווח' })).error);
       const flagged = await admin.from('tutors').update({ is_test: true }).eq('id', id).select('is_test').single();
