@@ -72,6 +72,7 @@ import {
   DEMO_TUTOR_NOTE,
   extraLocalityCount,
   formatTutorSubjectLine,
+  isUuid,
   tutorShareUrl,
   tutorTerms,
   type LessonType,
@@ -495,7 +496,7 @@ function TutorProfile({ id }: { id?: string }) {
   useEffect(() => {
     let active = true;
     (async () => {
-      if (!id) return null;
+      if (!id || !isUuid(id)) return null;
       // The calendar and reviews need only the id, so all three load together.
       const [tutor, calendar, reviews] = await Promise.all([getTutor(id), getCalendar(id), listReviews(id)]);
       return tutor ? { tutor, calendar, reviews } : null;

@@ -2266,6 +2266,12 @@ export function canRemoveMember(me: FamilyLogin, target: FamilyLogin, members: r
 const B64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+// Query-string ids: anything else is "not found" without asking the server
+// (Postgres rejects a malformed uuid with an error, not an empty result).
+export function isUuid(value: string): boolean {
+  return UUID_RE.test(value.toLowerCase());
+}
+
 export function shortTutorId(uuid: string): string {
   const hex = uuid.toLowerCase().replace(/-/g, '');
   // 128 bits plus 4 zero bits = 132 bits = 33 hex digits = 22 six-bit groups;

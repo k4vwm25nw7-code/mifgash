@@ -58,6 +58,7 @@ import {
   tutorShareUrl,
   validateBooking,
   expandTutorId,
+  isUuid,
   lessonHistory,
   shortTutorId,
   shortTutorUrl,
@@ -1131,6 +1132,13 @@ describe('short tutor links', () => {
     assert.equal(expandTutorId(`${'A'.repeat(21)}=`), null);
     assert.equal(expandTutorId(`${'A'.repeat(21)}B`), null);
     assert.equal(expandTutorId(''), null);
+  });
+  it('isUuid accepts any-case UUIDs and rejects malformed query ids', () => {
+    assert.equal(isUuid(ids[2]), true);
+    assert.equal(isUuid(ids[2].toUpperCase()), true);
+    assert.equal(isUuid('abc'), false);
+    assert.equal(isUuid(`${ids[2]}x`), false);
+    assert.equal(isUuid(''), false);
   });
   it('builds the short URL under the base path', () => {
     assert.equal(shortTutorUrl('https://x.netlify.app', '', ids[0]), `https://x.netlify.app/t?id=${'A'.repeat(22)}`);
