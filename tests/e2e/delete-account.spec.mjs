@@ -102,3 +102,11 @@ test('profile delete-account flow removes the auth user', async ({ browser }) =>
     await context.close();
   }
 });
+
+test('signed out, the page explains how to delete an account and how to ask without signing in', async ({ page }) => {
+  await page.goto('delete-account');
+  await expect(page.getByRole('heading', { name: 'איך מוחקים חשבון', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'מה נמחק', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'מה נשמר', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'יצירת קשר', exact: true }).first()).toHaveAttribute('href', /\/contact$/);
+});
