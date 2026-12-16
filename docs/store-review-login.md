@@ -1,56 +1,85 @@
 # Sign-in for Apple and Google app reviewers
 
-App Review and Google Play review need a way to sign in without access to a
-real phone or inbox. Supabase Auth supports **test phone numbers with a fixed
-OTP**: for a listed number it sends nothing (no SMS, no Twilio cost) and
-accepts only the configured code. This works for the phone sign-in
-(`signInWithOtp({ phone, options: { channel: 'sms' } })` +
-`verifyOtp({ type: 'sms' })`), because the test number check runs before the
-provider is called.
+Gilad approved the live auth change on 16 Dec 2026: add the review phones to
+`sms_test_otp` and change nothing else. `node scripts/seed-store-reviewer.mjs`
+does that. It also seeds the two logins below. The 6-digit codes are only in
+the Supabase auth config (project `splafkvueovbfavyllfd`, Authentication →
+Phone → Test Phone Numbers and OTPs). They are not in this repo. Copy each
+code into the store console notes yourself. Do not paste it into git, CI logs,
+or the Actions job summary.
 
-**Status: not configured.** Nothing below has been applied to the live
-project. Each step needs Gilad's approval first, because it changes live auth
-settings.
+The app has no password. Email sign-in sends a 6-digit code and a magic link
+to the inbox (`signInWithOtp` / `verifyOtp({ type: 'email' })`). There is no
+fixed email code. The pro login's address is `store-review-pro@example.com`.
+That mailbox does not receive mail, so reviewers sign in to both accounts with
+the test phones. No SMS is sent for those numbers.
 
-## Steps (after approval)
+The phone form is shown only when the store build has
+`EXPO_PUBLIC_WHATSAPP_AUTH=true`. The flag name is unchanged; it turns on SMS
+phone sign-in. It is off in every deployed environment today. Without it,
+reviewers see email sign-in only and cannot use the test phones.
 
-1. Pick a number that cannot belong to a real person and that the app accepts
-   (an Israeli mobile, `05X-XXXXXXX`). Use a reserved-looking one such as
-   `050-0000001`, stored by Supabase as `972500000001`.
-2. Pick a 6-digit code that is not trivial (not `123456`) and keep it out of
-   the repo. It goes only into the store consoles' review notes.
-3. Supabase dashboard → project `splafkvueovbfavyllfd` → **Authentication** →
-   **Sign In / Providers** → **Phone** → **Test Phone Numbers and OTPs**: add
-   `972500000001=<code>` and set **Test OTPs valid until** to a date just after
-   the expected review (for example 30 days ahead). Save.
-   (Management API equivalent: `PATCH /v1/projects/{ref}/config/auth` with
-   `sms_test_otp` and `sms_test_otp_valid_until`; do not script it without approval.)
-4. The store build must have `EXPO_PUBLIC_WHATSAPP_AUTH=true` in its EAS
-   profile, otherwise the app shows email sign-in only. The flag name is
-   unchanged; it now turns on SMS phone sign-in. Today the flag is off in
-   every deployed environment.
-5. Sign in once yourself with the test number in that build. The first sign-in
-   creates the login (a family of one, like any new user). If the review should
-   show a tutor account, make it a tutor and fill its profile through the app,
-   then approve it in `/admin`; keep it out of public search unless review
-   needs it.
-6. Review notes for App Store Connect (**App Review Information → Sign-in
-   required**) and Google Play Console (**App content → App access**):
+Both phones are Israeli mobiles the app accepts (`050-9990040`,
+`050-9990041`). In the auth config they are stored without a plus:
+`972509990040` and `972509990041`.
 
-   > The sign-in screen shows "כניסה עם מספר טלפון". Enter 050-0000001 and tap
-   > "שליחת קוד התחברות". Enter the code `<code>` and tap "התחברות". No message is sent.
+| Account | What the reviewer sees | Sign-in | Public search |
+| --- | --- | --- | --- |
+| Student | profile name נועה לוי | `050-9990040` | n/a |
+| Pro | יעל מזרחי, approved, lesson types and Sun–Thu 16:00–20:00 | `050-9990041` | hidden (`tutors.is_test`) |
 
-7. After review: remove the test number, or let it expire, and delete the login
-   if it is no longer needed (`/delete-account` while signed in as it).
+`npm run cleanup:test-users` and the hourly cron do not delete these logins.
+The pro row is approved and is not a demo, and it is excluded from browse the
+same way throwaway test tutors are. Live public search stays the 13 demo
+tutors plus tutor `502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`.
 
-## Email fallback
+Payment is optional. The pro profile accepts cash and has no payment link.
 
-If phone sign-in is not enabled in the store build, reviewers need a real inbox,
-because email codes have no fixed-code setting. Prefer the test phone above.
+## Text for App Store Connect and Play Console
+
+Paste the English block into App Store Connect (App Review Information →
+Sign-in required) and into Play Console (App content → App access). Fill in
+the two codes from the Supabase test-OTP map before you submit. The Hebrew
+block is the same steps, for someone working in Hebrew.
+
+### English
+
+> Sign-in is required. The app is in Hebrew, right to left, and has no password.
+>
+> The installed build must offer "כניסה עם מספר טלפון". On that screen enter the
+> phone number, tap "שליחת קוד התחברות", enter the 6-digit code, and tap
+> "התחברות". No SMS is sent.
+>
+> Student (search, favorites, lessons): phone 050-9990040, code `<code for 972509990040>`.
+> The profile name is נועה לוי.
+>
+> Pro (dashboard and availability): sign out from the profile tab, then sign in
+> with phone 050-9990041, code `<code for 972509990041>`. The profile name is
+> יעל מזרחי. This pro does not appear in public search.
+>
+> Email sign-in ("כניסה במייל") emails a one-time code. There is no password and
+> no fixed email code. Use the phones above.
+
+### Hebrew
+
+> נדרשת התחברות. הממשק בעברית, מימין לשמאל, ואין סיסמה.
+>
+> במסך «כניסה עם מספר טלפון» מזינים את המספר, לוחצים «שליחת קוד התחברות»,
+> מזינים את הקוד בן 6 הספרות ולוחצים «התחברות». לא נשלחת הודעת SMS.
+>
+> תלמיד (חיפוש, מועדפים, שיעורים): מספר 050-9990040, קוד `<הקוד של 972509990040>`.
+> שם הפרופיל: נועה לוי.
+>
+> מורה (לוח ניהול וזמינות): יוצאים מהחשבון בלשונית פרופיל, ונכנסים עם המספר
+> 050-9990041, קוד `<הקוד של 972509990041>`. שם הפרופיל: יעל מזרחי. הפרופיל
+> לא מופיע בחיפוש הציבורי.
+>
+> «כניסה במייל» שולחת קוד חד-פעמי לתיבה. אין סיסמה ואין קוד מייל קבוע. השתמשו
+> במספרים למעלה.
 
 ## Notes
 
-- A test number never reaches Twilio, so it does not show whether SMS
+- A test number never reaches the SMS provider, so it does not show whether
   delivery works. Test that separately with a real phone.
-- Do not add the test number or code to tests, the repo or app copy.
-- WhatsApp is not used for the sign-in code. It stays for notifications only.
+- Do not add the codes to tests, the repo, or app copy.
+- WhatsApp is not used for the sign-in code.

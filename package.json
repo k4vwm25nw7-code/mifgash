@@ -58,6 +58,7 @@
     "cleanup:test-users": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/cleanup-test-users.mjs",
     "db:apply": "bash scripts/db-apply.sh",
     "seed": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-demo.mjs",
+    "seed:store-review": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-store-reviewer.mjs",
     "prepare": "git config core.hooksPath .githooks"
   },
   "private": true
