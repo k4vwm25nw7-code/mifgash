@@ -2,7 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { getMyRole, type Role } from './api';
-import { registerForPush, unregisterPush } from './push';
+import { syncPushIfGranted, unregisterPush } from './push';
 import { getSupabase } from './supabase';
 
 type AuthState = {
@@ -67,7 +67,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, version, loadRole]);
 
   useEffect(() => {
-    if (userId) registerForPush();
+    // Permission was already decided. Asking again belongs on a booking or the profile row.
+    if (userId) void syncPushIfGranted();
   }, [userId]);
 
   const refreshRole = useCallback(async () => {

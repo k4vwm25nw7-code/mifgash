@@ -88,6 +88,7 @@ export type Booking = {
   rescheduled_to: string | null;
   tutors:
     | ({ display_name: string; photo_url: string | null; online: boolean; in_person: boolean; regions: string[];
+        subjects: string[];
         base_locality: { name_he: string } | null } & TutorContact)
     | null;
   lesson_types: { name: string } | null;
@@ -111,7 +112,7 @@ const TUTOR_COLUMNS =
   'base_locality_id, radius_km, extra_locality_ids, excluded_locality_ids, coverage_locality_ids, at_home, gender';
 const BOOKING_COLUMNS =
   'id, student_profile_id, student_name, booked_by_name, tutor_id, lesson_type_id, starts_at, ends_at, note, status, created_at, cancel_window_hours, paid_via, cancel_reason, rescheduled_to, ' +
-  'tutors(display_name, photo_url, phone, email, whatsapp, online, in_person, regions, base_locality:localities(name_he)), ' +
+  'tutors(display_name, photo_url, phone, email, whatsapp, online, in_person, regions, subjects, base_locality:localities(name_he)), ' +
   'lesson_types(name)';
 
 function check<T>({ data, error }: { data: T | null; error: { message: string } | null }): T {

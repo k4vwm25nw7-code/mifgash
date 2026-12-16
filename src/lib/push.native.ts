@@ -7,6 +7,9 @@ import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { deletePushToken, registerPushToken } from './api';
+import { shouldRequestPushPermission, type PushAskMoment } from './pushPrompt';
+
+export type PushRegisterResult = 'granted' | 'denied' | 'unavailable';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -19,9 +22,9 @@ Notifications.setNotificationHandler({
 
 let registeredToken: string | null = null;
 
-export async function registerForPush(): Promise<void> {
+async function registerPush(moment: PushAskMoment): Promise<PushRegisterResult> {
   const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectId;
-  if (!projectId) return;
+  if (!projectId) return 'unavailable';
   try {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('default', {
@@ -30,14 +33,26 @@ export async function registerForPush(): Promise<void> {
       });
     }
     let { granted } = await Notifications.getPermissionsAsync();
-    if (!granted) ({ granted } = await Notifications.requestPermissionsAsync());
-    if (!granted) return;
+    if (!granted && shouldRequestPushPermission(moment, granted)) {
+      ({ granted } = await Notifications.requestPermissionsAsync());
+    }
+    if (!granted) return 'denied';
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
     await registerPushToken(token, Platform.OS === 'ios' ? 'ios' : 'android');
     registeredToken = token;
+    return 'granted';
   } catch {
     // Best effort: no push on this device.
+    return 'unavailable';
   }
+}
+
+export function registerForPush(moment: Extract<PushAskMoment, 'booking' | 'profile'> = 'profile'): Promise<PushRegisterResult> {
+  return registerPush(moment);
+}
+
+export function syncPushIfGranted(): Promise<PushRegisterResult> {
+  return registerPush('sign-in');
 }
 
 export async function unregisterPush(): Promise<void> {
