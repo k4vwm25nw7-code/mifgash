@@ -2,9 +2,9 @@
 
 App Review and Google Play review need a way to sign in without access to a
 real phone or inbox. Supabase Auth supports **test phone numbers with a fixed
-OTP**: for a listed number it sends nothing (no WhatsApp message, no Twilio
-cost) and accepts only the configured code. This works for the WhatsApp
-sign-in (`signInWithOtp({ phone, options: { channel: 'whatsapp' } })` +
+OTP**: for a listed number it sends nothing (no SMS, no Twilio cost) and
+accepts only the configured code. This works for the phone sign-in
+(`signInWithOtp({ phone, options: { channel: 'sms' } })` +
 `verifyOtp({ type: 'sms' })`), because the test number check runs before the
 provider is called.
 
@@ -26,8 +26,9 @@ settings.
    (Management API equivalent: `PATCH /v1/projects/{ref}/config/auth` with
    `sms_test_otp` and `sms_test_otp_valid_until`; do not script it without approval.)
 4. The store build must have `EXPO_PUBLIC_WHATSAPP_AUTH=true` in its EAS
-   profile, otherwise the app shows email sign-in only. Today the flag is off
-   in every deployed environment.
+   profile, otherwise the app shows email sign-in only. The flag name is
+   unchanged; it now turns on SMS phone sign-in. Today the flag is off in
+   every deployed environment.
 5. Sign in once yourself with the test number in that build. The first sign-in
    creates the login (a family of one, like any new user). If the review should
    show a tutor account, make it a tutor and fill its profile through the app,
@@ -36,7 +37,7 @@ settings.
 6. Review notes for App Store Connect (**App Review Information → Sign-in
    required**) and Google Play Console (**App content → App access**):
 
-   > On the sign-in screen tap "כניסה עם ווטסאפ", enter 050-0000001 and tap
+   > The sign-in screen shows "כניסה עם מספר טלפון". Enter 050-0000001 and tap
    > "שליחת קוד התחברות". Enter the code `<code>` and tap "התחברות". No message is sent.
 
 7. After review: remove the test number, or let it expire, and delete the login
@@ -49,6 +50,7 @@ because email codes have no fixed-code setting. Prefer the test phone above.
 
 ## Notes
 
-- A test number never reaches Twilio, so it does not show whether WhatsApp
+- A test number never reaches Twilio, so it does not show whether SMS
   delivery works. Test that separately with a real phone.
 - Do not add the test number or code to tests, the repo or app copy.
+- WhatsApp is not used for the sign-in code. It stays for notifications only.

@@ -12,7 +12,7 @@ import { Field } from './Field';
 import { Section } from './Section';
 import { ui } from './theme';
 
-// Email or (when flagged) WhatsApp phone, then a 6-digit code; on /login and the profile tab.
+// Email or (when flagged) SMS to a phone, then a 6-digit code; on /login and the profile tab.
 export function LoginForm() {
   const waAuth = whatsappAuthEnabled();
   const [channel, setChannel] = useState<Channel>(waAuth ? 'phone' : 'email');
@@ -60,7 +60,7 @@ export function LoginForm() {
   async function submitCode() {
     if (!sentTo) return;
     if (!isSixDigitCode(code)) {
-      setError(`יש להזין את 6 הספרות ${channel === 'phone' ? 'מווטסאפ' : 'מהמייל'}`);
+      setError(`יש להזין את 6 הספרות ${channel === 'phone' ? 'מה-SMS' : 'מהמייל'}`);
       return;
     }
     setError(null);
@@ -85,10 +85,10 @@ export function LoginForm() {
     const phoneSent = channel === 'phone';
     return (
       <CodeStep
-        title={phoneSent ? 'הקוד מווטסאפ' : 'הקוד מהמייל'}
+        title={phoneSent ? 'קוד ב-SMS' : 'הקוד מהמייל'}
         hint={
           phoneSent
-            ? `שלחנו קוד בן 6 ספרות לווטסאפ של ⁦${formatIsraeliPhone(sentTo)}⁩.`
+            ? `שלחנו קוד בן 6 ספרות ב-SMS אל ⁦${formatIsraeliPhone(sentTo)}⁩.`
             : `שלחנו קוד בן 6 ספרות אל ${sentTo}.`
         }
         code={code}
@@ -112,7 +112,7 @@ export function LoginForm() {
 
   if (waAuth && channel === 'phone') {
     return (
-      <Section title="כניסה עם ווטסאפ" hint="נשלח קוד התחברות לווטסאפ של הנייד שלך. אין צורך בסיסמה.">
+      <Section title="כניסה עם מספר טלפון" hint="נשלח קוד התחברות ב-SMS לנייד שלך. אין צורך בסיסמה.">
         <Field
           label="נייד"
           value={phone}
@@ -144,7 +144,7 @@ export function LoginForm() {
         style={styles.ltr}
       />
       <Button title="שליחת קוד התחברות" onPress={() => void submitEmail()} busy={busy} block />
-      {waAuth ? <Button title="כניסה עם ווטסאפ" variant="ghost" onPress={() => switchTo('phone')} block /> : null}
+      {waAuth ? <Button title="כניסה עם מספר טלפון" variant="ghost" onPress={() => switchTo('phone')} block /> : null}
     </Section>
   );
 }

@@ -41,7 +41,7 @@ function SkeletonRows({ count }: { count: number }) {
   ));
 }
 
-// Adds a WhatsApp phone or an email to the signed-in login (verified by code),
+// Adds a phone (verified by SMS) or an email to the signed-in login,
 // so both sign-in methods reach the same account.
 function AddContactSection({ channel }: { channel: Channel }) {
   const isPhone = channel === 'phone';
@@ -51,7 +51,7 @@ function AddContactSection({ channel }: { channel: Channel }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [wait, startWait] = useCountdown();
-  const title = isPhone ? 'הוספת מספר ווטסאפ' : 'הוספת מייל';
+  const title = isPhone ? 'הוספת מספר טלפון' : 'הוספת מייל';
 
   async function send(to: string) {
     setError(null);
@@ -89,7 +89,7 @@ function AddContactSection({ channel }: { channel: Channel }) {
   async function confirmCode() {
     if (!pending) return;
     if (!isSixDigitCode(code)) {
-      setError(`יש להזין את 6 הספרות ${isPhone ? 'מווטסאפ' : 'מהמייל'}`);
+      setError(`יש להזין את 6 הספרות ${isPhone ? 'מה-SMS' : 'מהמייל'}`);
       return;
     }
     setError(null);
@@ -109,7 +109,7 @@ function AddContactSection({ channel }: { channel: Channel }) {
         title={title}
         hint={
           isPhone
-            ? `שלחנו קוד בן 6 ספרות לווטסאפ של \u2066${formatIsraeliPhone(pending)}\u2069.`
+            ? `שלחנו קוד בן 6 ספרות ב-SMS אל \u2066${formatIsraeliPhone(pending)}\u2069.`
             : `שלחנו קוד בן 6 ספרות אל ${pending}.`
         }
         code={code}
@@ -135,7 +135,7 @@ function AddContactSection({ channel }: { channel: Channel }) {
       title={title}
       hint={
         isPhone
-          ? 'אחרי האימות אפשר להתחבר לאותו חשבון גם בקוד בווטסאפ.'
+          ? 'אחרי האימות אפשר להתחבר לאותו חשבון גם בקוד ב-SMS.'
           : 'אחרי האימות אפשר להתחבר לאותו חשבון גם בקוד במייל.'
       }>
       <Field
@@ -270,7 +270,7 @@ export default function Profile() {
 
   if (!session) {
     const guestSubtitle = whatsappAuthEnabled()
-      ? 'התחברות בקוד בווטסאפ או במייל, בלי סיסמה'
+      ? 'התחברות בקוד ב-SMS או במייל, בלי סיסמה'
       : 'התחברות בקוד למייל, בלי סיסמה';
     return (
       <ScreenShell title="פרופיל" subtitle={guestSubtitle} back={null}>

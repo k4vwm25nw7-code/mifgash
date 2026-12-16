@@ -12,7 +12,7 @@ export { adminClient };
 
 const STORAGE_KEY = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
 export const AVATAR_PATH = (id) => `${id}/avatar.jpg`;
-const E2E_EMAIL = /^test-(e2e|student|tutor|admin)-[0-9a-f-]+@example\.com$/;
+const E2E_EMAIL = /^test-(e2e|student|tutor|admin|sms015)-[0-9a-f-]+@example\.com$/;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -38,8 +38,10 @@ export function writeState(file, state) {
 }
 
 // Creates a confirmed throwaway user (no email is sent) and records its id.
-export async function createUser(admin, state, file) {
-  const email = `test-e2e-${randomUUID()}@example.com`;
+// `kind` is the email prefix after `test-` (default `e2e`). The SMS sign-in
+// spec uses `sms015` so a parallel suite's cleanup does not delete its users.
+export async function createUser(admin, state, file, kind = 'e2e') {
+  const email = `test-${kind}-${randomUUID()}@example.com`;
   const { data, error } = await withBackoff(async () => {
     const result = await admin.auth.admin.createUser({ email, email_confirm: true });
     if (result.error?.status === 429) throw result.error;

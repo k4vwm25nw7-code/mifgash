@@ -1,6 +1,6 @@
-// WhatsApp sign-in and adding a phone in the profile, with EXPO_PUBLIC_WHATSAPP_AUTH
+// SMS phone sign-in and adding a phone in the profile, with EXPO_PUBLIC_WHATSAPP_AUTH
 // on. The flag is read at build time, so this file runs only against a build
-// made with it:
+// made with it (the env name is unchanged):
 //   EXPO_PUBLIC_WHATSAPP_AUTH=true npm run test:e2e -- whatsapp-login
 // Every /auth/v1/otp, /verify and PUT /user call is answered locally: no code is
 // ever sent. A successful verify returns a real session of a throwaway email user.
@@ -26,10 +26,10 @@ function json(route, status, body) {
   });
 }
 
-test('w1. WhatsApp code: invalid number, wrong code, then signs in and returns to next', async ({ page }) => {
+test('w1. SMS code: invalid number, wrong code, then signs in and returns to next', async ({ page }) => {
   const state = readState();
   const admin = adminClient();
-  const user = await createUser(admin, state, process.env.E2E_STATE_FILE);
+  const user = await createUser(admin, state, process.env.E2E_STATE_FILE, 'sms015');
   const session = await sessionFor(admin, user.email);
 
   const sent = [];
@@ -46,7 +46,7 @@ test('w1. WhatsApp code: invalid number, wrong code, then signs in and returns t
   });
 
   await page.goto('login?next=/family');
-  await expect(page.getByRole('heading', { name: 'כניסה עם ווטסאפ' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'כניסה עם מספר טלפון' })).toBeVisible();
 
   await page.getByLabel('נייד').fill('123');
   await page.getByRole('button', { name: 'שליחת קוד התחברות' }).click();
@@ -59,13 +59,14 @@ test('w1. WhatsApp code: invalid number, wrong code, then signs in and returns t
   await expect(code).toBeVisible();
   expect(sent).toHaveLength(1);
   expect(sent[0].phone).toBe('+972501234567');
-  expect(sent[0].channel).toBe('whatsapp');
+  expect(sent[0].channel).toBe('sms');
+  await expect(page.getByRole('heading', { name: 'קוד ב-SMS' })).toBeVisible();
   await expect(page.getByRole('button', { name: /שליחה חוזרת בעוד \d+ שניות/ })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'לא קיבלת? כניסה במייל' })).toBeVisible();
 
   await code.fill('12');
   await page.getByRole('button', { name: 'התחברות', exact: true }).click();
-  await expect(page.getByText('יש להזין את 6 הספרות מווטסאפ')).toBeVisible();
+  await expect(page.getByText('יש להזין את 6 הספרות מה-SMS')).toBeVisible();
 
   await code.fill('111111');
   await page.getByRole('button', { name: 'התחברות', exact: true }).click();
@@ -94,14 +95,14 @@ test('w2. a rate-limited send names the limit; the email fallback is one tap awa
   await page.getByRole('button', { name: 'שליחת קוד התחברות' }).click();
   await expect(page.getByLabel('קוד')).toBeVisible();
   await page.getByRole('button', { name: 'שינוי מייל' }).click();
-  await page.getByRole('button', { name: 'כניסה עם ווטסאפ' }).click();
+  await page.getByRole('button', { name: 'כניסה עם מספר טלפון' }).click();
   await expect(page.getByLabel('נייד')).toBeVisible();
 });
 
-test('w3. an email login adds a WhatsApp phone; a number on another login is refused', async ({ browser }) => {
+test('w3. an email login adds a phone; a number on another login is refused', async ({ browser }) => {
   const state = readState();
   const admin = adminClient();
-  const user = await createUser(admin, state, process.env.E2E_STATE_FILE);
+  const user = await createUser(admin, state, process.env.E2E_STATE_FILE, 'sms015');
   const session = await sessionFor(admin, user.email);
   const context = await signedInContext(browser, session);
   const page = await context.newPage();
@@ -124,7 +125,7 @@ test('w3. an email login adds a WhatsApp phone; a number on another login is ref
 
   await page.goto('profile');
   await expect(page.getByText(user.email)).toBeVisible();
-  const section = page.getByRole('heading', { name: 'הוספת מספר ווטסאפ' });
+  const section = page.getByRole('heading', { name: 'הוספת מספר טלפון' });
   await expect(section).toBeVisible();
   await expect(page.getByRole('heading', { name: 'הוספת מייל' })).toHaveCount(0);
 
@@ -138,8 +139,8 @@ test('w3. an email login adds a WhatsApp phone; a number on another login is ref
   await page.getByRole('button', { name: 'אימות', exact: true }).click();
   await expect(section).toHaveCount(0);
   expect(updates.map((u) => [u.phone, u.channel])).toEqual([
-    ['+972501111111', 'whatsapp'],
-    ['+972502222222', 'whatsapp'],
+    ['+972501111111', 'sms'],
+    ['+972502222222', 'sms'],
   ]);
   await context.close();
 });
@@ -147,9 +148,9 @@ test('w3. an email login adds a WhatsApp phone; a number on another login is ref
 test('w4. a phone-only login adds an email by code', async ({ browser }) => {
   const state = readState();
   const admin = adminClient();
-  const user = await createUser(admin, state, process.env.E2E_STATE_FILE);
+  const user = await createUser(admin, state, process.env.E2E_STATE_FILE, 'sms015');
   const real = await sessionFor(admin, user.email);
-  // The stored session looks like a WhatsApp sign-in: a confirmed phone, no email.
+  // The stored session looks like a phone sign-in: a confirmed phone, no email.
   const phoneOnly = {
     ...real,
     user: { ...real.user, email: '', phone: '972503333333', phone_confirmed_at: new Date().toISOString() },
@@ -171,7 +172,7 @@ test('w4. a phone-only login adds an email by code', async ({ browser }) => {
 
   await page.goto('profile');
   await expect(page.getByText('050-3333333')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'הוספת מספר ווטסאפ' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'הוספת מספר טלפון' })).toHaveCount(0);
   const section = page.getByRole('heading', { name: 'הוספת מייל' });
   await expect(section).toBeVisible();
 

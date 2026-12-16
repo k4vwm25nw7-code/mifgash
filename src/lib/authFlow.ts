@@ -3,6 +3,10 @@
 
 export const RESEND_SECONDS = 60;
 
+// Supabase phone-provider channel for sign-in and for adding a phone.
+// SMS, not WhatsApp: Meta blocks authentication templates on new accounts.
+export const PHONE_OTP_CHANNEL = 'sms' as const;
+
 export type OtpStep = 'send' | 'verify';
 
 // Keeps only digits, at most six, as the user types or pastes a code.
