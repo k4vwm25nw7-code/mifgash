@@ -5,6 +5,7 @@
 # On a usage limit it waits 30 minutes and retries while time remains; a weekly limit
 # stops the queue at once. A brief that did not finish stays in pending/.
 set -uo pipefail
+BRIEF_TIMEOUT="${BRIEF_TIMEOUT:-100m}"
 
 Q=night-queue
 ENGINE="${ENGINE:-claude}"
@@ -42,12 +43,14 @@ $(cat "$WORK/$n.brief")"
     while :; do
       git fetch -q origin && git checkout -q -f -B "night/$n" origin/main && git clean -fdq
       if [[ "$ENGINE" == cursor ]]; then
-        cursor-agent -p --force --trust --model grok-4.7-medium --output-format json "$prompt" \
+        timeout --kill-after=60 "$BRIEF_TIMEOUT" cursor-agent -p --force --trust --model grok-4.7-medium --output-format json "$prompt" \
           > "$WORK/$n.json" 2> "$WORK/$n.err" < /dev/null
       else
-        claude -p --model opus --permission-mode acceptEdits --allowedTools "Bash" --max-turns 200 \
+        timeout --kill-after=60 "$BRIEF_TIMEOUT" claude -p --model opus --permission-mode acceptEdits --allowedTools "Bash" --max-turns 200 \
           --output-format json "$prompt" > "$WORK/$n.json" 2> "$WORK/$n.err" < /dev/null
       fi
+      rc=$?
+      if (( rc == 124 || rc == 137 )); then status=timeout; break; fi
       kind="$(limit_kind "$WORK/$n.json" "$WORK/$n.err")"
       if [[ "$kind" == weekly ]]; then status=limit; break; fi
       if [[ -n "$kind" ]]; then
@@ -58,6 +61,11 @@ $(cat "$WORK/$n.brief")"
       status=$(jq -r '.subtype' "$WORK/$n.json"); break
     done
     minutes=$(( ($(date +%s) - start) / 60 ))
+    if [[ "$status" == timeout ]]; then
+      # A hung agent must not eat the night: note it, leave the brief in pending, go on.
+      printf '\n## %s\nTimed out after %s min (%s); left in pending (a rerun skips it if its PR exists).\n' "$n" "$minutes" "$ENGINE" >> "$SUMMARY"
+      continue
+    fi
     if [[ "$status" == limit || "$status" == infra ]]; then
       printf '\n## %s\nNot finished (%s, %s) after %s min; left in pending.\n' "$n" "$status" "$ENGINE" "$minutes" >> "$SUMMARY"
       tail -c 600 "$WORK/$n.err" | sed 's/^/    /' >> "$SUMMARY"
