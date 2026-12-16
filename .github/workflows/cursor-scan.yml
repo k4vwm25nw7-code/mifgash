@@ -1,0 +1,61 @@
+name: Cursor bug scan
+
+# Independent read-only pre-store bug scan with the Cursor CLI (GPT model family).
+# Writes docs/bug-scan-2026-12-16-cursor.md to branch scan/cursor-2026-12-16 and opens a PR.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: cursor-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+      GH_TOKEN: ${{ secrets.NIGHT_QUEUE_GH_TOKEN || github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.NIGHT_QUEUE_GH_TOKEN || github.token }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: |
+          curl https://cursor.com/install -fsS | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Run read-only scan
+        run: |
+          set -o pipefail
+          cursor-agent -p --trust --mode ask --model gpt-6.2-sol-high --output-format text "$(cat night-queue/cursor-scan-prompt.md)" \
+            > "$RUNNER_TEMP/cursor-report.md" 2> "$RUNNER_TEMP/cursor-scan.err" < /dev/null
+          wc -c "$RUNNER_TEMP/cursor-report.md"
+      - name: Commit report on a branch and open a PR
+        run: |
+          test -s "$RUNNER_TEMP/cursor-report.md"
+          git config user.name "k4vwm25nw7-code"
+          git config user.email "k4vwm25nw7@private.icloud.com"
+          git checkout -B scan/cursor-2026-12-16 origin/main
+          mkdir -p docs
+          cp "$RUNNER_TEMP/cursor-report.md" docs/bug-scan-2026-12-16-cursor.md
+          git add docs/bug-scan-2026-12-16-cursor.md
+          git commit -m "docs: Cursor pre-store bug scan report"
+          git push --force-with-lease origin scan/cursor-2026-12-16
+          gh pr list --head scan/cursor-2026-12-16 --state open --json number --jq '.[].number' | grep -q . \
+            || gh pr create --base main --head scan/cursor-2026-12-16 --title "docs: Cursor pre-store bug scan report" --body "Read-only Cursor (gpt-6.2-sol-high) scan report. Report only, no code changes."
+      - name: Upload report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cursor-bug-scan-report
+          path: ${{ runner.temp }}/cursor-report.md
+          if-no-files-found: ignore
