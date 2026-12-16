@@ -17,6 +17,11 @@ test.afterAll(async () => {
 test('a signed-out visitor sends a message', async ({ page }) => {
   await page.goto('contact');
   await expect(page.getByRole('heading', { name: 'יצירת קשר', exact: true })).toBeVisible();
+  await expect(page.getByText('לא צריך להירשם')).toHaveCount(0);
+  const field = page.getByLabel('ההודעה', { exact: true });
+  await expect(field).toHaveAttribute('placeholder', 'במה אפשר לעזור?');
+  // Empty, the field must lay out RTL so the question mark ends the sentence.
+  await expect(field).toHaveCSS('direction', 'rtl');
   const opened = Date.now();
   await page.getByRole('checkbox', { name: 'בעיה טכנית' }).click();
   await expect(page.getByRole('checkbox', { name: 'בעיה טכנית' })).toBeChecked();

@@ -22,9 +22,6 @@ import {
   type ContactCategory,
 } from '@/lib/contact';
 
-const INTRO =
-  'אפשר לכתוב לנו שאלה, לדווח על בעיה או לספר לנו על מורה. לא צריך להירשם או למסור פרטים אישיים, והמייל לתשובה לא חובה. אם התחברת, הפנייה מקושרת לחשבון שלך.';
-
 // Fades and rises in over 300 ms, ease-out with no overshoot.
 function Reveal({ children }: { children: ReactNode }) {
   const reduce = useReducedMotion();
@@ -95,7 +92,6 @@ export default function Contact() {
         </Reveal>
       ) : (
         <Section>
-          <Text style={ui.text}>{INTRO}</Text>
           <View style={styles.group}>
             <GroupLabel>נושא הפנייה</GroupLabel>
             <View style={ui.row}>
@@ -113,6 +109,8 @@ export default function Contact() {
               if (messageError) setError(null);
             }}
             placeholder="במה אפשר לעזור?"
+            // react-native-web sets dir="auto", which lays out the empty field LTR.
+            style={styles.rtl}
             hint={`${messageLength(message)}/${MESSAGE_MAX}`}
             error={messageError}
           />
@@ -159,5 +157,6 @@ export default function Contact() {
 const styles = StyleSheet.create({
   group: { gap: space.sm },
   done: { ...ui.heading, textAlign: 'center' },
+  rtl: { writingDirection: 'rtl' },
   honeypot: { position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden', pointerEvents: 'none' },
 });
