@@ -1,7 +1,8 @@
 // Deletes throwaway users left behind by test runs that were killed before
 // their teardown: test-e2e-<uuid>@example.com (E2E) and test-<role>-<uuid>@example.com
 // (RLS tests). Deleting a user cascades to its tutor row, calendar, bookings and
-// reviews. Also test-sms015-<uuid>@example.com and test-ugc050-<uuid>@example.com.
+// reviews. Also test-sms015-<uuid>@example.com, test-ugc050-<uuid>@example.com
+// and test-wa020-<uuid>@example.com.
 // Demo tutors, the store-review logins (scripts/lib/store-review.mjs) and real
 // accounts never match.
 // Usage: node scripts/cleanup-test-users.mjs [--min-age-minutes 15] [--dry-run]

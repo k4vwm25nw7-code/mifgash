@@ -1,0 +1,274 @@
+/// <reference types="node" />
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { describe, it } from 'node:test';
+
+import { deliverable } from '../../supabase/functions/send-tutor-notices/notices.ts';
+import {
+  chooseNoticeChannel,
+  confirmedPhone,
+  isWhatsAppLimitError,
+  validateTemplateCatalog,
+  WHATSAPP_TEMPLATE_KEYS,
+  whatsAppAddress,
+  whatsappVariables,
+  type WhatsAppTemplateDef,
+  type WhatsAppTemplateKey,
+} from '../../supabase/functions/send-tutor-notices/whatsapp.ts';
+import {
+  basicAuthHeader,
+  deliverNotice,
+  sendWhatsAppTemplate,
+  twilioConfigFrom,
+  type TwilioConfig,
+} from '../../supabase/functions/send-tutor-notices/whatsappSend.ts';
+
+const catalog = JSON.parse(readFileSync(new URL('../../supabase/whatsapp-templates.json', import.meta.url), 'utf8')) as {
+  templates: WhatsAppTemplateDef[];
+};
+
+const twilio: TwilioConfig = {
+  accountSid: 'ACtest',
+  apiKeySid: 'SKtest',
+  apiKeySecret: 'secret-test',
+  messagingServiceSid: 'MGtest',
+};
+
+const phoneUser = {
+  id: 'user-1',
+  email: 'person@example.co.il',
+  phone: '+972501234567',
+  phone_confirmed_at: '2026-12-16T00:00:00.000Z',
+};
+
+const facts = {
+  studentName: 'נועה',
+  tutorName: 'דנה',
+  startsAt: '2026-01-15T14:00:00.000Z',
+  endsAt: '2026-01-15T15:00:00.000Z',
+  newStartsAt: '2026-01-16T14:00:00.000Z',
+  listed: true,
+  reason: 'חסר ניסיון',
+  subjects: ['מתמטיקה'],
+  priceIls: 120,
+  now: new Date('2026-01-14T12:00:00.000Z'),
+  locationLine: 'אונליין',
+};
+
+function ready(overrides: Partial<Parameters<typeof chooseNoticeChannel>[0]> = {}) {
+  return {
+    flagOn: true,
+    twilioReady: true,
+    contentSid: 'HXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    phone: '+972501234567',
+    optedIn: true,
+    ...overrides,
+  };
+}
+
+describe('whatsapp channel', () => {
+  it('uses WhatsApp only when the flag, secrets, template, phone and opt-in all exist', () => {
+    assert.equal(chooseNoticeChannel(ready()), 'whatsapp');
+    for (const overrides of [
+      { flagOn: false },
+      { twilioReady: false },
+      { contentSid: null },
+      { phone: null },
+      { optedIn: false },
+    ]) {
+      assert.equal(chooseNoticeChannel(ready(overrides)), 'email');
+    }
+  });
+
+  it('accepts a confirmed E.164 phone and ignores an unverified one', () => {
+    assert.equal(confirmedPhone(phoneUser), '+972501234567');
+    assert.equal(confirmedPhone({ ...phoneUser, phone_confirmed_at: null }), null);
+    assert.equal(confirmedPhone({ ...phoneUser, phone: '0501234567' }), null);
+    assert.equal(whatsAppAddress('+972501234567'), 'whatsapp:+972501234567');
+  });
+
+  it('treats 63018 and limit responses as a rate limit', () => {
+    assert.equal(isWhatsAppLimitError(400, JSON.stringify({ code: 63018, message: 'Rate limit exceeded' })), true);
+    assert.equal(isWhatsAppLimitError(429, ''), true);
+    assert.equal(isWhatsAppLimitError(400, 'Template not found'), false);
+  });
+
+  it('keeps the catalog aligned with the migration', () => {
+    assert.equal(validateTemplateCatalog(catalog.templates), null);
+    const migration = readdirSync(new URL('../../supabase/migrations/', import.meta.url)).find((name) =>
+      name.endsWith('_whatsapp_notices.sql'),
+    );
+    assert.ok(migration);
+    const sql = readFileSync(new URL(`../../supabase/migrations/${migration}`, import.meta.url), 'utf8');
+    const bodies = [...sql.matchAll(/\$wa\$(.*?)\$wa\$/g)].map((match) => match[1]);
+    assert.deepEqual(bodies, catalog.templates.map((template) => template.body));
+    for (const key of WHATSAPP_TEMPLATE_KEYS) assert.match(sql, new RegExp(`'${key}'`));
+  });
+
+  it('fills every template without a slash form or an empty variable', () => {
+    const anonymous = { ...facts, studentName: 'תלמיד/ה' };
+    for (const key of WHATSAPP_TEMPLATE_KEYS) {
+      const template = catalog.templates.find((item) => item.key === key);
+      assert.ok(template);
+      const variables = whatsappVariables(key, key === 'tutor_cancel_student' ? anonymous : facts);
+      const indexes = template.body.match(/\{\{(\d+)\}\}/g)?.map((token) => token.slice(2, -2)) ?? [];
+      assert.deepEqual(Object.keys(variables), indexes);
+      for (const value of Object.values(variables)) {
+        assert.ok(value.trim());
+        assert.equal(value.includes('\n'), false);
+        assert.equal(value.includes('/'), false);
+      }
+    }
+    const moved = whatsappVariables('family_tutor_rescheduled', facts);
+    assert.match(moved['3'], /16/);
+    assert.equal(whatsappVariables('new_tutor_alert', { ...facts, priceIls: 0 })['2'], 'השיעור ללא תשלום.');
+  });
+});
+
+describe('whatsapp delivery', () => {
+  function calls() {
+    const seen: { url: string; init: RequestInit }[] = [];
+    const fetchImpl: typeof fetch = async (input, init) => {
+      seen.push({ url: String(input), init: init ?? {} });
+      return new Response('', { status: 201 });
+    };
+    return { seen, fetchImpl };
+  }
+
+  it('posts a content template with the API key and never puts the secret in the URL', async () => {
+    const { seen, fetchImpl } = calls();
+    const result = await sendWhatsAppTemplate(
+      twilio,
+      { toPhone: '+972501234567', contentSid: 'HXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', variables: { '1': 'עם נועה\n' } },
+      fetchImpl,
+    );
+    assert.deepEqual(result, { ok: true });
+    assert.equal(seen.length, 1);
+    assert.match(seen[0].url, /Accounts\/ACtest\/Messages\.json$/);
+    assert.equal(seen[0].url.includes('secret-test'), false);
+    const headers = seen[0].init.headers as Record<string, string>;
+    assert.equal(headers.Authorization, basicAuthHeader('SKtest', 'secret-test'));
+    const params = new URLSearchParams(String(seen[0].init.body));
+    assert.equal(params.get('To'), 'whatsapp:+972501234567');
+    assert.equal(params.get('MessagingServiceSid'), 'MGtest');
+    assert.equal(params.get('ContentSid'), 'HXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    assert.equal(JSON.parse(params.get('ContentVariables') ?? '{}')['1'], 'עם נועה');
+  });
+
+  it('falls back to email when WhatsApp is limited or the send fails', async () => {
+    const emails: string[] = [];
+    const warnings: string[] = [];
+    const limited: typeof fetch = async () => new Response(JSON.stringify({ code: 63018, message: 'limit' }), { status: 400 });
+    const limitedResult = await deliverNotice({
+      flagOn: true,
+      twilio,
+      contentSid: 'HXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      user: phoneUser,
+      optedIn: true,
+      templateKey: 'lesson_reminder',
+      variables: { '1': 'מחר' },
+      email: phoneUser.email,
+      fetchImpl: limited,
+      warn: (message) => warnings.push(message),
+      sendEmail: async () => {
+        emails.push('limited');
+      },
+    });
+    assert.equal(limitedResult, 'sent');
+    assert.deepEqual(emails, ['limited']);
+    assert.match(warnings[0], /limit/);
+
+    const broken: typeof fetch = async () => {
+      throw new Error('network');
+    };
+    const brokenResult = await deliverNotice({
+      flagOn: true,
+      twilio,
+      contentSid: 'HXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      user: phoneUser,
+      optedIn: true,
+      templateKey: 'lesson_reminder' satisfies WhatsAppTemplateKey,
+      variables: {},
+      email: phoneUser.email,
+      fetchImpl: broken,
+      sendEmail: async () => {
+        emails.push('broken');
+      },
+    });
+    assert.equal(brokenResult, 'sent');
+    assert.deepEqual(emails, ['limited', 'broken']);
+  });
+
+  it('skips a phone-only user on a limit and retries other WhatsApp failures', async () => {
+    const limited: typeof fetch = async () => new Response('63018', { status: 429 });
+    const skip = await deliverNotice({
+      flagOn: true,
+      twilio,
+      contentSid: 'HXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      user: { ...phoneUser, email: null },
+      optedIn: true,
+      templateKey: 'tutor_approved',
+      variables: {},
+      email: null,
+      fetchImpl: limited,
+      sendEmail: async () => {
+        throw new Error('should not email');
+      },
+    });
+    assert.equal(skip, 'skip');
+
+    const failed: typeof fetch = async () => new Response('no', { status: 500 });
+    const retry = await deliverNotice({
+      flagOn: true,
+      twilio,
+      contentSid: 'HXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      user: { ...phoneUser, email: 'nobody@example.com' },
+      optedIn: true,
+      templateKey: 'tutor_approved',
+      variables: {},
+      email: 'nobody@example.com',
+      fetchImpl: failed,
+      sendEmail: async () => {
+        throw new Error('should not email');
+      },
+    });
+    assert.equal(retry, 'fail');
+    assert.equal(deliverable('nobody@example.com'), false);
+  });
+
+  it('does not call Twilio when the flag or the secrets are missing', async () => {
+    let called = false;
+    const fetchImpl: typeof fetch = async () => {
+      called = true;
+      return new Response('', { status: 201 });
+    };
+    let emailed = false;
+    const result = await deliverNotice({
+      flagOn: false,
+      twilio,
+      contentSid: 'HXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      user: phoneUser,
+      optedIn: true,
+      templateKey: 'tutor_approved',
+      variables: {},
+      email: phoneUser.email,
+      fetchImpl,
+      sendEmail: async () => {
+        emailed = true;
+      },
+    });
+    assert.equal(result, 'sent');
+    assert.equal(called, false);
+    assert.equal(emailed, true);
+    assert.equal(twilioConfigFrom({}), null);
+    assert.equal(
+      twilioConfigFrom({
+        accountSid: 'AC',
+        apiKeySid: 'SK',
+        apiKeySecret: 'x',
+        messagingServiceSid: 'MG',
+      })?.accountSid,
+      'AC',
+    );
+  });
+});

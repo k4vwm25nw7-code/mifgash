@@ -1,16 +1,16 @@
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { isEmail, isSixDigitCode, otpErrorMessage, RESEND_SECONDS } from '@/lib/authFlow';
 import { formatIsraeliPhone, normalizeIsraeliPhone } from '@/lib/domain';
-import { sendCode, verifyCode, type Channel } from '@/lib/otp';
+import { applySignupWhatsappChoice, sendCode, verifyCode, type Channel } from '@/lib/otp';
 import { whatsappAuthEnabled } from '@/lib/whatsappAuth';
 
 import { Button } from './Button';
 import { CodeStep, useCountdown } from './CodeStep';
 import { Field } from './Field';
 import { Section } from './Section';
-import { ui } from './theme';
+import { colors, radius, space, ui } from './theme';
 
 // Email or (when flagged) SMS to a phone, then a 6-digit code; on /login and the profile tab.
 export function LoginForm() {
@@ -22,6 +22,7 @@ export function LoginForm() {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [whatsappOptIn, setWhatsappOptIn] = useState(true);
   const [wait, startWait] = useCountdown();
 
   async function send(to: string) {
@@ -67,6 +68,7 @@ export function LoginForm() {
     setBusy(true);
     try {
       await verifyCode(channel, sentTo, code);
+      await applySignupWhatsappChoice(whatsappOptIn);
     } catch (e) {
       setError(otpErrorMessage(e, 'verify'));
     } finally {
@@ -101,6 +103,7 @@ export function LoginForm() {
         onResend={() => void send(sentTo)}
         changeTitle={phoneSent ? 'שינוי מספר' : 'שינוי מייל'}
         onChange={() => switchTo(channel)}>
+        <WhatsappOptInCheck value={whatsappOptIn} onChange={setWhatsappOptIn} />
         {phoneSent ? (
           <Button title="לא קיבלת? כניסה במייל" variant="ghost" onPress={() => switchTo('email')} block />
         ) : (
@@ -124,6 +127,7 @@ export function LoginForm() {
           error={error ?? undefined}
           style={styles.ltr}
         />
+        <WhatsappOptInCheck value={whatsappOptIn} onChange={setWhatsappOptIn} />
         <Button title="שליחת קוד התחברות" onPress={() => void submitPhone()} busy={busy} block />
         <Button title="כניסה במייל" variant="ghost" onPress={() => switchTo('email')} block />
       </Section>
@@ -143,12 +147,42 @@ export function LoginForm() {
         error={error ?? undefined}
         style={styles.ltr}
       />
+      <WhatsappOptInCheck value={whatsappOptIn} onChange={setWhatsappOptIn} />
       <Button title="שליחת קוד התחברות" onPress={() => void submitEmail()} busy={busy} block />
       {waAuth ? <Button title="כניסה עם מספר טלפון" variant="ghost" onPress={() => switchTo('phone')} block /> : null}
     </Section>
   );
 }
 
+function WhatsappOptInCheck({ value, onChange }: { value: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: value }}
+      aria-checked={value}
+      onPress={() => onChange(!value)}
+      style={styles.checkRow}>
+      <View style={[styles.checkBox, value && styles.checkBoxOn]}>
+        {value ? <Text style={styles.checkMark}>✓</Text> : null}
+      </View>
+      <Text style={ui.text}>קבלת עדכונים בווטסאפ</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   ltr: { textAlign: 'left' },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44 },
+  checkBox: {
+    width: 22,
+    height: 22,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.background,
+  },
+  checkBoxOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  checkMark: { color: colors.onPrimary, fontSize: 14, lineHeight: 18 },
 });
