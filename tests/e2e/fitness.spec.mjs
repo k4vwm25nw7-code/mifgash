@@ -127,7 +127,7 @@ test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services b
   await page.getByRole('button', { name: 'לקביעה: שיחת היכרות' }).click();
   const sheet = page.getByRole('dialog', { name: 'בחירת מועד' });
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole('checkbox', { name: 'שיחת היכרות · 30 דק׳ · ₪50' })).toBeChecked();
+  await expect(sheet.getByRole('radio', { name: 'שיחת היכרות · 30 דק׳ · ₪50' })).toBeChecked();
 });
 
 test('b. become-pro: four steps from the fitness template create the profile, services and hours', async ({ browser }) => {

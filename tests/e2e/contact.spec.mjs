@@ -23,8 +23,8 @@ test('a signed-out visitor sends a message', async ({ page }) => {
   // Empty, the field must lay out RTL so the question mark ends the sentence.
   await expect(field).toHaveCSS('direction', 'rtl');
   const opened = Date.now();
-  await page.getByRole('checkbox', { name: 'בעיה טכנית' }).click();
-  await expect(page.getByRole('checkbox', { name: 'בעיה טכנית' })).toBeChecked();
+  await page.getByRole('radio', { name: 'בעיה טכנית' }).click();
+  await expect(page.getByRole('radio', { name: 'בעיה טכנית' })).toBeChecked();
   await page.getByLabel('ההודעה', { exact: true }).fill(MESSAGE);
   await expect(page.getByText(`${MESSAGE.length}/2000`)).toBeVisible();
   // The function drops forms sent less than 3 seconds after opening.

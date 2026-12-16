@@ -76,7 +76,7 @@ test('regular student: weekly lesson in the calendar, cancel one, move one, note
 
   await expect(page.getByText('050-1234567')).toBeVisible();
   await page.getByRole('button', { name: 'הוספת שיעור קבוע' }).click();
-  await page.getByRole('checkbox', { name: WEEKDAYS[weekday], exact: true }).click();
+  await page.getByRole('radio', { name: WEEKDAYS[weekday], exact: true }).click();
   await page.getByLabel('שעת התחלה').fill('17:00');
   await page.getByRole('button', { name: 'שמירה' }).click();
   await expect(page.getByText('השיעור הקבוע נוסף')).toBeVisible();
@@ -206,17 +206,17 @@ test('tutor marks a past regular lesson', async () => {
 
   const page = await context.newPage();
   await page.goto(`tutor-student?id=${student.id}`);
-  const group = page.getByRole('group', { name: 'סימון השיעור' });
+  const group = page.getByRole('radiogroup', { name: 'סימון השיעור' });
   await expect(group).toHaveCount(1);
-  await expect(group.getByRole('checkbox', { name: 'לא סומן' })).toBeChecked();
-  await group.getByRole('checkbox', { name: 'שולם ב-PayBox' }).click();
-  await expect(group.getByRole('checkbox', { name: 'שולם ב-PayBox' })).toBeChecked();
+  await expect(group.getByRole('radio', { name: 'לא סומן' })).toBeChecked();
+  await group.getByRole('radio', { name: 'שולם ב-PayBox' }).click();
+  await expect(group.getByRole('radio', { name: 'שולם ב-PayBox' })).toBeChecked();
   await page.reload();
-  await expect(page.getByRole('checkbox', { name: 'שולם ב-PayBox' })).toBeChecked();
-  await page.getByRole('checkbox', { name: 'לא הגיע' }).click();
-  await expect(page.getByRole('checkbox', { name: 'לא הגיע' })).toBeChecked();
-  await page.getByRole('checkbox', { name: 'לא סומן' }).click();
-  await expect(page.getByRole('checkbox', { name: 'לא סומן' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'שולם ב-PayBox' })).toBeChecked();
+  await page.getByRole('radio', { name: 'לא הגיע' }).click();
+  await expect(page.getByRole('radio', { name: 'לא הגיע' })).toBeChecked();
+  await page.getByRole('radio', { name: 'לא סומן' }).click();
+  await expect(page.getByRole('radio', { name: 'לא סומן' })).toBeChecked();
 });
 
 test('tutor keeps a manual punch card on the student card', async () => {
@@ -250,11 +250,11 @@ test('tutor keeps a manual punch card on the student card', async () => {
   await expect(page.getByText('נשאר מפגש אחרון')).toHaveCount(0);
 
   // Marking the lesson does not spend a meeting.
-  await page.getByRole('checkbox', { name: 'לא הגיע' }).click();
-  await expect(page.getByRole('checkbox', { name: 'לא הגיע' })).toBeChecked();
+  await page.getByRole('radio', { name: 'לא הגיע' }).click();
+  await expect(page.getByRole('radio', { name: 'לא הגיע' })).toBeChecked();
   await expect(page.getByText('נשארו 2 מתוך 2', { exact: true })).toBeVisible();
-  await page.getByRole('checkbox', { name: 'לא סומן' }).click();
-  await expect(page.getByRole('checkbox', { name: 'לא סומן' })).toBeChecked();
+  await page.getByRole('radio', { name: 'לא סומן' }).click();
+  await expect(page.getByRole('radio', { name: 'לא סומן' })).toBeChecked();
 
   await page.getByRole('button', { name: 'הפחתת מפגש' }).click();
   await expect(page.getByText('נשאר 1 מתוך 2', { exact: true })).toBeVisible();
