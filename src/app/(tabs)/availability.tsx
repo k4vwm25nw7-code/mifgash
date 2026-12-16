@@ -428,13 +428,7 @@ function LessonTypes({ userId, subjects, calendar, run, busy }: SectionProps & {
         />
       ))}
       <FormPanel title={formTitle}>
-        <Field
-          label="שם"
-          value={name}
-          onChangeText={setName}
-          maxLength={40}
-          placeholder={domains[0] === 'fitness' && domains.length === 1 ? 'אימון אישי' : 'שיעור פרטי'}
-        />
+        <Field label="שם" value={name} onChangeText={setName} maxLength={40} />
         <ServiceMinutesField value={minutes} onChange={setMinutes} />
         <Field label="מחיר (₪)" value={price} onChangeText={(v) => setPrice(digitsOnly(v))} inputMode="numeric" />
         <PackageFields
