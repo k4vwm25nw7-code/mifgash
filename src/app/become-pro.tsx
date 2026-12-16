@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 
@@ -53,6 +53,7 @@ import {
   type Domain,
   type TutorGender,
 } from '@/lib/domain';
+import { backStaysInWizard } from '@/lib/tutorJoin';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 import { copyText, shareLink, type ShareResult } from '@/lib/share';
 
@@ -193,6 +194,11 @@ function Wizard({ userId }: { userId: string }) {
   const [attempt, setAttempt] = useState(0);
   // A link like /become-pro?c=fitness starts on that category.
   const linkDomain = parseDomain(c);
+
+  usePreventRemove(backStaysInWizard(Platform.OS, phase, step), () => {
+    setError(null);
+    setStep((s) => s - 1);
+  });
 
   // An existing profile is edited on become-tutor.
   useEffect(() => {
