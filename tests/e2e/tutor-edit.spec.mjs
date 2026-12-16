@@ -102,13 +102,13 @@ test('the profile rows and tabs show placeholders, not student items, until the 
     await expect(tabs.getByRole('tab', { name: 'פרופיל' })).toBeVisible();
     const rows = page.getByRole('progressbar', { name: 'טוענים את התפריט' });
     await expect(rows).toBeVisible();
-    await expect(page.getByText('הצטרפות כמורה')).toHaveCount(0);
+    await expect(page.getByText('הצטרפות כבעלי מקצוע')).toHaveCount(0);
     release();
     await expect(page.getByText('פרופיל המורה שלי')).toBeVisible();
     await expect(page.getByRole('link', { name: 'חיפוש מורים', exact: true })).toBeVisible();
     await expect(page.getByText('השיעורים שלי')).toBeVisible();
     await expect(rows).toHaveCount(0);
-    await expect(page.getByText('הצטרפות כמורה')).toHaveCount(0);
+    await expect(page.getByText('הצטרפות כבעלי מקצוע')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'תפריט' })).toHaveCount(0);
   } finally {
     await context.close();
@@ -212,7 +212,7 @@ test('the tutor adds a day off with the date inputs', async ({ browser }) => {
 // a photo chosen before the first save. Its own throwaway user, so the
 // shared student never becomes a tutor.
 async function fillJoinForm(page, run) {
-  await expect(page.getByRole('heading', { name: 'הצטרפות כמורה' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'הצטרפות כבעלי מקצוע' })).toBeVisible();
   const study = page.getByRole('button', { name: 'לימודים', exact: true });
   await expect(study).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByRole('checkbox', { name: 'מתמטיקה' })).toHaveCount(0);

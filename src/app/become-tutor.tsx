@@ -352,8 +352,8 @@ function Shell({ status, footer, children }: {
 }) {
   return (
     <ScreenShell
-      title={status === undefined ? undefined : status ? 'פרופיל המורה שלי' : 'הצטרפות כמורה'}
-      subtitle={status ? 'הפרטים שתלמידים רואים בחיפוש ובפרופיל' : 'מלמדים? ההצטרפות לוקחת כמה דקות'}
+      title={status === undefined ? undefined : status ? 'פרופיל המורה שלי' : 'הצטרפות כבעלי מקצוע'}
+      subtitle={status ? 'הפרטים שתלמידים רואים בחיפוש ובפרופיל' : 'מלמדים או מאמנים? ההצטרפות לוקחת כמה דקות'}
       footer={footer}>
       {children}
     </ScreenShell>
@@ -372,7 +372,7 @@ export default function BecomeTutor() {
   if (!session) {
     return (
       <Shell status={null}>
-        <SignInPrompt message="כדי להצטרף כמורה יש להתחבר." next="/become-tutor" />
+        <SignInPrompt message="כדי להצטרף כבעלי מקצוע יש להתחבר." next="/become-tutor" />
       </Shell>
     );
   }
