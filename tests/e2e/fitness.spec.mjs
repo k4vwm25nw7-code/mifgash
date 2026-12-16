@@ -226,6 +226,8 @@ test('b. become-pro: four steps from the fitness template create the profile, se
 
     // The weekend hours show in the pro's calendar and can be edited there.
     await page.goto('availability');
+    await page.getByRole('button', { name: /^שעות פעילות שבועיות, / }).click();
+    await page.getByRole('button', { name: /^סוגי שיעורים ומחירים, 4 סוגים · כולל חינם$/ }).click();
     await expect(page.getByText('08:00–14:00', { exact: true })).toBeVisible();
     await expect(page.getByText('19:00–22:00', { exact: true })).toBeVisible();
     await expect(page.getByText('30 דקות · חינם', { exact: true })).toBeVisible();

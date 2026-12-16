@@ -1,7 +1,12 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
+import { Icon } from './Icon';
+import { quick } from './motion';
+import { PressableScale } from './PressableScale';
 import { colors, fonts, radius, shadow, space, type } from './theme';
+import { useEnter } from './useEnter';
 
 type Props = { title?: string; hint?: string; children: ReactNode };
 
@@ -23,6 +28,62 @@ export function Section({ title, hint, children }: Props) {
       {children}
     </View>
   );
+}
+
+type CollapsibleProps = {
+  title: string;
+  // One line on the current state, shown open or closed.
+  summary: string;
+  hint?: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+};
+
+// A Section that shows only its title, a summary and a chevron until the
+// header is tapped. The body unmounts when closed, so state that must survive
+// a collapse lives in the caller.
+export function CollapsibleSection({ title, summary, hint, open, onToggle, children }: CollapsibleProps) {
+  const turn = useSharedValue(open ? 1 : 0);
+  useEffect(() => {
+    turn.value = withTiming(open ? 1 : 0, quick);
+  }, [open, turn]);
+  const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value * 180}deg` }] }));
+  return (
+    <View style={styles.card}>
+      <View role="heading" aria-level={2}>
+        <PressableScale
+          accessibilityRole="button"
+          aria-expanded={open}
+          accessibilityState={{ expanded: open }}
+          accessibilityLabel={`${title}, ${summary}`}
+          onPress={onToggle}
+          style={styles.toggle}>
+          <View style={styles.toggleText}>
+            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.summary} numberOfLines={1}>
+              {summary}
+            </Text>
+          </View>
+          <Animated.View style={chevron}>
+            <Icon name="chevron-down" size={20} color={colors.muted} />
+          </Animated.View>
+        </PressableScale>
+      </View>
+      {open ? (
+        <CollapsibleBody>
+          {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+          {children}
+        </CollapsibleBody>
+      ) : null}
+    </View>
+  );
+}
+
+// The opened body fades and rises in.
+function CollapsibleBody({ children }: { children: ReactNode }) {
+  const entering = useEnter();
+  return <Animated.View style={[styles.body, entering]}>{children}</Animated.View>;
 }
 
 // A small caption above a group of chips inside a Section.
@@ -63,6 +124,10 @@ const styles = StyleSheet.create({
   head: { gap: 2 },
   title: { ...type.heading, color: colors.text },
   hint: { ...type.small, color: colors.muted },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48 },
+  toggleText: { flex: 1, gap: 2, alignItems: 'flex-start' },
+  summary: { ...type.small, color: colors.muted },
+  body: { gap: space.md },
   label: { ...type.label, color: colors.text },
   banner: {
     flexDirection: 'row',
