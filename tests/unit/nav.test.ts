@@ -21,7 +21,7 @@ describe('tabItems', () => {
   });
 
   it('shows the tutor tabs for tutors', () => {
-    assert.deepEqual(labels(tabItems(as('tutor'))), ['לוח אישי', 'זמינות', 'פרופיל']);
+    assert.deepEqual(labels(tabItems(as('tutor'))), ['לוח ניהול', 'זמינות', 'פרופיל']);
   });
 
   it('shows placeholders, not student tabs, while the role loads', () => {

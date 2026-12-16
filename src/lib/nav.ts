@@ -29,7 +29,7 @@ export function tabItems({ signedIn, role, roleLoading }: Viewer): TabEntry[] {
     return [{ key: 'tab-1', skeleton: true }, { key: 'tab-2', skeleton: true }, { key: 'tab-3', skeleton: true }, profileTab];
   }
   if (signedIn && role === 'tutor') {
-    return [tab('dashboard', 'לוח אישי', 'grid'), tab('availability', 'זמינות', 'time'), profileTab];
+    return [tab('dashboard', 'לוח ניהול', 'grid'), tab('availability', 'זמינות', 'time'), profileTab];
   }
   return [
     tab('index', 'חיפוש', 'search'),
