@@ -91,6 +91,7 @@ import {
   paidLabel,
   shownLessonMark,
   tutorReadinessLabels,
+  availabilitySetupTitle,
   hiddenFromSearch,
   bayesRating,
   recommendScore,
@@ -1152,6 +1153,15 @@ describe('hiddenFromSearch', () => {
     for (const status of ['pending', 'rejected'] as const) {
       assert.equal(hiddenFromSearch(status, { lessonTypes: false, hours: false }), false);
     }
+  });
+});
+
+describe('availabilitySetupTitle', () => {
+  it('names what is missing and disappears once both are set', () => {
+    assert.equal(availabilitySetupTitle({ lessonTypes: true, hours: true }), null);
+    assert.equal(availabilitySetupTitle({ lessonTypes: true, hours: false }), 'עוד לא הגדרת שעות פעילות');
+    assert.equal(availabilitySetupTitle({ lessonTypes: false, hours: true }), 'עוד לא הגדרת סוגי שיעורים ומחירים');
+    assert.equal(availabilitySetupTitle({ lessonTypes: false, hours: false }), 'עוד לא הגדרת סוגי שיעורים ושעות');
   });
 });
 

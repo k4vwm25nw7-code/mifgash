@@ -557,15 +557,7 @@ function TutorForm({ userId }: { userId: string }) {
               פנייה למנהל האתר
             </Link>
           ) : null}
-          {created ? (
-            <NextSteps hasPhoto={photoUrl !== null} />
-          ) : (
-            <LinkCard
-              title="זמינות ויומן"
-              hint="שעות פעילות, סוגי שיעורים ומחירים"
-              onPress={() => router.push('/availability')}
-            />
-          )}
+          {created ? <NextSteps hasPhoto={photoUrl !== null} /> : null}
         </>
       ) : (
         <>

@@ -1903,6 +1903,15 @@ export function hiddenFromSearch(status: TutorStatus, flags: TutorReadinessFlags
   return status === 'approved' && !(flags.lessonTypes && flags.hours);
 }
 
+// The dashboard's one-time setup link to the availability tab, shown only
+// while lesson types or weekly hours are missing; null once both exist.
+export function availabilitySetupTitle(flags: TutorReadinessFlags): string | null {
+  if (flags.lessonTypes && flags.hours) return null;
+  if (flags.lessonTypes) return 'עוד לא הגדרת שעות פעילות';
+  if (flags.hours) return 'עוד לא הגדרת סוגי שיעורים ומחירים';
+  return 'עוד לא הגדרת סוגי שיעורים ושעות';
+}
+
 /** Hint under the tutor dashboard share-profile card. */
 export function shareProfileLinkHint(status: TutorStatus, hidden: boolean): string {
   if (status === 'approved' && hidden) {

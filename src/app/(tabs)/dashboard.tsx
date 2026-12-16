@@ -49,6 +49,7 @@ import { useAuth } from '@/lib/auth';
 import {
   ACTIVE_STATUSES,
   addDays,
+  availabilitySetupTitle,
   bookingStudentName,
   canTransition,
   expandSeries,
@@ -150,7 +151,7 @@ function Shell({ subtitle, children }: { subtitle?: string; children: ReactNode 
   );
 }
 
-// Same footprint as the availability link, a pending card and the week grid.
+// Same footprint as the students link, a pending card and the week grid.
 function DashboardSkeleton() {
   const shimmer = useShimmer();
   return (
@@ -260,14 +261,7 @@ function TutorDashboard({ userId }: { userId: string }) {
   if (!data || !clock) {
     return (
       <Shell>
-        {loadError ? (
-          <>
-            <ErrorState message={loadError} onRetry={retry} />
-            <Button title="לפרופיל המורה" variant="secondary" onPress={toProfile} />
-          </>
-        ) : (
-          <DashboardSkeleton />
-        )}
+        {loadError ? <ErrorState message={loadError} onRetry={retry} /> : <DashboardSkeleton />}
       </Shell>
     );
   }
@@ -660,10 +654,9 @@ function TutorDashboard({ userId }: { userId: string }) {
   }
 
   const step = view === 'week' ? 7 : 1;
-  const hidden = hiddenFromSearch(tutor.status, {
-    lessonTypes: calendar.lessonTypes.length > 0,
-    hours: calendar.rules.length > 0,
-  });
+  const readiness = { lessonTypes: calendar.lessonTypes.length > 0, hours: calendar.rules.length > 0 };
+  const hidden = hiddenFromSearch(tutor.status, readiness);
+  const setupTitle = availabilitySetupTitle(readiness);
 
   return (
     <Shell subtitle={hidden ? HIDDEN_SUBTITLE : STATUS_COPY[tutor.status]}>
@@ -671,11 +664,13 @@ function TutorDashboard({ userId }: { userId: string }) {
         <Banner tone="danger" message={`סיבת הדחייה: ${rejectionReason}`} />
       ) : null}
       {hidden ? <Banner tone="warning" message={HIDDEN_NOTICE} /> : null}
-      <LinkCard
-        title="זמינות ויומן"
-        hint="שעות פעילות, ימי חופש וסוגי שיעורים"
-        onPress={() => router.push('/availability')}
-      />
+      {setupTitle ? (
+        <LinkCard
+          title={setupTitle}
+          hint="בלי אלה אי אפשר לקבוע אצלך שיעור"
+          onPress={() => router.push('/availability')}
+        />
+      ) : null}
       <LinkCard
         title="התלמידים שלי"
         hint="תלמידים קבועים, שיעורים שבועיים והערות"

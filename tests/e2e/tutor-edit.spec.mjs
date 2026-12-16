@@ -116,7 +116,7 @@ test('the profile rows and tabs show placeholders, not student items, until the 
 });
 
 
-test('a failed dashboard load offers a retry and the profile form', async ({ browser }) => {
+test('a failed dashboard load offers a retry', async ({ browser }) => {
   const { tutor } = readState().users;
   const context = await signedInContext(browser, tutor.session);
   try {
@@ -124,10 +124,12 @@ test('a failed dashboard load offers a retry and the profile form', async ({ bro
     await failRequests(page, 'tutors');
     await page.goto('dashboard');
     await expect(page.getByText('לא הצלחנו לטעון את היומן')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'לפרופיל המורה' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'לפרופיל המורה' })).toHaveCount(0);
     await page.unrouteAll();
     await page.getByRole('button', { name: 'נסו שוב' }).click();
-    await expect(page.getByText('זמינות ויומן')).toBeVisible();
+    await expect(page.getByText('התלמידים שלי')).toBeVisible();
+    // A set-up tutor reaches availability from its tab only.
+    await expect(page.getByText(/^עוד לא הגדרת/)).toHaveCount(0);
     await expect(page.getByText('לא הצלחנו לטעון את היומן')).toHaveCount(0);
   } finally {
     await context.close();
@@ -272,6 +274,11 @@ test('a new tutor picks a photo before the first save and sees the next steps', 
     await expect(page.getByRole('button', { name: 'שעות פעילות שבועיות, אין שעות פעילות' })).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByRole('button', { name: 'סוגי שיעורים ומחירים, אין עדיין סוגי שיעורים' })).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByRole('button', { name: 'ימי חופש, אין ימי חופש' })).toHaveAttribute('aria-expanded', 'false');
+
+    // The dashboard links to the availability tab only while setup is missing.
+    await page.goto('dashboard');
+    await page.getByText('עוד לא הגדרת סוגי שיעורים ושעות').click();
+    await expect(page).toHaveURL(/\/availability/);
   });
 });
 
