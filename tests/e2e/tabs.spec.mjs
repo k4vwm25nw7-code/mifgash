@@ -107,9 +107,9 @@ test('a tutor gets the tutor tabs and lands on the dashboard', async ({ browser 
     const page = await context.newPage();
     await page.goto('');
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expectTabs(page, ['לוח אישי', 'זמינות', 'פרופיל']);
+    await expectTabs(page, ['לוח ניהול', 'זמינות', 'פרופיל']);
     await expect(tab(page, 'חיפוש')).toHaveCount(0);
-    await expectSelected(page, 'לוח אישי');
+    await expectSelected(page, 'לוח ניהול');
 
     await tab(page, 'זמינות').click();
     await expect(page).toHaveURL(/\/availability$/);

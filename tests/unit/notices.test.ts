@@ -73,10 +73,12 @@ describe('buildCancelEmail', () => {
     assert.ok(text.includes('⁦17:30⁩'), text);
     assert.ok(text.includes('בוטל על ידי הנהלת מפגש.'), text);
     assert.ok(text.includes(dashboardUrl), text);
+    assert.ok(text.includes('ללוח הניהול:'), text);
     assert.ok(!text.includes('תשלום'), text);
     assert.ok(!text.includes('תלמיד/ה'), text);
     assertRtlTableInBody(html);
     assert.ok(html.includes(escapeHtml(dashboardUrl)), html);
+    assert.ok(html.includes('ללוח הניהול</a>'), html);
   });
 
   it('student_cancelled: includes the student display name, lesson and Jerusalem date/time', () => {

@@ -1055,7 +1055,7 @@ try {
   await shoot(cdp, 'v2-tutor-week', {
     path: 'dashboard',
     session: tutor.session,
-    waitFor: ['לוח אישי', 'הפרופיל מאושר ומוצג בחיפוש.', 'שבוע'],
+    waitFor: ['לוח ניהול', 'הפרופיל מאושר ומוצג בחיפוש.', 'שבוע'],
     // The pending strip sits above the week grid; show both without scrolling.
     before: async () => {
       if (fx.nextWeek) await tap(cdp, 'הבא');
@@ -1111,7 +1111,7 @@ try {
   await shoot(cdp, 'v6-tabs-tutor', {
     path: 'dashboard',
     session: tutor.session,
-    waitFor: ['הפרופיל מאושר ומוצג בחיפוש.', 'לוח אישי', 'זמינות', 'פרופיל'],
+    waitFor: ['הפרופיל מאושר ומוצג בחיפוש.', 'לוח ניהול', 'זמינות', 'פרופיל'],
   });
   await shoot(cdp, 'v6-tabs-profile-signed-out', {
     path: 'profile',
@@ -1221,7 +1221,7 @@ try {
   await shoot(cdp, 'v6-family-dashboard', {
     path: 'dashboard',
     session: tutor.session,
-    waitFor: ['לוח אישי', 'ממתינות לאישור', `שיעור עם נועה כהן · דרך ${FAMILY_PARENT_NAME}`],
+    waitFor: ['לוח ניהול', 'ממתינות לאישור', `שיעור עם נועה כהן · דרך ${FAMILY_PARENT_NAME}`],
   });
   // Captured while the bookings request is still paused, then released.
   const bookingsHeld = new Promise((resolve) => (onHeld = resolve));

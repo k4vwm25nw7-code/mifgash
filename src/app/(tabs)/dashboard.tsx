@@ -144,7 +144,7 @@ const toProfile = () => router.push('/become-tutor');
 
 function Shell({ subtitle, children }: { subtitle?: string; children: ReactNode }) {
   return (
-    <ScreenShell title="לוח אישי" subtitle={subtitle} back={null}>
+    <ScreenShell title="לוח ניהול" subtitle={subtitle} back={null}>
       {children}
     </ScreenShell>
   );
@@ -183,7 +183,7 @@ export default function Dashboard() {
   if (!session) {
     return (
       <Shell>
-        <SignInPrompt message="כדי לראות את לוח המורה יש להתחבר." />
+        <SignInPrompt message="כדי לראות את לוח הניהול יש להתחבר." />
       </Shell>
     );
   }

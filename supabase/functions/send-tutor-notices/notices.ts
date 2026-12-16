@@ -98,13 +98,13 @@ export function buildCancelEmail({
   const plainParts = [greeting, '', reasonLine, 'השעה פנויה שוב ביומן שלך.'];
   const htmlParts = [pRtl(greetingHtml), pRtl(reasonHtml), pRtl('השעה פנויה שוב ביומן שלך.')];
   if (cancelReason === 'tutor_cancelled' && dashboardUrl) {
-    plainParts.push('', 'ללוח הבקרה:', dashboardUrl);
+    plainParts.push('', 'ללוח הניהול:', dashboardUrl);
     const btn =
       'display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;' +
       'text-decoration:none;border-radius:6px;font-weight:bold;';
     htmlParts.push(
-      pRtl('ללוח הבקרה:'),
-      pCenter(`<a href="${escapeHtml(dashboardUrl)}" style="${btn}">ללוח הבקרה</a>`),
+      pRtl('ללוח הניהול:'),
+      pCenter(`<a href="${escapeHtml(dashboardUrl)}" style="${btn}">ללוח הניהול</a>`),
     );
   }
   plainParts.push('', 'מפגש');
@@ -159,10 +159,10 @@ export function buildNewBookingEmail({
       : 'התקבלה בקשה חדשה לשיעור.';
   const pendingExtra = confirmed
     ? ''
-    : ['נא לאשר או לדחות את הבקשה בלוח הבקרה:', dashboardUrl].join('\n');
+    : ['נא לאשר או לדחות את הבקשה בלוח הניהול:', dashboardUrl].join('\n');
   const pendingExtraHtml = confirmed
     ? ''
-    : `נא לאשר או לדחות את הבקשה בלוח הבקרה:`;
+    : `נא לאשר או לדחות את הבקשה בלוח הניהול:`;
   const greeting = tutorName ? `שלום ${tutorName},` : 'שלום,';
   const greetingHtml = tutorName ? `שלום ${escapeHtml(tutorName)},` : 'שלום,';
   const subject = confirmed ? 'שיעור חדש נקבע' : 'בקשה חדשה לשיעור';
@@ -177,7 +177,7 @@ export function buildNewBookingEmail({
   if (!confirmed) {
     htmlParts.push(
       pRtl(pendingExtraHtml),
-      pCenter(`<a href="${escapeHtml(dashboardUrl)}" style="${btn}">ללוח הבקרה</a>`),
+      pCenter(`<a href="${escapeHtml(dashboardUrl)}" style="${btn}">ללוח הניהול</a>`),
     );
   }
   htmlParts.push(pRtl('מפגש'));
