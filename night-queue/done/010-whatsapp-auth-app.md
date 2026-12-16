@@ -9,3 +9,31 @@ Backend is already live: Supabase phone provider = Twilio Verify (WhatsApp chann
 - Store review: document in docs/store-review-login.md how to give Apple/Google reviewers a test phone with a fixed OTP (Supabase "test OTP" setting). Do NOT change live auth config; leave it as a step for Gilad's approval.
 - Tests: unit tests for phone normalization and the flow logic; Playwright spec with the flag on, mocking the OTP endpoints. Never send real OTPs in tests.
 This touches auth: open the PR but follow the merge rule (if the diff changes existing auth/RLS/permissions behavior beyond the flag-gated new UI, leave it open and explain).
+
+
+---
+## Result (2026-12-16 20:58)
+Status: success, engine: $e, turns: 71, cost: $2.8031764000000012, 82 min
+
+or an invalid number, a wrong or expired code, a rate limit, and a phone or email that already belongs to another account.
+- **Linking accounts (flag on):** the profile has "הוספת מספר ווטסאפ" for accounts without a confirmed phone and "הוספת מייל" for accounts without an email. Both are verified by code, so either sign-in method reaches the same account. A phone or email that already belongs to another account is refused, never merged. Phone-only accounts show their number in the profile.
+- **Pro email:** it was already optional (phone or email is enough). An account with no email works on the server side too, so no migration was needed.
+- **Removed:** the Meta `send-whatsapp-otp` function, its unit test, and the old `PLAN.md`. PR #129 was already merged, so there was nothing to close.
+- **Store review:** `docs/store-review-login.md` explains how to set up a test phone with a fixed code. Nothing was changed in the live auth settings; it's a step for Gilad to approve.
+
+**Results**
+- **PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/181
+- **Merged:** yes (squash). There is no migration and no RLS or permission change. With the flag off, the email sign-in calls are the same; only some error messages are now more specific.
+- **Migration applied:** none needed.
+- **Tests:**
+  - **Typecheck, lint, unit:** tsc passes; lint has 0 errors and 1 warning that was already there; unit tests 548/548.
+  - **RLS:** 219/219.
+  - **Full Playwright, flag off:** 96 passed, 4 skipped. The 4 skipped are the new WhatsApp cases, which only run on a flag-on build.
+  - **New WhatsApp spec, flag-on build:** 4/4 passed. All code-sending and checking calls are mocked, so no real codes were sent.
+  - **Other checks:** expo-doctor 20/20; the iOS and Android prebuild and exports, the web export, the secret scan and its self-test, and the PR checks run all passed.
+- **Deploy:** "Deploy to Cloudflare Pages" on main succeeded. Live search shows 14 tutors: the 13 demo tutors plus "בדיקה בדיקה" (502eec57…), and nothing else. `cleanup:test-users` deleted 129 test users.
+
+**Still open**
+- The old `send-whatsapp-otp` function is gone from the repo, but if it is still deployed on Supabase, or the Send SMS hook still points at it, someone needs to delete or turn it off in the dashboard. I did not change anything live.
+- Setting up the reviewer test phone is waiting for Gilad's approval.
+- A pro who signs in by phone only gets no email notices until the planned move to WhatsApp notifications.
