@@ -30,3 +30,9 @@ export function nextSteps(hasPhoto: boolean): NextStep[] {
 export function photoPreviewUri(photoUrl: string | null, draftUri: string | null | undefined): string | null {
   return photoUrl ?? draftUri ?? null;
 }
+
+// The become-pro wizard keeps its steps on one screen, so on iOS/Android the
+// back gesture or button goes to the previous step instead of dropping the draft.
+export function backStaysInWizard(os: string, phase: string, step: number): boolean {
+  return os !== 'web' && phase === 'ready' && step > 0;
+}
