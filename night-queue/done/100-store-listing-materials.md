@@ -4,3 +4,22 @@ ENGINE: claude
 MODEL: sonnet
 
 TASK: Write docs/store-listing.md in Hebrew: store name "מפגש – מורים פרטיים", subtitle, short and full description, keywords, category, age rating questionnaire answers, Apple privacy nutrition label answers and Google Play Data safety answers derived from what the code actually collects and shares (check the code and the privacy page; list the evidence file per answer), and App Review notes that reference docs/store-review-login.md (no codes or passwords). Copy rules: no slash gender forms, profession-neutral, no vendor names. Docs only; merge when checks pass.
+
+
+---
+## Result (2026-12-16 23:20, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 16 min
+
+I'll write the Hebrew store listing from what the app actually collects, starting with the proposal, privacy page, and review-login notes.The privacy page and the code disagree with the older store draft, so I’m writing a new listing from what the app actually stores and sends.Phone notices and the privacy page don’t match, so the listing will follow the code and call out that gap. I’m writing the Hebrew store doc and a copy-rule test next.The Hebrew store listing is in `docs/store-listing.md`. Pull request: https://github.com/k4vwm25nw7-code/mifgash/pull/193. It is not merged.
+
+The paste text uses the store name «מפגש – מורים פרטיים», with a subtitle, short and full descriptions, keywords, and Education as the category. Age-rating, Apple privacy, and Play Data safety answers follow what the app actually stores and sends (account, family names, phone, email, a chosen settlement, profile photo, reviews and notes, saved searches, favorites, push token, optional payment details). Each answer cites the file it comes from. Review notes point at `docs/store-review-login.md` and do not include codes or passwords.
+
+**Merged:** no. `pr-checks.yml` on `lane/100-store-listing-materials` failed three times before any step ran (runs [49907079559](https://github.com/k4vwm25nw7-code/mifgash/actions/runs/49907079559), [49907261058](https://github.com/k4vwm25nw7-code/mifgash/actions/runs/49907261058), [49907584584](https://github.com/k4vwm25nw7-code/mifgash/actions/runs/49907584584)). No runner was assigned and there are no logs.
+
+**Migration:** no.
+
+**Tests:** `npx tsc --noEmit` and `npx expo lint` passed. `npm test`: 592 passed, 0 failed. The workflow itself did not run those checks.
+
+**Deploy:** not run.
+
+**Still open:** the privacy page still describes notices as email only. The code can also send them to a verified phone when that option is on (`profiles.whatsapp_opt_in`, default on) and the server flag is on. The listing says so; the privacy page does not. Align that page before submitting the stores.The latest `pr-checks` retry finished the same way: the job ended in a few seconds with no runner and no logs, so the pull request stays open at https://github.com/k4vwm25nw7-code/mifgash/pull/193.
