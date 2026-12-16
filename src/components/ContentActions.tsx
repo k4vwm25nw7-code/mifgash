@@ -22,7 +22,7 @@ import {
 
 import { BottomSheet } from './LazySheet';
 import { Button } from './Button';
-import { Chip } from './Chip';
+import { Chip, ChoiceRow } from './Chip';
 import { Field } from './Field';
 import { space, ui } from './theme';
 
@@ -132,16 +132,17 @@ export function ContentActions({
           ) : (
             <View style={styles.form}>
               <Text style={ui.muted}>בחירת סיבה. הפירוט לא חובה.</Text>
-              <View style={styles.reasons}>
+              <ChoiceRow label="סיבת הדיווח">
                 {REPORT_REASONS.map((item) => (
                   <Chip
+                    kind="radio"
                     key={item.id}
                     label={item.label}
                     selected={reason === item.id}
                     onPress={() => setReason(item.id)}
                   />
                 ))}
-              </View>
+              </ChoiceRow>
               <Field
                 label="פירוט"
                 hint="לא חובה"
@@ -164,5 +165,4 @@ const styles = StyleSheet.create({
   wrap: { gap: space.xs, alignItems: 'flex-start' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   form: { gap: space.md },
-  reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { Chip } from '@/components/Chip';
+import { Chip, ChoiceRow } from '@/components/Chip';
 import { Enter } from '@/components/Enter';
 import { DateField } from '@/components/DateField';
 import { Field } from '@/components/Field';
@@ -368,11 +368,11 @@ function WeeklyHours({ userId, calendar, run, busy, open, onToggle }: SectionPro
         })}
       </View>
       <FormPanel title={editingId ? 'עריכת טווח' : 'הוספת טווח'}>
-        <View style={ui.row}>
+        <ChoiceRow label="יום בשבוע">
           {WEEKDAYS.map((name, day) => (
-            <Chip key={name} label={name} selected={weekday === day} onPress={() => setWeekday(day)} />
+            <Chip kind="radio" key={name} label={name} selected={weekday === day} onPress={() => setWeekday(day)} />
           ))}
-        </View>
+        </ChoiceRow>
         <View style={styles.pair}>
           <View style={styles.flex}>
             <Field label="משעה" value={from} onChangeText={setFrom} placeholder="16:00" style={styles.ltr} />
@@ -697,8 +697,8 @@ const styles = StyleSheet.create({
   itemTitle: { ...type.body, fontWeight: fonts.medium, color: colors.text },
   itemActions: { flexDirection: 'row', gap: space.xs },
   iconButton: {
-    width: 32,
-    height: 32,
+    width: 44,
+    height: 44,
     borderRadius: radius.pill,
     backgroundColor: colors.background,
     alignItems: 'center',

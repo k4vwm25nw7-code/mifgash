@@ -1,9 +1,9 @@
 import { StyleSheet, View } from 'react-native';
 
-import { Chip } from '@/components/Chip';
+import { Chip, ChoiceRow } from '@/components/Chip';
 import { Field } from '@/components/Field';
 import { GroupLabel } from '@/components/Section';
-import { space, ui } from '@/components/theme';
+import { space } from '@/components/theme';
 import { digitsOnly, parseServiceMinutes, SERVICE_MINUTE_CHIPS } from '@/lib/domain';
 
 // Quick chips for the common lengths, plus a numeric field for any 10–300 step of 5.
@@ -12,11 +12,11 @@ export function ServiceMinutesField({ value, onChange }: { value: string; onChan
   return (
     <View style={styles.wrap}>
       <GroupLabel>משך (דקות)</GroupLabel>
-      <View style={ui.row}>
+      <ChoiceRow label="משך (דקות)">
         {SERVICE_MINUTE_CHIPS.map((m) => (
-          <Chip key={m} label={String(m)} selected={minutes === m} onPress={() => onChange(String(m))} />
+          <Chip kind="radio" key={m} label={String(m)} selected={minutes === m} onPress={() => onChange(String(m))} />
         ))}
-      </View>
+      </ChoiceRow>
       <Field
         label="משך בדקות"
         value={value}

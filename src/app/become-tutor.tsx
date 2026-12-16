@@ -143,6 +143,7 @@ function Checkbox({ label, value, onChange }: { label: string; value: boolean; o
   return (
     <PressableScale
       accessibilityRole="checkbox"
+      accessibilityLabel={label}
       accessibilityState={{ checked: value }}
       onPress={() => onChange(!value)}
       style={styles.checkRow}>
