@@ -5,6 +5,9 @@ import { describe, it } from 'node:test';
 import {
   buildCancelEmail,
   buildNewTutorAlertEmail,
+  alertDelivery,
+  applyClaimResult,
+  approvalEmailAction,
   buildTutorApprovedEmail,
   buildTutorRejectedEmail,
   deliverable,
@@ -272,22 +275,58 @@ describe('buildTutorRejectedEmail', () => {
 
 describe('buildTutorApprovedEmail', () => {
   it('uses the fixed subject, RTL lines, home URL and escaped HTML', () => {
-    const { subject, text, html } = buildTutorApprovedEmail({ tutorName: 'דנה <b>' });
+    const { subject, text, html } = buildTutorApprovedEmail({ tutorName: 'דנה <b>', listed: true });
     assert.equal(subject, 'הפרופיל שלך במפגש אושר');
     assertRlmLines(text);
     assert.ok(text.startsWith(`${RLM}שלום דנה <b>,`), text);
+    assert.ok(text.includes('אושר ומופיע בחיפוש'), text);
+    assert.ok(!text.includes('שעות פעילות'), text);
     assert.ok(text.includes(`לכניסה למפגש: ${PUBLIC_APP_BASE}/`), text);
     assert.ok(!text.includes('תשלום') && !text.includes('PayBox'), text);
+    assert.ok(!text.includes('מורה/ה') && !text.includes('תלמידים ותלמידות'), text);
     assertRtlTableInBody(html);
     assert.ok(html.includes(`${escapeHtml(PUBLIC_APP_BASE)}/`), html);
     assert.ok(html.includes(escapeHtml('דנה <b>')), html);
     assert.ok(!html.includes('<b>'), html);
   });
 
+  it('does not claim the profile is in search before it is listable', () => {
+    const { text, html } = buildTutorApprovedEmail({ tutorName: 'דנה', listed: false });
+    assert.ok(text.includes('אחרי שיוגדרו שעות פעילות וסוג מפגש'), text);
+    assert.ok(!text.includes('מופיע בחיפוש'), text);
+    assert.ok(html.includes('שעות פעילות'), html);
+  });
+
   it('works without a tutor name', () => {
-    const { text, html } = buildTutorApprovedEmail({ tutorName: '  ' });
+    const { text, html } = buildTutorApprovedEmail({ tutorName: '  ', listed: true });
     assert.ok(text.startsWith(`${RLM}שלום,`), text);
     assert.ok(html.includes('שלום,'), html);
+  });
+});
+
+describe('approval and alert send plans', () => {
+  it('sends the approval mail only while the profile is still approved', () => {
+    assert.equal(approvalEmailAction('approved'), 'send');
+    assert.equal(approvalEmailAction('pending'), 'skip');
+    assert.equal(approvalEmailAction('rejected'), 'skip');
+    assert.equal(approvalEmailAction(null), 'skip');
+  });
+
+  it('holds subscriber mail until the profile is listable and drops it after unlist', () => {
+    assert.equal(alertDelivery('approved', true), 'send');
+    assert.equal(alertDelivery('approved', false), 'hold');
+    assert.equal(alertDelivery('approved', null), 'hold');
+    assert.equal(alertDelivery('pending', true), 'drop');
+    assert.equal(alertDelivery(null, false), 'drop');
+  });
+});
+
+describe('applyClaimResult', () => {
+  it('records a failed claim and still lets the caller record the next queue', () => {
+    const failed: string[] = [];
+    assert.deepEqual(applyClaimResult({ message: 'cancel down' }, [{ id: 1 }], failed, 'tutor_cancel_emails'), []);
+    assert.deepEqual(applyClaimResult(null, [{ id: 2 }], failed, 'tutor_alert_emails'), [{ id: 2 }]);
+    assert.deepEqual(failed, ['tutor_cancel_emails']);
   });
 });
 

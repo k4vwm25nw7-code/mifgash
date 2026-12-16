@@ -3,6 +3,8 @@
 // PUSH_SENDER_ENABLED is 'true' and the x-cron-secret header equals CRON_SECRET.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+import { cronSecretMatches } from '../cronSecret.ts';
+
 import {
   buildMessages,
   chunk,
@@ -30,7 +32,7 @@ async function sendChunk(messages: PushMessage[]): Promise<ExpoTicket[]> {
 
 Deno.serve(async (req) => {
   const secret = Deno.env.get('CRON_SECRET');
-  if (!secret || req.headers.get('x-cron-secret') !== secret) return new Response(null, { status: 403 });
+  if (!(await cronSecretMatches(req.headers.get('x-cron-secret'), secret))) return new Response(null, { status: 403 });
   if (Deno.env.get('PUSH_SENDER_ENABLED') !== 'true') return new Response(null, { status: 204 });
 
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {

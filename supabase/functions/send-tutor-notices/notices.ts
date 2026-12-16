@@ -612,16 +612,49 @@ export function buildTutorRejectedEmail({
   return { subject, text: rlmPlainText(plain), html };
 }
 
+// A claim error yields no rows and is recorded, so the caller can run the next queue.
+export function applyClaimResult<T>(
+  error: { message: string } | null,
+  rows: T[] | null,
+  failed: string[],
+  queue: string,
+): T[] {
+  if (error) {
+    failed.push(queue);
+    return [];
+  }
+  return rows ?? [];
+}
+
+// Skip the approval mail unless the profile is still approved when the cron runs.
+export function approvalEmailAction(status: string | null | undefined): 'send' | 'skip' {
+  return status === 'approved' ? 'send' : 'skip';
+}
+
+// Subscriber mail waits until the profile is in search, and is dropped if it is no longer approved.
+export function alertDelivery(
+  status: string | null | undefined,
+  listable: boolean | null,
+): 'send' | 'hold' | 'drop' {
+  if (status !== 'approved') return 'drop';
+  if (listable !== true) return 'hold';
+  return 'send';
+}
+
 export function buildTutorApprovedEmail({
   tutorName,
+  listed,
 }: {
   tutorName: string;
+  listed: boolean;
 }): { subject: string; text: string; html: string } {
   const subject = 'הפרופיל שלך במפגש אושר';
   const name = tutorName.trim();
   const greeting = name ? `שלום ${name},` : 'שלום,';
   const greetingHtml = name ? `שלום ${escapeHtml(name)},` : 'שלום,';
-  const bodyLine = 'הפרופיל שלך במפגש אושר ומוצג כעת בחיפוש. תלמידים ותלמידות יכולים לראות אותו ולהזמין שיעורים.';
+  const bodyLine = listed
+    ? 'הפרופיל שלך במפגש אושר ומופיע בחיפוש.'
+    : 'הפרופיל שלך במפגש אושר. הוא יופיע בחיפוש אחרי שיוגדרו שעות פעילות וסוג מפגש.';
   const appUrl = `${PUBLIC_APP_BASE}/`;
   const plain = [greeting, '', bodyLine, '', `לכניסה למפגש: ${appUrl}`, '', 'מפגש'].join('\n');
   const btn =
