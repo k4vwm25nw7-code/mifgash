@@ -11,3 +11,25 @@ Approved by Gilad Dec 16 2026, including per-message cost. Read existing notific
 - Additive migration only (new nullable/defaulted column + config table with RLS matching existing patterns).
 - Rate limit awareness: Meta limit is 250 new recipients/day for now; log and fall back to email on 63018/limit errors.
 - Tests: unit tests for channel selection and fallback; mock Twilio in tests. Never message real numbers in tests.
+
+
+---
+## Result (2026-12-16 23:15, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 27 min
+
+x stays email-only so the migration does not change current policies.WhatsApp is now the preferred channel for pro and student notices, with email as the fallback. Nothing is sent until the edge secret `NOTIFY_WHATSAPP_ENABLED` is set to `true`.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/192  
+**Merged:** yes. Migration `0067_whatsapp_notices` only adds `profiles.whatsapp_opt_in` (default true, covered by the existing own-row policies) and a service-only `whatsapp_templates` table.  
+**Migration applied:** yes (`0067_whatsapp_notices` recorded; a second `db:apply` applied nothing). Content SIDs are in that table.  
+**Tests:** unit 586 passed, 0 failed. Login Playwright 1 passed on Chrome and 1 on WebKit. RLS opt-in test 1 passed. `pr-checks` on the branch succeeded (run 49905342231).  
+**Deploy:** [Deploy to Cloudflare Pages](https://github.com/k4vwm25nw7-code/mifgash/actions/runs/49906061335) on main succeeded. `send-tutor-notices` is redeployed. Public search shows 13 demo tutors plus **בדיקה בדיקה**. `cleanup:test-users` deleted 0 users.  
+**Templates:** Twilio env vars were present, so the script created 15 Hebrew UTILITY templates and submitted them for WhatsApp approval.
+
+Signup shows **קבלת עדכונים בווטסאפ**, checked by default. An unchecked box is saved only for a login created in the last 10 minutes. The same switch is in settings. A verified phone and opt-in are required for WhatsApp. A failed send, a missing secret, or a Meta limit (63018) falls back to email.
+
+WhatsApp first: new booking request, confirmed booking, student cancel, account-deleted cancel, admin cancel, profile approved, profile not approved, family confirmed / declined / auto-declined / tutor cancelled / rescheduled / account deleted, lesson reminder email, and new-pro alert. Admin new-pro mail, the contact form, and content reports stay email. Native push is unchanged.
+
+**Open:** leave `NOTIFY_WHATSAPP_ENABLED` unset until Gilad turns it on. Templates still need Meta approval; until then a WhatsApp attempt falls back to email.WhatsApp notices are on main in https://github.com/k4vwm25nw7-code/mifgash/pull/192. The Cloudflare Pages deploy succeeded, and public search still shows the 13 demo tutors plus בדיקה בדיקה.
+
+The first Chrome login run failed because the signup checkbox did not expose a checked state. That is fixed, and the same spec passed on Chrome and WebKit. `pr-checks` passed before the merge. Nothing is sent until `NOTIFY_WHATSAPP_ENABLED` is turned on.
