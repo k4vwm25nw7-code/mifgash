@@ -7,6 +7,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6';
 
+import { cronSecretMatches } from '../cronSecret.ts';
 import { contactBody, contactBodyHtml, contactSubject, type ContactCategory } from '../contact/contact.ts';
 import { buildAdminNewTutorEmail } from './adminNotice.ts';
 import { buildContentReportEmail } from './reportNotice.ts';
@@ -16,6 +17,9 @@ import {
   buildLessonReminderEmail,
   buildNewBookingEmail,
   buildNewTutorAlertEmail,
+  alertDelivery,
+  applyClaimResult,
+  approvalEmailAction,
   buildTutorApprovedEmail,
   buildTutorRejectedEmail,
   formatLessonLocationForEmail,
@@ -61,9 +65,19 @@ async function releaseStaleClaims(db: NoticeDb) {
   }
 }
 
+async function tutorIsListable(db: NoticeDb, tutorId: string): Promise<boolean | null> {
+  const types = await db.from('lesson_types').select('id', { count: 'exact', head: true }).eq('tutor_id', tutorId);
+  const hours = await db
+    .from('availability_rules')
+    .select('tutor_id', { count: 'exact', head: true })
+    .eq('tutor_id', tutorId);
+  if (types.error || hours.error) return null;
+  return (types.count ?? 0) > 0 && (hours.count ?? 0) > 0;
+}
+
 Deno.serve(async (req) => {
   const secret = Deno.env.get('CRON_SECRET');
-  if (!secret || req.headers.get('x-cron-secret') !== secret) return new Response(null, { status: 403 });
+  if (!(await cronSecretMatches(req.headers.get('x-cron-secret'), secret))) return new Response(null, { status: 403 });
   if (Deno.env.get('NOTICE_EMAIL_ENABLED') !== 'true') return new Response(null, { status: 204 });
   const user = Deno.env.get('SMTP_USER');
   const pass = Deno.env.get('SMTP_PASS');
@@ -76,6 +90,7 @@ Deno.serve(async (req) => {
   await releaseStaleClaims(db);
 
   const channel = 'email';
+  const failedQueues: string[] = [];
 
   // Claim before sending: overlapping runs never send the same notice twice.
   // A failed send or auth lookup releases the claim, so the next run retries that row.
@@ -86,26 +101,26 @@ Deno.serve(async (req) => {
     .eq('channel', channel)
     .lt('attempts', MAX_ATTEMPTS)
     .select('booking_id, attempts');
-  if (claimError) return new Response(claimError.message, { status: 500 });
+  const claimedRows = applyClaimResult(claimError, claimed, failedQueues, 'tutor_cancel_emails');
 
   let sent = 0;
   let transport: ReturnType<typeof nodemailer.createTransport> | null = null;
 
-  if (claimed && claimed.length > 0) {
+  if (claimedRows.length > 0) {
     const { data: bookings, error: bookingError } = await db
       .from('bookings')
       .select('id, tutor_id, starts_at, cancel_reason, student_name, tutors(display_name), lesson_types(name)')
-      .in('id', claimed.map((c) => c.booking_id));
+      .in('id', claimedRows.map((c) => c.booking_id));
     if (bookingError) {
-      for (const c of claimed) {
+      for (const c of claimedRows) {
         await db
           .from('tutor_cancel_emails')
           .update({ claimed_at: null, attempts: c.attempts + 1 })
           .eq('booking_id', c.booking_id)
           .eq('channel', channel);
       }
-      return new Response(bookingError.message, { status: 500 });
-    }
+      failedQueues.push('tutor_cancel_emails');
+    } else {
 
     transport = nodemailer.createTransport({
       host: 'smtp.gmail.com',
@@ -116,7 +131,7 @@ Deno.serve(async (req) => {
 
     const cancelById = new Map((bookings ?? []).map((b) => [b.id, b]));
 
-    for (const row of claimed) {
+    for (const row of claimedRows) {
       const markDone = () =>
         db
           .from('tutor_cancel_emails')
@@ -173,6 +188,7 @@ Deno.serve(async (req) => {
       sent++;
       await markDone();
     }
+    }
   }
   const { data: alertClaimed, error: alertClaimError } = await db
     .from('tutor_alert_emails')
@@ -181,9 +197,9 @@ Deno.serve(async (req) => {
     .eq('channel', channel)
     .lt('attempts', MAX_ATTEMPTS)
     .select('alert_id, tutor_id, attempts');
-  if (alertClaimError) return new Response(alertClaimError.message, { status: 500 });
+  const alertRows = applyClaimResult(alertClaimError, alertClaimed, failedQueues, 'tutor_alert_emails');
 
-  for (const row of alertClaimed ?? []) {
+  for (const row of alertRows) {
     if (!transport) {
       transport = nodemailer.createTransport({
         host: 'smtp.gmail.com',
@@ -231,11 +247,27 @@ Deno.serve(async (req) => {
     }
     const { data: tutor } = await db
       .from('tutors')
-      .select('display_name, subjects, price_ils, gender')
+      .select('display_name, subjects, price_ils, gender, status')
       .eq('id', row.tutor_id)
       .maybeSingle();
     if (!tutor) {
       await releaseClaim();
+      continue;
+    }
+    const delivery = alertDelivery(tutor.status, await tutorIsListable(db, row.tutor_id));
+    if (delivery === 'drop') {
+      await markDone();
+      continue;
+    }
+    if (delivery === 'hold') {
+      await db
+        .from('tutor_alert_emails')
+        .update({ claimed_at: null })
+        .eq('alert_id', row.alert_id)
+        .eq('tutor_id', row.tutor_id)
+        .eq('channel', channel)
+        .eq('attempts', row.attempts)
+        .is('sent_at', null);
       continue;
     }
     const unsubscribeUrl = `${UNSUBSCRIBE_BASE}?token=${encodeURIComponent(alert.unsubscribe_token)}`;
@@ -277,27 +309,26 @@ Deno.serve(async (req) => {
     .eq('channel', channel)
     .lt('attempts', MAX_ATTEMPTS)
     .select('booking_id, attempts');
-  if (bookingClaimError) return new Response(bookingClaimError.message, { status: 500 });
+  const bookingEmailRows = applyClaimResult(bookingClaimError, bookingClaimed, failedQueues, 'tutor_booking_emails');
 
-  if (bookingClaimed && bookingClaimed.length > 0) {
+  if (bookingEmailRows.length > 0) {
     const { data: bookingRows, error: bookingRowsError } = await db
       .from('bookings')
       .select('id, status, tutor_id, starts_at, student_name, tutors(display_name), lesson_types(name)')
-      .in('id', bookingClaimed.map((c) => c.booking_id));
+      .in('id', bookingEmailRows.map((c) => c.booking_id));
     if (bookingRowsError) {
-      for (const c of bookingClaimed) {
+      for (const c of bookingEmailRows) {
         await db
           .from('tutor_booking_emails')
           .update({ claimed_at: null, attempts: c.attempts + 1 })
           .eq('booking_id', c.booking_id)
           .eq('channel', channel);
       }
-      return new Response(bookingRowsError.message, { status: 500 });
-    }
-
+      failedQueues.push('tutor_booking_emails');
+    } else {
     const byId = new Map((bookingRows ?? []).map((b) => [b.id, b]));
 
-    for (const row of bookingClaimed) {
+    for (const row of bookingEmailRows) {
       const markDone = () =>
         db
           .from('tutor_booking_emails')
@@ -363,6 +394,7 @@ Deno.serve(async (req) => {
       sent++;
       await markDone();
     }
+    }
   }
 
   const { data: approvalClaimed, error: approvalClaimError } = await db
@@ -372,9 +404,9 @@ Deno.serve(async (req) => {
     .eq('channel', channel)
     .lt('attempts', MAX_ATTEMPTS)
     .select('tutor_id, attempts');
-  if (approvalClaimError) return new Response(approvalClaimError.message, { status: 500 });
+  const approvalRows = applyClaimResult(approvalClaimError, approvalClaimed, failedQueues, 'tutor_approval_emails');
 
-  for (const row of approvalClaimed ?? []) {
+  for (const row of approvalRows) {
     if (!transport) {
       transport = nodemailer.createTransport({
         host: 'smtp.gmail.com',
@@ -407,11 +439,17 @@ Deno.serve(async (req) => {
     }
     const { data: tutor } = await db
       .from('tutors')
-      .select('display_name')
+      .select('display_name, status')
       .eq('id', row.tutor_id)
       .maybeSingle();
+    if (!tutor || approvalEmailAction(tutor.status) === 'skip') {
+      await markDone();
+      continue;
+    }
+    const listed = (await tutorIsListable(db, row.tutor_id)) === true;
     const { subject, text, html } = buildTutorApprovedEmail({
-      tutorName: tutor?.display_name ?? '',
+      tutorName: tutor.display_name ?? '',
+      listed,
     });
     try {
       await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text, html });
@@ -430,9 +468,9 @@ Deno.serve(async (req) => {
     .eq('channel', channel)
     .lt('attempts', MAX_ATTEMPTS)
     .select('tutor_id, attempts');
-  if (rejectionClaimError) return new Response(rejectionClaimError.message, { status: 500 });
+  const rejectionRows = applyClaimResult(rejectionClaimError, rejectionClaimed, failedQueues, 'tutor_rejection_emails');
 
-  for (const row of rejectionClaimed ?? []) {
+  for (const row of rejectionRows) {
     if (!transport) {
       transport = nodemailer.createTransport({
         host: 'smtp.gmail.com',
@@ -500,9 +538,9 @@ Deno.serve(async (req) => {
       .eq('channel', channel)
       .lt('attempts', MAX_ATTEMPTS)
       .select('tutor_id, attempts');
-    if (adminClaimError) return new Response(adminClaimError.message, { status: 500 });
+    const adminRows = applyClaimResult(adminClaimError, adminClaimed, failedQueues, 'admin_tutor_notice_emails');
 
-    for (const row of adminClaimed ?? []) {
+    for (const row of adminRows) {
       if (!transport) {
         transport = nodemailer.createTransport({
           host: 'smtp.gmail.com',
@@ -570,11 +608,11 @@ Deno.serve(async (req) => {
     .eq('channel', channel)
     .lt('attempts', MAX_ATTEMPTS)
     .select('booking_id, kind, attempts');
-  if (familyClaimError) return new Response(familyClaimError.message, { status: 500 });
+  const familyRows = applyClaimResult(familyClaimError, familyClaimed, failedQueues, 'family_booking_emails');
 
   const myLessonsUrl = `${PUBLIC_APP_BASE}/my-bookings`;
 
-  for (const row of familyClaimed ?? []) {
+  for (const row of familyRows) {
     if (!transport) {
       transport = nodemailer.createTransport({
         host: 'smtp.gmail.com',
@@ -753,9 +791,9 @@ Deno.serve(async (req) => {
     .eq('channel', channel)
     .lt('attempts', MAX_ATTEMPTS)
     .select('booking_id, attempts');
-  if (reminderClaimError) return new Response(reminderClaimError.message, { status: 500 });
+  const reminderRows = applyClaimResult(reminderClaimError, reminderClaimed, failedQueues, 'lesson_reminder_emails');
 
-  for (const row of reminderClaimed ?? []) {
+  for (const row of reminderRows) {
     if (!transport) {
       transport = nodemailer.createTransport({
         host: 'smtp.gmail.com',
@@ -893,9 +931,9 @@ Deno.serve(async (req) => {
       .lt('attempts', MAX_ATTEMPTS)
       .gte('created_at', sevenDaysAgo)
       .select('id, category, message, reply_email, user_id, attempts');
-    if (contactClaimError) return new Response(contactClaimError.message, { status: 500 });
+    const contactRows = applyClaimResult(contactClaimError, contactClaimed, failedQueues, 'contact_messages');
 
-    for (const row of contactClaimed ?? []) {
+    for (const row of contactRows) {
       if (!transport) {
         transport = nodemailer.createTransport({
           host: 'smtp.gmail.com',
@@ -940,9 +978,9 @@ Deno.serve(async (req) => {
       .eq('channel', channel)
       .lt('attempts', MAX_ATTEMPTS)
       .select('report_id, attempts');
-    if (reportClaimError) return new Response(reportClaimError.message, { status: 500 });
+    const reportRows = applyClaimResult(reportClaimError, reportClaimed, failedQueues, 'content_report_emails');
 
-    for (const row of reportClaimed ?? []) {
+    for (const row of reportRows) {
       if (!transport) {
         transport = nodemailer.createTransport({
           host: 'smtp.gmail.com',
@@ -994,5 +1032,9 @@ Deno.serve(async (req) => {
     }
   }
 
+  if (failedQueues.length > 0) {
+    console.error(`send-tutor-notices: queues failed: ${failedQueues.join(',')}`);
+    return new Response('queue failed', { status: 500 });
+  }
   return Response.json({ sent });
 });
