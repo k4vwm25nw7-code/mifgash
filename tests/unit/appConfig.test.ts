@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 
 const root = new URL('../../', import.meta.url);
 const { expo } = JSON.parse(readFileSync(new URL('app.json', root), 'utf8'));
+const eas = JSON.parse(readFileSync(new URL('eas.json', root), 'utf8'));
 
 function plugin(name: string): Record<string, unknown> {
   const entry = expo.plugins.find((p: unknown) => (Array.isArray(p) ? p[0] : p) === name);
@@ -35,17 +36,52 @@ describe('app.json', () => {
     assert.deepEqual(plugin('expo-localization'), { supportsRTL: true, forcesRTL: true });
   });
 
-  it('asks for photos only, never camera or microphone', () => {
+  it('asks for photos only, in Hebrew, never camera or microphone', () => {
     const picker = plugin('expo-image-picker');
-    assert.match(String(picker.photosPermission), /[֐-׿]/);
+    const photos = String(picker.photosPermission);
+    assert.match(photos, /[֐-׿]/);
+    assert.equal(photos.includes('/'), false);
     assert.equal(picker.cameraPermission, false);
     assert.equal(picker.microphonePermission, false);
   });
 
-  it('configures expo-notifications with an existing Android icon and the brand colour', () => {
+  it('blocks Android permissions the app does not use', () => {
+    const blocked = expo.android.blockedPermissions as string[];
+    for (const permission of [
+      'android.permission.CAMERA',
+      'android.permission.RECORD_AUDIO',
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+      'android.permission.READ_MEDIA_IMAGES',
+      'android.permission.READ_MEDIA_VIDEO',
+      'android.permission.READ_MEDIA_AUDIO',
+      'android.permission.SYSTEM_ALERT_WINDOW',
+      'android.permission.RECEIVE_BOOT_COMPLETED',
+    ]) {
+      assert.ok(blocked.includes(permission), permission);
+    }
+    for (const kept of [
+      'android.permission.INTERNET',
+      'android.permission.VIBRATE',
+      'android.permission.POST_NOTIFICATIONS',
+      'android.permission.ACCESS_NETWORK_STATE',
+    ]) {
+      assert.equal(blocked.includes(kept), false, kept);
+    }
+  });
+
+  it('uses the icon plate colour for the splash screen and the adaptive icon', () => {
+    const splash = plugin('expo-splash-screen');
+    assert.equal(expo.android.adaptiveIcon.backgroundColor, '#4D1D9B');
+    assert.equal(splash.backgroundColor, '#4D1D9B');
+  });
+
+  it('configures expo-notifications with an existing Android icon and the icon colour', () => {
     const notifications = plugin('expo-notifications');
     assert.ok(readFileSync(new URL(String(notifications.icon), root)).length > 0);
     assert.equal(notifications.color, expo.android.adaptiveIcon.backgroundColor);
+    assert.equal(notifications.sounds, undefined);
+    assert.equal(notifications.enableBackgroundRemoteNotifications, undefined);
   });
 
   it('has a 1024x1024 RGB icon without alpha', () => {
@@ -54,5 +90,25 @@ describe('app.json', () => {
     assert.equal(png.readUInt32BE(16), 1024);
     assert.equal(png.readUInt32BE(20), 1024);
     assert.equal(png[25], 2, 'colour type 2 (RGB, no alpha)');
+  });
+});
+
+describe('eas.json', () => {
+  it('keeps store ids on the production profile and submit placeholders without secrets', () => {
+    assert.equal(eas.cli.appVersionSource, 'remote');
+    assert.equal(eas.build.production.autoIncrement, true);
+    assert.equal(eas.build.production.distribution, 'store');
+    const submit = eas.submit.production;
+    assert.equal(submit.ios.language, 'he');
+    assert.match(submit.ios.appleId, /^REPLACE_WITH_/);
+    assert.match(submit.ios.ascAppId, /^REPLACE_WITH_/);
+    assert.match(submit.ios.appleTeamId, /^REPLACE_WITH_/);
+    assert.equal(submit.android.track, 'internal');
+    assert.equal(submit.android.releaseStatus, 'draft');
+    assert.equal(submit.android.serviceAccountKeyPath, undefined);
+    assert.equal(submit.ios.ascApiKeyPath, undefined);
+    const raw = JSON.stringify(eas);
+    assert.equal(raw.includes('PRIVATE KEY'), false);
+    assert.equal(raw.includes('BEGIN '), false);
   });
 });

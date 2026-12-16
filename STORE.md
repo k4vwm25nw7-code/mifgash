@@ -12,12 +12,12 @@
 | גרסה | `1.0.0`, buildNumber `1`, versionCode `1` (`eas.json`: `appVersionSource: remote`, production עם `autoIncrement`) |
 | EAS project | `ce242c91-7a54-4481-bc0c-87e3011272bc`, owner `giladaloni` |
 | פרופילים | development (dev client, APK), development-simulator, preview (APK פנימי), production |
-| אייקון / adaptive / splash | `assets/images/icon.png` 1024×1024 בלי alpha; adaptive עם foreground/background/monochrome; splash `splash-icon.png` על `#1E1A6B` (`npm run check:store-assets`) |
+| אייקון / adaptive / splash | `assets/images/icon.png` 1024×1024 בלי alpha; adaptive עם foreground/background/monochrome על `#4D1D9B`; splash `splash-icon.png` על `#4D1D9B` (`npm run check:store-assets`) |
 | RTL | `expo-localization` עם `supportsRTL: true`, `forcesRTL: true`; Android `supportsRtl="true"` |
 | שפה | `CFBundleAllowMixedLocalizations`, ו-`CFBundleDevelopmentRegion: he` (נוסף) |
 | הצפנה | `usesNonExemptEncryption: false` |
-| הרשאות iOS | רק `NSPhotoLibraryUsageDescription` בעברית (בחירת תמונת פרופיל). מצלמה ומיקרופון כבויים. `NSLocalNetworkUsageDescription` של dev-client מוסר אוטומטית בבניית Release |
-| הרשאות Android | INTERNET, VIBRATE, POST_NOTIFICATIONS, READ/WRITE_EXTERNAL_STORAGE עד SDK 32 (בורר תמונות ישן), SYSTEM_ALERT_WINDOW (מ-React Native). CAMERA ו-RECORD_AUDIO מוסרים |
+| הרשאות iOS | רק `NSPhotoLibraryUsageDescription` בעברית (בחירת תמונת פרופיל). מצלמה ומיקרופון כבויים. להתראות אין מחרוזת שימוש ב-Info.plist (דיאלוג המערכת). `NSLocalNetworkUsageDescription` של dev-client מוסר אוטומטית בבניית Release כל עוד הנוסח נשאר ברירת המחדל של Expo |
+| הרשאות Android | INTERNET, ACCESS_NETWORK_STATE (טעינת תמונות), VIBRATE, POST_NOTIFICATIONS. חסום ב-`blockedPermissions`: CAMERA, RECORD_AUDIO, אחסון חיצוני ו-READ_MEDIA_*, SYSTEM_ALERT_WINDOW, RECEIVE_BOOT_COMPLETED (אין התראות מקומיות מתוזמנות) |
 | תיקיות native | אין בריפו (managed). נבדק עם `expo prebuild --no-install` בתיקייה זמנית |
 
 ## טקסטים לחנות
