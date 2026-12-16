@@ -3,3 +3,24 @@ PARALLEL LANE NOTE: This brief runs in parallel with other lanes. Before merging
 ENGINE: cursor
 
 TASK: Security audit before store submission: RLS policies on every table (who can read/write what; test as anon, student, pro, admin), edge functions (auth checks, input validation, secrets handling, CORS, rate limits), storage buckets (public vs private, path rules), and leaked secrets in repo history and config (git log -p scan, app.json/eas.json/env files). Write docs/security-audit-2026-12-17.md with findings by severity (file:line, impact, fix). Fix additive issues (merge rules apply). Anything changing existing RLS/auth/permissions: open PR with explanation, do not merge. Never print secret values in the report or logs (name the file/line only).
+
+
+---
+## Result (2026-12-16 23:12, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 23 min
+
+he store-submission audit is in `docs/security-audit-2026-12-17.md`. There is no critical or high finding. Every public table has row-level security, the only storage bucket is the path-locked public `avatars` bucket, and git history has no service-role key or other secret beyond the public anon key.
+
+**What changed.** Lesson-reminder failures now return an empty 500 and log only the Postgres error code. The audit itself is documentation. No row-level security policy, grant, or Auth setting was changed.
+
+**PR.** https://github.com/k4vwm25nw7-code/mifgash/pull/191 — **merged** (squash). Checks on the rebased branch passed: [pr-checks run](https://github.com/k4vwm25nw7-code/mifgash/actions/runs/49904674357).
+
+**Migration.** No.
+
+**Tests.** `tsc` and lint passed. `npm test`: 575 passed, 0 failed. No Playwright run (no UI change) and no full `test:rls` run (no migration). Live reads as anon, student, pro, and admin behaved as the policies require. Throwaway `test-audit080-*` users were deleted in that run.
+
+**Deploy.** [Deploy to Cloudflare Pages](https://github.com/k4vwm25nw7-code/mifgash/actions/runs/49905172919) on main **succeeded**. `send-lesson-reminders` was redeployed after that (version 10, JWT verification still off), so the empty error body is live. A request with no `Origin`, and one with the Pages origin, both return 14 tutors: the 13 demo tutors plus בדיקה בדיקה, and nobody else. `npm run cleanup:test-users` deleted 0 users.
+
+**Left open (on purpose, not merged).** The contact form still falls back to the first `x-forwarded-for` hop if `cf-connecting-ip` is missing. The Auth redirect list still allows `https://k4vwm25nw7-code.github.io/yedalio/**`. `tutors_bagrut_units_prune` is still executable by anon. `tutor_is_listable` can still answer for any id. Content reports have no per-user cap. Store-review SMS test codes stay in Auth config until review is finished.The audit is merged and live. [PR #191](https://github.com/k4vwm25nw7-code/mifgash/pull/191) passed checks (575 unit tests, 0 failures) and the [Pages deploy](https://github.com/k4vwm25nw7-code/mifgash/actions/runs/49905172919) succeeded. Public search still shows the 13 demo tutors plus בדיקה בדיקה.
+
+The write-up is `docs/security-audit-2026-12-17.md`. Lesson-reminder errors no longer return Postgres text (function version 10). No migration and no row-level security or Auth changes. The contact IP fallback, the old GitHub Pages redirect, and the store-review SMS test codes are still open.
