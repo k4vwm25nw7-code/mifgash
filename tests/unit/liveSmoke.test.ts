@@ -8,6 +8,7 @@ import {
   checkApprovedTutorsAreDemoOnly,
   checkBundleReference,
   checkLivePageStatus,
+  KNOWN_REAL_TUTOR_IDS,
   findMainScriptSrc,
   liveAppUrl,
   readPublicConfig,
@@ -64,6 +65,16 @@ describe('checkApprovedTutorsAreDemoOnly', () => {
     assert.equal(checkApprovedTutorsAreDemoOnly([]).ok, false);
     assert.equal(checkApprovedTutorsAreDemoOnly([{ id: 'a', is_demo: true }]).ok, true);
     assert.equal(checkApprovedTutorsAreDemoOnly([{ id: 'b', is_demo: false }]).ok, false);
+  });
+
+  it('allows the known real approved profiles next to the demo tutors', () => {
+    assert.ok(KNOWN_REAL_TUTOR_IDS.includes('502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa'));
+    const rows = [
+      { id: 'a', is_demo: true },
+      { id: '502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa', is_demo: false },
+    ];
+    assert.equal(checkApprovedTutorsAreDemoOnly(rows).ok, true);
+    assert.equal(checkApprovedTutorsAreDemoOnly([...rows, { id: 'c', is_demo: false }]).ok, false);
   });
 });
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Live smoke checks: Cloudflare Pages bundle, anon tutors visibility, blocked tables.
+ * Live smoke checks: Cloudflare Pages bundle, anon tutors visibility (demo + known real), blocked tables.
  * Uses only the public anon key from src/lib/config.ts (no secrets).
  */
 import { readFileSync } from 'node:fs';
@@ -73,8 +73,12 @@ export function checkBundleReference(scriptSrc) {
   return { ok: true, scriptSrc };
 }
 
+/** Real approved profiles that are expected to be public next to the demo tutors. */
+export const KNOWN_REAL_TUTOR_IDS = ['502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa'];
+
 /**
- * Approved tutors visible to anon must all be demo seed tutors (no test tutors leak).
+ * Approved tutors visible to anon must be demo seed tutors or known real profiles
+ * (no test tutors leak).
  * @param {Array<{ id?: string; is_demo?: boolean }> | null} rows
  */
 export function checkApprovedTutorsAreDemoOnly(rows) {
@@ -85,7 +89,7 @@ export function checkApprovedTutorsAreDemoOnly(rows) {
     return { ok: false, error: 'expected at least one approved demo tutor, got 0 rows' };
   }
   for (const row of rows) {
-    if (row.is_demo !== true) {
+    if (row.is_demo !== true && !KNOWN_REAL_TUTOR_IDS.includes(row.id ?? '')) {
       return {
         ok: false,
         error: `non-demo approved tutor visible to anon: ${row.id ?? '(no id)'}`,
