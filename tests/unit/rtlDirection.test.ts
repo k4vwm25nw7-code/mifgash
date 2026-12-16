@@ -11,6 +11,7 @@ const LTR_FIELDS = new Set([
   'src/app/family.tsx',
   'src/app/(tabs)/availability.tsx',
   'src/app/book.tsx',
+  'src/components/CodeStep.tsx',
   'src/components/DateField.tsx',
   'src/components/DateField.native.tsx',
   'src/components/LoginForm.tsx',
