@@ -15,6 +15,9 @@ test('privacy describes family data and how reviews are shown', async ({ page })
   await page.goto('privacy');
   await expect(page.getByRole('heading', { name: 'ילדים ובני משפחה', exact: true })).toBeVisible();
   await expect(page.getByText('ביקורות מוצגות עם השם הפרטי של הכותב בלבד', { exact: false })).toBeVisible();
+  await expect(page.getByText('מספר להודעות', { exact: false })).toBeVisible();
+  await expect(page.getByText('וואטסאפ')).toHaveCount(0);
+  await expect(page.getByText('WhatsApp')).toHaveCount(0);
   await expect(page.getByText('בלי לציין מי כתב אותן', { exact: false })).toHaveCount(0);
 });
 

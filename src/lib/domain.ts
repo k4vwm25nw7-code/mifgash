@@ -391,6 +391,62 @@ export function tutorTerms(subjects: readonly string[]): DomainTerms {
   return domainTerms(domains.length === 1 ? domains[0] : undefined);
 }
 
+function singleDomain(subjects: readonly string[] | null | undefined): Domain | null {
+  if (!subjects || subjects.length === 0) return null;
+  const domains = tutorDomains(subjects);
+  return domains.length === 1 ? domains[0] : null;
+}
+
+// "המורה" or "המאמן". Mixed or unknown categories stay "בעל המקצוע".
+export function proDefinite(subjects: readonly string[] | null | undefined): string {
+  const domain = singleDomain(subjects);
+  if (!domain) return 'בעל המקצוע';
+  return `ה${domainTerms(domain).pro}`;
+}
+
+// "למורה" or "למאמן". Mixed or unknown categories stay "לבעל המקצוע".
+export function proDative(subjects: readonly string[] | null | undefined): string {
+  const domain = singleDomain(subjects);
+  if (!domain) return 'לבעל המקצוע';
+  return `ל${domainTerms(domain).pro}`;
+}
+
+export function bookingRequestSent(subjects: readonly string[] | null | undefined): string {
+  return `ההזמנה נשלחה וממתינה לאישור ${proDefinite(subjects)}.`;
+}
+
+export function bookingConfirmedLine(subjects: readonly string[] | null | undefined): string {
+  const domain = singleDomain(subjects);
+  const session = domain ? domainTerms(domain).session : 'מפגש';
+  return `ה${session} נקבע! כל הפרטים בעמוד השיעורים.`;
+}
+
+export function bookingNoteLabel(subjects: readonly string[] | null | undefined): string {
+  return `הודעה ${proDative(subjects)} (לא חובה)`;
+}
+
+export function bookingAwaitingApproval(subjects: readonly string[] | null | undefined): string {
+  return `אי אפשר להזמין עדיין: הפרופיל של ${proDefinite(subjects)} ממתין לאישור.`;
+}
+
+export function bookingSentForApproval(subjects: readonly string[] | null | undefined): string {
+  return `הבקשה נשלחת ${proDative(subjects)} לאישור.`;
+}
+
+export function bookingWillConfirm(subjects: readonly string[] | null | undefined): string {
+  const domain = singleDomain(subjects);
+  const session = domain ? domainTerms(domain).session : 'מפגש';
+  return `ה${session} ייקבע מיד.`;
+}
+
+export function reschedulePendingCopy(subjects: readonly string[] | null | undefined): string {
+  return `בקשת ההעברה נשלחה וממתינה לאישור ${proDefinite(subjects)}`;
+}
+
+export function paymentLinkTitle(subjects: readonly string[] | null | undefined): string {
+  return `לקישור התשלום של ${proDefinite(subjects)}`;
+}
+
 // The weekly rules of the chosen presets, without exact duplicates.
 export function presetRules(keys: readonly string[], presets: readonly HoursPreset[]): HoursPreset['rules'] {
   const seen = new Set<string>();
@@ -1899,15 +1955,23 @@ export function paidLabel(status: BookingStatus, paidVia: PaidVia | null): strin
 export type TutorReadinessFlags = { lessonTypes: boolean; hours: boolean };
 
 // Hebrew labels for the admin pending-tutor readiness chips.
+export function canApproveTutor(flags: TutorReadinessFlags): boolean {
+  return flags.lessonTypes && flags.hours;
+}
+
 export function tutorReadinessLabels(flags: TutorReadinessFlags): {
   lessonTypes: string;
   hours: string;
   approveHint: string | null;
 } {
+  let approveHint: string | null = null;
+  if (!flags.lessonTypes && !flags.hours) approveHint = 'לא ניתן לאשר עד שיוספו סוג שיעור ושעות פעילות';
+  else if (!flags.lessonTypes) approveHint = 'לא ניתן לאשר עד שיוסף סוג שיעור';
+  else if (!flags.hours) approveHint = 'לא ניתן לאשר עד שיוספו שעות פעילות';
   return {
     lessonTypes: flags.lessonTypes ? 'סוגי שיעורים ✓' : 'חסרים סוגי שיעורים',
     hours: flags.hours ? 'שעות פעילות ✓' : 'חסרות שעות פעילות',
-    approveHint: flags.lessonTypes ? null : 'לא ניתן לאשר עד שיוסף סוג שיעור',
+    approveHint,
   };
 }
 

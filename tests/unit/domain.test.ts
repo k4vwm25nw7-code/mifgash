@@ -44,6 +44,13 @@ import {
   normalizeEmail,
   normalizeIsraeliPhone,
   accountLabel,
+  bookingNoteLabel,
+  bookingRequestSent,
+  bookingConfirmedLine,
+  canApproveTutor,
+  paymentLinkTitle,
+  proDefinite,
+  reschedulePendingCopy,
   TUTOR_CONTACT_REQUIRED,
   tutorContactError,
   normalizePaymentUrl,
@@ -1184,6 +1191,24 @@ describe('availabilitySetupTitle', () => {
   });
 });
 
+describe('pro role wording', () => {
+  it('uses the category role and a neutral fallback', () => {
+    assert.equal(proDefinite(['מתמטיקה']), 'המורה');
+    assert.equal(proDefinite(['יוגה']), 'המאמן');
+    assert.equal(proDefinite(['מתמטיקה', 'יוגה']), 'בעל המקצוע');
+    assert.equal(proDefinite([]), 'בעל המקצוע');
+    assert.equal(bookingRequestSent(['יוגה']), 'ההזמנה נשלחה וממתינה לאישור המאמן.');
+    assert.equal(bookingConfirmedLine(['יוגה']), 'האימון נקבע! כל הפרטים בעמוד השיעורים.');
+    assert.equal(bookingConfirmedLine(['מתמטיקה']), 'השיעור נקבע! כל הפרטים בעמוד השיעורים.');
+    assert.equal(bookingNoteLabel(['יוגה']), 'הודעה למאמן (לא חובה)');
+    assert.equal(reschedulePendingCopy(['יוגה']), 'בקשת ההעברה נשלחה וממתינה לאישור המאמן');
+    assert.equal(paymentLinkTitle(null), 'לקישור התשלום של בעל המקצוע');
+    assert.equal(canApproveTutor({ lessonTypes: true, hours: true }), true);
+    assert.equal(canApproveTutor({ lessonTypes: true, hours: false }), false);
+    assert.equal(canApproveTutor({ lessonTypes: false, hours: true }), false);
+  });
+});
+
 describe('tutorReadinessLabels', () => {
   it('covers all four readiness combinations', () => {
     assert.deepEqual(tutorReadinessLabels({ lessonTypes: true, hours: true }), {
@@ -1194,7 +1219,7 @@ describe('tutorReadinessLabels', () => {
     assert.deepEqual(tutorReadinessLabels({ lessonTypes: true, hours: false }), {
       lessonTypes: 'סוגי שיעורים ✓',
       hours: 'חסרות שעות פעילות',
-      approveHint: null,
+      approveHint: 'לא ניתן לאשר עד שיוספו שעות פעילות',
     });
     assert.deepEqual(tutorReadinessLabels({ lessonTypes: false, hours: true }), {
       lessonTypes: 'חסרים סוגי שיעורים',
@@ -1204,7 +1229,7 @@ describe('tutorReadinessLabels', () => {
     assert.deepEqual(tutorReadinessLabels({ lessonTypes: false, hours: false }), {
       lessonTypes: 'חסרים סוגי שיעורים',
       hours: 'חסרות שעות פעילות',
-      approveHint: 'לא ניתן לאשר עד שיוסף סוג שיעור',
+      approveHint: 'לא ניתן לאשר עד שיוספו סוג שיעור ושעות פעילות',
     });
   });
 });

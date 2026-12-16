@@ -43,6 +43,9 @@ import {
   closedChangeNotice,
   jerusalemDay,
   paymentLines,
+  paymentLinkTitle,
+  proDefinite,
+  reschedulePendingCopy,
   REVIEW_MAX,
   reviewTargets,
   upcomingReminder,
@@ -102,7 +105,7 @@ async function fetchData(profileId: string | null): Promise<Data> {
   };
 }
 
-function PaymentBlock({ info }: { info: PaymentLines }) {
+function PaymentBlock({ info, subjects }: { info: PaymentLines; subjects: string[] | null | undefined }) {
   const [copyResult, setCopyResult] = useState<ShareResult>(null);
 
   async function copyPhone() {
@@ -128,7 +131,7 @@ function PaymentBlock({ info }: { info: PaymentLines }) {
         </View>
       ) : null}
       {info.paymentUrl ? (
-        <Button title="לקישור התשלום של המורה" onPress={() => void Linking.openURL(info.paymentUrl!).catch(() => undefined)} />
+        <Button title={paymentLinkTitle(subjects)} onPress={() => void Linking.openURL(info.paymentUrl!).catch(() => undefined)} />
       ) : null}
     </View>
   );
@@ -153,7 +156,7 @@ function Contact({
   if (!showPayment && !hasContact) return null;
   return (
     <View style={styles.panel}>
-      {info && showPayment ? <PaymentBlock info={info} /> : null}
+      {info && showPayment ? <PaymentBlock info={info} subjects={tutor?.subjects} /> : null}
       {tutor ? <ContactBlock contact={tutor} /> : null}
     </View>
   );
@@ -399,7 +402,7 @@ function StudentBookings() {
     setSuccessBanner(
       result.booking_status === 'confirmed'
         ? `השיעור הועבר ל${formatDayLabel(jerusalemDay(new Date(startsAt)))} · ${formatTime(startsAt)}`
-        : 'בקשת ההעברה נשלחה וממתינה לאישור המורה',
+        : reschedulePendingCopy(booking.tutors?.subjects),
     );
     void silentReload();
   }
@@ -643,7 +646,7 @@ function StudentBookings() {
           open={cancel.open}
           onClose={() => setCancel((c) => (c ? { ...c, open: false } : null))}
           booking={cancel.booking}
-          partyName={cancel.booking.tutors?.display_name ?? 'המורה'}
+          partyName={cancel.booking.tutors?.display_name ?? proDefinite(cancel.booking.tutors?.subjects)}
           onCancelled={() => onCancelled(cancel.booking.id)}
         />
       ) : null}

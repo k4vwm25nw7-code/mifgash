@@ -57,6 +57,7 @@ import {
   hiddenFromSearch,
   mapLessonError,
   occurrenceBlocked,
+  reschedulePendingCopy,
   shareProfileLinkHint,
   israelMonth,
   jerusalemDay,
@@ -641,7 +642,7 @@ function TutorDashboard({ userId }: { userId: string }) {
     setSuccessBanner(
       result.booking_status === 'confirmed'
         ? `השיעור הועבר ל${formatDayLabel(jerusalemDay(new Date(startsAt)))} · ${formatTime(startsAt)}`
-        : 'בקשת ההעברה נשלחה וממתינה לאישור המורה',
+        : reschedulePendingCopy(data?.tutor?.subjects),
     );
     void silentReload();
   }

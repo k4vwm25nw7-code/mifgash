@@ -50,7 +50,12 @@ test('h2. an approval the server refuses shows its reason', async ({ browser }) 
     await page.goto('admin');
     const card = page.locator('a[href*="tutor?id=' + musician.id + '"]').first();
     await expect(card).toBeVisible();
-    await page.getByRole('button', { name: 'אישור', exact: true }).first().click();
+    const entry = page
+      .locator('div')
+      .filter({ has: card })
+      .filter({ has: page.getByRole('button', { name: 'אישור', exact: true }) })
+      .last();
+    await entry.getByRole('button', { name: 'אישור', exact: true }).click();
     await expect(page.getByText('אי אפשר לאשר מורה בלי סוג שיעור', { exact: false })).toBeVisible();
     expect((await musicianRow(musician.id)).status).toBe('pending');
   } finally {

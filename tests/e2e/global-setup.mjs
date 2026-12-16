@@ -97,6 +97,10 @@ export default async function globalSetup() {
       }),
       'musician lesson type',
     );
+    assertOk(
+      await admin.from('availability_rules').insert(ALL_WEEK.map((r) => ({ tutor_id: musician.id, ...r }))),
+      'musician availability',
+    );
 
     // Sessions one after another, to stay well under the auth rate limit.
     const users = {};

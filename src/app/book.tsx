@@ -12,12 +12,19 @@ import { SignInPrompt } from '@/components/SignInPrompt';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { StudentSwitcher } from '@/components/StudentSwitcher';
+import { LessonReminderOffer } from '@/components/LessonReminderOffer';
 import { SuccessBurst } from '@/components/SuccessBurst';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
 import { blockRelation, bookSlot, getLessonType, getTutor, type BookingResult } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useFamily } from '@/lib/family';
 import {
+  bookingAwaitingApproval,
+  bookingConfirmedLine,
+  bookingNoteLabel,
+  bookingRequestSent,
+  bookingSentForApproval,
+  bookingWillConfirm,
   changeTimeQuestion,
   DEMO_TUTOR_LABEL,
   DEMO_TUTOR_NOTE,
@@ -149,10 +156,9 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
         <Section>
           <SuccessBurst celebrate={confirmed} />
           <Text role="status" style={styles.successText}>
-            {confirmed
-              ? 'השיעור נקבע! כל הפרטים בעמוד השיעורים.'
-              : 'ההזמנה נשלחה וממתינה לאישור המורה.'}
+            {confirmed ? bookingConfirmedLine(data?.tutor.subjects) : bookingRequestSent(data?.tutor.subjects)}
           </Text>
+          <LessonReminderOffer moment="booking" />
           <Button title="לשיעורים שלי" onPress={() => router.push('/my-bookings')} block />
         </Section>
       </Shell>
@@ -185,7 +191,7 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
   if (tutor.status !== 'approved') {
     return (
       <Shell>
-        <EmptyState title="אי אפשר להזמין עדיין: הפרופיל של המורה ממתין לאישור." action={browseAction} />
+        <EmptyState title={bookingAwaitingApproval(tutor.subjects)} action={browseAction} />
       </Shell>
     );
   }
@@ -266,7 +272,7 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
       <Enter index={1}>
         <Section title="מה קורה אחרי">
           <Text style={ui.muted}>
-            {tutor.auto_confirm ? 'השיעור ייקבע מיד.' : 'הבקשה נשלחת למורה לאישור.'}{' '}
+            {tutor.auto_confirm ? `${bookingWillConfirm(tutor.subjects)} ` : `${bookingSentForApproval(tutor.subjects)} `}
             {changeTimeQuestion(tutor.cancel_window_hours)}
           </Text>
         </Section>
@@ -280,7 +286,7 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
             onSelect={family.select}
           />
           <Field
-            label="הודעה למורה (לא חובה)"
+            label={bookingNoteLabel(tutor.subjects)}
             value={note}
             onChangeText={setNote}
             multiline

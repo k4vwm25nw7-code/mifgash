@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, type TextStyle, View } from 'react-native';
 
 import { BecomeTutorCard } from '@/components/BecomeTutorCard';
+import { LessonReminderOffer } from '@/components/LessonReminderOffer';
 import { Button } from '@/components/Button';
 import { CodeStep, useCountdown } from '@/components/CodeStep';
 import { Field } from '@/components/Field';
@@ -379,6 +380,7 @@ export default function Profile() {
           </View>
         </View>
       </Section>
+      <LessonReminderOffer moment="profile" />
       {showTutorJoin ? <BecomeTutorCard /> : null}
       {showAddPhone ? <AddContactSection channel="phone" /> : null}
       {showAddEmail ? <AddContactSection channel="email" /> : null}

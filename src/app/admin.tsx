@@ -29,6 +29,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import {
   bookingStudentName,
+  canApproveTutor,
   tutorReadinessLabels,
   updateThenReload,
   type Tutor,
@@ -230,7 +231,7 @@ function AdminPanel() {
                 title="אישור"
                 onPress={() => decide(t.id, 'approved')}
                 busy={busyId === t.id}
-                disabled={locked && busyId !== t.id}
+                disabled={!canApproveTutor(flags) || (locked && busyId !== t.id)}
                 block
               />
             </View>
@@ -263,6 +264,7 @@ function AdminPanel() {
               <ReadinessChip ok={flags.hours} label={labels.hours} />
             </View>
           ) : null}
+          {action === 'approve' && labels.approveHint ? <Text style={styles.approveHint}>{labels.approveHint}</Text> : null}
           {t.is_demo ? <Text style={styles.demoLabel}>מורה לדוגמה</Text> : null}
           <Link href={{ pathname: '/tutor', params: { id: t.id } }} asChild>
             <PressableScale accessibilityRole="link">
@@ -283,7 +285,7 @@ function AdminPanel() {
               title="אישור מחדש"
               onPress={() => setApproving({ item: t, open: true, session: ++sheetSession.current })}
               busy={busyId === t.id}
-              disabled={locked && busyId !== t.id}
+              disabled={!canApproveTutor(flags) || (locked && busyId !== t.id)}
               block
             />
           ) : null}
