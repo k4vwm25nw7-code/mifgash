@@ -1323,6 +1323,11 @@ export function cancelBeforeLessonPhrase(hours: number, opts?: { reschedule?: bo
   return hours === 1 ? `${prefix} שעה לפני השיעור` : `${prefix} ${hours} שעות לפני השיעור`;
 }
 
+/** My lessons: shown once the student can no longer cancel or move a lesson. */
+export function closedChangeNotice(hours: number): string {
+  return `${cancelBeforeLessonPhrase(hours, { reschedule: true })}. לשינוי יש לפנות למורה.`;
+}
+
 /** Book screen "מה קורה אחרי" copy: how late a lesson may be cancelled or moved. */
 export function changeTimeQuestion(hours: number): string {
   const question = 'צריך לבטל או לשנות מועד?';
