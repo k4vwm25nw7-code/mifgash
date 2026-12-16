@@ -996,7 +996,7 @@ try {
     {
       file: '05-tutor-availability',
       opts: {
-        path: 'availability',
+        path: 'availability?section=hours,types',
         session: tutor.session,
         waitFor: ['שעות פעילות שבועיות', '16:00–19:00', 'שיעור כפול', 'כללי הזמנה'],
       },
@@ -1064,7 +1064,7 @@ try {
     fullHeight: true,
   });
   await shoot(cdp, 'v2-availability', {
-    path: 'availability',
+    path: 'availability?section=hours,types',
     session: tutor.session,
     waitFor: ['שעות פעילות שבועיות', '16:00–19:00', 'שיעור כפול', 'כללי הזמנה'],
   });

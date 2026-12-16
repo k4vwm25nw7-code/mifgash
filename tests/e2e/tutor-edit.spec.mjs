@@ -140,7 +140,14 @@ test('numeric fields on availability accept only digits and block invalid saves'
   try {
     const page = await context.newPage();
     await page.goto('availability');
+    // Sections start collapsed once the tutor has hours and lesson types.
+    const types = page.getByRole('button', { name: /^סוגי שיעורים ומחירים, / });
+    await expect(types).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByText('הוספת סוג שיעור')).toHaveCount(0);
+    await types.click();
+    await expect(types).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByText('הוספת סוג שיעור')).toBeVisible();
+    await page.getByRole('button', { name: /^כללי הזמנה, / }).click();
 
     const price = page.getByLabel('מחיר (₪)', { exact: true });
     await price.fill('אבג12ט3');
@@ -156,8 +163,8 @@ test('numeric fields on availability accept only digits and block invalid saves'
 
     await page.getByLabel('שם', { exact: true }).fill('שיעור בדיקה');
     await price.fill('');
-    // Weekly hours, lesson types, then days off each have an "הוספה" button.
-    await page.getByRole('button', { name: 'הוספה', exact: true }).nth(1).click();
+    // Only lesson types is open, so its "הוספה" is the only one.
+    await page.getByRole('button', { name: 'הוספה', exact: true }).click();
     await expect(page.getByText('יש להזין מחיר בשקלים, במספר שלם')).toBeVisible();
   } finally {
     await context.close();
@@ -170,9 +177,11 @@ test('the tutor adds a day off with the date inputs', async ({ browser }) => {
   try {
     const page = await context.newPage();
     await page.goto('availability');
+    const daysOff = page.getByRole('button', { name: 'ימי חופש, אין ימי חופש' });
+    await daysOff.click();
     await expect(page.getByText('הוספת ימי חופש')).toBeVisible();
-    // Days off is the last section, so its add button is the last one.
-    const panel = page.getByRole('button', { name: 'הוספה', exact: true }).last();
+    // Only days off is open, so its add button is the only one.
+    const panel = page.getByRole('button', { name: 'הוספה', exact: true });
     await panel.click();
     await expect(page.getByText('יש להזין תאריך תקין')).toBeVisible();
     const box = await page.getByLabel('מתאריך', { exact: true }).boundingBox();
@@ -186,6 +195,7 @@ test('the tutor adds a day off with the date inputs', async ({ browser }) => {
     await page.getByLabel('עד תאריך (לא חובה)').fill('2030-03-07');
     await panel.click();
     await expect(page.getByText('05/03/2030 – 07/03/2030')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'ימי חופש, 3 ימי חופש' })).toHaveAttribute('aria-expanded', 'true');
 
     const { data, error } = await adminClient().from('time_off').select('first_day, last_day').eq('tutor_id', tutor.id);
     if (error) throw new Error(error.message);
@@ -258,6 +268,10 @@ test('a new tutor picks a photo before the first save and sees the next steps', 
 
     await page.getByRole('button', { name: 'להוספת סוגי שיעורים ושעות' }).click();
     await expect(page).toHaveURL(/\/availability/);
+    // A new tutor lands with the empty sections it must fill open.
+    await expect(page.getByRole('button', { name: 'שעות פעילות שבועיות, אין שעות פעילות' })).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('button', { name: 'סוגי שיעורים ומחירים, אין עדיין סוגי שיעורים' })).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('button', { name: 'ימי חופש, אין ימי חופש' })).toHaveAttribute('aria-expanded', 'false');
   });
 });
 

@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -12,7 +12,7 @@ import { PressableScale } from '@/components/PressableScale';
 import { ServiceMinutesField } from '@/components/ServiceMinutesField';
 import { ScreenShell } from '@/components/ScreenShell';
 import { AutoHideNotice } from '@/components/AutoHideNotice';
-import { Banner, GroupLabel, Section } from '@/components/Section';
+import { Banner, CollapsibleSection, GroupLabel } from '@/components/Section';
 import { Segmented } from '@/components/Segmented';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
@@ -33,6 +33,15 @@ import {
   type Calendar,
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import {
+  bookingRulesSummary,
+  daysOffSummary,
+  initialOpenSections,
+  lessonTypesSummary,
+  toggleSection,
+  weeklyHoursSummary,
+  type AvailabilitySection,
+} from '@/lib/availabilitySummary';
 import { isoToDisplay } from '@/lib/dateInput';
 import {
   formatTimeOfDay,
@@ -188,7 +197,11 @@ function FormButtons({ editing, busy, onSubmit, onCancel }: {
 }
 
 function Availability({ userId }: { userId: string }) {
+  // ?section=types (or a comma list) opens those sections on arrival.
+  const { section } = useLocalSearchParams<{ section?: string }>();
   const [data, setData] = useState<Data | null>(null);
+  // Chosen once, when the calendar first loads; then only the pro toggles.
+  const [open, setOpen] = useState<ReadonlySet<AvailabilitySection>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // A ref, not state, so a second tap in the same frame is already refused.
@@ -197,12 +210,18 @@ function Availability({ userId }: { userId: string }) {
   useEffect(() => {
     let active = true;
     fetchData(userId).then(
-      (loaded) => active && setData(loaded),
+      (loaded) => {
+        if (!active) return;
+        setData(loaded);
+        setOpen(initialOpenSections(loaded.calendar, section));
+      },
       () => active && setError('לא הצלחנו לטעון את היומן'),
     );
     return () => {
       active = false;
     };
+    // The deep link is read once, with the first load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
   if (!data) {
@@ -240,33 +259,50 @@ function Availability({ userId }: { userId: string }) {
     }
   }
 
+  const toggle = (key: AvailabilitySection) => () => setOpen((old) => toggleSection(old, key));
+  const shared = { userId, run, busy };
+
   return (
     <Shell>
       {error ? <Banner tone="danger" message={error} /> : null}
       <Enter>
-        <WeeklyHours userId={userId} calendar={data.calendar} run={run} busy={busy} />
+        <WeeklyHours {...shared} calendar={data.calendar} open={open.has('hours')} onToggle={toggle('hours')} />
       </Enter>
       <Enter index={1}>
-        <LessonTypes userId={userId} subjects={data.tutor.subjects} calendar={data.calendar} run={run} busy={busy} />
+        <LessonTypes
+          {...shared}
+          subjects={data.tutor.subjects}
+          calendar={data.calendar}
+          open={open.has('types')}
+          onToggle={toggle('types')}
+        />
       </Enter>
       <Enter index={2}>
-        <DaysOff userId={userId} calendar={data.calendar} run={run} busy={busy} />
+        <DaysOff {...shared} calendar={data.calendar} open={open.has('off')} onToggle={toggle('off')} />
       </Enter>
       <Enter index={3}>
-        <Rules key={JSON.stringify(settingsOf(data.tutor))} userId={userId} tutor={data.tutor} run={run} busy={busy} />
+        <Rules
+          key={JSON.stringify(settingsOf(data.tutor))}
+          {...shared}
+          tutor={data.tutor}
+          open={open.has('rules')}
+          onToggle={toggle('rules')}
+        />
       </Enter>
     </Shell>
   );
 }
 
-type SectionProps = {
+type Collapsible = { open: boolean; onToggle: () => void };
+
+type SectionProps = Collapsible & {
   userId: string;
   calendar: Calendar;
   run: (write: () => Promise<void>) => Promise<boolean>;
   busy: boolean;
 };
 
-function WeeklyHours({ userId, calendar, run, busy }: SectionProps) {
+function WeeklyHours({ userId, calendar, run, busy, open, onToggle }: SectionProps) {
   const [weekday, setWeekday] = useState(0);
   const [from, setFrom] = useState('16:00');
   const [to, setTo] = useState('20:00');
@@ -303,7 +339,12 @@ function WeeklyHours({ userId, calendar, run, busy }: SectionProps) {
   }
 
   return (
-    <Section title="שעות פעילות שבועיות" hint="אפשר כמה טווחים ביום; הזמן שביניהם הוא הפסקה.">
+    <CollapsibleSection
+      title="שעות פעילות שבועיות"
+      summary={weeklyHoursSummary(calendar.rules)}
+      hint="אפשר כמה טווחים ביום; הזמן שביניהם הוא הפסקה."
+      open={open}
+      onToggle={onToggle}>
       <View>
         {WEEKDAYS.map((name, day) => {
           const ranges = calendar.rules.filter((r) => r.weekday === day);
@@ -347,11 +388,11 @@ function WeeklyHours({ userId, calendar, run, busy }: SectionProps) {
         ) : null}
         <FormButtons editing={editingId !== null} busy={busy} onSubmit={submit} onCancel={() => setEditingId(null)} />
       </FormPanel>
-    </Section>
+    </CollapsibleSection>
   );
 }
 
-function LessonTypes({ userId, subjects, calendar, run, busy }: SectionProps & { subjects: readonly string[] }) {
+function LessonTypes({ userId, subjects, calendar, run, busy, open, onToggle }: SectionProps & { subjects: readonly string[] }) {
   const [name, setName] = useState('');
   const [minutes, setMinutes] = useState('60');
   const [price, setPrice] = useState('');
@@ -411,7 +452,12 @@ function LessonTypes({ userId, subjects, calendar, run, busy }: SectionProps & {
   }
 
   return (
-    <Section title="סוגי שיעורים ומחירים" hint={`כרטיסייה היא לתצוגה בלבד. ${PACKAGE_PAYMENT_NOTE}`}>
+    <CollapsibleSection
+      title="סוגי שיעורים ומחירים"
+      summary={lessonTypesSummary(calendar.lessonTypes)}
+      hint={`כרטיסייה היא לתצוגה בלבד. ${PACKAGE_PAYMENT_NOTE}`}
+      open={open}
+      onToggle={onToggle}>
       {calendar.lessonTypes.length === 0 ? (
         <EmptyState title="אין עדיין סוגי שיעורים; בלעדיהם אי אפשר להזמין אצלך." />
       ) : null}
@@ -444,11 +490,11 @@ function LessonTypes({ userId, subjects, calendar, run, busy }: SectionProps & {
         ) : null}
         <FormButtons editing={editingId !== null} busy={busy} onSubmit={submit} onCancel={reset} />
       </FormPanel>
-    </Section>
+    </CollapsibleSection>
   );
 }
 
-function DaysOff({ userId, calendar, run, busy }: SectionProps) {
+function DaysOff({ userId, calendar, run, busy, open, onToggle }: SectionProps) {
   const today = jerusalemDay(new Date());
   const [first, setFirst] = useState('');
   const [last, setLast] = useState('');
@@ -487,7 +533,12 @@ function DaysOff({ userId, calendar, run, busy }: SectionProps) {
   }
 
   return (
-    <Section title="ימי חופש" hint="בימים האלה לא יוצעו מועדים.">
+    <CollapsibleSection
+      title="ימי חופש"
+      summary={daysOffSummary(calendar.timeOff)}
+      hint="בימים האלה לא יוצעו מועדים."
+      open={open}
+      onToggle={onToggle}>
       {calendar.timeOff.length === 0 ? <EmptyState title="אין ימי חופש מתוכננים." /> : null}
       {calendar.timeOff.map((t) => (
         <ItemRow
@@ -520,7 +571,7 @@ function DaysOff({ userId, calendar, run, busy }: SectionProps) {
         ) : null}
         <FormButtons editing={editingId !== null} busy={busy} onSubmit={submit} onCancel={reset} />
       </FormPanel>
-    </Section>
+    </CollapsibleSection>
   );
 }
 
@@ -532,7 +583,12 @@ const settingsOf = (t: Tutor): TutorSettings => ({
   auto_confirm: t.auto_confirm,
 });
 
-function Rules({ userId, tutor, run, busy }: { userId: string; tutor: Tutor; run: SectionProps['run']; busy: boolean }) {
+function Rules({ userId, tutor, run, busy, open, onToggle }: Collapsible & {
+  userId: string;
+  tutor: Tutor;
+  run: SectionProps['run'];
+  busy: boolean;
+}) {
   const initial = settingsOf(tutor);
   const [values, setValues] = useState<Record<NumericSetting, string>>({
     buffer_min: String(initial.buffer_min),
@@ -561,7 +617,7 @@ function Rules({ userId, tutor, run, busy }: { userId: string; tutor: Tutor; run
   }
 
   return (
-    <Section title="כללי הזמנה">
+    <CollapsibleSection title="כללי הזמנה" summary={bookingRulesSummary(initial)} open={open} onToggle={onToggle}>
       {(Object.keys(SETTINGS_LIMITS) as NumericSetting[]).map((key) => (
         <Field
           key={key}
@@ -592,7 +648,7 @@ function Rules({ userId, tutor, run, busy }: { userId: string; tutor: Tutor; run
         </AutoHideNotice>
       ) : null}
       <Button title="שמירת הכללים" onPress={save} busy={busy} block />
-    </Section>
+    </CollapsibleSection>
   );
 }
 
