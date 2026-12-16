@@ -38,9 +38,7 @@ export function Button({ title, accessibilityLabel, onPress, variant = 'primary'
       {busy ? (
         <ActivityIndicator color={LABEL[variant]} />
       ) : (
-        <Text style={[styles.label, { color: LABEL[variant] }]} numberOfLines={1}>
-          {title}
-        </Text>
+        <Text style={[styles.label, { color: LABEL[variant] }]}>{title}</Text>
       )}
     </PressableScale>
   );
@@ -61,5 +59,5 @@ const styles = StyleSheet.create({
   destructive: { backgroundColor: colors.background, borderWidth: 1, borderColor: colors.danger },
   ghost: { backgroundColor: 'transparent', paddingHorizontal: space.md },
   disabled: { opacity: 0.45 },
-  label: { ...type.body, fontWeight: fonts.bold },
+  label: { ...type.body, fontWeight: fonts.bold, textAlign: 'center' },
 });

@@ -34,7 +34,11 @@ export function Skeleton({ shimmer, style, onBrand }: Props) {
   // side `start` resolves to.
   const band = useAnimatedStyle(() => ({ transform: [{ translateX: `${-170 + shimmer.value * 340}%` }] }));
   return (
-    <View style={[styles.block, onBrand && styles.onBrand, style]}>
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      aria-hidden
+      style={[styles.block, onBrand && styles.onBrand, style]}>
       <Animated.View style={[styles.band, onBrand && styles.bandOnBrand, band]} />
     </View>
   );

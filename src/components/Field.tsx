@@ -13,6 +13,7 @@ export function Field({ label, hint, error, style, onFocus, onBlur, ...input }: 
       <TextInput
         placeholderTextColor={colors.muted}
         accessibilityLabel={label}
+        accessibilityHint={error ? undefined : hint}
         aria-invalid={!!error}
         style={[
           styles.input,

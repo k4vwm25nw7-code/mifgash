@@ -6,12 +6,14 @@ import { colors, fonts, radius, shadow, space, type } from './theme';
 // A tappable row that opens a related screen: title, one line, chevron.
 export function LinkCard({ title, hint, onPress }: { title: string; hint: string; onPress: () => void }) {
   return (
-    <PressableScale accessibilityRole="link" onPress={onPress} style={styles.card}>
+    <PressableScale accessibilityRole="link" accessibilityLabel={`${title}. ${hint}`} onPress={onPress} style={styles.card}>
       <View style={styles.text}>
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.hint}>{hint}</Text>
       </View>
-      <Text style={styles.chevron}>‹</Text>
+      <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.chevron}>
+        ‹
+      </Text>
     </PressableScale>
   );
 }

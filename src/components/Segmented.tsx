@@ -39,6 +39,7 @@ function Segment<T extends string>({
   return (
     <Pressable
       accessibilityRole={kind}
+      accessibilityLabel={option.label}
       accessibilityState={{ checked: selected }}
       aria-checked={selected}
       onPress={() => {
@@ -90,7 +91,7 @@ export function SegmentedMulti<T extends string>({
 }) {
   const picked = new Set<string>(selected);
   return (
-    <View accessibilityLabel={label} style={styles.track}>
+    <View role="group" accessibilityLabel={label} style={styles.track}>
       {options.map((o) => (
         <Segment
           key={o.value}

@@ -195,7 +195,10 @@ export function BookingCard({ booking, movedTo, showTutor = true, hint, expanded
 export function BookingCardSkeleton() {
   const shimmer = useShimmer();
   return (
-    <View style={[styles.card, styles.skeletonCard]}>
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[styles.card, styles.skeletonCard]}>
       <View style={[styles.summary, styles.top]}>
         <Skeleton shimmer={shimmer} style={styles.skeletonDate} />
         <View style={styles.main}>
