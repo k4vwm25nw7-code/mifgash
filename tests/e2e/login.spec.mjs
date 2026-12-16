@@ -19,6 +19,9 @@ test('d. a code from the email signs in and returns to the next page', async ({ 
   );
 
   await page.goto('login?next=/family');
+  const optIn = page.getByRole('checkbox', { name: 'קבלת עדכונים בווטסאפ' });
+  await expect(optIn).toBeVisible();
+  await expect(optIn).toBeChecked();
   await page.getByLabel('מייל').fill(user.email);
   await page.getByRole('button', { name: 'שליחת קוד התחברות' }).click();
   const code = page.getByLabel('קוד');

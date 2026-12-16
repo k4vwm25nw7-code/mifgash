@@ -130,6 +130,20 @@ export async function deletePushToken(token: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+export async function getWhatsappOptIn(userId: string): Promise<boolean> {
+  const row = check(
+    await getSupabase().from('profiles').select('whatsapp_opt_in').eq('id', userId).single<{ whatsapp_opt_in: boolean | null }>(),
+  );
+  return row.whatsapp_opt_in !== false;
+}
+
+export async function setWhatsappOptIn(value: boolean): Promise<void> {
+  const { data, error: userError } = await getSupabase().auth.getUser();
+  if (userError || !data.user) throw new Error('not signed in');
+  const { error } = await getSupabase().from('profiles').update({ whatsapp_opt_in: value }).eq('id', data.user.id);
+  if (error) throw new Error(error.message);
+}
+
 export async function getMyRole(userId: string): Promise<Role> {
   const row = check(
     await getSupabase().from('profiles').select('role').eq('id', userId).single<{ role: Role }>(),

@@ -2,8 +2,14 @@
 // (outbox tutor_cancel_emails, filled by delete_my_account or
 // set_booking_status). Scheduled every 10 minutes (migration 0024). It does
 // nothing unless NOTICE_EMAIL_ENABLED is 'true' and the x-cron-secret header
-// equals CRON_SECRET. Sends through Gmail SMTP on port 465 (implicit TLS;
-// Edge blocks 25 and 587) with SMTP_USER / SMTP_PASS.
+// equals CRON_SECRET. User notices (pros and students) go to WhatsApp when
+// NOTIFY_WHATSAPP_ENABLED is 'true', the login has a verified phone and
+// profiles.whatsapp_opt_in, and a Content SID is stored. Otherwise, and whenever
+// WhatsApp fails, the same notice is emailed. Operator mail (admin, contact,
+// reports) stays on email. Sends through Gmail SMTP on port 465 (implicit TLS;
+// Edge blocks 25 and 587) with SMTP_USER / SMTP_PASS. Twilio credentials are
+// TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and
+// TWILIO_MESSAGING_SERVICE_SID.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6';
 
@@ -30,6 +36,9 @@ import {
   PUBLIC_APP_BASE,
 } from './notices.ts';
 import { STALE_OUTBOX_TABLES, staleClaimCutoffIso } from './staleClaims.ts';
+import { whatsappVariables, type WhatsAppTemplateKey, type NoticeFacts } from './whatsapp.ts';
+import { deliverNotice, twilioConfigFrom, type NoticeRecipient } from './whatsappSend.ts';
+import catalog from '../../whatsapp-templates.json' with { type: 'json' };
 
 const UNSUBSCRIBE_BASE =
   'https://splafkvueovbfavyllfd.supabase.co/functions/v1/unsubscribe-tutor-alert';
@@ -106,6 +115,113 @@ Deno.serve(async (req) => {
   let sent = 0;
   let transport: ReturnType<typeof nodemailer.createTransport> | null = null;
 
+  const waFlag = Deno.env.get('NOTIFY_WHATSAPP_ENABLED') === 'true';
+  const twilio = twilioConfigFrom({
+    accountSid: Deno.env.get('TWILIO_ACCOUNT_SID'),
+    apiKeySid: Deno.env.get('TWILIO_API_KEY_SID'),
+    apiKeySecret: Deno.env.get('TWILIO_API_KEY_SECRET'),
+    messagingServiceSid: Deno.env.get('TWILIO_MESSAGING_SERVICE_SID'),
+  });
+  if (waFlag && !twilio) console.warn('send-tutor-notices: WhatsApp secrets missing, using email');
+  const templateSids = new Map<string, string>();
+  if (waFlag && twilio) {
+    const { data: templateRows, error: templateError } = await db.from('whatsapp_templates').select('key, content_sid');
+    if (templateError) console.warn('send-tutor-notices: WhatsApp template table unavailable, using email');
+    else {
+      for (const row of templateRows ?? []) {
+        // deno-lint-ignore no-explicit-any
+        const template = row as any;
+        if (typeof template.key === 'string' && typeof template.content_sid === 'string' && template.content_sid) {
+          templateSids.set(template.key, template.content_sid);
+        }
+      }
+    }
+  }
+  if (waFlag) {
+    for (const template of catalog.templates) {
+      if (template.content_sid && !templateSids.has(template.key)) templateSids.set(template.key, template.content_sid);
+    }
+  }
+  const optInCache = new Map<string, boolean>();
+  const templateWarned = new Set<string>();
+
+  function asRecipient(
+    account: { id: string; email?: string | null; phone?: string | null; phone_confirmed_at?: string | null } | null | undefined,
+  ): NoticeRecipient | null {
+    if (!account) return null;
+    return {
+      id: account.id,
+      email: account.email ?? null,
+      phone: account.phone ?? null,
+      phone_confirmed_at: account.phone_confirmed_at ?? null,
+    };
+  }
+
+  async function deliverTo(
+    person: NoticeRecipient | null,
+    mail: { subject: string; text: string; html: string; headers?: Record<string, string> },
+    templateKey: WhatsAppTemplateKey,
+    facts: NoticeFacts,
+  ): Promise<'sent' | 'skip' | 'fail'> {
+    let optedIn = false;
+    if (person) {
+      const cached = optInCache.get(person.id);
+      if (cached !== undefined) optedIn = cached;
+      else {
+        const { data, error } = await db.from('profiles').select('whatsapp_opt_in').eq('id', person.id).maybeSingle();
+        // deno-lint-ignore no-explicit-any
+        optedIn = !error && (data as any)?.whatsapp_opt_in !== false;
+        optInCache.set(person.id, optedIn);
+      }
+    }
+    return deliverNotice({
+      flagOn: waFlag,
+      twilio,
+      contentSid: templateSids.get(templateKey) ?? null,
+      user: person,
+      optedIn,
+      templateKey,
+      variables: whatsappVariables(templateKey, facts),
+      email: person?.email,
+      warn: (message) => {
+        if (templateWarned.has(message)) return;
+        templateWarned.add(message);
+        console.warn(message);
+      },
+      sendEmail: async () => {
+        if (!transport) {
+          transport = nodemailer.createTransport({
+            host: 'smtp.gmail.com',
+            port: 465,
+            secure: true,
+            auth: { user, pass },
+          });
+        }
+        await transport.sendMail({
+          from: `מפגש <${user}>`,
+          to: person?.email ?? '',
+          subject: mail.subject,
+          text: mail.text,
+          html: mail.html,
+          ...(mail.headers ? { headers: mail.headers } : {}),
+        });
+      },
+    });
+  }
+
+  async function settle(
+    outcome: 'sent' | 'skip' | 'fail',
+    markDone: () => PromiseLike<unknown>,
+    releaseClaim: () => PromiseLike<unknown>,
+  ): Promise<void> {
+    if (outcome === 'fail') {
+      await releaseClaim();
+      return;
+    }
+    if (outcome === 'sent') sent++;
+    await markDone();
+  }
+
   if (claimedRows.length > 0) {
     const { data: bookings, error: bookingError } = await db
       .from('bookings')
@@ -164,11 +280,6 @@ Deno.serve(async (req) => {
         await releaseClaim();
         continue;
       }
-      const to = tutorUser?.user?.email;
-      if (!deliverable(to)) {
-        await markDone();
-        continue;
-      }
       const { subject, text, html } = buildCancelEmail({
         // deno-lint-ignore no-explicit-any
         tutorName: (b.tutors as any)?.display_name ?? '',
@@ -179,14 +290,18 @@ Deno.serve(async (req) => {
         studentName: reason === 'student_cancelled' ? (b.student_name ?? '') : '',
         dashboardUrl: reason === 'tutor_cancelled' ? `${PUBLIC_APP_BASE}/dashboard` : '',
       });
-      try {
-        await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text, html });
-      } catch {
-        await releaseClaim();
-        continue;
-      }
-      sent++;
-      await markDone();
+      const templateKey: WhatsAppTemplateKey =
+        reason === 'tutor_cancelled'
+          ? 'tutor_cancel_admin'
+          : reason === 'student_account_deleted'
+            ? 'tutor_cancel_account_deleted'
+            : 'tutor_cancel_student';
+      const outcome = await deliverTo(asRecipient(tutorUser?.user), { subject, text, html }, templateKey, {
+        studentName: reason === 'student_cancelled' ? (b.student_name ?? '') : '',
+        startsAt: b.starts_at,
+      });
+      await settle(outcome, markDone, releaseClaim);
+      if (outcome === 'fail') continue;
     }
     }
   }
@@ -240,11 +355,7 @@ Deno.serve(async (req) => {
       await releaseClaim();
       continue;
     }
-    const to = tutorUser?.user?.email;
-    if (!deliverable(to)) {
-      await markDone();
-      continue;
-    }
+    const alertRecipient = asRecipient(tutorUser?.user);
     const { data: tutor } = await db
       .from('tutors')
       .select('display_name, subjects, price_ils, gender, status')
@@ -279,10 +390,9 @@ Deno.serve(async (req) => {
       gender: tutor.gender,
       unsubscribeUrl,
     });
-    try {
-      await transport.sendMail({
-        from: `מפגש <${user}>`,
-        to,
+    const outcome = await deliverTo(
+      alertRecipient,
+      {
         subject,
         text,
         html,
@@ -290,13 +400,16 @@ Deno.serve(async (req) => {
           'List-Unsubscribe': `<${unsubscribeUrl}>`,
           'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
         },
-      });
-    } catch {
-      await releaseClaim();
-      continue;
-    }
-    sent++;
-    await markDone();
+      },
+      'new_tutor_alert',
+      {
+        tutorName: tutor.display_name ?? '',
+        subjects: tutor.subjects ?? [],
+        priceIls: tutor.price_ils ?? 0,
+      },
+    );
+    await settle(outcome, markDone, releaseClaim);
+    if (outcome === 'fail') continue;
   }
 
   const dashboardUrl = `${PUBLIC_APP_BASE}/dashboard`;
@@ -358,19 +471,7 @@ Deno.serve(async (req) => {
           .eq('channel', channel);
         continue;
       }
-      const to = tutorUser?.user?.email;
-      if (!deliverable(to)) {
-        await markDone();
-        continue;
-      }
-      if (!transport) {
-        transport = nodemailer.createTransport({
-          host: 'smtp.gmail.com',
-          port: 465,
-          secure: true,
-          auth: { user, pass },
-        });
-      }
+      const confirmed = b.status === 'confirmed';
       const { subject, text, html } = buildNewBookingEmail({
         // deno-lint-ignore no-explicit-any
         tutorName: (b.tutors as any)?.display_name ?? '',
@@ -378,21 +479,23 @@ Deno.serve(async (req) => {
         // deno-lint-ignore no-explicit-any
         lessonName: (b.lesson_types as any)?.name ?? '',
         studentName: b.student_name ?? '',
-        confirmed: b.status === 'confirmed',
+        confirmed,
         dashboardUrl,
       });
-      try {
-        await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text, html });
-      } catch {
-        await db
+      const outcome = await deliverTo(
+        asRecipient(tutorUser?.user),
+        { subject, text, html },
+        confirmed ? 'tutor_booking_confirmed' : 'tutor_booking_pending',
+        { studentName: b.student_name ?? '', startsAt: b.starts_at },
+      );
+      const releaseBooking = () =>
+        db
           .from('tutor_booking_emails')
           .update({ claimed_at: null, attempts: row.attempts + 1 })
           .eq('booking_id', row.booking_id)
           .eq('channel', channel);
-        continue;
-      }
-      sent++;
-      await markDone();
+      await settle(outcome, markDone, releaseBooking);
+      if (outcome === 'fail') continue;
     }
     }
   }
@@ -432,11 +535,7 @@ Deno.serve(async (req) => {
       await releaseClaim();
       continue;
     }
-    const to = tutorUser?.user?.email;
-    if (!deliverable(to)) {
-      await markDone();
-      continue;
-    }
+    const approvalRecipient = asRecipient(tutorUser?.user);
     const { data: tutor } = await db
       .from('tutors')
       .select('display_name, status')
@@ -451,14 +550,9 @@ Deno.serve(async (req) => {
       tutorName: tutor.display_name ?? '',
       listed,
     });
-    try {
-      await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text, html });
-    } catch {
-      await releaseClaim();
-      continue;
-    }
-    sent++;
-    await markDone();
+    const outcome = await deliverTo(approvalRecipient, { subject, text, html }, 'tutor_approved', { listed });
+    await settle(outcome, markDone, releaseClaim);
+    if (outcome === 'fail') continue;
   }
 
   const { data: rejectionClaimed, error: rejectionClaimError } = await db
@@ -505,11 +599,6 @@ Deno.serve(async (req) => {
       await releaseClaim();
       continue;
     }
-    const to = tutorUser?.user?.email;
-    if (!deliverable(to)) {
-      await markDone();
-      continue;
-    }
     const { data: reasonRow } = await db
       .from('tutor_rejection_reasons')
       .select('reason')
@@ -519,14 +608,11 @@ Deno.serve(async (req) => {
       tutorName: tutor.display_name ?? '',
       reason: reasonRow?.reason ?? null,
     });
-    try {
-      await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text, html });
-    } catch {
-      await releaseClaim();
-      continue;
-    }
-    sent++;
-    await markDone();
+    const outcome = await deliverTo(asRecipient(tutorUser?.user), { subject, text, html }, 'tutor_rejected', {
+      reason: reasonRow?.reason ?? null,
+    });
+    await settle(outcome, markDone, releaseClaim);
+    if (outcome === 'fail') continue;
   }
 
   const contactTo = Deno.env.get('CONTACT_TO') ?? '';
@@ -747,7 +833,7 @@ Deno.serve(async (req) => {
       myLessonsUrl,
     });
 
-    const targets: string[] = [];
+    const recipients: NoticeRecipient[] = [];
     let recipientLookupFailed = false;
     for (const uid of recipientIds) {
       const { data: recipient, error: recipientError } = await db.auth.admin.getUserById(uid);
@@ -755,32 +841,41 @@ Deno.serve(async (req) => {
         recipientLookupFailed = true;
         break;
       }
-      const to = recipient?.user?.email;
-      if (deliverable(to)) targets.push(to!);
+      const person = asRecipient(recipient?.user);
+      if (person) recipients.push(person);
     }
     if (recipientLookupFailed) {
       await releaseClaim();
       continue;
     }
-    if (targets.length === 0) {
+    if (recipients.length === 0) {
       await markSent();
       continue;
     }
 
+    const familyKey = `family_${kind}` as WhatsAppTemplateKey;
     let sendFailed = false;
-    for (const to of targets) {
-      try {
-        await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text, html });
-      } catch {
+    let anySent = false;
+    for (const person of recipients) {
+      const outcome = await deliverTo(person, { subject, text, html }, familyKey, {
+        // deno-lint-ignore no-explicit-any
+        tutorName: (booking.tutors as any)?.display_name ?? '',
+        studentName: booking.student_name ?? '',
+        startsAt: booking.starts_at,
+        endsAt: booking.ends_at,
+        newStartsAt,
+      });
+      if (outcome === 'fail') {
         sendFailed = true;
         break;
       }
+      if (outcome === 'sent') anySent = true;
     }
     if (sendFailed) {
       await releaseClaim();
       continue;
     }
-    sent++;
+    if (anySent) sent++;
     await markSent();
   }
 
@@ -884,7 +979,7 @@ Deno.serve(async (req) => {
       myLessonsUrl,
     });
 
-    const targets: string[] = [];
+    const recipients: NoticeRecipient[] = [];
     let recipientLookupFailed = false;
     for (const uid of recipientIds) {
       const { data: recipient, error: recipientError } = await db.auth.admin.getUserById(uid);
@@ -892,32 +987,39 @@ Deno.serve(async (req) => {
         recipientLookupFailed = true;
         break;
       }
-      const to = recipient?.user?.email;
-      if (deliverable(to)) targets.push(to!);
+      const person = asRecipient(recipient?.user);
+      if (person) recipients.push(person);
     }
     if (recipientLookupFailed) {
       await releaseClaim();
       continue;
     }
-    if (targets.length === 0) {
+    if (recipients.length === 0) {
       await markSent();
       continue;
     }
 
     let sendFailed = false;
-    for (const to of targets) {
-      try {
-        await transport.sendMail({ from: `מפגש <${user}>`, to, subject, text, html });
-      } catch {
+    let anySent = false;
+    for (const person of recipients) {
+      const outcome = await deliverTo(person, { subject, text, html }, 'lesson_reminder', {
+        tutorName: tutor?.display_name ?? '',
+        studentName: booking.student_name ?? '',
+        startsAt: booking.starts_at,
+        endsAt: booking.ends_at,
+        locationLine,
+      });
+      if (outcome === 'fail') {
         sendFailed = true;
         break;
       }
+      if (outcome === 'sent') anySent = true;
     }
     if (sendFailed) {
       await releaseClaim();
       continue;
     }
-    sent++;
+    if (anySent) sent++;
     await markSent();
   }
 

@@ -15,7 +15,7 @@ import { Section } from '@/components/Section';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
-import { deleteTutorAlert, fetchLocalities, listBlockedUsers, listTutorAlerts, unblockUser, type TutorAlert, type UserBlock } from '@/lib/api';
+import { deleteTutorAlert, fetchLocalities, getWhatsappOptIn, listBlockedUsers, listTutorAlerts, setWhatsappOptIn, unblockUser, type TutorAlert, type UserBlock } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { isEmail, isSixDigitCode, otpErrorMessage, RESEND_SECONDS } from '@/lib/authFlow';
 import { accountLabel, formatIsraeliPhone, normalizeIsraeliPhone, type Locality } from '@/lib/domain';
@@ -255,6 +255,71 @@ function TutorAlertsSection() {
   );
 }
 
+function WhatsappNoticesSection({ userId }: { userId: string }) {
+  const [value, setValue] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getWhatsappOptIn(userId).then(
+      (on) => {
+        if (active) setValue(on);
+      },
+      () => {
+        if (active) setError('לא ניתן לטעון את ההגדרה. נסו שוב.');
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  const toggle = async () => {
+    if (value === null || busy) return;
+    const next = !value;
+    setBusy(true);
+    setError(null);
+    try {
+      await setWhatsappOptIn(next);
+      setValue(next);
+    } catch {
+      setError('לא ניתן לעדכן את ההגדרה. נסו שוב.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Section
+      title="עדכונים"
+      hint="עדכונים על שיעורים נשלחים בווטסאפ כשיש מספר מאומת. בלי מספר, או אחרי כיבוי, הם נשלחים במייל.">
+      {value === null && !error ? (
+        <LoadingState label="טוענים את ההגדרה">
+          <SkeletonRows count={1} />
+        </LoadingState>
+      ) : value === null ? null : (
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityLabel="קבלת עדכונים בווטסאפ"
+          accessibilityState={{ checked: value, disabled: busy }}
+          aria-checked={value}
+          disabled={busy}
+          onPress={() => void toggle()}
+          style={({ pressed }) => [styles.alertRow, pressed && styles.rowPressed]}>
+          <Text style={styles.label}>קבלת עדכונים בווטסאפ</Text>
+          <Text style={styles.label}>{value ? 'פעיל' : 'כבוי'}</Text>
+        </Pressable>
+      )}
+      {error ? (
+        <Text role="alert" style={[styles.danger, styles.alertError]}>
+          {error}
+        </Text>
+      ) : null}
+    </Section>
+  );
+}
+
 function BlockedUsersSection() {
   const [blocks, setBlocks] = useState<UserBlock[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -381,6 +446,7 @@ export default function Profile() {
         </View>
       </Section>
       <LessonReminderOffer moment="profile" />
+      <WhatsappNoticesSection userId={session.user.id} />
       {showTutorJoin ? <BecomeTutorCard /> : null}
       {showAddPhone ? <AddContactSection channel="phone" /> : null}
       {showAddEmail ? <AddContactSection channel="email" /> : null}

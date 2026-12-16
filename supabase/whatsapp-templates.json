@@ -1,0 +1,201 @@
+{
+  "sender": "whatsapp:+972523621711",
+  "templates": [
+    {
+      "key": "tutor_booking_pending",
+      "name": "mifgash_tutor_booking_pending",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "התקבלה בקשה לשיעור {{1}} בתאריך {{2}} בשעה {{3}}. יש לאשר או לדחות בלוח הניהול.",
+      "samples": {
+        "1": "עם נועה",
+        "2": "יום חמישי 15 בינואר",
+        "3": "16:00"
+      },
+      "content_sid": "HXf9e7d64924eec374bbcbd769678a2066"
+    },
+    {
+      "key": "tutor_booking_confirmed",
+      "name": "mifgash_tutor_booking_confirmed",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "נקבע שיעור {{1}} בתאריך {{2}} בשעה {{3}}.",
+      "samples": {
+        "1": "עם נועה",
+        "2": "יום חמישי 15 בינואר",
+        "3": "16:00"
+      },
+      "content_sid": "HX277d8e85bc64b71ed305ee80e17dd11d"
+    },
+    {
+      "key": "tutor_cancel_student",
+      "name": "mifgash_tutor_cancel_student",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "השיעור {{1}} בתאריך {{2}} בשעה {{3}} בוטל. השעה פנויה שוב ביומן.",
+      "samples": {
+        "1": "עם נועה",
+        "2": "יום חמישי 15 בינואר",
+        "3": "16:00"
+      },
+      "content_sid": "HXafc0fa1d2687e320c52551323afab6f5"
+    },
+    {
+      "key": "tutor_cancel_account_deleted",
+      "name": "mifgash_tutor_cancel_account_deleted",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "השיעור בתאריך {{1}} בשעה {{2}} בוטל, כי החשבון שהזמין אותו נמחק. השעה פנויה שוב ביומן.",
+      "samples": {
+        "1": "יום חמישי 15 בינואר",
+        "2": "16:00"
+      },
+      "content_sid": "HX7d923f740c20f216ad9ba1ac01a5f499"
+    },
+    {
+      "key": "tutor_cancel_admin",
+      "name": "mifgash_tutor_cancel_admin",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "השיעור בתאריך {{1}} בשעה {{2}} בוטל על ידי הנהלת מפגש. השעה פנויה שוב ביומן.",
+      "samples": {
+        "1": "יום חמישי 15 בינואר",
+        "2": "16:00"
+      },
+      "content_sid": "HX5f0fc9d6d20c22f039c718df102a52a0"
+    },
+    {
+      "key": "tutor_approved",
+      "name": "mifgash_tutor_approved",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "הפרופיל שלך במפגש אושר. {{1}} הפרטים זמינים באפליקציה.",
+      "samples": {
+        "1": "הוא מופיע בחיפוש."
+      },
+      "content_sid": "HXe538d5568df4a89db98a6e3c5fbacfa0"
+    },
+    {
+      "key": "tutor_rejected",
+      "name": "mifgash_tutor_rejected",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "הפרופיל שלך במפגש לא אושר כרגע. {{1}} אפשר לערוך את הפרופיל ולשלוח אותו שוב לבדיקה.",
+      "samples": {
+        "1": "לא צוינה סיבה."
+      },
+      "content_sid": "HXe248cf919dd84bbc82ca383ae11191ce"
+    },
+    {
+      "key": "family_confirmed",
+      "name": "mifgash_family_confirmed",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "השיעור עם {{1}} {{2}} אושר. המועד הוא {{3}} בשעה {{4}}.",
+      "samples": {
+        "1": "דנה",
+        "2": "עבור נועה",
+        "3": "יום חמישי 15 בינואר",
+        "4": "16:00"
+      },
+      "content_sid": "HXbb4496295c01031ed0eebf41008259fa"
+    },
+    {
+      "key": "family_declined",
+      "name": "mifgash_family_declined",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "הבקשה לשיעור עם {{1}} {{2}} לא אושרה. המועד היה {{3}} בשעה {{4}}. אפשר לנסות מועד אחר.",
+      "samples": {
+        "1": "דנה",
+        "2": "עבור נועה",
+        "3": "יום חמישי 15 בינואר",
+        "4": "16:00"
+      },
+      "content_sid": "HXce092e6cc2ae54dc7370ab0d5a9c2d15"
+    },
+    {
+      "key": "family_auto_declined",
+      "name": "mifgash_family_auto_declined",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "הבקשה לשיעור {{1}} עם {{2}} נסגרה כי לא התקבלה תשובה בזמן. המועד היה {{3}} בשעה {{4}}.",
+      "samples": {
+        "1": "עבור נועה",
+        "2": "דנה",
+        "3": "יום חמישי 15 בינואר",
+        "4": "16:00"
+      },
+      "content_sid": "HXa7d2a845c15b23b082e903549807b8b9"
+    },
+    {
+      "key": "family_tutor_cancelled",
+      "name": "mifgash_family_tutor_cancelled",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "השיעור עם {{1}} {{2}} בוטל. המועד היה {{3}} בשעה {{4}}. אפשר לנסות מועד אחר.",
+      "samples": {
+        "1": "דנה",
+        "2": "עבור נועה",
+        "3": "יום חמישי 15 בינואר",
+        "4": "16:00"
+      },
+      "content_sid": "HX55af829c4752d249ab60b304d2c8d568"
+    },
+    {
+      "key": "family_tutor_rescheduled",
+      "name": "mifgash_family_tutor_rescheduled",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "השיעור עם {{1}} {{2}} הועבר למועד חדש: {{3}} בשעה {{4}}.",
+      "samples": {
+        "1": "דנה",
+        "2": "עבור נועה",
+        "3": "יום שישי 16 בינואר",
+        "4": "16:00"
+      },
+      "content_sid": "HX8679be125b446bc8fec2054c918b5a09"
+    },
+    {
+      "key": "family_tutor_account_deleted",
+      "name": "mifgash_family_tutor_account_deleted",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "השיעור עם {{1}} {{2}} בוטל כי חשבון המורה נמחק. המועד היה {{3}} בשעה {{4}}. אפשר לחפש מורה אחר.",
+      "samples": {
+        "1": "דנה",
+        "2": "עבור נועה",
+        "3": "יום חמישי 15 בינואר",
+        "4": "16:00"
+      },
+      "content_sid": "HXe338d8ac1a43c68ed330a7ccc1c489f4"
+    },
+    {
+      "key": "lesson_reminder",
+      "name": "mifgash_lesson_reminder",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "תזכורת: {{1}} יש שיעור עם {{2}} {{3}} בתאריך {{4}} בשעות {{5}}. הפרטים במפגש.",
+      "samples": {
+        "1": "מחר",
+        "2": "דנה",
+        "3": "עבור נועה",
+        "4": "יום חמישי 15 בינואר",
+        "5": "16:00–17:00"
+      },
+      "content_sid": "HX9be933bbaf67d58054ab05a7e3ca5f3f"
+    },
+    {
+      "key": "new_tutor_alert",
+      "name": "mifgash_new_tutor_alert",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "פרופיל מורה חדש שמתאים לסינון ששמרת: {{1}}. {{2}} אפשר לבטל את ההתראה במפגש.",
+      "samples": {
+        "1": "דנה, מתמטיקה",
+        "2": "החל מ-120 שקלים לשיעור."
+      },
+      "content_sid": "HXfe332c05cdb935ca468091de6255dc9a"
+    }
+  ]
+}

@@ -17,6 +17,8 @@ export const THROWAWAY_TEST_EMAIL = /^test-(e2e|student|tutor|admin)-[0-9a-f-]{3
 export const SMS_LANE_TEST_EMAIL = /^test-sms015-[0-9a-f-]{36}@example\.com$/;
 // Report/block RLS users. Kept off the cron pattern so a parallel cleanup does not delete them.
 export const UGC_LANE_TEST_EMAIL = /^test-ugc050-[0-9a-f-]{36}@example\.com$/;
+// WhatsApp notice RLS users. Kept off the cron pattern so a parallel cleanup does not delete them.
+export const WA_LANE_TEST_EMAIL = /^test-wa020-[0-9a-f-]{36}@example\.com$/;
 
 const OTP_MAP = /^([0-9]{1,15}=[0-9]+,?)*$/;
 
@@ -39,7 +41,12 @@ export function isStoreReviewAccount(user) {
 export function isStaleTestUser(user, cutoffMs) {
   if (isStoreReviewAccount(user)) return false;
   const email = String(user?.email ?? '');
-  if (!THROWAWAY_TEST_EMAIL.test(email) && !SMS_LANE_TEST_EMAIL.test(email) && !UGC_LANE_TEST_EMAIL.test(email)) {
+  if (
+    !THROWAWAY_TEST_EMAIL.test(email) &&
+    !SMS_LANE_TEST_EMAIL.test(email) &&
+    !UGC_LANE_TEST_EMAIL.test(email) &&
+    !WA_LANE_TEST_EMAIL.test(email)
+  ) {
     return false;
   }
   return Date.parse(user?.created_at) < cutoffMs;
