@@ -282,6 +282,7 @@ function DomainChoice({ value, onChange }: { value: Domain | undefined; onChange
       <PressableScale
         accessibilityRole="radio"
         accessibilityState={{ checked: allSelected }}
+        accessibilityLabel="כל הקטגוריות"
         onPress={() => {
           if (allSelected) return;
           onChange(undefined);

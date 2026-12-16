@@ -56,7 +56,8 @@ export function LocalityPicker({ open, onClose, title, localities, onSelect, sel
             accessibilityRole="button"
             accessibilityLabel="ניקוי החיפוש"
             onPress={() => setQuery('')}
-            hitSlop={8}>
+            hitSlop={8}
+            style={styles.clear}>
             <Icon name="close-circle" size={20} color={colors.muted} />
           </Pressable>
         ) : null}
@@ -132,6 +133,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     outlineWidth: 0,
   },
+  clear: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   caption: { ...type.caption, color: colors.muted },
   list: {
     marginTop: -space.sm,

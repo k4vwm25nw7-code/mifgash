@@ -30,7 +30,7 @@ import { Icon } from '@/components/Icon';
 import { COLLAPSE_DISTANCE, COLLAPSED_TITLE_SCALE, PARALLAX } from '@/components/motion';
 import { PageTitle } from '@/components/PageTitle';
 import { PressableScale } from '@/components/PressableScale';
-import { EmptyState, ErrorState } from '@/components/States';
+import { BusyRegion, EmptyState, ErrorState } from '@/components/States';
 import { SortSheet } from '@/components/SortSheet';
 import { slop, TouchSlop } from '@/components/TouchSlop';
 import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
@@ -730,9 +730,15 @@ export default function Browse() {
             ) : null}
             <View style={styles.results}>
               {error ? <ErrorState message={error} onRetry={retry} /> : null}
-              {!tutors && !error
-                ? Array.from({ length: SKELETON_CARDS }, (_, i) => <TutorCardSkeleton key={i} />)
-                : null}
+              {!tutors && !error ? (
+                <BusyRegion label="טוענים מורים">
+                  <View style={{ gap: space.md }}>
+                    {Array.from({ length: SKELETON_CARDS }, (_, i) => (
+                      <TutorCardSkeleton key={i} />
+                    ))}
+                  </View>
+                </BusyRegion>
+              ) : null}
               {tutors?.length === 0 && query.locality !== undefined ? (
                 <EmptyState
                   title={
@@ -990,7 +996,7 @@ const styles = StyleSheet.create({
   },
   alertText: { ...type.small, flex: 1, color: colors.text },
   alertButton: {
-    minHeight: 34,
+    minHeight: 44,
     paddingHorizontal: space.md + 2,
     borderRadius: radius.pill,
     backgroundColor: colors.primary,
@@ -1009,7 +1015,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   applied: {
-    minHeight: 32,
+    minHeight: 44,
     paddingStart: space.md,
     paddingEnd: 10,
     borderRadius: radius.pill,
@@ -1021,7 +1027,7 @@ const styles = StyleSheet.create({
   appliedPressed: { opacity: 0.7 },
   appliedLabel: { ...type.caption, fontSize: 13, lineHeight: 18, fontWeight: fonts.medium, color: colors.primary },
   appliedX: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.primary },
-  clearAll: { minHeight: 32, justifyContent: 'center', paddingHorizontal: space.xs },
+  clearAll: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space.xs },
   clearAllLabel: {
     ...type.caption,
     fontSize: 13,

@@ -82,7 +82,19 @@ export const TutorCard = memo(function TutorCard({
     <Animated.View style={entering}>
       <View style={styles.card}>
         <Link href={{ pathname: '/tutor', params: { id: tutor.id } }} prefetch asChild>
-          <PressableScale onPressIn={captureOrigin} style={styles.cardLink}>
+          <PressableScale
+            accessibilityRole="link"
+            accessibilityLabel={[
+              tutor.display_name,
+              tutorSubjectsDisplayLine(tutor),
+              mode,
+              place,
+              availableThisWeek ? 'פנוי השבוע' : null,
+            ]
+              .filter(Boolean)
+              .join(', ')}
+            onPressIn={captureOrigin}
+            style={styles.cardLink}>
             <View ref={avatarRef}>
               <Avatar name={tutor.display_name} uri={tutor.photo_url} seed={tutor.id} size={CARD_AVATAR} />
             </View>

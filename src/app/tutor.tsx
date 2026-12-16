@@ -20,7 +20,7 @@ import { Avatar } from '@/components/Avatar';
 import { Badge } from '@/components/Badge';
 import { BottomSheet } from '@/components/LazySheet';
 import { Button } from '@/components/Button';
-import { Chip } from '@/components/Chip';
+import { Chip, ChoiceRow } from '@/components/Chip';
 import { ContactBlock } from '@/components/ContactBlock';
 import { ContentActions } from '@/components/ContentActions';
 import {
@@ -50,7 +50,7 @@ import { PressableScale } from '@/components/PressableScale';
 import { ReviewList } from '@/components/ReviewList';
 import { SlotPicker } from '@/components/SlotPicker';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
-import { EmptyState, ErrorState } from '@/components/States';
+import { BusyRegion, EmptyState, ErrorState } from '@/components/States';
 import { modeLabel } from '@/components/TutorCard';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
 import {
@@ -314,19 +314,21 @@ function ProfileDetails({ tutor }: { tutor: Tutor }) {
 
 function HeroSkeleton({ shimmer, topInset }: { shimmer: SharedValue<number>; topInset: number }) {
   return (
-    <View
-      style={[
-        styles.heroInner,
-        { paddingTop: topInset + BAR_HEIGHT + space.md, paddingBottom: radius.xl + space.md },
-      ]}>
-      <Skeleton shimmer={shimmer} onBrand style={styles.heroSkeletonAvatar} />
-      <Skeleton shimmer={shimmer} onBrand style={styles.heroSkeletonName} />
-      <View style={styles.heroChipRow}>
-        <Skeleton shimmer={shimmer} onBrand style={styles.heroSkeletonChip} />
-        <Skeleton shimmer={shimmer} onBrand style={styles.heroSkeletonChip} />
+    <BusyRegion label="טוענים את הפרופיל">
+      <View
+        style={[
+          styles.heroInner,
+          { paddingTop: topInset + BAR_HEIGHT + space.md, paddingBottom: radius.xl + space.md },
+        ]}>
+        <Skeleton shimmer={shimmer} onBrand style={styles.heroSkeletonAvatar} />
+        <Skeleton shimmer={shimmer} onBrand style={styles.heroSkeletonName} />
+        <View style={styles.heroChipRow}>
+          <Skeleton shimmer={shimmer} onBrand style={styles.heroSkeletonChip} />
+          <Skeleton shimmer={shimmer} onBrand style={styles.heroSkeletonChip} />
+        </View>
+        <Skeleton shimmer={shimmer} onBrand style={styles.heroSkeletonPrice} />
       </View>
-      <Skeleton shimmer={shimmer} onBrand style={styles.heroSkeletonPrice} />
-    </View>
+    </BusyRegion>
   );
 }
 
@@ -365,7 +367,11 @@ function ProfileBodySkeleton({ shimmer }: { shimmer: SharedValue<number> }) {
 
 function CtaSkeleton({ shimmer, bottomInset }: { shimmer: SharedValue<number>; bottomInset: number }) {
   return (
-    <View style={[styles.cta, { paddingBottom: bottomInset + space.md }]} pointerEvents="none">
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[styles.cta, { paddingBottom: bottomInset + space.md }]}
+      pointerEvents="none">
       <Glass tone="light" style={StyleSheet.absoluteFill} />
       <View style={[styles.ctaButton, styles.ctaSkeletonButton]}>
         <View style={styles.ctaSkeletonCopy}>
@@ -964,6 +970,7 @@ function TutorProfile({ id }: { id?: string }) {
           <Glass tone="light" style={StyleSheet.absoluteFill} />
           <PressableScale
             accessibilityRole="button"
+            accessibilityLabel={`הזמנת ${terms.session}, ${priceLabel}`}
             onPress={() => setBookingOpen(true)}
             {...ctaHoverHandlers}
             style={[styles.ctaButton, ctaHovered && styles.ctaButtonHover]}>
@@ -985,16 +992,17 @@ function TutorProfile({ id }: { id?: string }) {
             <EmptyState title="עדיין לא הוגדרו סוגי שיעורים אצל המורה." />
           ) : (
             <>
-              <View style={ui.row}>
+              <ChoiceRow label={`סוג ${terms.session}`}>
                 {data.calendar.lessonTypes.map((t) => (
                   <Chip
                     key={t.id}
+                    kind="radio"
                     label={`${t.name} · ${t.minutes} דק׳ · ${formatPrice(t.price_ils)}`}
                     selected={t.id === lessonType.id}
                     onPress={() => setTypeId(t.id)}
                   />
                 ))}
-              </View>
+              </ChoiceRow>
               <BookingHint />
               <SlotPicker
                 tutorId={data.tutor.id}
