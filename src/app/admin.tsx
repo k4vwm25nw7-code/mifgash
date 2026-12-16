@@ -27,6 +27,7 @@ import { useAuth } from '@/lib/auth';
 import {
   bookingStudentName,
   tutorReadinessLabels,
+  updateThenReload,
   type Tutor,
   type TutorReadinessFlags,
   type TutorStatus,
@@ -156,16 +157,18 @@ function AdminPanel() {
   async function decide(id: string, status: TutorStatus, rejectionReason?: string | null) {
     setBusyId(id);
     setError(null);
-    try {
-      await adminSetTutorStatus(id, status, rejectionReason);
-      apply(await fetchAdminData());
-    } catch (e) {
-      if (mounted.current) {
-        const msg = e instanceof Error ? e.message : '';
-        setError(APPROVAL_ERRORS[msg] || (msg === 'rejection reason too long' ? 'סיבת הדחייה ארוכה מדי.' : 'העדכון נכשל.'));
-      }
-    } finally {
-      if (mounted.current) setBusyId(null);
+    const out = await updateThenReload(() => adminSetTutorStatus(id, status, rejectionReason), fetchAdminData);
+    if (!mounted.current) return;
+    setBusyId(null);
+    if (out.kind === 'ok') {
+      apply(out.data);
+    } else if (out.kind === 'reload_failed') {
+      // The lists are stale: show the load error with its retry button.
+      setPending(null);
+      setError('הסטטוס עודכן, אבל רענון הרשימות נכשל.');
+    } else {
+      const msg = out.error instanceof Error ? out.error.message : '';
+      setError(APPROVAL_ERRORS[msg] || (msg === 'rejection reason too long' ? 'סיבת הדחייה ארוכה מדי.' : 'העדכון נכשל.'));
     }
   }
 

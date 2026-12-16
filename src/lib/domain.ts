@@ -1902,6 +1902,24 @@ export function tutorReadinessLabels(flags: TutorReadinessFlags): {
   };
 }
 
+// Admin actions: a write, then a list reload. A failed reload must not be
+// reported as a failed write (the status did change).
+export async function updateThenReload<T>(
+  update: () => Promise<void>,
+  reload: () => Promise<T>,
+): Promise<{ kind: 'ok'; data: T } | { kind: 'update_failed'; error: unknown } | { kind: 'reload_failed' }> {
+  try {
+    await update();
+  } catch (error) {
+    return { kind: 'update_failed', error };
+  }
+  try {
+    return { kind: 'ok', data: await reload() };
+  } catch {
+    return { kind: 'reload_failed' };
+  }
+}
+
 // The server leaves an approved tutor out of search until it has both a lesson
 // type and weekly hours (tutor_is_listable, migration 0046).
 export function hiddenFromSearch(status: TutorStatus, flags: TutorReadinessFlags): boolean {
