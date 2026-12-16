@@ -45,8 +45,8 @@ async function signInWithBackoff(admin, email, tries = 12) {
 
 // role: 'student' | 'tutor' | 'admin'. Tutors sign up through their own
 // client (so they start pending) and get no private data yet.
-export async function makeUser(role, tutorFields = {}) {
-  const email = `test-${role}-${randomUUID()}@example.com`;
+export async function makeUser(role, tutorFields = {}, emailTag = role) {
+  const email = `test-${emailTag}-${randomUUID()}@example.com`;
   const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
   if (error) throw error;
   const id = data.user.id;

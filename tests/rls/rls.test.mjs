@@ -4026,6 +4026,23 @@ describe('tutor rejection reason and resubmit (migration 0050)', () => {
     assert.ifError(upd.error);
     assert.equal(upd.data.status, 'rejected');
   });
+
+  it('a gender-only edit on a rejected profile returns it to pending', async () => {
+    const T = await makeUser('tutor', {}, 'scan060');
+    assert.ifError(
+      (await adm.client.rpc('admin_set_tutor_status', {
+        p_tutor_id: T.id,
+        p_status: 'rejected',
+        p_rejection_reason: 'נדרש עדכון',
+      })).error,
+    );
+    const upd = await T.client.from('tutors').update({ gender: 'women' }).eq('id', T.id).select('status, gender').single();
+    assert.ifError(upd.error);
+    assert.equal(upd.data.gender, 'women');
+    assert.equal(upd.data.status, 'pending');
+    const reason = await T.client.from('tutor_rejection_reasons').select('reason').eq('tutor_id', T.id);
+    assertHidden(reason);
+  });
 });
 
 describe('test tutors hidden from the live site (migration 0034)', () => {
