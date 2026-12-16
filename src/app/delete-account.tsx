@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
+import { ContactLine } from '@/components/LegalPage';
 import { ScreenShell } from '@/components/ScreenShell';
 import { Banner, Section } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
@@ -66,6 +67,25 @@ function bullets(s: Situation): { deleted: string[]; kept: string[] } {
   }
 }
 
+// Shown to signed-out visitors: the public account-deletion page the stores link to.
+const SIGNED_OUT = {
+  steps: [
+    'מתחברים לאפליקציה או לאתר עם המייל של החשבון.',
+    'בפרופיל בוחרים «מחיקת חשבון», מקלידים «מחק» ומאשרים. המחיקה מיידית.',
+  ],
+  deleted: [
+    'החשבון וההתחברות.',
+    'פרופיל מקצועי, אם יש: התמונה, סוגי השיעורים, היומן ופרטי התשלום.',
+    'אם זו ההתחברות האחרונה במשפחה: פרופילי התלמידים, המועדפים וההתראות.',
+    'שיעורים עתידיים של פרופיל מקצועי, או של משפחה כשזו ההתחברות האחרונה בה, מתבטלים והצד השני מקבל הודעה.',
+  ],
+  kept: [
+    'שיעורים שכבר התקיימו נשארים אצל הצד השני, בלי פרטים מזהים.',
+    'ביקורות שנכתבו נשארות בלי שם.',
+    'אם נשארות במשפחה התחברויות אחרות, המשפחה ונתוניה נשארים להן.',
+  ],
+};
+
 function BulletList({ items }: { items: string[] }) {
   return (
     <View style={styles.list}>
@@ -121,6 +141,16 @@ export default function DeleteAccountScreen() {
     return (
       <ScreenShell title="מחיקת חשבון" subtitle="לא ניתן לשחזר">
         <SignInPrompt message="כדי למחוק חשבון יש להתחבר תחילה." next="/delete-account" />
+        <Section title="איך מוחקים חשבון">
+          <BulletList items={SIGNED_OUT.steps} />
+        </Section>
+        <Section title="מה נמחק">
+          <BulletList items={SIGNED_OUT.deleted} />
+        </Section>
+        <Section title="מה נשמר">
+          <BulletList items={SIGNED_OUT.kept} />
+        </Section>
+        <ContactLine lead="אין גישה לחשבון? אפשר לבקש מחיקה" />
       </ScreenShell>
     );
   }
