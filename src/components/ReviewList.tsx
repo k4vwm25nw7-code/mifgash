@@ -5,6 +5,7 @@ import { finalConfirm } from '@/lib/confirm';
 import { ANONYMOUS_STUDENT_LABEL, averageRating, countLabel, reviewerName, TIME_ZONE } from '@/lib/domain';
 
 import { Button } from './Button';
+import { ContentActions } from './ContentActions';
 import { EmptyState } from './States';
 import { colors, fonts, type, ui } from './theme';
 
@@ -13,7 +14,17 @@ const dateOf = (iso: string) => new Date(iso).toLocaleDateString('he-IL', { time
 
 // Reviewers show only the student's first name. `onDelete` (admins) adds a
 // delete button behind a final confirm.
-export function ReviewList({ reviews, onDelete }: { reviews: Review[]; onDelete?: (id: string) => void }) {
+export function ReviewList({
+  reviews,
+  onDelete,
+  returnTo = '/tutor',
+  onAuthorBlocked,
+}: {
+  reviews: Review[];
+  onDelete?: (id: string) => void;
+  returnTo?: string;
+  onAuthorBlocked?: () => void;
+}) {
   const average = averageRating(reviews.map((r) => r.rating));
 
   async function confirmDelete(id: string) {
@@ -42,6 +53,12 @@ export function ReviewList({ reviews, onDelete }: { reviews: Review[]; onDelete?
             {reviewerName(r.student_first_name)} · {dateOf(r.created_at)}
             {r.updated_at ? ` · נערך ${dateOf(r.updated_at)}` : ''}
           </Text>
+          <ContentActions
+            report={{ targetType: 'review', targetId: r.id }}
+            block={{ kind: 'review', reviewId: r.id }}
+            returnTo={returnTo}
+            onBlocked={onAuthorBlocked}
+          />
           {onDelete ? (
             <View style={styles.actions}>
               <Button

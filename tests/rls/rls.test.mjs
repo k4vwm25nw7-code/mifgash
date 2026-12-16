@@ -5,7 +5,7 @@
 // reviews.
 import { Buffer } from 'node:buffer';
 import assert from 'node:assert/strict';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { after, afterEach, before, describe, it } from 'node:test';
 
@@ -35,7 +35,7 @@ import {
   DEFAULT_TUTOR,
   TUTOR_PRIVATE as PRIVATE,
 } from '../helpers.mjs';
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../../scripts/lib/supabase-admin.mjs';
+import { signInAs, SUPABASE_ANON_KEY, SUPABASE_URL } from '../../scripts/lib/supabase-admin.mjs';
 import { createClient } from '@supabase/supabase-js';
 
 const REF = process.env.SUPABASE_PROJECT_REF ?? 'splafkvueovbfavyllfd';
@@ -5067,5 +5067,221 @@ describe('student punch card (0062)', () => {
       `select count(*)::int as n from supabase_migrations.schema_migrations where version = '0062'`,
     );
     assert.equal(applied.n, 1);
+  });
+});
+
+// Unique prefix so parallel lanes' cleanup does not delete these users.
+// Tutors are flagged is_test before approval so they stay out of public search
+// (the email does not match is_throwaway_test_email).
+describe('content reports and blocks', () => {
+  const made = [];
+
+  async function ugcUser(kind) {
+    const email = `test-ugc050-${randomUUID()}@example.com`;
+    const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
+    assert.ifError(error);
+    const id = data.user.id;
+    made.push(id);
+    if (kind === 'admin') {
+      assert.ifError((await admin.from('profiles').update({ role: 'admin' }).eq('id', id)).error);
+    }
+    const { client } = await signInAs(admin, email);
+    if (kind === 'tutor') {
+      assert.ifError((await client.from('tutors').insert({ id, ...DEFAULT_TUTOR, display_name: 'בדיקת דיווח' })).error);
+      const flagged = await admin.from('tutors').update({ is_test: true }).eq('id', id).select('is_test').single();
+      assert.ifError(flagged.error);
+      assert.equal(flagged.data.is_test, true);
+      assert.ifError((await admin.from('tutors').update({ status: 'approved' }).eq('id', id)).error);
+    }
+    return { id, email, client };
+  }
+
+  after(async () => {
+    const failures = [];
+    for (const id of made) {
+      const { error } = await admin.auth.admin.deleteUser(id);
+      if (error && error.status !== 404) failures.push(`${id}: ${error.message}`);
+    }
+    if (failures.length) throw new Error(failures.join('\n'));
+  });
+
+  it('lets the reporter insert, the admin read and close, and hides the queue', async () => {
+    const [reporter, stranger, moderator] = await Promise.all([ugcUser('student'), ugcUser('student'), ugcUser('admin')]);
+    const target = randomUUID();
+    const inserted = await reporter.client.from('content_reports').insert({
+      reporter_id: reporter.id,
+      target_type: 'tutor',
+      target_id: target,
+      reason: 'spam',
+      details: 'בדיקת דיווח',
+    });
+    assert.ifError(inserted.error);
+    const { data: stored, error: storedError } = await admin
+      .from('content_reports')
+      .select('id, status, reason')
+      .eq('reporter_id', reporter.id)
+      .eq('target_id', target)
+      .single();
+    assert.ifError(storedError);
+    assert.equal(stored.status, 'open');
+    assert.equal(stored.reason, 'spam');
+
+    const { data: queued, error: queueError } = await admin
+      .from('content_report_emails')
+      .select('report_id, channel, sent_at')
+      .eq('report_id', stored.id)
+      .single();
+    assert.ifError(queueError);
+    assert.equal(queued.channel, 'email');
+    assert.equal(queued.sent_at, null);
+
+    assertHidden(await anon.from('content_reports').select('id').eq('id', stored.id));
+    assertHidden(await anon.from('content_report_emails').select('report_id'));
+    assertHidden(await reporter.client.from('content_reports').select('id').eq('id', stored.id));
+    assertHidden(await reporter.client.from('content_report_emails').select('report_id'));
+    assertHidden(await stranger.client.from('content_reports').select('id'));
+
+    const forged = await reporter.client.from('content_reports').insert({
+      reporter_id: stranger.id,
+      target_type: 'review',
+      target_id: target,
+      reason: 'other',
+      details: '',
+    });
+    assert.ok(forged.error);
+
+    const sneaky = await reporter.client
+      .from('content_reports')
+      .update({ status: 'handled', handled_at: new Date().toISOString(), handled_by: reporter.id })
+      .eq('id', stored.id)
+      .select('id');
+    assert.ifError(sneaky.error);
+    assert.deepEqual(sneaky.data, []);
+    const { data: stillOpen } = await admin.from('content_reports').select('status').eq('id', stored.id).single();
+    assert.equal(stillOpen.status, 'open');
+
+    const closed = await moderator.client
+      .from('content_reports')
+      .update({ status: 'handled', handled_at: new Date().toISOString(), handled_by: moderator.id })
+      .eq('id', stored.id)
+      .select('id, status');
+    assert.ifError(closed.error);
+    assert.equal(closed.data[0].status, 'handled');
+    const openLeft = await moderator.client.from('content_reports').select('id').eq('id', stored.id).eq('status', 'open');
+    assert.ifError(openLeft.error);
+    assert.deepEqual(openLeft.data, []);
+  });
+
+  it('keeps blocks private and reports the relation both ways', async () => {
+    const [student, tutor, stranger] = await Promise.all([ugcUser('student'), ugcUser('tutor'), ugcUser('student')]);
+    const before = await student.client.rpc('block_relation', { p_other: tutor.id });
+    assert.ifError(before.error);
+    assert.equal(before.data, 'none');
+
+    const self = await student.client.from('user_blocks').insert({
+      blocker_id: student.id,
+      blocked_id: student.id,
+      label: 'עצמי',
+    });
+    assert.ok(self.error);
+
+    const blocked = await student.client.from('user_blocks').insert({
+      blocker_id: student.id,
+      blocked_id: tutor.id,
+      label: 'בדיקת דיווח',
+    }).select('blocked_id');
+    assert.ifError(blocked.error);
+    assert.equal(blocked.data[0].blocked_id, tutor.id);
+
+    const mine = await student.client.from('user_blocks').select('blocked_id, label');
+    assert.ifError(mine.error);
+    assert.deepEqual(mine.data.map((row) => row.blocked_id), [tutor.id]);
+    assertHidden(await tutor.client.from('user_blocks').select('blocker_id').eq('blocker_id', student.id));
+    assertHidden(await stranger.client.from('user_blocks').select('blocked_id'));
+    assertHidden(await anon.from('user_blocks').select('blocked_id'));
+
+    const studentSide = await student.client.rpc('block_relation', { p_other: tutor.id });
+    const tutorSide = await tutor.client.rpc('block_relation', { p_other: student.id });
+    assert.equal(studentSide.data, 'blocked');
+    assert.equal(tutorSide.data, 'blocked_by');
+    const who = await tutor.client.rpc('users_who_blocked_me');
+    assert.ifError(who.error);
+    assert.ok(who.data.includes(student.id));
+    assert.equal((await anon.rpc('block_relation', { p_other: tutor.id })).error?.code, '42501');
+
+    const day = addDays(today, 9);
+    assert.ifError(
+      (
+        await tutor.client.from('lesson_types').insert({
+          tutor_id: tutor.id,
+          name: 'שיעור',
+          minutes: 60,
+          price_ils: 100,
+        })
+      ).error,
+    );
+    const types = await tutor.client.from('lesson_types').select('id').eq('tutor_id', tutor.id);
+    assert.ifError(types.error);
+    assert.ifError(
+      (
+        await tutor.client.from('availability_rules').insert({
+          tutor_id: tutor.id,
+          weekday: weekdayOf(day),
+          start_min: 9 * 60,
+          end_min: 13 * 60,
+        })
+      ).error,
+    );
+    const booked = await student.client
+      .rpc('book_slot', {
+        p_lesson_type: types.data[0].id,
+        p_starts_at: at(day, '10:00'),
+        p_note: 'הודעה לבדיקה',
+      })
+      .single();
+    assert.ifError(booked.error);
+    const counter = await tutor.client.rpc('block_booking_counterparty', { p_booking: booked.data.booking_id });
+    assert.ifError(counter.error);
+    const both = await student.client.rpc('block_relation', { p_other: tutor.id });
+    assert.equal(both.data, 'both');
+
+    const { data: profile } = await admin
+      .from('family_members')
+      .select('family_id, student_profile_id')
+      .eq('user_id', stranger.id)
+      .single();
+    let profileId = profile.student_profile_id;
+    if (!profileId) {
+      const { data: profiles, error } = await admin
+        .from('student_profiles')
+        .select('id')
+        .eq('family_id', profile.family_id)
+        .limit(1);
+      assert.ifError(error);
+      profileId = profiles[0].id;
+    }
+    const review = await admin
+      .from('reviews')
+      .insert({
+        tutor_id: tutor.id,
+        student_id: stranger.id,
+        student_profile_id: profileId,
+        rating: 5,
+        body: 'בדיקה',
+        student_first_name: 'בדיקה',
+      })
+      .select('id')
+      .single();
+    assert.ifError(review.error);
+    assert.ifError((await student.client.rpc('block_review_author', { p_review: review.data.id })).error);
+    const hidden = await student.client.rpc('hidden_review_ids', { p_tutor: tutor.id });
+    assert.ifError(hidden.error);
+    assert.ok(hidden.data.includes(review.data.id));
+    const author = await student.client.from('reviews').select('student_id').eq('id', review.data.id);
+    assert.ok(author.error || (author.data ?? []).every((row) => row.student_id == null));
+
+    const removed = await student.client.from('user_blocks').delete().eq('blocked_id', tutor.id).select('blocked_id');
+    assert.ifError(removed.error);
+    assert.equal(removed.data.length, 1);
   });
 });

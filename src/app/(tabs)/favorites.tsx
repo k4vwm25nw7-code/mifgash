@@ -8,9 +8,10 @@ import { StudentSwitcher } from '@/components/StudentSwitcher';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
 import { space } from '@/components/theme';
-import { listFavoriteTutors } from '@/lib/api';
+import { listBlockedIds, listFavoriteTutors } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { Tutor } from '@/lib/domain';
+import { excludeBlocked } from '@/lib/moderation';
 import { useFamily } from '@/lib/family';
 import { useFavorites } from '@/lib/favoritesContext';
 
@@ -76,10 +77,10 @@ function SavedTutors() {
     if (!familyReady || !profileId) return () => undefined;
     const request = ++latest.current;
     setLoadError(false);
-    Promise.all([listFavoriteTutors(profileId), reload()]).then(
-      ([list]) => {
+    Promise.all([listFavoriteTutors(profileId), reload(), listBlockedIds()]).then(
+      ([list, , blocked]) => {
         if (request !== latest.current) return;
-        setTutors(list);
+        setTutors(excludeBlocked(list, new Set(blocked)));
       },
       () => request === latest.current && setLoadError(true),
     );

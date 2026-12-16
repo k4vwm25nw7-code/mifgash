@@ -18,10 +18,13 @@ import { colors, fonts, radius, shadow, space, type } from '@/components/theme';
 import {
   adminSetTutorStatus,
   listAdminUpcomingBookings,
+  listOpenReports,
   listPendingTutors,
   listTutorReadiness,
   listTutorsByStatus,
+  markReportHandled,
   type Booking,
+  type ContentReport,
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
@@ -32,19 +35,22 @@ import {
   type TutorReadinessFlags,
   type TutorStatus,
 } from '@/lib/domain';
+import { formatDate } from '@/lib/format';
+import { reportReasonLabel, reportTargetLabel } from '@/lib/moderation';
 
 async function fetchAdminData() {
-  const [pending, approved, rejected, upcoming] = await Promise.all([
+  const [pending, approved, rejected, upcoming, reports] = await Promise.all([
     listPendingTutors(),
     listTutorsByStatus(['approved']),
     listTutorsByStatus(['rejected']),
     listAdminUpcomingBookings(),
+    listOpenReports(),
   ]);
   const readiness = await listTutorReadiness([...pending, ...approved, ...rejected].map((t) => t.id));
-  return { pending, approved, rejected, upcoming, readiness };
+  return { pending, approved, rejected, upcoming, readiness, reports };
 }
 
-const SUBTITLE = 'אישור מורים, הסרה מהחיפוש וביטול שיעורים';
+const SUBTITLE = 'אישור מורים, הסרה מהחיפוש, ביטול שיעורים ודיווחים';
 
 function AdminSkeleton() {
   return (
@@ -122,6 +128,7 @@ function AdminPanel() {
   const [approved, setApproved] = useState<Tutor[]>([]);
   const [rejected, setRejected] = useState<Tutor[]>([]);
   const [upcoming, setUpcoming] = useState<Booking[]>([]);
+  const [reports, setReports] = useState<ContentReport[]>([]);
   const [readiness, setReadiness] = useState<Record<string, TutorReadinessFlags>>({});
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -138,6 +145,7 @@ function AdminPanel() {
     setApproved(data.approved);
     setRejected(data.rejected);
     setUpcoming(data.upcoming);
+    setReports(data.reports);
     setReadiness(data.readiness);
   };
 
@@ -169,6 +177,20 @@ function AdminPanel() {
     } else {
       const msg = out.error instanceof Error ? out.error.message : '';
       setError(APPROVAL_ERRORS[msg] || (msg === 'rejection reason too long' ? 'סיבת הדחייה ארוכה מדי.' : 'העדכון נכשל.'));
+    }
+  }
+
+  async function handleReport(id: string) {
+    setBusyId(id);
+    setError(null);
+    try {
+      await markReportHandled(id);
+      if (!mounted.current) return;
+      setReports((rows) => rows.filter((report) => report.id !== id));
+    } catch {
+      if (mounted.current) setError('עדכון הדיווח נכשל.');
+    } finally {
+      if (mounted.current) setBusyId(null);
     }
   }
 
@@ -289,6 +311,36 @@ function AdminPanel() {
           <SectionTitle title="מורים שלא אושרו" count={rejected.length} />
           {rejected.length === 0 ? <EmptyState title="אין מורים שנדחו." /> : null}
           {rejected.map((t, i) => renderListedTutor(t, i, 'approve'))}
+
+          <SectionTitle title="דיווחים פתוחים" count={reports.length} />
+          {reports.length === 0 ? <EmptyState title="אין דיווחים פתוחים." /> : null}
+          <View style={styles.list}>
+            {reports.map((report) => (
+              <View key={report.id} style={styles.pending}>
+                <Text style={styles.sectionHeading}>
+                  {reportTargetLabel(report.target_type)} · {reportReasonLabel(report.reason)}
+                </Text>
+                <Text style={styles.approveHint}>{formatDate(report.created_at)}</Text>
+                {report.details ? <Text style={styles.approveHint}>{report.details}</Text> : null}
+                {report.target_type === 'tutor' ? (
+                  <Link href={{ pathname: '/tutor', params: { id: report.target_id } }} asChild>
+                    <PressableScale accessibilityRole="link">
+                      <Text style={styles.profileLink}>צפייה בפרופיל</Text>
+                    </PressableScale>
+                  </Link>
+                ) : (
+                  <Text style={styles.demoLabel}>{report.target_id}</Text>
+                )}
+                <Button
+                  title="סימון כטופל"
+                  onPress={() => void handleReport(report.id)}
+                  busy={busyId === report.id}
+                  disabled={sheetBusy && busyId !== report.id}
+                  block
+                />
+              </View>
+            ))}
+          </View>
 
           <SectionTitle title="שיעורים קרובים לביטול" count={upcoming.length} />
           {upcoming.length === 0 ? <EmptyState title="אין שיעורים קרובים לביטול." /> : null}

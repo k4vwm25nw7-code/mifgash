@@ -14,7 +14,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { StudentSwitcher } from '@/components/StudentSwitcher';
 import { SuccessBurst } from '@/components/SuccessBurst';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
-import { bookSlot, getLessonType, getTutor, type BookingResult } from '@/lib/api';
+import { blockRelation, bookSlot, getLessonType, getTutor, type BookingResult } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useFamily } from '@/lib/family';
 import {
@@ -29,6 +29,7 @@ import {
   type Tutor,
 } from '@/lib/domain';
 import { formatDate, formatTimeRange } from '@/lib/format';
+import { CONTACT_FORBIDDEN_MESSAGE, forbidsContact, type BlockRelation } from '@/lib/moderation';
 
 const browseAction = { title: 'לחיפוש מורים', onPress: () => router.push('/') };
 
@@ -113,7 +114,7 @@ export default function BookScreen() {
   );
 }
 
-type Loaded = { lessonType: LessonType; tutor: Tutor };
+type Loaded = { lessonType: LessonType; tutor: Tutor; relation: BlockRelation };
 
 function Book({ typeId, start }: { typeId: string; start: string }) {
   const [data, setData] = useState<Loaded | null | undefined>(undefined);
@@ -129,7 +130,9 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
     (async () => {
       const lessonType = await getLessonType(typeId);
       const tutor = lessonType ? await getTutor(lessonType.tutor_id) : null;
-      return lessonType && tutor ? { lessonType, tutor } : null;
+      if (!lessonType || !tutor) return null;
+      const relation = await blockRelation(tutor.id).catch(() => 'blocked_by' as const);
+      return { lessonType, tutor, relation };
     })().then(
       (loaded) => active && setData(loaded),
       () => active && setLoadFailed(true),
@@ -193,6 +196,13 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
       </Shell>
     );
   }
+  if (forbidsContact(data.relation)) {
+    return (
+      <Shell>
+        <EmptyState title={CONTACT_FORBIDDEN_MESSAGE} action={browseAction} />
+      </Shell>
+    );
+  }
   const end = new Date(Date.parse(start) + lessonType.minutes * 60_000);
 
   async function submit() {
@@ -201,6 +211,17 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
     if (invalid) return;
     setBusy(true);
     try {
+      let relation: BlockRelation;
+      try {
+        relation = await blockRelation(tutor.id);
+      } catch {
+        setError('לא הצלחנו לבדוק אם אפשר לקבוע. נסו שוב.');
+        return;
+      }
+      if (forbidsContact(relation)) {
+        setError(CONTACT_FORBIDDEN_MESSAGE);
+        return;
+      }
       setResult(await bookSlot(lessonType.id, start, note, family.selectedId ?? undefined));
     } catch (e) {
       setError(mapBookingError(e instanceof Error ? e.message : '', false));

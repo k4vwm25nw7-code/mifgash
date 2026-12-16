@@ -19,8 +19,10 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Avatar } from '@/components/Avatar';
 import { Badge } from '@/components/Badge';
 import { BottomSheet } from '@/components/LazySheet';
+import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { ContactBlock } from '@/components/ContactBlock';
+import { ContentActions } from '@/components/ContentActions';
 import {
   clearExpandOrigin,
   flightAvatar,
@@ -52,16 +54,26 @@ import { EmptyState, ErrorState } from '@/components/States';
 import { modeLabel } from '@/components/TutorCard';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
 import {
+  blockRelation,
   deleteReview,
   fetchLocalities,
   getCalendar,
   getLocality,
   getTutor,
+  listHiddenReviewIds,
   listReviews,
+  unblockUser,
   type Calendar,
   type Review,
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import {
+  BLOCKED_PROFILE_TITLE,
+  CONTACT_FORBIDDEN_MESSAGE,
+  forbidsContact,
+  hidesFromLists,
+  type BlockRelation,
+} from '@/lib/moderation';
 import {
   cancelAllowedPhrase,
   coverageDetail,
@@ -452,9 +464,23 @@ function TutorProfile({ id }: { id?: string }) {
   const [attempt, setAttempt] = useState(0);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [typeId, setTypeId] = useState<string | null>(null);
-  const { role } = useAuth();
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [ctaHovered, ctaHoverHandlers] = useWebHover();
+  const { session, role, loading: authLoading } = useAuth();
+  const [relationState, setRelationState] = useState<{
+    userId: string;
+    tutorId: string;
+    relation: BlockRelation;
+  } | null>(null);
+  const [hiddenState, setHiddenState] = useState<{
+    userId: string;
+    tutorId: string;
+    attempt: number;
+    ids: ReadonlySet<string>;
+  } | null>(null);
+  const [reviewHideAttempt, setReviewHideAttempt] = useState(0);
+  const [unblockBusy, setUnblockBusy] = useState(false);
+  const [unblockError, setUnblockError] = useState<string | null>(null);
 
   const [expandOrigin] = useState(() => {
     if (!id) return null;
@@ -517,10 +543,63 @@ function TutorProfile({ id }: { id?: string }) {
     };
   }, [id, attempt]);
 
+  const sessionId = session?.user.id ?? null;
+  const relation: BlockRelation | 'loading' = (() => {
+    if (!sessionId || !id || !isUuid(id)) return authLoading ? 'loading' : 'none';
+    if (relationState?.userId === sessionId && relationState.tutorId === id) return relationState.relation;
+    return 'loading';
+  })();
+  const hiddenReviewIds =
+    sessionId && id && hiddenState?.userId === sessionId && hiddenState.tutorId === id && hiddenState.attempt === reviewHideAttempt
+      ? hiddenState.ids
+      : new Set<string>();
+
+  useEffect(() => {
+    if (authLoading || !sessionId || !id || !isUuid(id)) return;
+    const tutorId = id;
+    let active = true;
+    blockRelation(tutorId).then(
+      (next) => active && setRelationState({ userId: sessionId, tutorId, relation: next }),
+      () => active && setRelationState({ userId: sessionId, tutorId, relation: 'none' }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [authLoading, sessionId, id]);
+
+  useEffect(() => {
+    if (!sessionId || !id || !isUuid(id)) return;
+    const tutorId = id;
+    const attempt = reviewHideAttempt;
+    let active = true;
+    listHiddenReviewIds(tutorId).then(
+      (ids) => active && setHiddenState({ userId: sessionId, tutorId, attempt, ids: new Set(ids) }),
+      () => active && setHiddenState({ userId: sessionId, tutorId, attempt, ids: new Set() }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [sessionId, id, reviewHideAttempt]);
+
   function retryLoad() {
     setFailed(false);
     setData(undefined);
     setAttempt((n) => n + 1);
+  }
+
+  async function unblock() {
+    if (!id || !session) return;
+    setUnblockBusy(true);
+    setUnblockError(null);
+    try {
+      await unblockUser(id);
+      const next = await blockRelation(id);
+      setRelationState({ userId: session.user.id, tutorId: id, relation: next });
+    } catch {
+      setUnblockError('לא ניתן לבטל את החסימה. נסו שוב.');
+    } finally {
+      setUnblockBusy(false);
+    }
   }
 
   async function removeReview(reviewId: string) {
@@ -684,6 +763,32 @@ function TutorProfile({ id }: { id?: string }) {
     );
   }
 
+  if (data && hidesFromLists(relation === 'loading' ? 'none' : relation)) {
+    return (
+      <View style={styles.screen}>
+        <PageTitle title={BLOCKED_PROFILE_TITLE} />
+        <View style={[styles.topBar, { paddingTop: top, height: top + BAR_HEIGHT }]}>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel="חזרה"
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+            style={styles.back}>
+            <Text style={styles.backGlyph}>›</Text>
+          </PressableScale>
+        </View>
+        <View style={[ui.screen, { paddingTop: top + BAR_HEIGHT, gap: space.md }]}>
+          <EmptyState title={BLOCKED_PROFILE_TITLE} hint={data.tutor.display_name} />
+          {unblockError ? <Text style={ui.error}>{unblockError}</Text> : null}
+          <Button title="ביטול חסימה" onPress={() => void unblock()} busy={unblockBusy} />
+          <ContentActions
+            report={{ targetType: 'tutor', targetId: data.tutor.id }}
+            returnTo={`/tutor?id=${data.tutor.id}`}
+          />
+        </View>
+      </View>
+    );
+  }
+
   const loading = data === undefined;
   const heroTutor = data?.tutor ?? expandOrigin?.tutor ?? null;
   const displayName = heroTutor?.display_name ?? '';
@@ -693,7 +798,12 @@ function TutorProfile({ id }: { id?: string }) {
   const calendar = data?.calendar;
   const lessonType = calendar?.lessonTypes.find((t) => t.id === typeId) ?? calendar?.lessonTypes[0];
   const isDemo = data?.tutor.is_demo ?? false;
-  const canBook = data ? data.tutor.status === 'approved' && !isDemo && !!lessonType : false;
+  const contactForbidden = relation !== 'loading' && forbidsContact(relation);
+  const canBook = data
+    ? data.tutor.status === 'approved' && !isDemo && !!lessonType && relation !== 'loading' && !contactForbidden
+    : false;
+  const showContact = relation !== 'loading' && !contactForbidden;
+  const ownProfile = !!session && session.user.id === data?.tutor.id;
   const priceLabel = data && data.tutor.price_ils !== null ? formatPrice(data.tutor.price_ils) : null;
   const terms = tutorTerms(heroTutor?.subjects ?? []);
   return (
@@ -756,8 +866,8 @@ function TutorProfile({ id }: { id?: string }) {
         </View>
 
         <Animated.View style={[styles.body, bodyFade]}>
-          {loading ? <ProfileBodySkeleton shimmer={shimmer} /> : null}
-          {data ? (
+          {loading || (relation === 'loading' && !!sessionId) ? <ProfileBodySkeleton shimmer={shimmer} /> : null}
+          {data && !(relation === 'loading' && sessionId) ? (
             <Animated.View style={[styles.loadedBody, loadedFade]} pointerEvents={loading ? 'none' : 'auto'}>
               {data.tutor.bio ? (
                 <View style={styles.about}>
@@ -779,14 +889,35 @@ function TutorProfile({ id }: { id?: string }) {
               ) : null}
               <ProfileDetails tutor={data.tutor} />
               <View style={styles.contactGroup}>
-                <ContactBlock contact={data.tutor} />
+                {showContact ? <ContactBlock contact={data.tutor} /> : null}
+                {contactForbidden ? <Text style={ui.muted}>{CONTACT_FORBIDDEN_MESSAGE}</Text> : null}
                 <CopyLink tutorId={data.tutor.id} />
+                {ownProfile ? null : (
+                  <ContentActions
+                    report={{ targetType: 'tutor', targetId: data.tutor.id }}
+                    block={{ kind: 'user', userId: data.tutor.id, label: data.tutor.display_name }}
+                    returnTo={`/tutor?id=${data.tutor.id}`}
+                    onBlocked={() => {
+                      if (!session) return;
+                      setRelationState({
+                        userId: session.user.id,
+                        tutorId: data.tutor.id,
+                        relation: 'blocked',
+                      });
+                    }}
+                  />
+                )}
               </View>
               {data.tutor.status !== 'approved' ? (
                 <Text style={ui.muted}>הפרופיל ממתין לאישור מנהל ואינו מוצג לציבור.</Text>
               ) : null}
               {reviewError ? <Text style={ui.error}>{reviewError}</Text> : null}
-              <ReviewList reviews={data.reviews} onDelete={role === 'admin' ? removeReview : undefined} />
+              <ReviewList
+                reviews={data.reviews.filter((review) => !hiddenReviewIds.has(review.id))}
+                onDelete={role === 'admin' ? removeReview : undefined}
+                returnTo={`/tutor?id=${data.tutor.id}`}
+                onAuthorBlocked={() => setReviewHideAttempt((n) => n + 1)}
+              />
               {data.tutor.status === 'approved' ? <TutorFavoriteButton tutorId={data.tutor.id} /> : null}
             </Animated.View>
           ) : null}

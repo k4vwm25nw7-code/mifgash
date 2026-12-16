@@ -9,6 +9,7 @@ import { Chip } from '@/components/Chip';
 import { ConfirmCancelSheet } from '@/components/ConfirmCancelSheet';
 import { Enter } from '@/components/Enter';
 import { ContactBlock } from '@/components/ContactBlock';
+import { ContentActions } from '@/components/ContentActions';
 import { Field } from '@/components/Field';
 import { MoveLessonSheet } from '@/components/MoveLessonSheet';
 import { PressableScale } from '@/components/PressableScale';
@@ -24,6 +25,8 @@ import { colors, fonts, radius, space, type, ui } from '@/components/theme';
 import {
   getCalendar,
   getTutor,
+  listBlockedIds,
+  listBlockerIds,
   listBookings,
   listMyReviews,
   listTutorPrivate,
@@ -49,6 +52,7 @@ import {
 } from '@/lib/domain';
 import { useFamily } from '@/lib/family';
 import { formatDayLabel, formatTime, formatTimeRange } from '@/lib/format';
+import { CONTACT_FORBIDDEN_MESSAGE } from '@/lib/moderation';
 import { copyText, type ShareResult } from '@/lib/share';
 import { useNow } from '@/lib/useNow';
 
@@ -73,12 +77,16 @@ type Data = {
   payments: Record<string, TutorPrivate>;
   // This profile's reviews.
   reviews: MyReview[];
+  // Tutors the caller blocked, or who blocked the caller.
+  quietTutorIds: ReadonlySet<string>;
 };
 
 async function fetchData(profileId: string | null): Promise<Data> {
-  const [bookings, reviews] = await Promise.all([
+  const [bookings, reviews, blocked, blockedBy] = await Promise.all([
     profileId ? listBookings({ studentProfileId: profileId }) : [],
     listMyReviews(),
+    listBlockedIds(),
+    listBlockerIds(),
   ]);
   const confirmedTutors: string[] = [];
   for (const b of bookings) {
@@ -90,6 +98,7 @@ async function fetchData(profileId: string | null): Promise<Data> {
     bookings,
     payments: Object.fromEntries(privs.map((p) => [p.tutor_id, p])),
     reviews: reviews.filter((r) => r.student_profile_id === profileId),
+    quietTutorIds: new Set([...blocked, ...blockedBy]),
   };
 }
 
@@ -127,7 +136,16 @@ function PaymentBlock({ info }: { info: PaymentLines }) {
 
 // Payment (confirmed bookings only) and the tutor's public contact, which is
 // null once the tutor is no longer listed.
-function Contact({ booking, payment }: { booking: Booking; payment?: TutorPrivate }) {
+function Contact({
+  booking,
+  payment,
+  quiet,
+}: {
+  booking: Booking;
+  payment?: TutorPrivate;
+  quiet: boolean;
+}) {
+  if (quiet) return <Text style={ui.muted}>{CONTACT_FORBIDDEN_MESSAGE}</Text>;
   const tutor = booking.tutors;
   const info = payment ? paymentLines(payment) : null;
   const showPayment = info?.showPanel ?? false;
@@ -448,7 +466,7 @@ function StudentBookings() {
     );
   }
 
-  const { bookings, payments, reviews } = data;
+  const { bookings, payments, reviews, quietTutorIds } = data;
   const byId = new Map(bookings.map((b) => [b.id, b]));
   const movedTo = (b: Booking) => (b.rescheduled_to ? byId.get(b.rescheduled_to) : undefined);
   const isUpcoming = (b: Booking) => ACTIVE_STATUSES.includes(b.status) && Date.parse(b.ends_at) > now.getTime();
@@ -469,7 +487,14 @@ function StudentBookings() {
         expanded={expandedId === b.id}
         onToggle={() => toggle(b.id)}
         persistent={b.status === 'confirmed' ? <AddToCalendar booking={b} viewer="student" /> : null}>
-        {b.status === 'confirmed' && b.tutor_id ? <Contact booking={b} payment={payments[b.tutor_id]} /> : null}
+        {b.status === 'confirmed' && b.tutor_id ? (
+          <Contact booking={b} payment={payments[b.tutor_id]} quiet={quietTutorIds.has(b.tutor_id)} />
+        ) : null}
+        <ContentActions
+          report={b.note.trim() ? { targetType: 'booking', targetId: b.id } : null}
+          block={b.tutor_id ? { kind: 'booking', bookingId: b.id } : null}
+          returnTo="/my-bookings"
+        />
         <View style={ui.row}>
           {b.lesson_type_id ? (
             <Button
@@ -507,7 +532,14 @@ function StudentBookings() {
         hint={target && !target.existing ? 'אפשר לדרג ★' : undefined}
         expanded={details && expandedId === b.id}
         onToggle={details ? () => toggle(b.id) : undefined}>
-        {b.status === 'confirmed' && b.tutor_id ? <Contact booking={b} payment={payments[b.tutor_id]} /> : null}
+        {b.status === 'confirmed' && b.tutor_id ? (
+          <Contact booking={b} payment={payments[b.tutor_id]} quiet={quietTutorIds.has(b.tutor_id)} />
+        ) : null}
+        <ContentActions
+          report={b.note.trim() ? { targetType: 'booking', targetId: b.id } : null}
+          block={b.tutor_id ? { kind: 'booking', bookingId: b.id } : null}
+          returnTo="/my-bookings"
+        />
         {target ? (
           <ReviewForm
             studentProfileId={target.studentProfileId}

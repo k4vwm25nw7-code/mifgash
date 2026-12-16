@@ -27,6 +27,14 @@ import {
   type TutorStatus,
 } from './domain';
 import { invitePeekFromRpc, type InvitePeekRow } from './invitePeek';
+import {
+  isReportReason,
+  isReportTargetType,
+  validateReportDetails,
+  type BlockRelation,
+  type ReportReason,
+  type ReportTargetType,
+} from './moderation';
 import { getSupabase } from './supabase';
 import { fetchAll } from './paging';
 
@@ -1038,4 +1046,138 @@ export async function saveLessonNote(tutorId: string, seriesId: string, day: str
     return;
   }
   check(inserted);
+}
+
+// Reports and blocks ----------------------------------------------------------
+
+export type ContentReport = {
+  id: string;
+  reporter_id: string;
+  target_type: ReportTargetType;
+  target_id: string;
+  reason: ReportReason;
+  details: string;
+  status: 'open' | 'handled';
+  created_at: string;
+  handled_at: string | null;
+  handled_by: string | null;
+};
+
+export type UserBlock = {
+  blocked_id: string;
+  label: string;
+  created_at: string;
+};
+
+const REPORT_COLUMNS =
+  'id, reporter_id, target_type, target_id, reason, details, status, created_at, handled_at, handled_by';
+
+async function requireUserId(): Promise<string> {
+  const { data } = await getSupabase().auth.getSession();
+  const id = data.session?.user.id;
+  if (!id) throw new Error('not signed in');
+  return id;
+}
+
+function asRelation(value: string): BlockRelation {
+  if (value === 'blocked' || value === 'blocked_by' || value === 'both' || value === 'none') return value;
+  return 'none';
+}
+
+export async function submitReport(input: {
+  targetType: ReportTargetType;
+  targetId: string;
+  reason: ReportReason;
+  details: string;
+}): Promise<void> {
+  if (!isReportTargetType(input.targetType) || !isReportReason(input.reason)) {
+    throw new Error('invalid report');
+  }
+  const invalid = validateReportDetails(input.details);
+  if (invalid) throw new Error(invalid);
+  const reporterId = await requireUserId();
+  check(
+    await getSupabase().from('content_reports').insert({
+      reporter_id: reporterId,
+      target_type: input.targetType,
+      target_id: input.targetId,
+      reason: input.reason,
+      details: input.details.trim(),
+    }),
+  );
+}
+
+export async function listOpenReports(): Promise<ContentReport[]> {
+  return check(
+    await getSupabase()
+      .from('content_reports')
+      .select(REPORT_COLUMNS)
+      .eq('status', 'open')
+      .order('created_at', { ascending: true })
+      .returns<ContentReport[]>(),
+  );
+}
+
+export async function markReportHandled(id: string): Promise<void> {
+  const handledBy = await requireUserId();
+  const rows = check(
+    await getSupabase()
+      .from('content_reports')
+      .update({ status: 'handled', handled_at: new Date().toISOString(), handled_by: handledBy })
+      .eq('id', id)
+      .eq('status', 'open')
+      .select('id')
+      .returns<{ id: string }[]>(),
+  );
+  if (rows.length === 0) throw new Error('not updated');
+}
+
+export async function listBlockedUsers(): Promise<UserBlock[]> {
+  return check(
+    await getSupabase()
+      .from('user_blocks')
+      .select('blocked_id, label, created_at')
+      .order('created_at', { ascending: false })
+      .returns<UserBlock[]>(),
+  );
+}
+
+export async function listBlockedIds(): Promise<string[]> {
+  const rows = await listBlockedUsers();
+  return rows.map((row) => row.blocked_id);
+}
+
+export async function listBlockerIds(): Promise<string[]> {
+  return check<string[]>(await getSupabase().rpc('users_who_blocked_me'));
+}
+
+export async function blockRelation(userId: string): Promise<BlockRelation> {
+  return asRelation(check<string>(await getSupabase().rpc('block_relation', { p_other: userId })));
+}
+
+export async function listHiddenReviewIds(tutorId: string): Promise<string[]> {
+  return check<string[]>(await getSupabase().rpc('hidden_review_ids', { p_tutor: tutorId }));
+}
+
+export async function blockUser(userId: string, label: string): Promise<void> {
+  const blockerId = await requireUserId();
+  const { error } = await getSupabase().from('user_blocks').insert({
+    blocker_id: blockerId,
+    blocked_id: userId,
+    label: label.trim().slice(0, 80),
+  });
+  if (error && error.code !== '23505') throw new Error(error.message);
+}
+
+export async function unblockUser(userId: string): Promise<void> {
+  const blockerId = await requireUserId();
+  check(await getSupabase().from('user_blocks').delete().eq('blocker_id', blockerId).eq('blocked_id', userId));
+}
+
+export async function blockReviewAuthor(reviewId: string): Promise<void> {
+  check(await getSupabase().rpc('block_review_author', { p_review: reviewId }));
+}
+
+export async function blockBookingCounterparty(bookingId: string): Promise<void> {
+  check(await getSupabase().rpc('block_booking_counterparty', { p_booking: bookingId }));
 }

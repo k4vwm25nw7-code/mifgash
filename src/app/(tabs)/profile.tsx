@@ -14,13 +14,14 @@ import { Section } from '@/components/Section';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
-import { deleteTutorAlert, fetchLocalities, listTutorAlerts, type TutorAlert } from '@/lib/api';
+import { deleteTutorAlert, fetchLocalities, listBlockedUsers, listTutorAlerts, unblockUser, type TutorAlert, type UserBlock } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { isEmail, isSixDigitCode, otpErrorMessage, RESEND_SECONDS } from '@/lib/authFlow';
 import { accountLabel, formatIsraeliPhone, normalizeIsraeliPhone, type Locality } from '@/lib/domain';
 import { addContact, verifyAddContact, type Channel } from '@/lib/otp';
 import { navItems, type NavLink } from '@/lib/nav';
 import { alertSummary } from '@/lib/tutorAlerts';
+import { formatDate } from '@/lib/format';
 import { whatsappAuthEnabled } from '@/lib/whatsappAuth';
 
 const FAMILY_LINK: NavLink = { key: 'family', href: '/family', label: 'המשפחה' };
@@ -253,6 +254,82 @@ function TutorAlertsSection() {
   );
 }
 
+function BlockedUsersSection() {
+  const [blocks, setBlocks] = useState<UserBlock[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [unblockError, setUnblockError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    listBlockedUsers().then(
+      (rows) => active && setBlocks(rows),
+      () => active && setLoadFailed(true),
+    );
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+
+  const unblock = async (id: string) => {
+    setBusyId(id);
+    setUnblockError(null);
+    try {
+      await unblockUser(id);
+      setBlocks((prev) => prev?.filter((row) => row.blocked_id !== id) ?? []);
+    } catch {
+      setUnblockError('לא ניתן לבטל את החסימה. נסו שוב.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <Section title="חסימות" hint="משתמש חסום לא מופיע בחיפוש וברשימות. אי אפשר לקבוע מפגש או ליצור קשר בין החשבונות.">
+      {loadFailed ? (
+        <ErrorState
+          message="לא ניתן לטעון את החסימות."
+          onRetry={() => {
+            setLoadFailed(false);
+            setAttempt((n) => n + 1);
+          }}
+        />
+      ) : blocks === null ? (
+        <LoadingState label="טוענים חסימות">
+          <SkeletonRows count={1} />
+        </LoadingState>
+      ) : blocks.length === 0 ? (
+        <EmptyState title="אין משתמשים חסומים." />
+      ) : (
+        <View style={styles.list}>
+          {blocks.map((row) => (
+            <View key={row.blocked_id} style={styles.alertRow}>
+              <Text style={styles.label}>
+                {row.label.trim() || 'משתמש'} · {formatDate(row.created_at)}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="ביטול חסימה"
+                disabled={busyId === row.blocked_id}
+                onPress={() => void unblock(row.blocked_id)}
+                hitSlop={8}
+                style={({ pressed }) => [styles.alertDelete, pressed && styles.rowPressed]}>
+                <Text style={styles.danger}>{busyId === row.blocked_id ? '…' : 'ביטול חסימה'}</Text>
+              </Pressable>
+            </View>
+          ))}
+          {unblockError ? (
+            <Text role="alert" style={[styles.danger, styles.alertError]}>
+              {unblockError}
+            </Text>
+          ) : null}
+        </View>
+      )}
+    </Section>
+  );
+}
+
 export default function Profile() {
   const { session, loading, role, roleLoading, signOut } = useAuth();
 
@@ -306,6 +383,7 @@ export default function Profile() {
       {showAddPhone ? <AddContactSection channel="phone" /> : null}
       {showAddEmail ? <AddContactSection channel="email" /> : null}
       <TutorAlertsSection />
+      <BlockedUsersSection />
       <View style={styles.list}>
         {links.map((item) => (
           <Row key={item.key} label={item.label} onPress={() => router.push(item.href)} />
