@@ -13,7 +13,7 @@ import { useMagicLinkCallback } from '@/lib/useMagicLinkCallback';
 import { whatsappAuthEnabled } from '@/lib/whatsappAuth';
 
 function loginSubtitle(): string {
-  return whatsappAuthEnabled() ? 'קוד בווטסאפ או במייל, בלי סיסמה' : 'קוד למייל, בלי סיסמה';
+  return whatsappAuthEnabled() ? 'קוד ב-SMS או במייל, בלי סיסמה' : 'קוד למייל, בלי סיסמה';
 }
 
 // The magic link's landing page (`emailRedirectTo`); the form also lives in the profile tab.

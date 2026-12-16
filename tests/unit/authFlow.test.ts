@@ -2,7 +2,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { cleanCode, isEmail, isSixDigitCode, otpErrorMessage, RESEND_SECONDS } from '../../src/lib/authFlow.ts';
+import { cleanCode, isEmail, isSixDigitCode, otpErrorMessage, PHONE_OTP_CHANNEL, RESEND_SECONDS } from '../../src/lib/authFlow.ts';
+
+describe('phone OTP channel', () => {
+  it('sends the sign-in code by SMS', () => {
+    assert.equal(PHONE_OTP_CHANNEL, 'sms');
+  });
+});
 
 describe('code input', () => {
   it('keeps at most six digits from typed or pasted text', () => {
