@@ -191,6 +191,8 @@ test('b. become-pro: four steps from the fitness template create the profile, se
     await expect(page.getByText('הפרופיל נשלח לאישור.', { exact: false })).toBeVisible();
     await expect(page.getByText(/\/t\?id=[A-Za-z0-9_-]{22}$/)).toBeVisible();
     await expect(page.getByRole('img', { name: /^קוד QR לקישור / })).toBeVisible();
+    await expect(page.getByText('היומן והשעות')).toHaveCount(0);
+    await expect(page.getByText('עריכת הפרופיל')).toHaveCount(0);
 
     const tutor = await admin.from('tutors').select('status, subjects, levels, online, phone, bio, gender').eq('id', user.id).single();
     assertOk(tutor, 'tutor read');
@@ -223,6 +225,10 @@ test('b. become-pro: four steps from the fitness template create the profile, se
     const priv = await admin.from('tutor_private').select('payment_url, accepts_bit, accepts_paybox, accepts_cash').eq('tutor_id', user.id).single();
     assertOk(priv, 'tutor_private');
     expect(priv.data).toEqual({ payment_url: null, accepts_bit: false, accepts_paybox: false, accepts_cash: false });
+
+    // The finish button leads to the dashboard.
+    await page.getByRole('button', { name: 'סיום', exact: true }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
 
     // The weekend hours show in the pro's calendar and can be edited there.
     await page.goto('availability');

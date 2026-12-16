@@ -59,7 +59,7 @@ describe('navItems', () => {
   });
 
   it('gives tutors search and their lessons, which are not tabs for them', () => {
-    assert.deepEqual(labels(navItems(as('tutor'))), ['חיפוש מורים', 'השיעורים שלי', 'פרופיל המורה שלי']);
+    assert.deepEqual(labels(navItems(as('tutor'))), ['חיפוש מורים', 'השיעורים שלי', 'הפרופיל המקצועי שלי']);
   });
 
   it('shows the admin page for admins', () => {

@@ -9,7 +9,6 @@ import { Field } from '@/components/Field';
 import { GenderChoice } from '@/components/GenderChoice';
 import { DOMAIN_ICONS } from '@/components/FilterSheet';
 import { Icon } from '@/components/Icon';
-import { LinkCard } from '@/components/LinkCard';
 import { LocalityCoverage, type Coverage } from '@/components/LocalityCoverage';
 import { PackageFields } from '@/components/PackageFields';
 import { PressableScale } from '@/components/PressableScale';
@@ -751,7 +750,9 @@ function Done({ userId, domain, photoFailed }: { userId: string; domain: Domain;
   const canShare = Platform.OS !== 'web' || typeof navigator.share === 'function';
 
   return (
-    <Shell subtitle="נשלח לאישור">
+    <Shell
+      subtitle="נשלח לאישור"
+      footer={<Button title="סיום" onPress={() => router.replace('/dashboard')} block />}>
       <Banner tone="success" message="הפרופיל נשלח לאישור. אחרי האישור הוא יופיע בחיפוש, ונשלח לך מייל." />
       {photoFailed ? (
         <Banner tone="warning" message="התמונה לא הועלתה. אפשר להוסיף אותה מעריכת הפרופיל." />
@@ -779,12 +780,6 @@ function Done({ userId, domain, photoFailed }: { userId: string; domain: Domain;
           <QrCode value={url} fileName="mifgash-qr.svg" />
         </Section>
       ) : null}
-      <LinkCard title="היומן והשעות" hint="שירותים, מחירים, שעות וימי חופש" onPress={() => router.replace('/availability')} />
-      <LinkCard
-        title="עריכת הפרופיל"
-        hint="תמונה, פרטי קשר ואמצעי תשלום (לא חובה)"
-        onPress={() => router.replace('/become-tutor')}
-      />
     </Shell>
   );
 }

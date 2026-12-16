@@ -50,7 +50,7 @@ export function navItems({ signedIn, role, roleLoading }: Viewer): NavEntry[] {
     return [
       link('/', 'חיפוש מורים'),
       link('/my-bookings', 'השיעורים שלי'),
-      link('/become-tutor', 'פרופיל המורה שלי'),
+      link('/become-tutor', 'הפרופיל המקצועי שלי'),
     ];
   }
   return role === 'admin' ? [link('/admin', 'ניהול')] : [];

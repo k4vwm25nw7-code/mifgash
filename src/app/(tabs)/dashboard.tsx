@@ -269,7 +269,7 @@ function TutorDashboard({ userId }: { userId: string }) {
     return (
       <Shell>
         <EmptyState
-          title="עדיין אין לך פרופיל מורה."
+          title="עדיין אין לך פרופיל מקצועי."
           hint="ממלאים פרופיל, ואחרי אישור מנהל תלמידים יכולים לקבוע אצלך שיעורים."
           action={{ title: 'הצטרפות כבעלי מקצוע', onPress: toProfile, primary: true }}
         />
