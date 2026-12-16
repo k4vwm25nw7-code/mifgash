@@ -7,7 +7,7 @@ import { space, ui } from './theme';
 
 export type LegalSection = { title: string; paragraphs: string[] };
 
-export const LEGAL_UPDATED = 'עודכן לאחרונה: 14 בדצמבר 2026';
+export const LEGAL_UPDATED = 'עודכן לאחרונה: 16 בדצמבר 2026';
 
 // How to reach the operator: the in-app contact form.
 export function ContactLine({ lead }: { lead: string }) {
