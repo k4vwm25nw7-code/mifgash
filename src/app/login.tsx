@@ -7,12 +7,13 @@ import { ScreenShell } from '@/components/ScreenShell';
 import { Banner } from '@/components/Section';
 import { EmptyState, LoadingState } from '@/components/States';
 import { useAuth } from '@/lib/auth';
+import { accountLabel } from '@/lib/domain';
 import { internalPath } from '@/lib/nav';
 import { useMagicLinkCallback } from '@/lib/useMagicLinkCallback';
 import { whatsappAuthEnabled } from '@/lib/whatsappAuth';
 
 function loginSubtitle(): string {
-  return whatsappAuthEnabled() ? 'קוד בוואטסאפ או במייל, בלי סיסמה' : 'קוד למייל, בלי סיסמה';
+  return whatsappAuthEnabled() ? 'קוד בווטסאפ או במייל, בלי סיסמה' : 'קוד למייל, בלי סיסמה';
 }
 
 // The magic link's landing page (`emailRedirectTo`); the form also lives in the profile tab.
@@ -39,7 +40,7 @@ export default function Login() {
     return (
       <ScreenShell title="התחברות" subtitle="כבר התחברת">
         <EmptyState
-          title={`התחברת עם ${session.user.email}`}
+          title={`התחברת עם ${accountLabel(session.user)}`}
           action={{ title: 'מציאת מורה', onPress: () => router.push('/') }}
         />
       </ScreenShell>

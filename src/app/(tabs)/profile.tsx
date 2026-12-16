@@ -5,6 +5,7 @@ import { Platform, Pressable, StyleSheet, Text, type TextStyle, View } from 'rea
 
 import { BecomeTutorCard } from '@/components/BecomeTutorCard';
 import { Button } from '@/components/Button';
+import { CodeStep, useCountdown } from '@/components/CodeStep';
 import { Field } from '@/components/Field';
 import { LegalLinks } from '@/components/LegalPage';
 import { LoginForm } from '@/components/LoginForm';
@@ -15,8 +16,9 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
 import { deleteTutorAlert, fetchLocalities, listTutorAlerts, type TutorAlert } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { formatIsraeliPhone, normalizeIsraeliPhone, type Locality } from '@/lib/domain';
-import { addPhone, verifyAddPhone } from '@/lib/otp';
+import { isEmail, isSixDigitCode, otpErrorMessage, RESEND_SECONDS } from '@/lib/authFlow';
+import { accountLabel, formatIsraeliPhone, normalizeIsraeliPhone, type Locality } from '@/lib/domain';
+import { addContact, verifyAddContact, type Channel } from '@/lib/otp';
 import { navItems, type NavLink } from '@/lib/nav';
 import { alertSummary } from '@/lib/tutorAlerts';
 import { whatsappAuthEnabled } from '@/lib/whatsappAuth';
@@ -39,61 +41,63 @@ function SkeletonRows({ count }: { count: number }) {
   ));
 }
 
-const VERIFY_RESEND_SECONDS = 60;
-
-function WhatsAppPhoneSection() {
-  const [phone, setPhone] = useState('');
+// Adds a WhatsApp phone or an email to the signed-in login (verified by code),
+// so both sign-in methods reach the same account.
+function AddContactSection({ channel }: { channel: Channel }) {
+  const isPhone = channel === 'phone';
+  const [value, setValue] = useState('');
   const [pending, setPending] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [wait, setWait] = useState(0);
+  const [wait, startWait] = useCountdown();
+  const title = isPhone ? 'הוספת מספר ווטסאפ' : 'הוספת מייל';
 
-  useEffect(() => {
-    if (wait <= 0) return;
-    const timer = setTimeout(() => setWait((s) => s - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [wait]);
-
-  async function sendToE164(e164: string) {
+  async function send(to: string) {
     setError(null);
     setBusy(true);
     try {
-      await addPhone(e164);
-      setPending(e164);
+      await addContact(channel, to);
+      setPending(to);
       setCode('');
-      setWait(VERIFY_RESEND_SECONDS);
-    } catch {
-      setError('לא הצלחנו לשלוח את הקוד. נסו שוב בעוד דקה.');
+      startWait(RESEND_SECONDS);
+    } catch (e) {
+      setError(otpErrorMessage(e, 'send'));
     } finally {
       setBusy(false);
     }
   }
 
   async function requestCode() {
-    const normalized = normalizeIsraeliPhone(phone.trim());
-    if ('error' in normalized) {
-      setError(normalized.error);
+    if (isPhone) {
+      const normalized = normalizeIsraeliPhone(value.trim());
+      if ('error' in normalized) {
+        setError(normalized.error);
+        return;
+      }
+      await send(normalized.phone);
       return;
     }
-    await sendToE164(normalized.phone);
+    const email = value.trim();
+    if (!isEmail(email)) {
+      setError('יש להזין כתובת מייל תקינה');
+      return;
+    }
+    await send(email);
   }
 
   async function confirmCode() {
     if (!pending) return;
-    if (!/^\d{6}$/.test(code)) {
-      setError('יש להזין את 6 הספרות מוואטסאפ');
+    if (!isSixDigitCode(code)) {
+      setError(`יש להזין את 6 הספרות ${isPhone ? 'מווטסאפ' : 'מהמייל'}`);
       return;
     }
     setError(null);
     setBusy(true);
     try {
-      await verifyAddPhone(pending, code);
-      setPending(null);
-      setPhone('');
-      setCode('');
-    } catch {
-      setError('הקוד שגוי או שפג תוקפו. אפשר לבקש קוד חדש.');
+      await verifyAddContact(channel, pending, code);
+    } catch (e) {
+      setError(otpErrorMessage(e, 'verify'));
     } finally {
       setBusy(false);
     }
@@ -101,54 +105,48 @@ function WhatsAppPhoneSection() {
 
   if (pending) {
     return (
-      <Section
-        title="אימות מספר וואטסאפ"
-        hint={`שלחנו קוד בן 6 ספרות לוואטסאפ של ${formatIsraeliPhone(pending)}.`}>
-        <Field
-          label="קוד"
-          value={code}
-          onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
-          inputMode="numeric"
-          keyboardType="number-pad"
-          autoComplete="one-time-code"
-          textContentType="oneTimeCode"
-          maxLength={6}
-          placeholder="123456"
-          error={error ?? undefined}
-          style={profileFieldLtr}
-        />
-        <Button title="אימות" onPress={() => void confirmCode()} busy={busy} block />
-        <Button
-          title={wait > 0 ? `שליחה חוזרת בעוד ${wait} שניות` : 'שליחת קוד חדש'}
-          variant="secondary"
-          onPress={() => pending && void sendToE164(pending)}
-          disabled={wait > 0 || busy}
-          block
-        />
-        <Button
-          title="שינוי מספר"
-          variant="secondary"
-          onPress={() => {
-            setPending(null);
-            setError(null);
-            setCode('');
-          }}
-          block
-        />
-      </Section>
+      <CodeStep
+        title={title}
+        hint={
+          isPhone
+            ? `שלחנו קוד בן 6 ספרות לווטסאפ של \u2066${formatIsraeliPhone(pending)}\u2069.`
+            : `שלחנו קוד בן 6 ספרות אל ${pending}.`
+        }
+        code={code}
+        onChangeCode={setCode}
+        error={error}
+        busy={busy}
+        submitTitle="אימות"
+        onSubmit={() => void confirmCode()}
+        wait={wait}
+        onResend={() => void send(pending)}
+        changeTitle={isPhone ? 'שינוי מספר' : 'שינוי מייל'}
+        onChange={() => {
+          setPending(null);
+          setError(null);
+          setCode('');
+        }}
+      />
     );
   }
 
   return (
-    <Section title="אימות מספר וואטסאפ" hint="אימות המספר יאפשר התחברות בוואטסאפ בעתיד.">
+    <Section
+      title={title}
+      hint={
+        isPhone
+          ? 'אחרי האימות אפשר להתחבר לאותו חשבון גם בקוד בווטסאפ.'
+          : 'אחרי האימות אפשר להתחבר לאותו חשבון גם בקוד במייל.'
+      }>
       <Field
-        label="נייד"
-        value={phone}
-        onChangeText={setPhone}
-        inputMode="tel"
-        keyboardType="phone-pad"
-        autoComplete="tel"
-        placeholder="050-1234567"
+        label={isPhone ? 'נייד' : 'מייל'}
+        value={value}
+        onChangeText={setValue}
+        inputMode={isPhone ? 'tel' : 'email'}
+        keyboardType={isPhone ? 'phone-pad' : 'email-address'}
+        autoCapitalize="none"
+        autoComplete={isPhone ? 'tel' : 'email'}
+        placeholder={isPhone ? '050-1234567' : 'name@example.com'}
         error={error ?? undefined}
         style={profileFieldLtr}
       />
@@ -272,7 +270,7 @@ export default function Profile() {
 
   if (!session) {
     const guestSubtitle = whatsappAuthEnabled()
-      ? 'התחברות בקוד בוואטסאפ או במייל, בלי סיסמה'
+      ? 'התחברות בקוד בווטסאפ או במייל, בלי סיסמה'
       : 'התחברות בקוד למייל, בלי סיסמה';
     return (
       <ScreenShell title="פרופיל" subtitle={guestSubtitle} back={null}>
@@ -288,7 +286,9 @@ export default function Profile() {
   const links = roleLoading ? navLinks : withFamily(navLinks, role);
   const skeletons = items.length - links.length;
   const showTutorJoin = !roleLoading && role !== 'tutor';
-  const showWhatsAppVerify = whatsappAuthEnabled() && !session.user.phone_confirmed_at;
+  const waAuth = whatsappAuthEnabled();
+  const showAddPhone = waAuth && !session.user.phone_confirmed_at;
+  const showAddEmail = waAuth && !session.user.email;
   return (
     <ScreenShell title="פרופיל" back={null}>
       <Section>
@@ -298,12 +298,13 @@ export default function Profile() {
           </View>
           <View style={styles.accountText}>
             <Text style={ui.muted}>התחברת עם</Text>
-            <Text style={[styles.email, styles.emailBreak]}>{session.user.email}</Text>
+            <Text style={[styles.email, styles.emailBreak]}>{accountLabel(session.user)}</Text>
           </View>
         </View>
       </Section>
       {showTutorJoin ? <BecomeTutorCard /> : null}
-      {showWhatsAppVerify ? <WhatsAppPhoneSection /> : null}
+      {showAddPhone ? <AddContactSection channel="phone" /> : null}
+      {showAddEmail ? <AddContactSection channel="email" /> : null}
       <TutorAlertsSection />
       <View style={styles.list}>
         {links.map((item) => (

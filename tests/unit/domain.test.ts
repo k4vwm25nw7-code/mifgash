@@ -43,6 +43,7 @@ import {
   subjectsOf,
   normalizeEmail,
   normalizeIsraeliPhone,
+  accountLabel,
   TUTOR_CONTACT_REQUIRED,
   tutorContactError,
   normalizePaymentUrl,
@@ -824,6 +825,16 @@ describe('normalizeIsraeliPhone', () => {
     for (const input of ['', '03-1234567', '02-6543210', '+97231234567', '050123456', '05012345678', '050-12a4567', '+15551234567', '+9720501234567', '0501234567x']) {
       assert.ok('error' in normalizeIsraeliPhone(input), input);
     }
+  });
+});
+
+describe('accountLabel', () => {
+  it('prefers the email, else shows the stored phone in local form, isolated LTR', () => {
+    assert.equal(accountLabel({ email: 'a@example.com', phone: '972501234567' }), 'a@example.com');
+    assert.equal(accountLabel({ email: '', phone: '972501234567' }), '\u2066050-1234567\u2069');
+    assert.equal(accountLabel({ email: null, phone: '+972589876543' }), '\u2066058-9876543\u2069');
+    assert.equal(accountLabel({ phone: '15551234567' }), '\u206615551234567\u2069');
+    assert.equal(accountLabel({}), '');
   });
 });
 

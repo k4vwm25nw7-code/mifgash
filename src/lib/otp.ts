@@ -3,39 +3,48 @@ import { Platform } from 'react-native';
 
 import { getSupabase } from './supabase';
 
-// The only module that sends and checks sign-in codes and phone verification.
+// The only module that sends and checks sign-in codes and contact verification.
+// Errors are rethrown as Supabase returns them (`code`, `status`), so
+// `otpErrorMessage` in `authFlow.ts` can name the cause.
 export type Channel = 'email' | 'phone';
 
-export async function sendCode(channel: Channel, to: string): Promise<void> {
-  if (channel === 'phone') {
-    const { error } = await getSupabase().auth.signInWithOtp({ phone: to });
-    if (error) throw new Error(error.message);
-    return;
-  }
+function emailRedirectTo(): string {
   const base = process.env.EXPO_BASE_URL ?? '';
-  // The email also carries a magic link as a fallback; native apps get it
-  // back through the mifgash:// scheme.
-  const emailRedirectTo = Platform.OS === 'web' ? `${window.location.origin}${base}/` : Linking.createURL('/login');
-  const { error } = await getSupabase().auth.signInWithOtp({ email: to, options: { emailRedirectTo } });
-  if (error) throw new Error(error.message);
+  // Emails also carry a magic link; native apps get it back through the
+  // mifgash:// scheme.
+  return Platform.OS === 'web' ? `${window.location.origin}${base}/` : Linking.createURL('/login');
+}
+
+// Phone codes go out by WhatsApp (Twilio Verify behind the Supabase phone provider).
+export async function sendCode(channel: Channel, to: string): Promise<void> {
+  const { error } =
+    channel === 'phone'
+      ? await getSupabase().auth.signInWithOtp({ phone: to, options: { channel: 'whatsapp' } })
+      : await getSupabase().auth.signInWithOtp({ email: to, options: { emailRedirectTo: emailRedirectTo() } });
+  if (error) throw error;
 }
 
 export async function verifyCode(channel: Channel, to: string, code: string): Promise<void> {
-  if (channel === 'phone') {
-    const { error } = await getSupabase().auth.verifyOtp({ phone: to, token: code, type: 'sms' });
-    if (error) throw new Error(error.message);
-    return;
-  }
-  const { error } = await getSupabase().auth.verifyOtp({ email: to, token: code, type: 'email' });
-  if (error) throw new Error(error.message);
+  const { error } =
+    channel === 'phone'
+      ? await getSupabase().auth.verifyOtp({ phone: to, token: code, type: 'sms' })
+      : await getSupabase().auth.verifyOtp({ email: to, token: code, type: 'email' });
+  if (error) throw error;
 }
 
-export async function addPhone(phone: string): Promise<void> {
-  const { error } = await getSupabase().auth.updateUser({ phone });
-  if (error) throw new Error(error.message);
+// Adds a phone or an email to the signed-in login. Supabase refuses one that
+// belongs to another login (`phone_exists` / `email_exists`); accounts are never merged.
+export async function addContact(channel: Channel, to: string): Promise<void> {
+  // PUT /user takes `channel`; the typed attributes do not list it yet.
+  const attributes = channel === 'phone' ? { phone: to, channel: 'whatsapp' } : { email: to };
+  const { error } = await getSupabase().auth.updateUser(attributes, { emailRedirectTo: emailRedirectTo() });
+  if (error) throw error;
 }
 
-export async function verifyAddPhone(phone: string, code: string): Promise<void> {
-  const { error } = await getSupabase().auth.verifyOtp({ phone, token: code, type: 'phone_change' });
-  if (error) throw new Error(error.message);
+export async function verifyAddContact(channel: Channel, to: string, code: string): Promise<void> {
+  const { error } =
+    channel === 'phone'
+      ? await getSupabase().auth.verifyOtp({ phone: to, token: code, type: 'phone_change' })
+      : await getSupabase().auth.verifyOtp({ email: to, token: code, type: 'email_change' });
+  if (error) throw error;
 }

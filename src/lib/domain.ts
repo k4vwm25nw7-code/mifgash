@@ -1061,6 +1061,15 @@ export function formatIsraeliPhone(phone: string): string {
   return `${local.slice(0, 3)}-${local.slice(3)}`;
 }
 
+// What a login signed in with: its email, else its phone (Supabase stores
+// "972501234567") as an LTR-isolated "050-1234567".
+export function accountLabel(user: { email?: string | null; phone?: string | null }): string {
+  if (user.email) return user.email;
+  if (!user.phone) return '';
+  const normalized = normalizeIsraeliPhone(user.phone);
+  return `⁦${'phone' in normalized ? formatIsraeliPhone(normalized.phone) : user.phone}⁩`;
+}
+
 // "+972501234567" -> "https://wa.me/972501234567"
 export function whatsappLink(phone: string): string {
   return `https://wa.me/${phone.slice(1)}`;
