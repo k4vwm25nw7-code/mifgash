@@ -151,6 +151,12 @@ test('b. become-pro: four steps from the fitness template create the profile, se
 
     await expect(page.getByText('צעד 3 מתוך 4: שירותים ושעות')).toBeVisible();
     await expect(page.getByText('הוספת סוג אימון', { exact: true })).toBeVisible();
+    // The service name starts empty, with no placeholder, and is required.
+    await expect(page.getByLabel('שם השירות')).toHaveValue('');
+    await expect(page.getByLabel('שם השירות')).not.toHaveAttribute('placeholder', /./);
+    await page.getByLabel('מחיר (₪)').fill('200');
+    await page.getByRole('button', { name: 'הוספת סוג אימון' }).click();
+    await expect(page.getByText('יש לתת שם לשירות').first()).toBeVisible();
     await page.getByLabel('שם השירות').fill('אימון בוקר');
     await page.getByLabel('משך בדקות').fill('125');
     await page.getByLabel('מחיר (₪)').fill('200');
@@ -224,6 +230,11 @@ test('b. become-pro: four steps from the fitness template create the profile, se
     await expect(page.getByText('19:00–22:00', { exact: true })).toBeVisible();
     await expect(page.getByText('30 דקות · חינם', { exact: true })).toBeVisible();
     await expect(page.getByText('הוספת סוג אימון', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('שם', { exact: true })).toHaveValue('');
+    await expect(page.getByLabel('שם', { exact: true })).not.toHaveAttribute('placeholder', /./);
+    // Ranges, lesson types, days off: the second "הוספה" adds a service.
+    await page.getByRole('button', { name: 'הוספה', exact: true }).nth(1).click();
+    await expect(page.getByText('יש לתת שם לשירות').first()).toBeVisible();
     await expect(page.getByText('125 דקות · ₪200', { exact: true })).toBeVisible();
     await expect(page.getByText(/60 דקות · ₪180 · כרטיסייה של 10 ב-/)).toBeVisible();
     await expect(page.getByText('כרטיסייה היא לתצוגה בלבד. התשלום נעשה ישירות בין הלקוח לבעל המקצוע.')).toBeVisible();

@@ -535,7 +535,6 @@ function Wizard({ userId }: { userId: string }) {
                   setCustom((c) => ({ ...c, name }));
                 }}
                 maxLength={40}
-                placeholder="השם שיופיע ללקוחות"
               />
               <ServiceMinutesField
                 value={custom.minutes}
