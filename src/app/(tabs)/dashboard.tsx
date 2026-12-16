@@ -15,6 +15,7 @@ import { Segmented } from '@/components/Segmented';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { ConfirmCancelSheet } from '@/components/ConfirmCancelSheet';
+import { ContentActions } from '@/components/ContentActions';
 import { LessonNoteSheet } from '@/components/LessonNoteSheet';
 import { MoveLessonSheet } from '@/components/MoveLessonSheet';
 import { MoveOccurrenceSheet } from '@/components/MoveOccurrenceSheet';
@@ -613,6 +614,11 @@ function TutorDashboard({ userId }: { userId: string }) {
             />
           ) : null}
         </View>
+        <ContentActions
+          report={b.note.trim() ? { targetType: 'booking', targetId: b.id } : null}
+          block={{ kind: 'booking', bookingId: b.id }}
+          returnTo="/dashboard"
+        />
       </>
     );
   };
@@ -767,6 +773,11 @@ function TutorDashboard({ userId }: { userId: string }) {
             <Enter key={b.id} index={i}>
               <BookingCard booking={b} movedTo={movedTo(b)} showTutor={false}>
                 {lessonExtras(b)}
+                <ContentActions
+                  report={b.note.trim() ? { targetType: 'booking', targetId: b.id } : null}
+                  block={{ kind: 'booking', bookingId: b.id }}
+                  returnTo="/dashboard"
+                />
               </BookingCard>
             </Enter>
           ))}

@@ -1,0 +1,85 @@
+/// <reference types="node" />
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import {
+  BLOCKED_PROFILE_TITLE,
+  CONTACT_FORBIDDEN_MESSAGE,
+  excludeBlocked,
+  forbidsContact,
+  forbidsContactWith,
+  hidesFromLists,
+  mapBlockError,
+  REPORT_DETAILS_MAX,
+  REPORT_FAILED_MESSAGE,
+  REPORT_REASON_LABELS,
+  REPORT_REASONS,
+  REPORT_SENT_MESSAGE,
+  REPORT_TARGET_LABELS,
+  reportReasonLabel,
+  reportTargetLabel,
+  validateReportDetails,
+} from '../../src/lib/moderation.ts';
+import { REPORT_REASON_LABELS as MAIL_REASONS, REPORT_TARGET_LABELS as MAIL_TARGETS } from '../../supabase/functions/send-tutor-notices/reportNotice.ts';
+
+const HEBREW = [
+  ...Object.values(REPORT_REASON_LABELS),
+  ...Object.values(REPORT_TARGET_LABELS),
+  ...REPORT_REASONS.map((reason) => reason.label),
+  BLOCKED_PROFILE_TITLE,
+  CONTACT_FORBIDDEN_MESSAGE,
+  REPORT_SENT_MESSAGE,
+  REPORT_FAILED_MESSAGE,
+  mapBlockError('no user'),
+  mapBlockError('cannot block self'),
+  mapBlockError('not allowed'),
+  mapBlockError('not signed in'),
+  mapBlockError('other'),
+  validateReportDetails('x'.repeat(REPORT_DETAILS_MAX + 1)) ?? '',
+];
+
+describe('moderation copy and filters', () => {
+  it('keeps report labels aligned with the admin email', () => {
+    assert.deepEqual(REPORT_REASON_LABELS, MAIL_REASONS);
+    assert.deepEqual(REPORT_TARGET_LABELS, MAIL_TARGETS);
+    assert.equal(reportReasonLabel('spam'), 'ספאם');
+    assert.equal(reportReasonLabel('nope'), 'אחר');
+    assert.equal(reportTargetLabel('booking'), 'הודעה');
+    assert.equal(reportTargetLabel('nope'), 'תוכן');
+  });
+
+  it('has no slash gender form', () => {
+    for (const text of HEBREW) assert.doesNotMatch(text, /מורה\/|תלמיד\/|\/ה/);
+  });
+
+  it('accepts optional details up to the limit', () => {
+    assert.equal(validateReportDetails(''), null);
+    assert.equal(validateReportDetails('  '), null);
+    assert.equal(validateReportDetails('x'.repeat(REPORT_DETAILS_MAX)), null);
+    assert.match(validateReportDetails('x'.repeat(REPORT_DETAILS_MAX + 1)) ?? '', /ארוך מדי/);
+  });
+
+  it('hides people the caller blocked, and forbids contact in either direction', () => {
+    assert.equal(hidesFromLists('none'), false);
+    assert.equal(hidesFromLists('blocked_by'), false);
+    assert.equal(hidesFromLists('blocked'), true);
+    assert.equal(hidesFromLists('both'), true);
+    assert.equal(forbidsContact('none'), false);
+    assert.equal(forbidsContact('blocked'), true);
+    assert.equal(forbidsContact('blocked_by'), true);
+    assert.equal(forbidsContact('both'), true);
+    const blocked = new Set(['a']);
+    const blockedBy = new Set(['b']);
+    assert.equal(forbidsContactWith('a', blocked, blockedBy), true);
+    assert.equal(forbidsContactWith('b', blocked, blockedBy), true);
+    assert.equal(forbidsContactWith('c', blocked, blockedBy), false);
+  });
+
+  it('drops blocked tutors from a list without changing the source', () => {
+    const rows = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    const visible = excludeBlocked(rows, new Set(['b']));
+    assert.deepEqual(visible.map((row) => row.id), ['a', 'c']);
+    assert.deepEqual(rows.map((row) => row.id), ['a', 'b', 'c']);
+    assert.equal(excludeBlocked(rows, new Set()).length, 3);
+  });
+});

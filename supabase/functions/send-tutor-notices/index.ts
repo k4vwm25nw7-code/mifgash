@@ -9,6 +9,7 @@ import nodemailer from 'npm:nodemailer@6';
 
 import { contactBody, contactBodyHtml, contactSubject, type ContactCategory } from '../contact/contact.ts';
 import { buildAdminNewTutorEmail } from './adminNotice.ts';
+import { buildContentReportEmail } from './reportNotice.ts';
 import {
   buildCancelEmail,
   buildFamilyBookingEmail,
@@ -928,6 +929,68 @@ Deno.serve(async (req) => {
         .from('contact_messages')
         .update({ sent_at: new Date().toISOString() })
         .eq('id', row.id);
+    }
+  }
+
+  if (deliverable(contactTo)) {
+    const { data: reportClaimed, error: reportClaimError } = await db
+      .from('content_report_emails')
+      .update({ claimed_at: new Date().toISOString() })
+      .is('claimed_at', null)
+      .eq('channel', channel)
+      .lt('attempts', MAX_ATTEMPTS)
+      .select('report_id, attempts');
+    if (reportClaimError) return new Response(reportClaimError.message, { status: 500 });
+
+    for (const row of reportClaimed ?? []) {
+      if (!transport) {
+        transport = nodemailer.createTransport({
+          host: 'smtp.gmail.com',
+          port: 465,
+          secure: true,
+          auth: { user, pass },
+        });
+      }
+      const markSent = async () => {
+        await db
+          .from('content_report_emails')
+          .update({ sent_at: new Date().toISOString() })
+          .eq('report_id', row.report_id)
+          .eq('channel', channel);
+      };
+      const { data: report } = await db
+        .from('content_reports')
+        .select('target_type, reason, details')
+        .eq('id', row.report_id)
+        .maybeSingle();
+      if (!report) {
+        await markSent();
+        continue;
+      }
+      const mail = buildContentReportEmail({
+        targetType: report.target_type,
+        reason: report.reason,
+        details: report.details ?? '',
+        reportId: row.report_id,
+      });
+      try {
+        await transport.sendMail({
+          from: `מפגש <${user}>`,
+          to: contactTo,
+          subject: mail.subject,
+          text: mail.text,
+          html: mail.html,
+        });
+      } catch {
+        await db
+          .from('content_report_emails')
+          .update({ claimed_at: null, attempts: row.attempts + 1 })
+          .eq('report_id', row.report_id)
+          .eq('channel', channel);
+        continue;
+      }
+      sent++;
+      await markSent();
     }
   }
 

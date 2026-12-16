@@ -37,8 +37,9 @@ import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
 import { AutoHideNotice } from '@/components/AutoHideNotice';
 import { Banner } from '@/components/Section';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
-import { availableOn, availableThisWeek, createTutorAlert, fetchLocalities, listApprovedTutors, listTutorStats } from '@/lib/api';
+import { availableOn, availableThisWeek, createTutorAlert, fetchLocalities, listApprovedTutors, listBlockedIds, listTutorStats } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { excludeBlocked } from '@/lib/moderation';
 import {
   ALERT_ERROR_MESSAGE,
   ALERT_LIMIT_MESSAGE,
@@ -72,6 +73,8 @@ import { heroArtFrame, heroChromeHeight } from '@/lib/heroArt';
 import { pullRefreshesSearch, searchResultOnFailure } from '@/lib/searchRefresh';
 import { loadStudentLocality, saveStudentLocality } from '@/lib/studentLocality';
 import { useToday } from '@/lib/useToday';
+
+const NO_BLOCKS: ReadonlySet<string> = new Set();
 
 function touchListY(list: readonly { pageY?: number; clientY?: number }[] | undefined): number | null {
   const point = list?.[0];
@@ -313,7 +316,8 @@ export default function Browse() {
   // run once without it.
   const [ready, setReady] = useState(false);
   const [localities, setLocalities] = useState<Locality[] | null>(null);
-  const { session } = useAuth();
+  const { session, loading: authLoading } = useAuth();
+  const [blockState, setBlockState] = useState<{ userId: string; ids: ReadonlySet<string> } | null>(null);
   const [alertBusy, setAlertBusy] = useState(false);
   const [alertBanner, setAlertBanner] = useState<{ tone: 'success' | 'danger'; message: string } | null>(null);
 
@@ -356,8 +360,27 @@ export default function Browse() {
   const studentLocality = query.locality !== undefined ? (byId.get(query.locality) ?? null) : null;
 
   const current = result?.query === query ? result : null;
-  const tutors = current?.tutors ?? null;
-  const error = current && !tutors ? 'לא הצלחנו לטעון את רשימת המורים' : null;
+  const loadedTutors = current?.tutors ?? null;
+  const error = current && !loadedTutors ? 'לא הצלחנו לטעון את רשימת המורים' : null;
+  const sessionId = session?.user.id ?? null;
+  const blocksReady = !authLoading && (sessionId === null || blockState?.userId === sessionId);
+  const blockedIds = sessionId && blockState?.userId === sessionId ? blockState.ids : NO_BLOCKS;
+  const tutors = useMemo(
+    () => (loadedTutors === null || !blocksReady ? null : excludeBlocked(loadedTutors, blockedIds)),
+    [loadedTutors, blocksReady, blockedIds],
+  );
+
+  useEffect(() => {
+    if (authLoading || !sessionId) return;
+    let active = true;
+    listBlockedIds().then(
+      (ids) => active && setBlockState({ userId: sessionId, ids: new Set(ids) }),
+      () => active && setBlockState({ userId: sessionId, ids: new Set() }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [authLoading, sessionId, reloadId]);
 
   // Refetches after a short pause whenever the query changes, the screen is
   // opened again, or the list is pulled to refresh. A superseded request's
