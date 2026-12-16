@@ -3,3 +3,24 @@ PARALLEL LANE NOTE: This brief runs in parallel with other lanes. Before merging
 ENGINE: cursor
 
 TASK: Native store readiness without building: iOS permission usage strings in Hebrew for every permission the app actually uses (camera/photos/notifications/etc., check the code), minimal Android permissions (remove unused ones, blockedPermissions where needed), splash and android adaptiveIcon backgroundColor #4D1D9B, npx expo-doctor clean, app.json/eas.json sanity for store submission (bundle identifier and Android package com.mifgash.app, version/buildNumber/versionCode, submit profile placeholders without secrets). NO EAS build, no eas submit. Run npx expo prebuild --no-install --clean into a temp dir to verify the config resolves, then delete it.
+
+
+---
+## Result (2026-12-16 23:02, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 14 min
+
+I'll start from the store-readiness spec and the current native config, then match permission strings and splash settings to what the app actually uses.The adaptive icon plate is already `#4D1D9B`, while splash and the config still use the old purple. I'll align those, keep only the permissions the app actually uses, and add a secret-free submit profile.Native store config is on main. No build or submit was run.
+
+**What changed.** The only iOS permission the app prompts for is the photo library, with the Hebrew string `מפגש צריך גישה לתמונות כדי לבחור תמונת פרופיל.` Camera and microphone stay off. Notifications use the system dialog; iOS has no usage-description key for them. Android blocks camera, microphone, external storage, media-library, overlay, and boot permissions. Internet, network state, vibrate, and posting notifications stay. Splash and the adaptive icon background are `#4D1D9B`, the same colour as the icon plate. `eas.json` has a production submit profile with placeholders and no secrets. Five SDK packages were bumped so `expo-doctor` is clean.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/190  
+**Merged:** yes (squash). No migration, and no change to existing RLS, auth, or permissions.  
+**Migration applied:** no.
+
+**Tests:** `npx tsc --noEmit` passed, `npx expo lint` passed (one existing warning in `index.tsx`), `npm test` 578 passed / 0 failed, `npx expo-doctor` 20/20. `pr-checks.yml` on the branch passed (https://github.com/k4vwm25nw7-code/mifgash/actions/runs/49902834982). Prebuild in a temp directory resolved the Hebrew photo string, the blocked Android permissions, and splash `#4D1D9B`, then the directory was deleted. No Playwright run: this does not change web UI. No RLS run: no migration.
+
+**Deploy:** Deploy to Cloudflare Pages on main succeeded (https://github.com/k4vwm25nw7-code/mifgash/actions/runs/49903447889). Public search shows 14 approved tutors: the 13 demo profiles plus `בדיקה בדיקה` (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`). `npm run cleanup:test-users` deleted 0 users.
+
+**Still open:** Apple ID, App Store Connect app id, and team id in `eas.json` are placeholders. No EAS build.Native store config is on main in https://github.com/k4vwm25nw7-code/mifgash/pull/190.
+
+Typecheck, lint, and all 578 unit tests passed. The branch checks passed, and Deploy to Cloudflare Pages on main succeeded. Public search still shows the 13 demo tutors plus בדיקה בדיקה.
