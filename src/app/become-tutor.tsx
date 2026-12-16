@@ -352,7 +352,7 @@ function Shell({ status, footer, children }: {
 }) {
   return (
     <ScreenShell
-      title={status === undefined ? undefined : status ? 'פרופיל המורה שלי' : 'הצטרפות כבעלי מקצוע'}
+      title={status === undefined ? undefined : status ? 'הפרופיל המקצועי שלי' : 'הצטרפות כבעלי מקצוע'}
       subtitle={status ? 'הפרטים שתלמידים רואים בחיפוש ובפרופיל' : 'מלמדים או מאמנים? ההצטרפות לוקחת כמה דקות'}
       footer={footer}>
       {children}
@@ -561,7 +561,7 @@ function TutorForm({ userId }: { userId: string }) {
         </>
       ) : (
         <>
-          <Banner tone="info" message="כל פרופיל מורה נבדק ומאושר ידנית לפני שהוא מוצג באתר." />
+          <Banner tone="info" message="כל פרופיל מקצועי נבדק ומאושר ידנית לפני שהוא מוצג באתר." />
           <LinkCard
             title="הצטרפות מהירה בארבעה צעדים"
             hint="לבעלי מקצוע בספורט, במוזיקה ובלימודים: שירותים, שעות וקישור לשיתוף מתבנית מוכנה"

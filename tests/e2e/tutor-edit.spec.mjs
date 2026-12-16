@@ -104,7 +104,7 @@ test('the profile rows and tabs show placeholders, not student items, until the 
     await expect(rows).toBeVisible();
     await expect(page.getByText('הצטרפות כבעלי מקצוע')).toHaveCount(0);
     release();
-    await expect(page.getByText('פרופיל המורה שלי')).toBeVisible();
+    await expect(page.getByText('הפרופיל המקצועי שלי')).toBeVisible();
     await expect(page.getByRole('link', { name: 'חיפוש מורים', exact: true })).toBeVisible();
     await expect(page.getByText('השיעורים שלי')).toBeVisible();
     await expect(rows).toHaveCount(0);
@@ -141,7 +141,13 @@ test('numeric fields on availability accept only digits and block invalid saves'
   const context = await signedInContext(browser, tutor.session);
   try {
     const page = await context.newPage();
+    await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('availability');
+    // At 375px the collapsed booking rules summary shows in full, not clipped.
+    const rulesSummary = page.getByText(/ימים מראש · ביטול עד/);
+    await expect(rulesSummary).toBeVisible();
+    const clipped = await rulesSummary.evaluate((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
+    expect(clipped).toBe(false);
     // Sections start collapsed once the tutor has hours and lesson types.
     const types = page.getByRole('button', { name: /^סוגי שיעורים ומחירים, / });
     await expect(types).toHaveAttribute('aria-expanded', 'false');

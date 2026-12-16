@@ -61,7 +61,7 @@ export function CollapsibleSection({ title, summary, hint, open, onToggle, child
           style={styles.toggle}>
           <View style={styles.toggleText}>
             <Text style={styles.title}>{title}</Text>
-            <Text style={styles.summary} numberOfLines={1}>
+            <Text style={styles.summary} numberOfLines={2}>
               {summary}
             </Text>
           </View>

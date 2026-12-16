@@ -66,7 +66,7 @@ test('d. a student requests a lesson from the booking sheet', async () => {
 test('a student without a tutor profile gets the join CTA on the dashboard', async () => {
   const page = await studentContext.newPage();
   await page.goto('dashboard');
-  await expect(page.getByText('עדיין אין לך פרופיל מורה.')).toBeVisible();
+  await expect(page.getByText('עדיין אין לך פרופיל מקצועי.')).toBeVisible();
   await page.getByRole('button', { name: 'הצטרפות כבעלי מקצוע' }).click();
   await expect(page).toHaveURL(/become-tutor/);
 });
