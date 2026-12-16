@@ -11,6 +11,13 @@ test('privacy and terms open as direct URLs', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'מה השירות', exact: true })).toBeVisible();
 });
 
+test('privacy describes family data and how reviews are shown', async ({ page }) => {
+  await page.goto('privacy');
+  await expect(page.getByRole('heading', { name: 'ילדים ובני משפחה', exact: true })).toBeVisible();
+  await expect(page.getByText('ביקורות מוצגות עם השם הפרטי של הכותב בלבד', { exact: false })).toBeVisible();
+  await expect(page.getByText('בלי לציין מי כתב אותן', { exact: false })).toHaveCount(0);
+});
+
 test('privacy links to the contact form instead of an email address', async ({ page }) => {
   await page.goto('privacy');
   await expect(page.getByRole('heading', { name: 'יצירת קשר', exact: true })).toBeVisible();
