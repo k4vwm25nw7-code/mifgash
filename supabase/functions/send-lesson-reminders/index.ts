@@ -49,7 +49,10 @@ Deno.serve(async (req) => {
     .not('tutor_id', 'is', null)
     .gt('starts_at', now.toISOString())
     .lt('starts_at', until.toISOString());
-  if (error) return new Response(error.message, { status: 500 });
+  if (error) {
+    console.error('send-lesson-reminders: bookings failed', error.code);
+    return new Response(null, { status: 500 });
+  }
 
   const bookings: ReminderBooking[] = (rows ?? []).map((r) => ({
     id: r.id,
@@ -68,7 +71,10 @@ Deno.serve(async (req) => {
     .from('lesson_reminders_sent')
     .select('booking_id, kind')
     .in('booking_id', bookings.map((b) => b.id));
-  if (sentError) return new Response(sentError.message, { status: 500 });
+  if (sentError) {
+    console.error('send-lesson-reminders: sent lookup failed', sentError.code);
+    return new Response(null, { status: 500 });
+  }
 
   const due = selectDue(bookings, sent ?? [], now);
   if (due.length === 0) return Response.json({ sent: 0 });
@@ -77,7 +83,10 @@ Deno.serve(async (req) => {
     .from('family_members')
     .select('user_id, family_id, role, student_profile_id')
     .in('family_id', [...new Set(due.map(({ booking }) => booking.family_id))]);
-  if (memberError) return new Response(memberError.message, { status: 500 });
+  if (memberError) {
+    console.error('send-lesson-reminders: members failed', memberError.code);
+    return new Response(null, { status: 500 });
+  }
   const members: FamilyMember[] = memberRows ?? [];
 
   const userIds = [
@@ -87,7 +96,10 @@ Deno.serve(async (req) => {
     .from('push_tokens')
     .select('token, user_id')
     .in('user_id', userIds);
-  if (tokenError) return new Response(tokenError.message, { status: 500 });
+  if (tokenError) {
+    console.error('send-lesson-reminders: tokens failed', tokenError.code);
+    return new Response(null, { status: 500 });
+  }
   const tokensByUser = new Map<string, string[]>();
   for (const t of tokens ?? []) tokensByUser.set(t.user_id, [...(tokensByUser.get(t.user_id) ?? []), t.token]);
 
@@ -98,7 +110,10 @@ Deno.serve(async (req) => {
     .from('lesson_reminders_sent')
     .upsert(due.map(({ booking, kind }) => ({ booking_id: booking.id, kind })), { ignoreDuplicates: true })
     .select('booking_id, kind');
-  if (recordError) return new Response(recordError.message, { status: 500 });
+  if (recordError) {
+    console.error('send-lesson-reminders: claim failed', recordError.code);
+    return new Response(null, { status: 500 });
+  }
   const claimedKeys = new Set((claimed ?? []).map((c) => c.booking_id + ':' + c.kind));
   const toSend = due.filter(({ booking, kind }) => claimedKeys.has(booking.id + ':' + kind));
 
