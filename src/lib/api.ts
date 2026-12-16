@@ -3,6 +3,7 @@ import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
 import type { ContactCategory } from './contact';
 import {
   avatarCleanupOnFailedSave,
+  isUuid,
   tutorQueryFilters,
   type AvailabilityRule,
   type BookingStatus,
@@ -128,6 +129,7 @@ export async function getMyRole(userId: string): Promise<Role> {
 }
 
 export async function getTutor(id: string): Promise<Tutor | null> {
+  if (!isUuid(id)) return null;
   return check(
     await getSupabase().from('tutors').select(TUTOR_COLUMNS).eq('id', id).maybeSingle<Tutor>(),
   );
@@ -395,6 +397,7 @@ export async function getCalendar(tutorId: string): Promise<Calendar> {
 }
 
 export async function getLessonType(id: string): Promise<LessonType | null> {
+  if (!isUuid(id)) return null;
   return check(
     await getSupabase()
       .from('lesson_types')
@@ -903,6 +906,7 @@ export async function listTutorStudents(tutorId: string): Promise<TutorStudent[]
 }
 
 export async function getTutorStudent(id: string): Promise<TutorStudent | null> {
+  if (!isUuid(id)) return null;
   return check(
     await getSupabase().from('tutor_students').select(TUTOR_STUDENT_COLUMNS).eq('id', id).maybeSingle<TutorStudent>(),
   );
