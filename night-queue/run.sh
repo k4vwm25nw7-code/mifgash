@@ -16,7 +16,7 @@ LIMIT_WAIT=1800
 deadline=$(( $(date +%s) + ${QUEUE_MAX_MINUTES:-330} * 60 ))
 GIT=(git -c user.name="k4vwm25nw7-code" -c user.email="k4vwm25nw7@private.icloud.com")
 
-CI_NOTE='You run unattended in GitHub Actions (Ubuntu, no display, system Chrome and Playwright WebKit installed, gh authenticated, no box paths). Specs the brief mentions under /workspace live in docs/proposals/ in the repo. A merge made from Actions does not trigger the deploy workflow, so after merging to main run: gh workflow run deploy.yml --ref main, then watch that run until it finishes.'
+CI_NOTE='You run unattended in GitHub Actions (Ubuntu, no display, system Chrome and Playwright WebKit installed, gh authenticated, no box paths). Specs the brief mentions under /workspace live in docs/proposals/ in the repo. A merge made from Actions does not trigger the deploy workflow, so after merging to main run: gh workflow run deploy.yml --ref main, then watch that run until it finishes. Before merging any PR, run the independent checks on its branch: gh workflow run pr-checks.yml --ref <branch>, find that run with gh run list --workflow pr-checks.yml --branch <branch> --limit 1, watch it with gh run watch --exit-status, and merge only if it passed (if it failed, fix and rerun).'
 
 push_main() {
   for _ in 1 2 3; do
@@ -39,6 +39,8 @@ for brief in $(ls $Q/pending/*.md 2>/dev/null | sort); do
     prompt="$CI_NOTE
 
 $(cat "$WORK/$n.brief")"
+    model=opus
+    grep -qi '^MODEL: *sonnet' "$WORK/$n.brief" && model=sonnet
     start=$(date +%s)
     while :; do
       git fetch -q origin && git checkout -q -f -B "night/$n" origin/main && git clean -fdq
@@ -46,7 +48,7 @@ $(cat "$WORK/$n.brief")"
         timeout --kill-after=60 "$BRIEF_TIMEOUT" cursor-agent -p --force --trust --model grok-4.7-medium --output-format json "$prompt" \
           > "$WORK/$n.json" 2> "$WORK/$n.err" < /dev/null
       else
-        timeout --kill-after=60 "$BRIEF_TIMEOUT" claude -p --model opus --permission-mode acceptEdits --allowedTools "Bash" --max-turns 200 \
+        timeout --kill-after=60 "$BRIEF_TIMEOUT" claude -p --model "$model" --permission-mode acceptEdits --allowedTools "Bash" --max-turns 200 \
           --output-format json "$prompt" > "$WORK/$n.json" 2> "$WORK/$n.err" < /dev/null
       fi
       rc=$?
