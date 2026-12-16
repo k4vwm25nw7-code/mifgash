@@ -9,14 +9,15 @@ export function BecomeTutorCard() {
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel="מלמדים? הצטרפות כמורה"
+      accessibilityLabel="מלמדים או מאמנים? הצטרפות כבעלי מקצוע"
       onPress={() => router.push('/become-tutor')}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
       <View style={styles.icon}>
-        <Icon name="school-outline" size={22} color={colors.primary} />
+        <Icon name="add-circle-outline" size={22} color={colors.primary} />
       </View>
       <View style={styles.text}>
-        <Text style={styles.title}>מלמדים? הצטרפות כמורה</Text>
+        <Text style={styles.title}>מלמדים או מאמנים?</Text>
+        <Text style={styles.subtitle}>הצטרפות כבעלי מקצוע</Text>
       </View>
       <Icon name="chevron-back" size={18} color={colors.muted} />
     </Pressable>
@@ -42,4 +43,5 @@ const styles = StyleSheet.create({
   },
   text: { flex: 1, alignItems: 'flex-start' },
   title: { ...type.body, fontWeight: fonts.bold, color: colors.text },
+  subtitle: { ...type.small, color: colors.muted },
 });

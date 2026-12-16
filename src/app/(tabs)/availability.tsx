@@ -233,7 +233,7 @@ function Availability({ userId }: { userId: string }) {
         <EmptyState
           title="עדיין אין לך פרופיל מורה."
           hint="אחרי שממלאים פרופיל מגדירים כאן שעות פעילות וסוגי שיעורים."
-          action={{ title: 'הצטרפות כמורה', onPress: () => router.push('/become-tutor'), primary: true }}
+          action={{ title: 'הצטרפות כבעלי מקצוע', onPress: () => router.push('/become-tutor'), primary: true }}
         />
       </Shell>
     );

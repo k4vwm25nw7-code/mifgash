@@ -67,7 +67,7 @@ test('a student without a tutor profile gets the join CTA on the dashboard', asy
   const page = await studentContext.newPage();
   await page.goto('dashboard');
   await expect(page.getByText('עדיין אין לך פרופיל מורה.')).toBeVisible();
-  await page.getByRole('button', { name: 'הצטרפות כמורה' }).click();
+  await page.getByRole('button', { name: 'הצטרפות כבעלי מקצוע' }).click();
   await expect(page).toHaveURL(/become-tutor/);
 });
 
