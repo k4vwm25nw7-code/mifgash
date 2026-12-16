@@ -6,6 +6,7 @@ import {
   cancelAllowedPhrase,
   cancelBeforeLessonPhrase,
   changeTimeQuestion,
+  closedChangeNotice,
   groupSlotsByPeriod,
   mapBookingError,
   slotCountLabel,
@@ -46,6 +47,14 @@ describe('cancelBeforeLessonPhrase', () => {
     assert.equal(cancelBeforeLessonPhrase(24), 'ביטול עד 24 שעות לפני השיעור');
     assert.equal(cancelBeforeLessonPhrase(24, { reschedule: true }), 'ביטול או העברה עד 24 שעות לפני השיעור');
     assert.equal(cancelBeforeLessonPhrase(1), 'ביטול עד שעה לפני השיעור');
+  });
+});
+
+describe('closedChangeNotice', () => {
+  it('never says "1 שעות" or "0 שעות"', () => {
+    assert.equal(closedChangeNotice(1), 'ביטול או העברה עד שעה לפני השיעור. לשינוי יש לפנות למורה.');
+    assert.equal(closedChangeNotice(0), 'אפשר לבטל או להעביר עד תחילת השיעור. לשינוי יש לפנות למורה.');
+    assert.equal(closedChangeNotice(24), 'ביטול או העברה עד 24 שעות לפני השיעור. לשינוי יש לפנות למורה.');
   });
 });
 

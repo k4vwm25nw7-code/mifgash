@@ -37,6 +37,7 @@ import { useAuth } from '@/lib/auth';
 import {
   ACTIVE_STATUSES,
   canStudentCancel,
+  closedChangeNotice,
   jerusalemDay,
   paymentLines,
   REVIEW_MAX,
@@ -489,9 +490,7 @@ function StudentBookings() {
           />
         </View>
         {changeable ? null : (
-          <Text style={ui.muted}>
-            אפשר לבטל או להעביר עד {b.cancel_window_hours} שעות לפני השיעור. לשינוי יש לפנות למורה.
-          </Text>
+          <Text style={ui.muted}>{closedChangeNotice(b.cancel_window_hours)}</Text>
         )}
       </BookingCard>
     );
