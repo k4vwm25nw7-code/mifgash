@@ -2,12 +2,12 @@
 // contact_messages (service role) and mails it as plain text to CONTACT_TO
 // through Gmail SMTP on port 465 (SMTP_USER / SMTP_PASS, like
 // send-tutor-notices). Deployed with --no-verify-jwt: signed-out users send
-// too; a valid user token only links the row to the account.
+// too; a valid user token links the row to the account.
 // Logs are fixed strings: never the body, the IP, its hash or an address.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6';
 
-import { contactBody, contactBodyHtml, contactSubject, MIN_FILL_MS, rateLimitIp, validateContact } from './contact.ts';
+import { contactBody, contactBodyHtml, contactSubject, MIN_FILL_MS, rateLimitKey, validateContact } from './contact.ts';
 
 const MAX_BODY_BYTES = 8 * 1024;
 const RATE_LIMIT = 5;
@@ -72,7 +72,20 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
   const db = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey, { auth: { persistSession: false } });
 
-  const ip = rateLimitIp(req.headers);
+  // A verified token links the row to the account and, without a trusted IP,
+  // gives the caller its own rate-limit bucket.
+  let userId: string | null = null;
+  const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+  if (token && token !== Deno.env.get('SUPABASE_ANON_KEY')) {
+    try {
+      const { data, error } = await db.auth.getUser(token);
+      if (!error) userId = data.user?.id ?? null;
+    } catch {
+      userId = null;
+    }
+  }
+
+  const ip = rateLimitKey(req.headers, userId);
   const salt = Deno.env.get('IP_HASH_SALT') || (await sha256hex(`contact-ip:${serviceKey}`));
   const ipHash = await sha256hex(salt + ip);
 
@@ -86,17 +99,6 @@ Deno.serve(async (req) => {
     return reply(500, { error: 'server' });
   }
   if ((count ?? 0) >= RATE_LIMIT) return reply(429, { error: 'rate_limited' });
-
-  let userId: string | null = null;
-  const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
-  if (token && token !== Deno.env.get('SUPABASE_ANON_KEY')) {
-    try {
-      const { data, error } = await db.auth.getUser(token);
-      if (!error) userId = data.user?.id ?? null;
-    } catch {
-      userId = null;
-    }
-  }
 
   const { data: row, error: insertError } = await db
     .from('contact_messages')

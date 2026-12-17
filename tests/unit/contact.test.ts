@@ -14,6 +14,7 @@ import {
   MESSAGE_MIN,
   messageLength,
   rateLimitIp,
+  rateLimitKey,
   validateContact,
   type ContactErrorCode,
 } from '../../src/lib/contact.ts';
@@ -176,6 +177,25 @@ describe('rateLimitIp', () => {
   it('puts requests without a trusted IP in one shared bucket', () => {
     assert.equal(rateLimitIp(h({})), 'unknown');
     assert.equal(rateLimitIp(h({ 'cf-connecting-ip': '   ' })), 'unknown');
+  });
+});
+
+describe('rateLimitKey', () => {
+  const h = (init: Record<string, string>) => new Headers(init);
+  const user = '6f1c2d3e-4b5a-4978-8a1b-2c3d4e5f6a7b';
+
+  it('keys on the trusted IP when there is one, signed in or not', () => {
+    assert.equal(rateLimitKey(h({ 'cf-connecting-ip': '203.0.113.7' }), null), '203.0.113.7');
+    assert.equal(rateLimitKey(h({ 'cf-connecting-ip': '203.0.113.7' }), user), '203.0.113.7');
+  });
+
+  it('gives a signed-in caller without a trusted IP its own bucket', () => {
+    assert.equal(rateLimitKey(h({}), user), `user:${user}`);
+    assert.equal(rateLimitKey(h({ 'x-forwarded-for': '198.51.100.1' }), user), `user:${user}`);
+  });
+
+  it('leaves signed-out callers without a trusted IP in the shared bucket', () => {
+    assert.equal(rateLimitKey(h({}), null), 'unknown');
   });
 });
 

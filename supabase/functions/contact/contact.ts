@@ -17,9 +17,17 @@ const RLM = '\u200F';
 // Rate-limit key: only the client IP set by the platform's edge proxy
 // (cf-connecting-ip, which Cloudflare overwrites on every request). Callers
 // control x-forwarded-for and x-real-ip, so those are never read; requests
-// without a trusted IP share one 'unknown' bucket.
+// without a trusted IP fall back to rateLimitKey's rules.
 export function rateLimitIp(headers: { get(name: string): string | null }): string {
   return headers.get('cf-connecting-ip')?.trim() || 'unknown';
+}
+
+// The trusted IP; without one, a verified user id gets its own bucket, and
+// only signed-out callers share 'unknown'. userId must come from a verified token.
+export function rateLimitKey(headers: { get(name: string): string | null }, userId: string | null): string {
+  const ip = rateLimitIp(headers);
+  if (ip !== 'unknown' || !userId) return ip;
+  return `user:${userId}`;
 }
 
 export type ContactValidationError = 'message_short' | 'message_long' | 'category' | 'email';
