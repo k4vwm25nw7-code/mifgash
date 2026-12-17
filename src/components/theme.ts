@@ -3,6 +3,8 @@ import type { TextStyle, ViewStyle } from 'react-native';
 // Design tokens. Import-free at runtime so node can load it in unit tests.
 export const colors = {
   brandDeep: '#1E1A6B',
+  // Flat plate of assets/brand/logo-source.jpg (corners are #33106A).
+  logoPlate: '#33106A',
   brandMid: '#4D1D9B',
   primary: '#6D28D9',
   primaryTint: '#EDE9FE',
