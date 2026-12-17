@@ -11,3 +11,29 @@ Specifically fix:
 6. Demo profiles & bookable demo/test profile: remove call/email contact links from demo profiles (or clearly non-actionable); fix empty placeholder lines in "about" ("מאמנים כבר ___ שנים"), remove duplicate service name, and fix profession-neutral copy ("נשלחת לבעל המקצוע לאישור" instead of "למורה" on a coach profile). Never touch real user data or delete "בדיקה בדיקה" (502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa).
 7. New-tutor alert prompt: handle the demo-only search results case sensibly (don't pretend there are real tutors if only demo tutors matched, or phrase it clearly).
 Keep shared components/theme rules (must pass the UI consistency check). Add/update tests, pass pr-checks.yml, merge, apply any additive migration at merge, confirm Pages deploy. Result: short Hebrew summary of what changed.
+
+
+---
+## Result (2026-12-17 22:39, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 35 min
+
+I'll start by reading the student UX report and the phase 2 notes, then fix each approved finding.The report lists ten friction points. I’ll skip the expected shortage of real tutors and fix the rest in the UI, filters, and demo copy.The report’s low tutor count stays as-is. I’ll fix the WhatsApp card, filters, result cards, family and profile screens, demo contact, and the alert wording.The student walk now matches what people see on the phone. Merged and live.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/243  
+**Merged:** yes (squash, `8beb282`)  
+**Migration:** yes — `0080_high_school_level` applied and recorded; a second `db:apply` applied nothing. It only adds **תיכון** to the level checks. No RLS, auth, permission, or data change.  
+**Deploy:** success — [Deploy to Cloudflare Pages](https://github.com/k4vwm25nw7-code/mifgash/actions/runs/50151989287) on main.  
+**Search:** 14 approved profiles visible to anonymous search: the 13 demo tutors plus **בדיקה בדיקה** (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`). That profile was not modified.  
+**Cleanup:** `npm run cleanup:test-users` deleted 0 users.
+
+**Tests:** `tsc` and `expo lint` passed. Unit tests **703 pass, 0 fail**. Playwright (Chrome, workers=1) passed for browse, family, search price, WhatsApp consent, and tutor alerts after two locator fixes. `pr-checks.yml` passed on the branch after the last rebase onto main.
+
+What changed:
+- The WhatsApp card sits above the tab bar, stays off the name and join screens, and **לא עכשיו** closes it and saves the dismissal.
+- Search includes **תיכון**, subject chips no longer clip, and hyphenated cities such as תל אביב - יפו keep their order.
+- Result cards lead with the filtered subject, and **החל מ-** stays on the same line as the price.
+- A person booking for themselves has one name on the family screen; buttons look enabled; the profile shows that name.
+- Demo profiles have no call or email links. Empty “about” placeholders are hidden, duplicate service names are distinguished in the UI, and booking copy says the request goes **לבעל המקצוע**.
+- A search that only matches demo profiles says so, and still offers an alert for a real pro.
+
+**עברית:** כרטיס הוואטסאפ לא מכסה את הסרגל ולא קופץ בהרשמה, ו״לא עכשיו״ נשמר. בחיפוש יש תיכון, השבבים לא נחתכים, והמחיר והעיר נקראים בסדר הנכון. במסך המשפחה יש שם אחד, בפרופיל רואים את השם, ופרופילי דמו בלי קישורי התקשרות ועם ניסוח לבעל המקצוע.
