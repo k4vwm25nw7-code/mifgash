@@ -396,21 +396,24 @@ function DayStrip({
       <Text style={[styles.dayBottom, selected && styles.daySelectedText]}>{bottom}</Text>
     </PressableScale>
   );
+  // One radiogroup around the scroller: any day, this week, or one day.
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-      {tile('any', 'כל', 'יום', value === undefined && !week, () => onChange(undefined), ANY_TIME)}
-      {tile('week', 'פנוי', 'השבוע', week, onWeek, WEEK_LABEL)}
-      {days.map((d, i) =>
-        tile(
-          d,
-          i === 0 ? 'היום' : i === 1 ? 'מחר' : WEEKDAYS[weekdayOf(d)],
-          formatShortDay(d),
-          value === d,
-          () => onChange(value === d ? undefined : d),
-          formatDayLabel(d),
-        ),
-      )}
-    </ScrollView>
+    <View accessibilityRole="radiogroup" accessibilityLabel="מתי">
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+        {tile('any', 'כל', 'יום', value === undefined && !week, () => onChange(undefined), ANY_TIME)}
+        {tile('week', 'פנוי', 'השבוע', week, onWeek, WEEK_LABEL)}
+        {days.map((d, i) =>
+          tile(
+            d,
+            i === 0 ? 'היום' : i === 1 ? 'מחר' : WEEKDAYS[weekdayOf(d)],
+            formatShortDay(d),
+            value === d,
+            () => onChange(value === d ? undefined : d),
+            formatDayLabel(d),
+          ),
+        )}
+      </ScrollView>
+    </View>
   );
 }
 

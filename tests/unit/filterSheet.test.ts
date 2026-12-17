@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 import { activeFilterCount } from '../../src/lib/domain.ts';
@@ -16,5 +17,14 @@ describe('activeFilterCount', () => {
       4,
     );
     assert.equal(activeFilterCount({ subjects: ['מתמטיקה'], units: ['מתמטיקה:4'], levels: ['בגרויות'] }), 3);
+  });
+});
+
+describe('DayStrip', () => {
+  it('groups its radio tiles in one radiogroup', () => {
+    const source = readFileSync(new URL('../../src/components/FilterSheet.tsx', import.meta.url), 'utf8');
+    const strip = source.slice(source.indexOf('function DayStrip('), source.indexOf('\ntype Props'));
+    assert.match(strip, /accessibilityRole="radio"/);
+    assert.match(strip, /accessibilityRole="radiogroup"/);
   });
 });
