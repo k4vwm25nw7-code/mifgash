@@ -45,6 +45,8 @@ export const colors = {
   whatsapp: '#25D366',
   whatsappOn: '#052E16',
   whatsappHover: '#20BD5A',
+  // WhatsApp green that carries white text (4.5:1).
+  whatsappDeep: '#1B8746',
   primaryHover: '#5B21B6',
   primaryTintHover: '#E4DCFC',
 };

@@ -33,7 +33,7 @@ describe('theme contrast (WCAG AA, 4.5:1)', () => {
     }
   }
 
-  const fills = ['primary', 'brandDeep', 'brandMid', 'success', 'warning', 'danger', 'info'] as const;
+  const fills = ['primary', 'brandDeep', 'brandMid', 'success', 'warning', 'danger', 'info', 'whatsappDeep'] as const;
   for (const name of fills) {
     it(`onPrimary on ${name}`, () => {
       const ratio = contrast(colors.onPrimary, colors[name]);

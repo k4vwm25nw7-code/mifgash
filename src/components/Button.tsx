@@ -1,9 +1,10 @@
-import { ActivityIndicator, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
+import { Icon, type IconName } from './Icon';
 import { PressableScale } from './PressableScale';
 import { colors, fonts, radius, shadow, space, type } from './theme';
 
-type Variant = 'primary' | 'secondary' | 'destructive' | 'ghost';
+type Variant = 'primary' | 'secondary' | 'destructive' | 'ghost' | 'whatsapp';
 
 type Props = {
   title: string;
@@ -15,6 +16,8 @@ type Props = {
   busy?: boolean;
   // Stretch to the width of the container.
   block?: boolean;
+  // Optional icon beside the label.
+  icon?: IconName;
 };
 
 // Label (and spinner) colour per variant. `secondary` is the light-purple action.
@@ -23,6 +26,7 @@ const LABEL: Record<Variant, string> = {
   secondary: colors.primary,
   destructive: colors.danger,
   ghost: colors.primary,
+  whatsapp: colors.onPrimary,
 };
 
 // The only filled / outlined action-button chrome. Links that cannot be a
@@ -41,11 +45,13 @@ export const buttonStyles = StyleSheet.create({
   // Outlined, for a destructive action next to calmer ones.
   destructive: { backgroundColor: colors.background, borderWidth: 1, borderColor: colors.danger },
   ghost: { backgroundColor: 'transparent', paddingHorizontal: space.md },
+  whatsapp: { backgroundColor: colors.whatsappDeep },
+  content: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
   disabled: { opacity: 0.45 },
   label: { ...type.body, fontWeight: fonts.bold, textAlign: 'center' },
 });
 
-export function Button({ title, accessibilityLabel, onPress, variant = 'primary', disabled, busy, block }: Props) {
+export function Button({ title, accessibilityLabel, onPress, variant = 'primary', disabled, busy, block, icon }: Props) {
   const inactive = disabled || busy;
   return (
     <PressableScale
@@ -58,7 +64,10 @@ export function Button({ title, accessibilityLabel, onPress, variant = 'primary'
       {busy ? (
         <ActivityIndicator color={LABEL[variant]} />
       ) : (
-        <Text style={[buttonStyles.label, { color: LABEL[variant] }]}>{title}</Text>
+        <View style={buttonStyles.content}>
+          {icon ? <Icon name={icon} size={20} color={LABEL[variant]} /> : null}
+          <Text style={[buttonStyles.label, { color: LABEL[variant] }]}>{title}</Text>
+        </View>
       )}
     </PressableScale>
   );
