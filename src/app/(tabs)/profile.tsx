@@ -294,7 +294,7 @@ function WhatsappNoticesSection({ userId }: { userId: string }) {
   return (
     <Section
       title="עדכונים"
-      hint="עדכונים על שיעורים נשלחים בווטסאפ כשיש מספר מאומת. בלי מספר, או אחרי כיבוי, הם נשלחים במייל.">
+      hint="עדכונים על שיעורים נשלחים בווטסאפ כשיש מספר מאומת ובחרת לקבל אותם. בלי מספר, אחרי כיבוי, או כשההודעה לא נמסרה, הם נשלחים במייל.">
       {value === null && !error ? (
         <LoadingState label="טוענים את ההגדרה">
           <SkeletonRows count={1} />

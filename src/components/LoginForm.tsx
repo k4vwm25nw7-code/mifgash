@@ -173,7 +173,8 @@ function WhatsappOptInCheck({ value, onChange }: { value: boolean; onChange: (va
   );
 }
 
-const WHATSAPP_OPT_IN_HINT = 'אפשר לשנות בכל עת בפרופיל. בלי ווטסאפ, העדכונים נשלחים במייל.';
+const WHATSAPP_OPT_IN_HINT =
+  'אפשר לשנות בכל עת בפרופיל. בלי מספר מאומת, אחרי כיבוי, או כשההודעה לא נמסרה, העדכונים נשלחים במייל.';
 
 const styles = StyleSheet.create({
   ltr: { textAlign: 'left' },
