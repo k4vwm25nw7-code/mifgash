@@ -788,7 +788,9 @@ async function serveFixtures(cdp, demos, fx, users) {
         }
       }
       // getMyRole asks for a single object, not an array.
-      if (table === 'profiles' && roles.has(id) && params.get('select') === 'role') rows = { role: roles.get(id) };
+      if (table === 'profiles' && roles.has(id) && params.get('select') === 'role,is_admin') {
+        rows = { role: roles.get(id), is_admin: false };
+      }
       // Single tutor (eq.) or the confirmed tutors of a student (in.(...)).
       if (table === 'tutor_private' && tutorFilter) {
         rows = tutorFilter.includes(tutor.id) ? [{ tutor_id: tutor.id, payment_url: 'https://payboxapp.com/screenshot' }] : [];

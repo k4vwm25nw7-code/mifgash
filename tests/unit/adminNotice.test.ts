@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { buildAdminNewTutorEmail } from '../../supabase/functions/send-tutor-notices/adminNotice.ts';
+import { adminNoticeRecipients, buildAdminNewTutorEmail } from '../../supabase/functions/send-tutor-notices/adminNotice.ts';
 import { escapeHtml } from '../../supabase/functions/send-tutor-notices/notices.ts';
 
 const RLM = '\u200F';
@@ -119,5 +119,23 @@ describe('buildAdminNewTutorEmail', () => {
         columns,
       );
     }
+  });
+});
+describe('adminNoticeRecipients', () => {
+  const phoneOnly = { id: 'a', email: null, phone: '+972501234567' };
+  const operator = { id: 'b', email: 'Ops@Mifgash.test' };
+  const other = { id: 'c', email: 'other@mifgash.test' };
+
+  it('keeps an admin with only a phone, so the notice reaches it by WhatsApp or in the app', () => {
+    assert.deepEqual(adminNoticeRecipients([phoneOnly], 'ops@mifgash.test'), [phoneOnly]);
+    assert.deepEqual(adminNoticeRecipients([phoneOnly], ''), [phoneOnly]);
+  });
+
+  it('leaves out the login whose email already gets the operator mail', () => {
+    assert.deepEqual(adminNoticeRecipients([phoneOnly, operator, other], ' ops@mifgash.test '), [phoneOnly, other]);
+  });
+
+  it('keeps every admin when there is no operator address, once each', () => {
+    assert.deepEqual(adminNoticeRecipients([operator, other, operator], ''), [operator, other]);
   });
 });

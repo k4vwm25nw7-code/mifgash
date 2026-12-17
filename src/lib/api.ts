@@ -36,6 +36,7 @@ import {
   type ReportReason,
   type ReportTargetType,
 } from './moderation';
+import { hasAdminAccess } from './nav';
 import { getSupabase } from './supabase';
 import { fetchAll } from './paging';
 
@@ -223,11 +224,16 @@ export async function setWeeklyDigestOptIn(value: boolean): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-export async function getMyRole(userId: string): Promise<Role> {
+// The login's role and its admin rights (same rule as is_admin() in SQL).
+export async function getMyRole(userId: string): Promise<{ role: Role; isAdmin: boolean }> {
   const row = check(
-    await getSupabase().from('profiles').select('role').eq('id', userId).single<{ role: Role }>(),
+    await getSupabase()
+      .from('profiles')
+      .select('role, is_admin')
+      .eq('id', userId)
+      .single<{ role: Role; is_admin: boolean | null }>(),
   );
-  return row.role;
+  return { role: row.role, isAdmin: hasAdminAccess(row.role, row.is_admin) };
 }
 
 export async function getTutor(id: string): Promise<Tutor | null> {

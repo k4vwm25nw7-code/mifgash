@@ -644,6 +644,58 @@ describe('privilege escalation', () => {
     });
   });
 
+  it('0075: users cannot set or clear the admin flag, through any path', async () => {
+    for (const user of [tutor1, studentA]) {
+      const { error } = await user.client.from('profiles').update({ is_admin: true }).eq('id', user.id);
+      assert.equal(error?.code, '42501');
+      const own = await user.client.from('profiles').select('is_admin').eq('id', user.id).single();
+      assert.ifError(own.error);
+      assert.equal(own.data.is_admin, false);
+      assert.equal((await user.client.rpc('is_admin')).data, false);
+    }
+    const flagged = await makeUser('tutor');
+    assert.ifError((await admin.from('profiles').update({ is_admin: true }).eq('id', flagged.id)).error);
+    const { error } = await flagged.client.from('profiles').update({ is_admin: false }).eq('id', flagged.id);
+    assert.equal(error?.code, '42501');
+    const { data } = await admin.from('profiles').select('id, is_admin').in('id', [tutor1.id, studentA.id, flagged.id]);
+    assert.deepEqual(Object.fromEntries(data.map((p) => [p.id, p.is_admin])), {
+      [tutor1.id]: false,
+      [studentA.id]: false,
+      [flagged.id]: true,
+    });
+  });
+
+  it('0075: a tutor with the admin flag gets admin rights and keeps its tutor role and calendar', async () => {
+    const tutorAdmin = await makeUser('tutor');
+    assert.equal((await tutorAdmin.client.rpc('is_admin')).data, false);
+    // Not an admin yet: other profiles and pending tutors stay hidden.
+    assert.deepEqual((await tutorAdmin.client.from('profiles').select('id').eq('id', studentA.id)).data, []);
+    assert.ifError((await admin.from('profiles').update({ is_admin: true }).eq('id', tutorAdmin.id)).error);
+
+    assert.equal((await tutorAdmin.client.rpc('is_admin')).data, true);
+    const self = await tutorAdmin.client.from('profiles').select('role, is_admin').eq('id', tutorAdmin.id).single();
+    assert.deepEqual(self.data, { role: 'tutor', is_admin: true });
+    const other = await tutorAdmin.client.from('profiles').select('id, role').eq('id', studentA.id).single();
+    assert.deepEqual(other.data, { id: studentA.id, role: 'student' });
+    const pending = await tutorAdmin.client.from('tutors').select('id, status').eq('id', tutor2.id).single();
+    assert.deepEqual(pending.data, { id: tutor2.id, status: 'pending' });
+    // An admin RPC passes the is_admin() gate: the bad status is refused by validation, not 42501.
+    const status = await tutorAdmin.client.rpc('admin_set_tutor_status', { p_tutor_id: tutor2.id, p_status: 'bogus' });
+    assert.ok(status.error);
+    assert.equal(status.error.code, '22023');
+
+    // Tutor screens keep working: its own profile and calendar stay writable.
+    assert.ifError((await tutorAdmin.client.from('tutors').update({ bio: 'גם מנהל' }).eq('id', tutorAdmin.id)).error);
+    const lessonType = await tutorAdmin.client
+      .from('lesson_types')
+      .insert({ tutor_id: tutorAdmin.id, name: 'שיעור', minutes: 60, price_ils: 100 })
+      .select('id')
+      .single();
+    assert.ifError(lessonType.error);
+    const row = await admin.from('tutors').select('bio, status').eq('id', tutorAdmin.id).single();
+    assert.deepEqual(row.data, { bio: 'גם מנהל', status: 'pending' });
+  });
+
   it('7e: non-admins cannot call the admin RPCs', async () => {
     const anonStatus = await anon.rpc('admin_set_tutor_status', { p_tutor_id: tutor4.id, p_status: 'approved' });
     assert.ok(anonStatus.error, 'anon admin_set_tutor_status should fail');

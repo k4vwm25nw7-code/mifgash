@@ -467,7 +467,7 @@ function BlockedUsersSection() {
 }
 
 export default function Profile() {
-  const { session, loading, role, roleLoading, signOut } = useAuth();
+  const { session, loading, role, isAdmin, roleLoading, signOut } = useAuth();
 
   if (loading) {
     return (
@@ -491,7 +491,7 @@ export default function Profile() {
     );
   }
 
-  const items = navItems({ signedIn: true, role, roleLoading });
+  const items = navItems({ signedIn: true, role, roleLoading, isAdmin });
   const navLinks = items.filter((item): item is NavLink => !('skeleton' in item));
   const links = roleLoading ? navLinks : withFamily(navLinks, role);
   const skeletons = items.length - links.length;

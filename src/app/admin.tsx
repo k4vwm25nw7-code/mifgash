@@ -67,7 +67,7 @@ function AdminSkeleton() {
 }
 
 export default function Admin() {
-  const { session, sessionVersion, role, roleLoading, loading } = useAuth();
+  const { session, sessionVersion, isAdmin, roleLoading, loading } = useAuth();
   if (loading || (session && roleLoading)) {
     return (
       <ScreenShell title="ניהול" subtitle={SUBTITLE}>
@@ -82,7 +82,7 @@ export default function Admin() {
       </ScreenShell>
     );
   }
-  if (role !== 'admin') {
+  if (!isAdmin) {
     return (
       <ScreenShell title="ניהול" subtitle={SUBTITLE}>
         <EmptyState title="אין לך הרשאה לעמוד זה." />

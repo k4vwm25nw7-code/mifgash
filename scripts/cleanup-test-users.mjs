@@ -5,8 +5,8 @@
 // and test-wa020-<uuid>@example.com, test-e2e070-<uuid>@example.com,
 // test-e2e210-<uuid>@example.com, test-e2e260-<uuid>@example.com,
 // test-scan160-<uuid>@example.com, test-p290-<uuid>@example.com,
-// test-pro270-<uuid>@example.com, test-p295-<uuid>@example.com
-// and test-pro275-<uuid>@example.com.
+// test-pro270-<uuid>@example.com, test-p295-<uuid>@example.com,
+// test-pro275-<uuid>@example.com and test-adm310-<uuid>@example.com.
 // Demo tutors, the store-review logins (scripts/lib/store-review.mjs) and real
 // accounts never match.
 // Usage: node scripts/cleanup-test-users.mjs [--min-age-minutes 15] [--dry-run]

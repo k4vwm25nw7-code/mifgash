@@ -149,6 +149,13 @@ describe('whatsapp channel', () => {
     const moved = whatsappVariables('family_tutor_rescheduled', facts);
     assert.match(moved['3'], /16/);
     assert.equal(whatsappVariables('new_tutor_alert', { ...facts, priceIls: 0 })['2'], 'השיעור ללא תשלום.');
+    assert.deepEqual(whatsappVariables('admin_new_tutor', facts), { '1': 'דנה, מתמטיקה' });
+    assert.deepEqual(whatsappVariables('admin_new_tutor', { subjects: [] }), { '1': 'ללא שם' });
+    assert.deepEqual(
+      whatsappVariables('admin_content_report', { reportTarget: 'פרופיל', reportReason: 'ספאם' }),
+      { '1': 'פרופיל', '2': 'ספאם' },
+    );
+    assert.deepEqual(whatsappVariables('admin_content_report', {}), { '1': 'תוכן', '2': 'אחר' });
   });
 });
 
@@ -326,13 +333,21 @@ describe('whatsapp delivery', () => {
     );
   });
 
-  it('keeps the admin new-tutor mail on the operator address', () => {
+  it('sends admin notices to every admin login and the operator address', () => {
     const src = readFileSync(new URL('../../supabase/functions/send-tutor-notices/index.ts', import.meta.url), 'utf8');
-    const start = src.indexOf("from('admin_tutor_notice_emails')");
-    assert.ok(start > 0);
-    const slice = src.slice(start, start + 2200);
-    assert.match(slice, /to: contactTo/);
-    assert.equal(slice.includes('deliverTo('), false);
+    const helper = src.slice(src.indexOf('async function deliverAdminNotice('), src.indexOf('const admins = await loadAdmins()'));
+    assert.match(helper, /deliverToEach\(admins, done, \(person\) => deliverTo\(person, mail, templateKey, facts\)\)/);
+    assert.match(helper, /to: contactTo/);
+    // Admins first: a failed admin send releases the row before the operator mail.
+    assert.ok(helper.indexOf('result.failed') < helper.indexOf('to: contactTo'));
+    assert.match(src, /\.or\('role\.eq\.admin,is_admin\.is\.true'\)/);
+    for (const [queue, key] of [['admin_tutor_notice_emails', 'admin_new_tutor'], ['content_report_emails', 'admin_content_report']]) {
+      const start = src.indexOf(`from('${queue}')`);
+      assert.ok(start > 0, queue);
+      const slice = src.slice(start, start + 2600);
+      assert.match(slice, new RegExp(`deliverAdminNotice\\(row\\.delivered_to \\?\\? \\[\\], admins \\?\\? \\[\\], mail, '${key}'`));
+      assert.equal(slice.includes('transport.sendMail'), false, queue);
+    }
     const sql = readFileSync(new URL('../../supabase/migrations/0072_phone_first_auth.sql', import.meta.url), 'utf8');
     assert.match(sql, /alter column whatsapp_opt_in set default false/);
     assert.match(sql, /create table public\.in_app_notices/);

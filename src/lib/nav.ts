@@ -9,7 +9,13 @@ export type NavLink = { key: string; href: Href; label: string };
 export type NavSkeleton = { key: string; skeleton: true };
 export type NavEntry = NavLink | NavSkeleton;
 
-type Viewer = { signedIn: boolean; role: Role | null; roleLoading: boolean };
+type Viewer = { signedIn: boolean; role: Role | null; roleLoading: boolean; isAdmin?: boolean };
+
+// Same rule as public.is_admin(): the admin role, or the independent flag a
+// tutor login may also carry.
+export function hasAdminAccess(role: Role | null, flag: boolean | null | undefined): boolean {
+  return role === 'admin' || flag === true;
+}
 
 // Route names in `src/app/(tabs)/`; the icon is an Ionicons base name (the
 // bar adds `-outline` for inactive tabs).
@@ -42,18 +48,20 @@ export function tabItems({ signedIn, role, roleLoading }: Viewer): TabEntry[] {
 const link = (href: Href, label: string): NavLink => ({ key: label, href, label });
 
 // Less-used destinations that are not tabs for this viewer. Tutor signup is on the profile tab.
-export function navItems({ signedIn, role, roleLoading }: Viewer): NavEntry[] {
+export function navItems({ signedIn, role, roleLoading, isAdmin }: Viewer): NavEntry[] {
   if (!signedIn) return [];
   // Until the role is known no row may claim the viewer is a student.
   if (roleLoading) return [{ key: 'role-1', skeleton: true }, { key: 'role-2', skeleton: true }];
+  const admin = hasAdminAccess(role, isAdmin) ? [link('/admin', 'ניהול')] : [];
   if (role === 'tutor') {
     return [
       link('/', 'חיפוש בעלי מקצוע'),
       link('/my-bookings', 'השיעורים שלי'),
       link('/become-tutor', 'הפרופיל המקצועי שלי'),
+      ...admin,
     ];
   }
-  return role === 'admin' ? [link('/admin', 'ניהול')] : [];
+  return admin;
 }
 
 // The `/login?next=` target: only paths inside the app, never another origin.

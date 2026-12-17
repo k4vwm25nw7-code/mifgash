@@ -38,6 +38,8 @@ export const WHATSAPP_TEMPLATE_KEYS = [
   'new_tutor_alert',
   'tutor_pending_nudge',
   'tutor_weekly_digest',
+  'admin_new_tutor',
+  'admin_content_report',
 ] as const;
 
 export type WhatsAppTemplateKey = (typeof WHATSAPP_TEMPLATE_KEYS)[number];
@@ -67,6 +69,8 @@ export type NoticeFacts = {
   now?: Date;
   locationLine?: string;
   lessonCount?: number;
+  reportTarget?: string;
+  reportReason?: string;
 };
 
 export function sanitizeTemplateValue(value: string): string {
@@ -237,6 +241,13 @@ export function whatsappVariables(key: WhatsAppTemplateKey, facts: NoticeFacts):
         String(Math.max(0, Math.trunc(facts.lessonCount ?? 0))),
         WEEKLY_SUMMARY_URL,
       ]);
+    case 'admin_new_tutor': {
+      const name = namedPerson(facts.tutorName);
+      const subjects = (facts.subjects ?? []).map((s) => s.trim()).filter(Boolean).join(', ');
+      return numbered([name && subjects ? `${name}, ${subjects}` : name || subjects || 'ללא שם']);
+    }
+    case 'admin_content_report':
+      return numbered([facts.reportTarget || 'תוכן', facts.reportReason || 'אחר']);
     default: {
       const never: never = key;
       throw new Error(`unknown whatsapp template ${never}`);

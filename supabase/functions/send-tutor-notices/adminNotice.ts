@@ -1,6 +1,7 @@
 // Pure builder for the admin new-tutor notice. Loaded by node --test and Deno.
 
 import {
+  deliverable,
   escapeHtml,
   genderNoticeLine,
   newTutorPriceCopy,
@@ -60,4 +61,19 @@ export function buildAdminNewTutorEmail({
     pRtl('מפגש'),
   ].join('\n');
   return { subject, text: rlmPlainText(plain), html: wrapRtlEmailHtml(inner) };
+}
+// Admin logins (role admin or the is_admin flag) that get admin notices
+// themselves. A login whose email is the CONTACT_TO address already gets the
+// operator mail, so it is left out.
+export function adminNoticeRecipients<T extends { id: string; email?: string | null }>(
+  admins: readonly T[],
+  contactTo: string,
+): T[] {
+  const operator = deliverable(contactTo) ? contactTo.trim().toLowerCase() : '';
+  const seen = new Set<string>();
+  return admins.filter((admin) => {
+    if (seen.has(admin.id)) return false;
+    seen.add(admin.id);
+    return !operator || (admin.email ?? '').trim().toLowerCase() !== operator;
+  });
 }

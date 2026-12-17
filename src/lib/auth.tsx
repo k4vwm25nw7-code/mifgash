@@ -11,6 +11,8 @@ type AuthState = {
   sessionVersion: number;
   // null while signed out, while roleLoading, or when the lookup failed.
   role: Role | null;
+  // Admin rights by the is_admin() rule; a tutor may also be an admin.
+  isAdmin: boolean;
   roleLoading: boolean;
   refreshRole: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -20,7 +22,7 @@ const AuthContext = createContext<AuthState | null>(null);
 
 // The same account can sign out and back in while its old role lookup is pending.
 type SessionState = { session: Session | null; version: number };
-type FetchedRole = { version: number; role: Role | null };
+type FetchedRole = { version: number; role: Role | null; isAdmin: boolean };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
@@ -52,13 +54,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (currentSession.current.version !== forVersion) return;
     const lookup = ++latestLookup.current;
     let role: Role | null = null;
+    let isAdmin = false;
     try {
-      role = await getMyRole(forUser);
+      ({ role, isAdmin } = await getMyRole(forUser));
     } catch {
       role = null;
+      isAdmin = false;
     }
     if (currentSession.current.version === forVersion && latestLookup.current === lookup) {
-      setFetchedRole({ version: forVersion, role });
+      setFetchedRole({ version: forVersion, role, isAdmin });
     }
   }, []);
 
@@ -87,10 +91,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [updateSession]);
 
   const role = current?.role ?? null;
+  const isAdmin = current?.isAdmin ?? false;
   const roleLoading = !!userId && !current;
   const value = useMemo<AuthState>(
-    () => ({ loading, session, sessionVersion: version, role, roleLoading, refreshRole, signOut }),
-    [loading, session, version, role, roleLoading, refreshRole, signOut],
+    () => ({ loading, session, sessionVersion: version, role, isAdmin, roleLoading, refreshRole, signOut }),
+    [loading, session, version, role, isAdmin, roleLoading, refreshRole, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
