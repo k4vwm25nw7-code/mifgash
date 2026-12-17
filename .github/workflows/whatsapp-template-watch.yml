@@ -1,0 +1,32 @@
+name: WhatsApp template watch
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+permissions:
+  actions: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check Meta approval and notify once
+        env:
+          SID: ${{ secrets.TWILIO_API_KEY_SID }}
+          KEY: ${{ secrets.TWILIO_API_KEY_SECRET }}
+          HOOK_SECRET: ${{ secrets.TEMPLATE_WEBHOOK_SECRET }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          body=$(curl -fsS -u "$SID:$KEY" https://content.twilio.com/v1/Content/HX9be933bbaf67d58054ab05a7e3ca5f3f/ApprovalRequests)
+          status=$(echo "$body" | jq -r '.whatsapp.status')
+          reason=$(echo "$body" | jq -r '.whatsapp.rejection_reason // ""')
+          echo "status=$status"
+          case "$status" in
+            pending|received|unsubmitted|null) exit 0 ;;
+          esac
+          payload=$(jq -nc --arg s "$status" --arg r "$reason" '{status:$s, rejection_reason:$r}')
+          sig="sha256=$(printf '%s' "$payload" | openssl dgst -sha256 -hmac "$HOOK_SECRET" | awk '{print $NF}')"
+          curl -fsS -X POST -H "Content-Type: application/json" -H "X-Hub-Signature-256: $sig" \
+            -d "$payload" https://api2.cursor.sh/automations/webhook/ce05a296-e244-5940-9ba4-36a34c0f224e
+          gh workflow disable whatsapp-template-watch.yml -R "$GITHUB_REPOSITORY"
