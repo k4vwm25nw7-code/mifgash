@@ -34,8 +34,11 @@ describe('screen-reader chrome', () => {
   });
 
   it('points the shell back control toward the RTL start edge', () => {
-    const source = readFileSync(join(root, 'src/components/ScreenShell.tsx'), 'utf8');
-    assert.match(source, /backGlyph[\s\S]*›/);
+    const shell = readFileSync(join(root, 'src/components/ScreenShell.tsx'), 'utf8');
+    const icon = readFileSync(join(root, 'src/components/Icon.tsx'), 'utf8');
+    assert.match(shell, /<BackChevron /);
+    // chevron-back points left; mirrored, it points right, the RTL start edge.
+    assert.match(icon, /BackChevron[\s\S]*chevron-back[\s\S]*scaleX: -1/);
   });
 
   it('names each segment and each chip', () => {

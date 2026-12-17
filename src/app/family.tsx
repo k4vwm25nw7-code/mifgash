@@ -419,7 +419,7 @@ function Invites({ family, me }: { family: Family; me: FamilyMember }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
-  add: { gap: space.sm, alignItems: 'flex-start' },
+  add: { gap: space.sm },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   member: { flex: 1, gap: 2, paddingVertical: space.xs },
   memberName: { ...type.body, fontWeight: fonts.medium, color: colors.text },

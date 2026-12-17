@@ -7,8 +7,7 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Field } from '@/components/Field';
 import { GenderChoice } from '@/components/GenderChoice';
-import { DOMAIN_ICONS } from '@/components/FilterSheet';
-import { Icon } from '@/components/Icon';
+import { DomainIcon } from '@/components/FilterSheet';
 import { LocalityCoverage, type Coverage } from '@/components/LocalityCoverage';
 import { PackageFields } from '@/components/PackageFields';
 import { PressableScale } from '@/components/PressableScale';
@@ -420,7 +419,7 @@ function Wizard({ userId }: { userId: string }) {
                     setError(null);
                   }}
                   style={[styles.tile, selected && styles.tileSelected]}>
-                  <Icon name={DOMAIN_ICONS[d]} size={22} color={selected ? colors.primary : colors.muted} />
+                  <DomainIcon domain={d} selected={selected} />
                   <Text style={[styles.tileLabel, selected && styles.tileLabelSelected]}>{DOMAINS[d]}</Text>
                   <Text style={styles.tileHint}>{CATEGORY_TEMPLATES[d].hint}</Text>
                 </PressableScale>

@@ -45,7 +45,7 @@ import {
   quick,
 } from '@/components/motion';
 import { PageTitle } from '@/components/PageTitle';
-import { Icon } from '@/components/Icon';
+import { BackChevron, Icon } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
 import { ReviewList } from '@/components/ReviewList';
 import { SlotPicker } from '@/components/SlotPicker';
@@ -758,7 +758,7 @@ function TutorProfile({ id }: { id?: string }) {
             accessibilityLabel="חזרה"
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
             style={styles.back}>
-            <Text style={styles.backGlyph}>›</Text>
+            <BackChevron color={colors.onPrimary} />
           </PressableScale>
         </View>
         <View style={[ui.screen, { paddingTop: top + BAR_HEIGHT }]}>
@@ -782,7 +782,7 @@ function TutorProfile({ id }: { id?: string }) {
             accessibilityLabel="חזרה"
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
             style={styles.back}>
-            <Text style={styles.backGlyph}>›</Text>
+            <BackChevron color={colors.onPrimary} />
           </PressableScale>
         </View>
         <View style={[ui.screen, { paddingTop: top + BAR_HEIGHT, gap: space.md }]}>
@@ -943,7 +943,7 @@ function TutorProfile({ id }: { id?: string }) {
         </Animated.View>
         <View style={styles.barRow}>
           <PressableScale accessibilityRole="button" accessibilityLabel="חזרה" onPress={goBack} style={styles.back}>
-            <Text style={styles.backGlyph}>›</Text>
+            <BackChevron color={colors.onPrimary} />
           </PressableScale>
           <Animated.Text style={[styles.compactName, compactNameStyle]} numberOfLines={1}>
             {displayName}
@@ -1170,7 +1170,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backGlyph: { fontFamily: fonts.family, fontSize: 22, lineHeight: 26, color: colors.onPrimary, fontWeight: fonts.bold },
   // minWidth keeps the 44px slot the menu button used, so the name stays centered.
   barActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.xs, minWidth: 44 },
   compactName: { ...type.label, flex: 1, color: colors.onPrimary, textAlign: 'center', opacity: 0 },

@@ -307,7 +307,7 @@ function WhatsappNoticesSection({ userId }: { userId: string }) {
           aria-checked={value}
           disabled={busy}
           onPress={() => void toggle()}
-          style={({ pressed }) => [styles.alertRow, pressed && styles.rowPressed]}>
+          style={({ pressed }) => [styles.alertRow, styles.flush, pressed && styles.rowPressed]}>
           <Text style={styles.label}>קבלת עדכונים בווטסאפ</Text>
           <Text style={styles.label}>{value ? 'פעיל' : 'כבוי'}</Text>
         </Pressable>
@@ -499,6 +499,8 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm,
     paddingHorizontal: space.md,
   },
+  // A lone setting row lines up with its section title.
+  flush: { paddingHorizontal: 0 },
   alertDelete: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space.sm },
   alertError: { ...type.small, paddingHorizontal: space.md, paddingBottom: space.sm },
   row: {

@@ -4,11 +4,12 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass } from './Glass';
+import { BackChevron } from './Icon';
 import { PageTitle } from './PageTitle';
 import { PressableScale } from './PressableScale';
 import { Skeleton, useShimmer } from './Skeleton';
 import { BusyRegion } from './States';
-import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from './theme';
+import { colors, heroGradient, radius, shadow, space, type, ui } from './theme';
 
 export type Back = { label: string; onPress: () => void };
 
@@ -63,9 +64,7 @@ export function ScreenShell({ title, subtitle, summary, back = backToBrowse, foo
                     accessibilityLabel={back.label}
                     onPress={back.onPress}
                     style={styles.back}>
-                    <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.backGlyph}>
-                      ›
-                    </Text>
+                    <BackChevron color={colors.onPrimary} />
                   </PressableScale>
                 ) : (
                   <View />
@@ -120,13 +119,6 @@ const styles = StyleSheet.create({
     borderColor: colors.onBrandBorder,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  backGlyph: {
-    fontFamily: fonts.family,
-    fontSize: 22,
-    lineHeight: 26,
-    color: colors.onPrimary,
-    fontWeight: fonts.bold,
   },
   headline: {
     ...type.display,
