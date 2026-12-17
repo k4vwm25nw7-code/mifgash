@@ -151,7 +151,7 @@ export function IntroAnimation() {
           source={hands}
           resizeMode="stretch"
           accessible={false}
-          style={StyleSheet.absoluteFill}
+          style={styles.fill}
         />
         {sparkImages.map((source, k) => (
           <Animated.View
@@ -159,7 +159,7 @@ export function IntroAnimation() {
             testID={`intro-spark-${k + 1}`}
             pointerEvents="none"
             style={[styles.spark, sparkPlaces[k], moving ? sparkStyles[k] : styles.hidden]}>
-            <Image source={source} resizeMode="stretch" accessible={false} style={StyleSheet.absoluteFill} />
+            <Image source={source} resizeMode="stretch" accessible={false} style={styles.fill} />
           </Animated.View>
         ))}
       </Animated.View>
@@ -177,6 +177,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   mark: { width: '78%', maxWidth: 480, aspectRatio: 1 },
+  // Web sizes an Image to its file unless width and height are given.
+  fill: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   spark: { position: 'absolute' },
   hidden: { opacity: 0 },
 });

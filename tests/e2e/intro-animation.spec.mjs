@@ -14,7 +14,7 @@ test('intro plays over the home screen, skips on tap, and replays on reload', as
   await expect(page.getByTestId('intro-hands')).toBeVisible();
   await expect(page.getByTestId('intro-left')).toHaveCount(0);
   await expect(page.getByTestId('intro-right')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'קל לקבוע', exact: true })).toBeVisible();
+  await expect(page.getByTestId('home-hero')).toBeVisible();
 
   // All three sparks come in, the first one before the last.
   const sparks = [1, 2, 3].map((k) => page.getByTestId(`intro-spark-${k}`));
@@ -24,7 +24,7 @@ test('intro plays over the home screen, skips on tap, and replays on reload', as
 
   await skip.click();
   await expect(skip).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'קל לקבוע', exact: true })).toBeVisible();
+  await expect(page.getByTestId('home-hero')).toBeVisible();
 
   await page.reload();
   await expect(page.getByTestId('intro-skip')).toBeVisible();
@@ -42,6 +42,6 @@ test('intro ends on its own within about a second and a half', async ({ page }) 
 test('reduced motion skips the intro', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('');
-  await expect(page.getByRole('heading', { name: 'קל לקבוע', exact: true })).toBeVisible();
+  await expect(page.getByTestId('home-hero')).toBeVisible();
   await expect(page.getByTestId('intro-skip')).toHaveCount(0);
 });
