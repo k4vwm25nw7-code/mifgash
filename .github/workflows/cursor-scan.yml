@@ -1,13 +1,12 @@
 name: Cursor bug scan
 
 # Independent read-only pre-store bug scan with the Cursor CLI (GPT model family).
-# Writes docs/bug-scan-2026-12-16-cursor.md to branch scan/cursor-2026-12-16 and opens a PR.
+# Report is uploaded as the workflow artifact cursor-bug-scan-report (repo is public; never committed).
 on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: cursor-scan
@@ -39,19 +38,7 @@ jobs:
           cursor-agent -p --trust --mode ask --model grok-4.7-medium --output-format text "$(cat night-queue/cursor-scan-prompt.md)" \
             > "$RUNNER_TEMP/cursor-report.md" 2> >(tee "$RUNNER_TEMP/cursor-scan.err" >&2) < /dev/null
           wc -c "$RUNNER_TEMP/cursor-report.md"
-      - name: Commit report on a branch and open a PR
-        run: |
-          test -s "$RUNNER_TEMP/cursor-report.md"
-          git config user.name "k4vwm25nw7-code"
-          git config user.email "k4vwm25nw7@private.icloud.com"
-          git checkout -B scan/cursor-2026-12-16 origin/main
-          mkdir -p docs
-          cp "$RUNNER_TEMP/cursor-report.md" docs/bug-scan-2026-12-16-cursor.md
-          git add docs/bug-scan-2026-12-16-cursor.md
-          git commit -m "docs: Cursor pre-store bug scan report"
-          git push --force-with-lease origin scan/cursor-2026-12-16
-          gh pr list --head scan/cursor-2026-12-16 --state open --json number --jq '.[].number' | grep -q . \
-            || gh pr create --base main --head scan/cursor-2026-12-16 --title "docs: Cursor pre-store bug scan report" --body "Read-only Cursor (gpt-6.2-sol-high) scan report. Report only, no code changes."
+      # The repo is public: the report is only uploaded as an artifact, never committed or opened as a PR.
       - name: Upload report artifact
         if: always()
         uses: actions/upload-artifact@v4

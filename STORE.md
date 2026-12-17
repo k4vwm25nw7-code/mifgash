@@ -138,7 +138,7 @@ Tracking: לא. Data used to track you: אין.
 
 ## חשבון ביקורת
 
-שני חשבונות קבועים: תלמיד במספר `050-9990040` (פרופיל נועה לוי) ומורה מאושרת במספר `050-9990041` (יעל מזרחי, לא בחיפוש הציבורי). אין סיסמה. הקוד בן 6 הספרות נמצא בהגדרות ה-Auth של Supabase ולא במאגר. בניית החנות צריכה `EXPO_PUBLIC_WHATSAPP_AUTH=true` כדי שהמסך «כניסה עם מספר טלפון» יופיע. הנוסח להדבקה ב-App Store Connect וב-Play Console: `docs/store-review-login.md`.
+שני חשבונות קבועים: תלמיד במספר `050-9990040` (פרופיל נועה לוי) ומורה מאושרת במספר `050-9990041` (יעל מזרחי, לא בחיפוש הציבורי). אין סיסמה. הקוד בן 6 הספרות נמצא בהגדרות ה-Auth של Supabase ולא במאגר. בניית החנות צריכה `EXPO_PUBLIC_WHATSAPP_AUTH=true` כדי שהמסך «כניסה עם מספר טלפון» יופיע. הנוסח להדבקה ב-App Store Connect וב-Play Console: בריפו הפרטי `k4vwm25nw7-code/mifgash-private` (`docs/store-review-login.md`).
 
 ## צילומי מסך
 
@@ -155,6 +155,8 @@ Tracking: לא. Data used to track you: אין.
 
 ## רשימת בדיקה
 
+- [ ] **Before first store submission: switch the GitHub repo back to private (Gilad approves)**
+
 ### אפשר בלי כסף (נעשה / נשאר)
 - [x] מזהים, גרסאות, אייקונים, splash, RTL, הרשאות
 - [x] `npx expo-doctor`: 20/20
@@ -162,7 +164,7 @@ Tracking: לא. Data used to track you: אין.
 - [x] טיוטות טקסטים, פרטיות ודירוג (כאן)
 - [ ] צילומי מסך 6.9" ו-Feature graphic
 - [x] `mifgash://**` ברשימת כתובות ההפניה המותרות בהתחברות (קישור הגיבוי במייל חוזר לאפליקציה; הקוד ב-`src/lib/otp.ts` כבר שולח את `Linking.createURL('/login')`)
-- [x] שיטת התחברות לבודק: שני מספרי בדיקה עם קוד קבוע. ראו `docs/store-review-login.md`
+- [x] שיטת התחברות לבודק: שני מספרי בדיקה עם קוד קבוע. ראו `docs/store-review-login.md` בריפו הפרטי `mifgash-private`
 - [ ] בדיקה על מכשיר אמיתי / סימולטור של בנייה native (עדיין לא נבנתה)
 
 ### דורש את גלעד

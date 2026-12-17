@@ -116,12 +116,10 @@ describe('sms_test_otp merge', () => {
 
 describe('store review doc', () => {
   it('names the phones and does not contain an OTP pair', () => {
-    const doc = readFileSync(new URL('../../docs/store-review-login.md', import.meta.url), 'utf8');
+    const doc = readFileSync(new URL('../../STORE.md', import.meta.url), 'utf8');
     assert.match(doc, /050-9990040/);
     assert.match(doc, /050-9990041/);
-    assert.match(doc, /store-review-pro@example.com/);
     assert.equal(/=\d{4,}/.test(doc), false);
     assert.equal(/\b\d{6}\b/.test(doc), false);
-    assert.match(doc, /sms_test_otp/);
   });
 });

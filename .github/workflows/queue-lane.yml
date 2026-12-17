@@ -64,6 +64,13 @@ jobs:
           echo "SUPABASE_SERVICE_ROLE_KEY_FILE=$RUNNER_TEMP/supabase/service-role-key" >> "$GITHUB_ENV"
           echo "SUPABASE_CONFIG_DIR=$RUNNER_TEMP/supabase" >> "$GITHUB_ENV"
       - run: bash night-queue/lane.sh
+      - name: Upload scan reports kept outside the repo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lane-report-${{ inputs.brief }}
+          path: ${{ runner.temp }}/*scan*.md
+          if-no-files-found: ignore
       - name: Let the supervisor pick the next brief
         if: always()
         run: gh workflow run queue-supervisor.yml --ref main || true
