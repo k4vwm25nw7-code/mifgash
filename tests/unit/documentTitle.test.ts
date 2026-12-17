@@ -5,7 +5,7 @@ import { documentTitle, SITE_TITLE } from '../../src/lib/nav.ts';
 
 describe('documentTitle', () => {
   it('puts the page title before the site name', () => {
-    assert.equal(documentTitle('מועדפים'), 'מועדפים – מפגש');
+    assert.equal(documentTitle('מועדפים'), 'מועדפים – Leenk');
   });
 
   it('falls back to the site title without a page title', () => {

@@ -240,7 +240,7 @@ function StudentCard({ tutorId, id }: { tutorId: string; id: string }) {
   async function sendLink() {
     if (!shareUrl) return;
     setShareResult(null);
-    setShareResult(await shareLink('הדף שלי במפגש', shareUrl, bookingShareLine()));
+    setShareResult(await shareLink('הדף שלי ב־Leenk', shareUrl, bookingShareLine()));
   }
 
   async function remove() {

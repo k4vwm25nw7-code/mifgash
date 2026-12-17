@@ -21,9 +21,9 @@ describe('shareLink', () => {
         },
       },
     });
-    assert.equal(await shareLink('הדף שלי במפגש', 'https://x.test/t?id=a', 'שלום! אפשר לראות את הדף שלי ולקבוע מפגש'), 'shared');
+    assert.equal(await shareLink('הדף שלי ב־Leenk', 'https://x.test/t?id=a', 'שלום! אפשר לראות את הדף שלי ולקבוע מפגש'), 'shared');
     assert.deepEqual(payload, {
-      title: 'הדף שלי במפגש',
+      title: 'הדף שלי ב־Leenk',
       text: 'שלום! אפשר לראות את הדף שלי ולקבוע מפגש',
       url: 'https://x.test/t?id=a',
     });
@@ -35,7 +35,7 @@ describe('shareLink', () => {
       configurable: true,
       value: { clipboard: { writeText: async (text: string) => { copied = text; } } },
     });
-    assert.equal(await shareLink('הדף שלי במפגש', 'https://x.test/t?id=a', 'שלום'), 'copied');
+    assert.equal(await shareLink('הדף שלי ב־Leenk', 'https://x.test/t?id=a', 'שלום'), 'copied');
     assert.equal(copied, 'שלום\nhttps://x.test/t?id=a');
   });
 
@@ -45,7 +45,7 @@ describe('shareLink', () => {
       configurable: true,
       value: { clipboard: { writeText: async (text: string) => { copied = text; } } },
     });
-    assert.equal(await shareLink('הפרופיל שלי במפגש', 'https://x.test/t?id=a'), 'copied');
+    assert.equal(await shareLink('הפרופיל שלי ב־Leenk', 'https://x.test/t?id=a'), 'copied');
     assert.equal(copied, 'https://x.test/t?id=a');
   });
 
@@ -60,7 +60,7 @@ describe('shareLink', () => {
         },
       },
     });
-    assert.equal(await shareLink('הדף שלי במפגש', 'https://x.test/t?id=a', 'שלום'), null);
+    assert.equal(await shareLink('הדף שלי ב־Leenk', 'https://x.test/t?id=a', 'שלום'), null);
   });
 
   it('falls back to the clipboard when the sheet fails', async () => {
@@ -74,7 +74,7 @@ describe('shareLink', () => {
         clipboard: { writeText: async (text: string) => { copied = text; } },
       },
     });
-    assert.equal(await shareLink('הדף שלי במפגש', 'https://x.test/t?id=a', 'שלום'), 'copied');
+    assert.equal(await shareLink('הדף שלי ב־Leenk', 'https://x.test/t?id=a', 'שלום'), 'copied');
     assert.equal(copied, 'שלום\nhttps://x.test/t?id=a');
   });
 
@@ -88,8 +88,8 @@ describe('shareLink', () => {
         },
       },
     });
-    assert.equal(await shareLink('הפרופיל שלי במפגש', 'https://x.test/t?id=a'), 'shared');
-    assert.deepEqual(payload, { title: 'הפרופיל שלי במפגש', url: 'https://x.test/t?id=a' });
+    assert.equal(await shareLink('הפרופיל שלי ב־Leenk', 'https://x.test/t?id=a'), 'shared');
+    assert.deepEqual(payload, { title: 'הפרופיל שלי ב־Leenk', url: 'https://x.test/t?id=a' });
   });
 
   it('treats a blank line like no line and copies only the link', async () => {
@@ -98,7 +98,7 @@ describe('shareLink', () => {
       configurable: true,
       value: { clipboard: { writeText: async (text: string) => { copied = text; } } },
     });
-    assert.equal(await shareLink('הדף שלי במפגש', 'https://x.test/t?id=a', ''), 'copied');
+    assert.equal(await shareLink('הדף שלי ב־Leenk', 'https://x.test/t?id=a', ''), 'copied');
     assert.equal(copied, 'https://x.test/t?id=a');
   });
 
@@ -112,7 +112,7 @@ describe('shareLink', () => {
         clipboard: { writeText: async () => { throw new Error('denied'); } },
       },
     });
-    assert.equal(await shareLink('הדף שלי במפגש', 'https://x.test/t?id=a', 'שלום'), 'failed');
+    assert.equal(await shareLink('הדף שלי ב־Leenk', 'https://x.test/t?id=a', 'שלום'), 'failed');
   });
 
   it('copies after a non-Error sheet rejection, and reports failed when that copy throws', async () => {
@@ -126,7 +126,7 @@ describe('shareLink', () => {
         clipboard: { writeText: async (text: string) => { copied = text; } },
       },
     });
-    assert.equal(await shareLink('הדף שלי במפגש', 'https://x.test/t?id=a', 'שלום'), 'copied');
+    assert.equal(await shareLink('הדף שלי ב־Leenk', 'https://x.test/t?id=a', 'שלום'), 'copied');
     assert.equal(copied, 'שלום\nhttps://x.test/t?id=a');
 
     Object.defineProperty(globalThis, 'navigator', {
@@ -134,6 +134,6 @@ describe('shareLink', () => {
       value: { clipboard: { writeText: async () => { throw new Error('denied'); } } },
     });
     assert.equal(await copyText('https://x.test/t?id=a'), false);
-    assert.equal(await shareLink('הדף שלי במפגש', 'https://x.test/t?id=a'), 'failed');
+    assert.equal(await shareLink('הדף שלי ב־Leenk', 'https://x.test/t?id=a'), 'failed');
   });
 });

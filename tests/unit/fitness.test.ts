@@ -167,7 +167,7 @@ describe('category templates', () => {
     assert.equal(whatsappShareLink('שלום & a=b'), 'https://wa.me/?text=%D7%A9%D7%9C%D7%95%D7%9D%20%26%20a%3Db');
     assert.equal(
       shareMessage('fitness', 'https://x.test/t?id=a'),
-      'שלום! אפשר לראות את הפרופיל שלי ולקבוע אימון במפגש: https://x.test/t?id=a',
+      'שלום! אפשר לראות את הפרופיל שלי ולקבוע אימון ב־Leenk: https://x.test/t?id=a',
     );
     assert.equal(bookingShareLine(), 'שלום! אפשר לראות את הדף שלי ולקבוע מפגש');
     assert.equal(bookingShareLine().includes('/'), false);

@@ -54,7 +54,7 @@ export function calendarIcs(event: CalendarEvent, opts: { uid: string; stamp: Da
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Mifgash//HE',
+    'PRODID:-//Leenk//HE',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',

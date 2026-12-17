@@ -15,7 +15,7 @@ describe('buildContentReportEmail', () => {
       details: 'שורה\n<script>',
       reportId: 'abc-1',
     });
-    assert.equal(subject, 'דיווח חדש במפגש: ביקורת');
+    assert.equal(subject, 'דיווח חדש ב־Leenk: ביקורת');
     assert.ok(!subject.includes('\n'));
     for (const line of text.split('\n')) {
       assert.equal(line.charCodeAt(0), 0x200f, line);

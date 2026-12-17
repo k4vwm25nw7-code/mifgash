@@ -1,6 +1,6 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
-## Project: Mifgash (מפגש)
+## Project: Leenk (internal name Mifgash, מפגש)
 
 - **Public repo:** this repository is public. Never commit secrets, personal data, phone numbers of real people, security findings, bug-scan reports or reviewer login details. Such reports go to the private repo `k4vwm25nw7-code/mifgash-private` (or stay a workflow artifact / job summary), never into `docs/` or `night-queue/done/`.
 

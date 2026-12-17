@@ -29,7 +29,7 @@ describe('buildAdminNewTutorEmail', () => {
       subjects: ['מתמטיקה', 'א&ב'],
       priceIls: 150,
     });
-    assert.equal(subject, 'פרופיל בעל מקצוע חדש במפגש: דנה <script>');
+    assert.equal(subject, 'פרופיל בעל מקצוע חדש ב־Leenk: דנה <script>');
     assert.ok(!subject.includes('\n'));
     assertRlmLines(text);
     assert.ok(text.includes('דנה <script>'), text);
@@ -77,7 +77,7 @@ describe('buildAdminNewTutorEmail', () => {
       subjects: ['מתמטיקה'],
       priceIls: 120,
     });
-    assert.equal(subject, 'פרופיל בעל מקצוע חדש במפגש');
+    assert.equal(subject, 'פרופיל בעל מקצוע חדש ב־Leenk');
     assertRlmLines(text);
     assert.ok(text.includes('ממתין לאישור'), text);
     assert.ok(html.includes('/admin'), html);
@@ -87,7 +87,7 @@ describe('buildAdminNewTutorEmail', () => {
   it('adds a gender line only when gender is women or men', () => {
     const base = { tutorName: 'דנה', subjects: ['יוגה'], priceIls: 120 };
     const women = buildAdminNewTutorEmail({ ...base, gender: 'women' });
-    assert.equal(women.subject, 'פרופיל בעל מקצוע חדש במפגש: דנה');
+    assert.equal(women.subject, 'פרופיל בעל מקצוע חדש ב־Leenk: דנה');
     assert.ok(women.text.includes('מגדר: אישה'), women.text);
     assert.ok(women.html.includes('מגדר: אישה'), women.html);
     assert.ok(!women.text.includes('מגדר: גבר'), women.text);
