@@ -5348,16 +5348,21 @@ describe('content reports and blocks', () => {
       assert.ok(!mine.data.some((row) => row.blocked_id === stranger.id), 'the review author id stays hidden');
       const authorBlock = mine.data.find((row) => row.blocked_id === null);
       assert.equal(authorBlock.label, 'בדיקה');
+      // Delete does not ask for the row back: column select is not table select,
+      // and return=representation is refused.
       assert.ifError((await student.client.from('user_blocks').delete().eq('id', authorBlock.id)).error);
       assert.deepEqual((await student.client.rpc('hidden_review_ids', { p_tutor: tutor.id })).data, []);
       const tutorBlock = mine.data.find((row) => row.blocked_id === tutor.id);
-      const removed = await student.client.from('user_blocks').delete().eq('id', tutorBlock.id).select('id');
-      assert.ifError(removed.error);
-      assert.equal(removed.data.length, 1);
+      assert.ifError((await student.client.from('user_blocks').delete().eq('id', tutorBlock.id)).error);
+      const afterMine = await student.client.rpc('my_blocks');
+      assert.ifError(afterMine.error);
+      assert.deepEqual(afterMine.data, []);
       const tutorOwn = (await tutor.client.rpc('my_blocks')).data[0];
-      const foreign = await student.client.from('user_blocks').delete().eq('id', tutorOwn.id).select('id');
-      assert.ifError(foreign.error);
-      assert.deepEqual(foreign.data, []);
+      assert.ifError((await student.client.from('user_blocks').delete().eq('id', tutorOwn.id)).error);
+      const tutorStill = await tutor.client.rpc('my_blocks');
+      assert.ifError(tutorStill.error);
+      assert.equal(tutorStill.data.length, 1);
+      assert.equal(tutorStill.data[0].id, tutorOwn.id);
     } else {
       const removed = await student.client.from('user_blocks').delete().eq('blocked_id', tutor.id).select('blocked_id');
       assert.ifError(removed.error);
