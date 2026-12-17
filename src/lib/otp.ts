@@ -11,25 +11,21 @@ export type Channel = 'email' | 'phone';
 
 function emailRedirectTo(): string {
   const base = process.env.EXPO_BASE_URL ?? '';
-  // Emails also carry a magic link; native apps get it back through the
-  // mifgash:// scheme.
+  // The email-change confirmation also carries a link; native apps get it back
+  // through the mifgash:// scheme.
   return Platform.OS === 'web' ? `${window.location.origin}${base}/` : Linking.createURL('/login');
 }
 
-// Phone codes go out by SMS (Twilio Verify behind the Supabase phone provider).
-export async function sendCode(channel: Channel, to: string): Promise<void> {
-  const { error } =
-    channel === 'phone'
-      ? await getSupabase().auth.signInWithOtp({ phone: to, options: { channel: PHONE_OTP_CHANNEL } })
-      : await getSupabase().auth.signInWithOtp({ email: to, options: { emailRedirectTo: emailRedirectTo() } });
+// Sign-in is by phone only; codes go out by SMS (Twilio Verify behind the
+// Supabase phone provider). The server refuses a new login without a phone
+// (migration 0073), so there is no email sign-in path.
+export async function sendCode(phone: string): Promise<void> {
+  const { error } = await getSupabase().auth.signInWithOtp({ phone, options: { channel: PHONE_OTP_CHANNEL } });
   if (error) throw error;
 }
 
-export async function verifyCode(channel: Channel, to: string, code: string): Promise<void> {
-  const { error } =
-    channel === 'phone'
-      ? await getSupabase().auth.verifyOtp({ phone: to, token: code, type: 'sms' })
-      : await getSupabase().auth.verifyOtp({ email: to, token: code, type: 'email' });
+export async function verifyCode(phone: string, code: string): Promise<void> {
+  const { error } = await getSupabase().auth.verifyOtp({ phone, token: code, type: 'sms' });
   if (error) throw error;
 }
 

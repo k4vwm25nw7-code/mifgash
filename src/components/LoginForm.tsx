@@ -1,21 +1,17 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 
-import { isEmail, isSixDigitCode, otpErrorMessage, RESEND_SECONDS } from '@/lib/authFlow';
+import { isSixDigitCode, otpErrorMessage, RESEND_SECONDS } from '@/lib/authFlow';
 import { formatIsraeliPhone, normalizeIsraeliPhone } from '@/lib/domain';
-import { sendCode, verifyCode, type Channel } from '@/lib/otp';
+import { sendCode, verifyCode } from '@/lib/otp';
 
 import { Button } from './Button';
 import { CodeStep, useCountdown } from './CodeStep';
 import { Field } from './Field';
 import { Section } from './Section';
-import { colors, type as textType } from './theme';
 
-// Phone is the only new sign-in. An existing email login uses the small link,
-// then adds a phone to the same account from the profile.
+// Phone is the only sign-in. Email is an optional contact added from the profile.
 export function LoginForm() {
-  const [channel, setChannel] = useState<Channel>('phone');
-  const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -27,7 +23,7 @@ export function LoginForm() {
     setError(null);
     setBusy(true);
     try {
-      await sendCode(channel, to);
+      await sendCode(to);
       setSentTo(to);
       setCode('');
       startWait(RESEND_SECONDS);
@@ -36,15 +32,6 @@ export function LoginForm() {
     } finally {
       setBusy(false);
     }
-  }
-
-  async function submitEmail() {
-    const value = email.trim();
-    if (!isEmail(value)) {
-      setError('יש להזין כתובת מייל תקינה');
-      return;
-    }
-    await send(value);
   }
 
   async function submitPhone() {
@@ -59,13 +46,13 @@ export function LoginForm() {
   async function submitCode() {
     if (!sentTo) return;
     if (!isSixDigitCode(code)) {
-      setError(`יש להזין את 6 הספרות ${channel === 'phone' ? 'מה-SMS' : 'מהמייל'}`);
+      setError('יש להזין את 6 הספרות מה-SMS');
       return;
     }
     setError(null);
     setBusy(true);
     try {
-      await verifyCode(channel, sentTo, code);
+      await verifyCode(sentTo, code);
     } catch (e) {
       setError(otpErrorMessage(e, 'verify'));
     } finally {
@@ -73,23 +60,17 @@ export function LoginForm() {
     }
   }
 
-  function switchTo(next: Channel) {
-    setChannel(next);
+  function changeNumber() {
     setSentTo(null);
     setError(null);
     setCode('');
   }
 
   if (sentTo) {
-    const phoneSent = channel === 'phone';
     return (
       <CodeStep
-        title={phoneSent ? 'קוד ב-SMS' : 'הקוד מהמייל'}
-        hint={
-          phoneSent
-            ? `שלחנו קוד בן 6 ספרות ב-SMS אל ⁦${formatIsraeliPhone(sentTo)}⁩.`
-            : `שלחנו קוד בן 6 ספרות אל ${sentTo}.`
-        }
+        title="קוד ב-SMS"
+        hint={`שלחנו קוד בן 6 ספרות ב-SMS אל ⁦${formatIsraeliPhone(sentTo)}⁩.`}
         code={code}
         onChangeCode={setCode}
         error={error}
@@ -98,32 +79,9 @@ export function LoginForm() {
         onSubmit={() => void submitCode()}
         wait={wait}
         onResend={() => void send(sentTo)}
-        changeTitle={phoneSent ? 'שינוי מספר' : 'שינוי מייל'}
-        onChange={() => switchTo(channel)}>
-        {phoneSent ? null : <Text style={textType.small}>אפשר גם ללחוץ על הקישור שבמייל.</Text>}
-      </CodeStep>
-    );
-  }
-
-  if (channel === 'email') {
-    return (
-      <Section title="חשבון ישן עם מייל" hint="נשלח קוד למייל. אחרי הכניסה מוסיפים מספר טלפון לאותו חשבון.">
-        <Field
-          label="מייל"
-          value={email}
-          onChangeText={setEmail}
-          inputMode="email"
-          autoCapitalize="none"
-          autoComplete="email"
-          placeholder="name@example.com"
-          error={error ?? undefined}
-          style={styles.ltr}
-        />
-        <Button title="שליחת קוד התחברות" onPress={() => void submitEmail()} busy={busy} block />
-        <Pressable accessibilityRole="link" onPress={() => switchTo('phone')} style={styles.legacy}>
-          <Text style={styles.legacyText}>כניסה עם מספר טלפון</Text>
-        </Pressable>
-      </Section>
+        changeTitle="שינוי מספר"
+        onChange={changeNumber}
+      />
     );
   }
 
@@ -141,15 +99,10 @@ export function LoginForm() {
         style={styles.ltr}
       />
       <Button title="שליחת קוד התחברות" onPress={() => void submitPhone()} busy={busy} block />
-      <Pressable accessibilityRole="link" onPress={() => switchTo('email')} style={styles.legacy}>
-        <Text style={styles.legacyText}>יש לי חשבון ישן עם מייל</Text>
-      </Pressable>
     </Section>
   );
 }
 
 const styles = StyleSheet.create({
   ltr: { textAlign: 'left' },
-  legacy: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  legacyText: { ...textType.small, color: colors.primary, textDecorationLine: 'underline' },
 });

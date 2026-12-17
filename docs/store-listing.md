@@ -205,7 +205,7 @@ App Store בלבד. עד 100 תווים, מופרדות בפסיק בלי רוו
 | Name | כן | לא | לא | חובה (לפרופיל תלמיד או לפרופיל מקצועי יש שם) | App functionality, Account management | `src/app/privacy.tsx`, `supabase/migrations/0001_init.sql`, `supabase/migrations/0017_families.sql` |
 | Email address | כן | לא | לא | בחירה (אפשר חשבון עם מספר בלי מייל) | App functionality, Account management | `src/lib/otp.ts`, `src/app/privacy.tsx` |
 | User IDs | כן | לא | לא | חובה | App functionality, Account management | `supabase/migrations/0001_init.sql` |
-| Phone number | כן | לא | לא | חובה (התחברות במספר; חשבון ישן עם מייל מוסיף מספר אחר כך) | App functionality, Account management | `src/lib/otp.ts`, `src/components/LoginForm.tsx`, `supabase/migrations/0067_whatsapp_notices.sql` |
+| Phone number | כן | לא | לא | חובה (התחברות במספר) | App functionality, Account management | `src/lib/otp.ts`, `src/components/LoginForm.tsx`, `supabase/migrations/0067_whatsapp_notices.sql` |
 | Other info | כן | לא | לא | בחירה (מגדר בפרופיל ספורט, או בלי לציין) | App functionality | `supabase/migrations/0056_tutor_gender.sql` |
 | Approximate location | כן | לא | לא | בחירה (יישוב מתוך רשימה, לא מהמכשיר) | App functionality | `supabase/migrations/0013_localities.sql`, `src/lib/studentLocality.native.ts`, `app.json` |
 | Other financial info | כן | לא | לא | בחירה (קישור, סימון אמצעי, סימון תשלום על מפגש) | App functionality | `supabase/migrations/0032_payment_methods.sql`, `supabase/migrations/0061_lesson_marks.sql`, `src/app/privacy.tsx` |
