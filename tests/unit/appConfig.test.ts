@@ -41,8 +41,19 @@ describe('app.json', () => {
     const photos = String(picker.photosPermission);
     assert.match(photos, /[֐-׿]/);
     assert.equal(photos.includes('/'), false);
+    assert.equal(expo.ios.infoPlist.NSPhotoLibraryUsageDescription, photos);
     assert.equal(picker.cameraPermission, false);
     assert.equal(picker.microphonePermission, false);
+  });
+
+  it('prepares universal links for the public site without an Apple Team ID', () => {
+    assert.deepEqual(expo.ios.associatedDomains, ['applinks:mifgash-il.pages.dev']);
+    const filter = expo.android.intentFilters[0];
+    assert.equal(filter.action, 'VIEW');
+    assert.equal(filter.autoVerify, true);
+    assert.deepEqual(filter.category, ['BROWSABLE', 'DEFAULT']);
+    assert.deepEqual(filter.data, [{ scheme: 'https', host: 'mifgash-il.pages.dev', pathPrefix: '/' }]);
+    assert.equal(expo.android.softwareKeyboardLayoutMode, 'resize');
   });
 
   it('blocks Android permissions the app does not use', () => {

@@ -3,6 +3,9 @@ import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { keyboardLift, keyboardPlatform } from '@/lib/keyboardLift';
+import { useKeyboardInset } from '@/lib/useKeyboardInset';
+
 import { Glass } from './Glass';
 import { BackChevron } from './Icon';
 import { PageTitle } from './PageTitle';
@@ -48,6 +51,7 @@ function TitleSkeleton() {
 // menu, the title and a short subtitle, then the content on a white sheet.
 export function ScreenShell({ title, subtitle, summary, back = backToBrowse, footer, onRefresh, children }: Props) {
   const { top, bottom } = useSafeAreaInsets();
+  const lift = keyboardLift(keyboardPlatform(Platform.OS), 'screen', useKeyboardInset());
   const [refreshing, setRefreshing] = useState(false);
   const pull = () => {
     if (!onRefresh) return;
@@ -72,7 +76,11 @@ export function ScreenShell({ title, subtitle, summary, back = backToBrowse, foo
               />
             ) : undefined
           }
-          contentContainerStyle={footer ? { paddingBottom: bottom + FOOTER_SPACE } : undefined}>
+          contentContainerStyle={
+            footer || (Platform.OS === 'web' && lift > 0)
+              ? { paddingBottom: (footer ? bottom + FOOTER_SPACE : 0) + (Platform.OS === 'web' ? lift : 0) }
+              : undefined
+          }>
           <View style={[styles.hero, { paddingTop: top }]}>
             <View style={styles.heroColumn}>
               <View style={styles.barRow}>
@@ -103,7 +111,7 @@ export function ScreenShell({ title, subtitle, summary, back = backToBrowse, foo
         </ScrollView>
       </KeyboardAvoidingView>
       {footer ? (
-        <View style={[styles.footer, { paddingBottom: bottom + space.md }]}>
+        <View style={[styles.footer, { paddingBottom: bottom + space.md, bottom: lift }]}>
           <Glass tone="light" style={StyleSheet.absoluteFill} />
           <View style={styles.footerInner}>{footer}</View>
         </View>

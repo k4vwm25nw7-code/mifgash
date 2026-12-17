@@ -20,8 +20,10 @@
       },
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true,
-        "CFBundleDevelopmentRegion": "he"
-      }
+        "CFBundleDevelopmentRegion": "he",
+        "NSPhotoLibraryUsageDescription": "מפגש צריך גישה לתמונות כדי לבחור תמונת פרופיל."
+      },
+      "associatedDomains": ["applinks:mifgash-il.pages.dev"]
     },
     "android": {
       "package": "com.mifgash.app",
@@ -32,6 +34,21 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
+      "softwareKeyboardLayoutMode": "resize",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "mifgash-il.pages.dev",
+              "pathPrefix": "/"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "blockedPermissions": [
         "android.permission.CAMERA",
         "android.permission.READ_EXTERNAL_STORAGE",

@@ -16,6 +16,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { keyboardLift, keyboardPlatform } from '@/lib/keyboardLift';
 import { useKeyboardInset } from '@/lib/useKeyboardInset';
 
 import { crossfade, sheet, sheetOpen, SHEET_DISMISS_RATIO, SHEET_DISMISS_VELOCITY } from './motion';
@@ -116,7 +117,7 @@ function Sheet({ open, onClose, onClosed, title, children, footer, tall }: Props
   const fade = useSharedValue(reduce ? 0 : 1);
   const closeRef = useRef<ComponentRef<typeof View>>(null);
   const dialogRef = useRef<ComponentRef<typeof Animated.View>>(null);
-  const keyboardInset = useKeyboardInset();
+  const keyboardInset = keyboardLift(keyboardPlatform(Platform.OS), 'sheet', useKeyboardInset());
   const onClosedRef = useRef(onClosed);
   const finishUnmount = useCallback(() => {
     onClosedRef.current();
