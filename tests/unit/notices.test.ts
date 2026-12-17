@@ -318,6 +318,7 @@ describe('approval and alert send plans', () => {
     assert.equal(alertDelivery('approved', null), 'hold');
     assert.equal(alertDelivery('pending', true), 'drop');
     assert.equal(alertDelivery(null, false), 'drop');
+    assert.equal(alertDelivery('approved', true, true), 'drop');
   });
 });
 

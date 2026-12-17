@@ -358,14 +358,14 @@ Deno.serve(async (req) => {
     const alertRecipient = asRecipient(tutorUser?.user);
     const { data: tutor } = await db
       .from('tutors')
-      .select('display_name, subjects, price_ils, gender, status')
+      .select('display_name, subjects, price_ils, gender, status, is_test')
       .eq('id', row.tutor_id)
       .maybeSingle();
     if (!tutor) {
       await releaseClaim();
       continue;
     }
-    const delivery = alertDelivery(tutor.status, await tutorIsListable(db, row.tutor_id));
+    const delivery = alertDelivery(tutor.status, await tutorIsListable(db, row.tutor_id), tutor.is_test === true);
     if (delivery === 'drop') {
       await markDone();
       continue;

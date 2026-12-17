@@ -71,6 +71,13 @@ function assertOk({ error }, what) {
   if (error) throw new Error(`${what}: ${error.message}`);
 }
 
+// The insert trigger copies is_test from the login email. Prefixes outside that
+// pattern (e2e070) stay public once approved. Mark them hidden before approval.
+// A localhost Origin still sees the row, which is how these specs read it.
+export async function hideFromPublicSearch(admin, tutorId) {
+  assertOk(await admin.from('tutors').update({ is_test: true }).eq('id', tutorId), 'hide test tutor');
+}
+
 // Deletes everything the users own, then the users. Demo tutors are never
 // touched (is_demo filter, and only ids this suite created are passed).
 export async function deleteUsers(admin, ids) {

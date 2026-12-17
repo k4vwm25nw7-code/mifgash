@@ -632,10 +632,13 @@ export function approvalEmailAction(status: string | null | undefined): 'send' |
 }
 
 // Subscriber mail waits until the profile is in search, and is dropped if it is no longer approved.
+// Hidden test profiles (is_test) are dropped so a test approval cannot mail real subscribers.
 export function alertDelivery(
   status: string | null | undefined,
   listable: boolean | null,
+  isTest = false,
 ): 'send' | 'hold' | 'drop' {
+  if (isTest) return 'drop';
   if (status !== 'approved') return 'drop';
   if (listable !== true) return 'hold';
   return 'send';

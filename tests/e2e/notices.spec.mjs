@@ -12,6 +12,7 @@ import {
   adminClient,
   clickFirstSlotButton,
   createUser,
+  hideFromPublicSearch,
   readAndSealOutbox,
   readState,
   sessionFor,
@@ -134,6 +135,7 @@ test.beforeAll(async ({ browser }) => {
   expect(notice).toHaveLength(1);
   expect(notice[0].channel).toBe('email');
   expect(notice[0].sent_at).toBeNull();
+  await hideFromPublicSearch(admin, tutor.id);
 
   assertOk(await admin.from('tutor_private').insert({ tutor_id: tutor.id }), 'private');
   const lesson = await admin
@@ -368,6 +370,7 @@ test('rejecting a pro queues the rejection email', async () => {
   const notice = await readAndSealOutbox(admin, 'admin_tutor_notice_emails', { tutor_id: rejected.id });
   expect(notice).toHaveLength(1);
   expect(notice[0].sent_at).toBeNull();
+  await hideFromPublicSearch(admin, rejected.id);
 
   const page = await adminContext.newPage();
   await page.goto('admin');
