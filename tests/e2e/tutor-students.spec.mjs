@@ -67,7 +67,7 @@ test('regular student: weekly lesson in the calendar, cancel one, move one, note
   const weekday = weekdayOf(first);
 
   await page.goto('dashboard');
-  await page.getByRole('link', { name: /התלמידים שלי/ }).click();
+  await page.getByRole('link', { name: /הקבועים שלי/ }).click();
   await page.getByRole('button', { name: 'הוספה לרשימת התלמידים' }).click();
   await page.getByLabel('שם', { exact: true }).fill(studentName);
   await page.getByLabel('טלפון (לא חובה)').fill('050-1234567');

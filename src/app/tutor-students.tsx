@@ -15,7 +15,6 @@ import { getTutor, listLessonSeries, listTutorStudents } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
   activeSeries,
-  domainTerms,
   jerusalemDay,
   tutorTerms,
   WEEKDAYS,
@@ -27,12 +26,11 @@ import { formatMinutesRange } from '@/lib/format';
 
 type Data = { students: TutorStudent[]; series: LessonSeries[]; terms: DomainTerms };
 
-// The pro's own words (מתאמנים for a coach) once the profile is loaded.
-function Shell({ terms = domainTerms(undefined), children }: { terms?: DomainTerms; children: ReactNode }) {
+function Shell({ children }: { children: ReactNode }) {
   return (
     <ScreenShell
-      title={`ה${terms.clients} שלי`}
-      subtitle={`${terms.clients} קבועים מחוץ לאפליקציה`}
+      title="הקבועים שלי"
+      subtitle="לקוחות קבועים מחוץ לאפליקציה"
       back={backTo('/dashboard')}>
       {children}
     </ScreenShell>
@@ -51,21 +49,21 @@ export default function TutorStudentsScreen() {
   if (loading || (session && roleLoading)) {
     return (
       <Shell>
-        <LoadingState label="טוענים את רשימת התלמידים" />
+        <LoadingState label="טוענים את רשימת הקבועים" />
       </Shell>
     );
   }
   if (!session) {
     return (
       <Shell>
-        <SignInPrompt message="כדי לראות את רשימת התלמידים יש להתחבר." />
+        <SignInPrompt message="כדי לראות את רשימת הקבועים יש להתחבר." />
       </Shell>
     );
   }
   if (role !== 'tutor') {
     return (
       <Shell>
-        <EmptyState title="רשימת התלמידים זמינה למורים." />
+        <EmptyState title="רשימת הקבועים זמינה לבעלי מקצוע." />
       </Shell>
     );
   }
@@ -106,9 +104,9 @@ function StudentList({ tutorId }: { tutorId: string }) {
     return (
       <Shell>
         {loadError ? (
-          <ErrorState message="לא הצלחנו לטעון את רשימת התלמידים" onRetry={load} />
+          <ErrorState message="לא הצלחנו לטעון את רשימת הקבועים" onRetry={load} />
         ) : (
-          <LoadingState label="טוענים את רשימת התלמידים" />
+          <LoadingState label="טוענים את רשימת הקבועים" />
         )}
       </Shell>
     );
@@ -132,7 +130,7 @@ function StudentList({ tutorId }: { tutorId: string }) {
 
   const { terms } = data;
   return (
-    <Shell terms={terms}>
+    <Shell>
       {loadError ? <ErrorState message="לא הצלחנו לרענן את הרשימה" onRetry={load} /> : null}
       <Text style={styles.intro}>
         {`ה${terms.sessions} הקבועים מופיעים ביומן, והשעות שלהם לא מוצעות להזמנה באפליקציה. הרשימה גלויה רק לך.`}
@@ -140,8 +138,8 @@ function StudentList({ tutorId }: { tutorId: string }) {
       <Button title={`הוספה לרשימת ה${terms.clients}`} onPress={openAdd} />
       {data.students.length === 0 ? (
         <EmptyState
-          title="עדיין אין תלמידים ברשימה."
-          hint="מוסיפים תלמידים שלומדים אצלך באופן קבוע, ואז שיעור שבועי לכל אחד מהם."
+          title="עדיין אין לקוחות קבועים ברשימה."
+          hint="מוסיפים לקוחות קבועים, ואז שיעור שבועי לכל אחד מהם."
         />
       ) : null}
       {active.length > 0 ? (

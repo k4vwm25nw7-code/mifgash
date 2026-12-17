@@ -728,8 +728,8 @@ function TutorDashboard({ userId }: { userId: string }) {
         onPress={() => router.push('/weekly-summary')}
       />
       <LinkCard
-        title={`ה${terms.clients} שלי`}
-        hint={`${terms.clients} קבועים, ${terms.sessions} שבועיים והערות`}
+        title="הקבועים שלי"
+        hint={`לקוחות קבועים, ${terms.sessions} שבועיים והערות`}
         onPress={() => router.push('/tutor-students')}
       />
       {shareUrl ? (

@@ -128,7 +128,7 @@ test('a failed dashboard load offers a retry', async ({ browser }) => {
     await expect(page.getByRole('button', { name: 'לפרופיל בעל המקצוע' })).toHaveCount(0);
     await page.unrouteAll();
     await page.getByRole('button', { name: 'נסו שוב' }).click();
-    await expect(page.getByText('התלמידים שלי')).toBeVisible();
+    await expect(page.getByText('הקבועים שלי')).toBeVisible();
     // A set-up tutor reaches availability from its tab only.
     await expect(page.getByText(/^עוד לא הגדרת/)).toHaveCount(0);
     await expect(page.getByText('לא הצלחנו לטעון את היומן')).toHaveCount(0);
