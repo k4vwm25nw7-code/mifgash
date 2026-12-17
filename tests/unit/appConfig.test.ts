@@ -134,14 +134,20 @@ describe('web icons', () => {
   it('lists manifest icons that exist at their stated size', () => {
     const manifest = JSON.parse(readFileSync(new URL('public/manifest.webmanifest', root), 'utf8'));
     assert.ok(manifest.icons.some((i: { purpose?: string }) => i.purpose === 'maskable'));
-    for (const icon of manifest.icons) assert.equal(pngSize(`public/${icon.src}`), icon.sizes, icon.src);
+    for (const icon of manifest.icons) {
+      assert.match(icon.src, /\?v=3$/);
+      assert.equal(pngSize(`public/${icon.src.replace(/\?.*$/, '')}`), icon.sizes, icon.src);
+    }
   });
 
-  it('links an existing 180x180 home-screen icon', () => {
+  it('links an existing 180x180 home-screen icon and cache-busts icon urls', () => {
     const html = readFileSync(new URL('src/app/+html.tsx', root), 'utf8');
-    const href = /rel="apple-touch-icon" sizes="180x180" href=\{`\$\{BASE\}\/([^?`]+)/.exec(html);
+    const href = /rel="apple-touch-icon" sizes="180x180" href=\{`\$\{BASE\}\/([^?`]+)\?v=3`\}/.exec(html);
     assert.ok(href, 'apple-touch-icon link missing');
     assert.equal(pngSize(`public/${href[1]}`), '180x180');
     assert.equal(pngSize(expo.web.favicon), '48x48');
+    assert.match(html, /rel="icon" href=\{`\$\{BASE\}\/favicon\.ico\?v=3`\}/);
+    assert.match(html, /rel="manifest" href=\{`\$\{BASE\}\/manifest\.webmanifest\?v=3`\}/);
+    assert.match(html, /og-image\.png\?v=3/);
   });
 });

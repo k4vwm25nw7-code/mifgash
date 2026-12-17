@@ -48,7 +48,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "build:web": "expo export -p web && cp dist/+not-found.html dist/404.html",
+    "build:web": "expo export -p web && cp dist/+not-found.html dist/404.html && node scripts/cache-bust-favicon.mjs",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'tests/unit/*.test.ts'",
     "test:rls": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'tests/rls/*.test.mjs'",
     "test:contact": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'tests/functions/*.test.mjs'",
