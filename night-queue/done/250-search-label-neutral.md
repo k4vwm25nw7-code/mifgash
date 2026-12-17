@@ -4,3 +4,18 @@ ENGINE: claude
 MODEL: sonnet
 
 TASK: A Playwright test for the wide-screen search panel failed to open it: it looks for the label "חיפוש בעלי מקצוע" but the button says "חיפוש מורים". Gilad's copy rule: general screens use profession-neutral wording ("בעל מקצוע", not "מורה"). Fix the button/label in the app to the neutral wording (not the test), grep for any other remaining "מורים"/"מורה" on general (non-tutor-specific) screens and neutralize them, and make that Playwright test pass. Merge when pr-checks.yml is green. Final message: PR link.
+
+
+---
+## Result (2026-12-17 11:34, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 20 min
+
+I'll start from the phase 2 copy rules and the search-panel label the Playwright test expects, then neutralize remaining general-screen wording.The search pill still uses the academic default “מורים” when no category is chosen. I’ll switch general screens to “בעל מקצוע” and keep category words only when a category is selected.Unit tests passed. Next I’ll run the Playwright specs that open the search panel, including the wide-screen one.The wide-screen test still fails after a category is chosen, because the button switches back to “מורים”. I’ll keep that control profession-neutral.https://github.com/k4vwm25nw7-code/mifgash/pull/216
+
+The general search button now says **חיפוש בעלי מקצוע**, including when no category is chosen, so the wide-screen filter sheet opens. Other general screens use **בעל מקצוע** as well. A chosen category still uses its own word (מורים, מאמנים).
+
+Merged: yes. Migration: no. Unit tests: 632 passed, 0 failed. `pr-checks.yml` passed. Deploy to Cloudflare Pages succeeded: https://github.com/k4vwm25nw7-code/mifgash/actions/runs/50021480276. Public search shows the 13 demo tutors plus בדיקה בדיקה and nothing else. Cleanup deleted 0 stale test users.
+
+The landscape sheet spec passed, along with browse, locality, fitness, hero, bagrut, and the WebKit keyboard specs (24 passed). One existing tutor-alerts delete case still looks for the exact name "מחיקת התראה" while the button name includes the alert summary; that case was already failing and is unrelated to this copy change.https://github.com/k4vwm25nw7-code/mifgash/pull/216
+
+The general search button now says **חיפוש בעלי מקצוע**, so the wide-screen filter sheet opens. The change is merged, with no migration. Deploy to Cloudflare Pages succeeded, and public search still shows the 13 demo tutors plus בדיקה בדיקה.
