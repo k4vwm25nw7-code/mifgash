@@ -8,6 +8,7 @@ import { Platform } from 'react-native';
 
 import { deletePushToken, registerPushToken } from './api';
 import { shouldRequestPushPermission, type PushAskMoment } from './pushPrompt';
+import { pushPlatform, tokenAfterSave, tokenToRemove } from './pushToken';
 
 export type PushRegisterResult = 'granted' | 'denied' | 'unavailable';
 
@@ -37,9 +38,12 @@ async function registerPush(moment: PushAskMoment): Promise<PushRegisterResult> 
       ({ granted } = await Notifications.requestPermissionsAsync());
     }
     if (!granted) return 'denied';
+    const platform = pushPlatform(Platform.OS);
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
-    await registerPushToken(token, Platform.OS === 'ios' ? 'ios' : 'android');
-    registeredToken = token;
+    const saved = platform ? tokenAfterSave(token) : null;
+    if (!platform || !saved) return 'unavailable';
+    await registerPushToken(saved, platform);
+    registeredToken = saved;
     return 'granted';
   } catch {
     // Best effort: no push on this device.
@@ -56,11 +60,11 @@ export function syncPushIfGranted(): Promise<PushRegisterResult> {
 }
 
 export async function unregisterPush(): Promise<void> {
-  const token = registeredToken;
-  if (!token) return;
-  registeredToken = null;
+  const { remove, next } = tokenToRemove(registeredToken);
+  registeredToken = next;
+  if (!remove) return;
   try {
-    await deletePushToken(token);
+    await deletePushToken(remove);
   } catch {
     // Best effort: the next sign-in on this device reassigns the token anyway.
   }

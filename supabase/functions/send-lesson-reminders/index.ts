@@ -1,6 +1,8 @@
 // Supabase Edge Function (Deno): sends lesson reminder pushes through the free
-// Expo push service. Deployed and scheduled every 30 minutes (migration 0016). It does nothing unless
-// PUSH_SENDER_ENABLED is 'true' and the x-cron-secret header equals CRON_SECRET.
+// Expo push service. Scheduled every 30 minutes (migration 0016). It does nothing unless
+// NOTIFY_PUSH_ENABLED is 'true' and the x-cron-secret header equals CRON_SECRET.
+// Leave the secret unset until an APNs key exists. Do not redeploy this file
+// over the copy that still reads PUSH_SENDER_ENABLED until that key is in place.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { cronSecretMatches } from '../cronSecret.ts';
@@ -9,6 +11,7 @@ import {
   buildMessages,
   chunk,
   MAX_LOOKAHEAD_HOURS,
+  pushSendingEnabled,
   selectDue,
   type FamilyMember,
   type PushMessage,
@@ -33,7 +36,7 @@ async function sendChunk(messages: PushMessage[]): Promise<ExpoTicket[]> {
 Deno.serve(async (req) => {
   const secret = Deno.env.get('CRON_SECRET');
   if (!(await cronSecretMatches(req.headers.get('x-cron-secret'), secret))) return new Response(null, { status: 403 });
-  if (Deno.env.get('PUSH_SENDER_ENABLED') !== 'true') return new Response(null, { status: 204 });
+  if (!pushSendingEnabled(Deno.env.get('NOTIFY_PUSH_ENABLED'))) return new Response(null, { status: 204 });
 
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false },

@@ -6,6 +6,7 @@ import {
   buildMessages,
   chunk,
   israelTime,
+  pushSendingEnabled,
   reminderKind,
   recipientsFor,
   reminderText,
@@ -135,6 +136,16 @@ describe('buildMessages', () => {
 
   it('builds nothing for users without tokens', () => {
     assert.deepEqual(buildMessages([{ booking: booking('a', inHours(24)), kind: 'day' }], MEMBERS, new Map()), []);
+  });
+});
+
+describe('pushSendingEnabled', () => {
+  it('sends only when NOTIFY_PUSH_ENABLED is exactly true', () => {
+    assert.equal(pushSendingEnabled(undefined), false);
+    assert.equal(pushSendingEnabled(''), false);
+    assert.equal(pushSendingEnabled('false'), false);
+    assert.equal(pushSendingEnabled('TRUE'), false);
+    assert.equal(pushSendingEnabled('true'), true);
   });
 });
 
