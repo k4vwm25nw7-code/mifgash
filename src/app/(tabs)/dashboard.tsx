@@ -85,6 +85,7 @@ import { formatDayLabel, formatTime, formatTimeRange } from '@/lib/format';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 import { copyText, shareLink, type ShareResult } from '@/lib/share';
 import { useNow } from '@/lib/useNow';
+import { weeklySummary, weeklySummaryHint } from '@/lib/weeklySummary';
 import {
   contactPhone,
   occurrenceActionDraft,
@@ -386,6 +387,16 @@ function TutorDashboard({ userId }: { userId: string }) {
     summaryMonth,
     clock,
   );
+
+  const weekSummary = weeklySummary({
+    now: clock,
+    rules: calendar.rules,
+    timeOff: calendar.timeOff,
+    bookings,
+    students: regular.students,
+    series: regular.series,
+    entries: regular.entries,
+  });
 
   // Bookings and other regular lessons around a day, for the move sheet.
   const busyAround =
@@ -691,6 +702,11 @@ function TutorDashboard({ userId }: { userId: string }) {
           onPress={() => router.push('/availability')}
         />
       ) : null}
+      <LinkCard
+        title="הסיכום השבועי"
+        hint={weeklySummaryHint(weekSummary)}
+        onPress={() => router.push('/weekly-summary')}
+      />
       <LinkCard
         title="התלמידים שלי"
         hint="תלמידים קבועים, שיעורים שבועיים והערות"

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { deliverable } from '../../supabase/functions/send-tutor-notices/notices.ts';
+import { deliverable, WEEKLY_SUMMARY_URL } from '../../supabase/functions/send-tutor-notices/notices.ts';
 import {
   chooseNoticeChannel,
   confirmedPhone,
@@ -141,7 +141,8 @@ describe('whatsapp channel', () => {
       for (const value of Object.values(variables)) {
         assert.ok(value.trim());
         assert.equal(value.includes('\n'), false);
-        assert.equal(value.includes('/'), false);
+        // The weekly digest link is the only value with a slash.
+        assert.equal(value.replace(WEEKLY_SUMMARY_URL, '').includes('/'), false);
       }
     }
     for (const template of catalog.templates) assert.doesNotMatch(template.body, /מורה/, template.key);

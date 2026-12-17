@@ -2,7 +2,7 @@
 // Import-free so node --test and the Deno function both load it.
 // The approved sender is the Messaging Service (env), never a hardcoded SID.
 
-import { deliverable, lessonReminderDayWord } from './notices.ts';
+import { deliverable, lessonReminderDayWord, WEEKLY_SUMMARY_URL } from './notices.ts';
 
 const TIME_ZONE = 'Asia/Jerusalem';
 
@@ -66,7 +66,7 @@ export type NoticeFacts = {
   priceIls?: number;
   now?: Date;
   locationLine?: string;
-  digestLine?: string;
+  lessonCount?: number;
 };
 
 export function sanitizeTemplateValue(value: string): string {
@@ -231,7 +231,12 @@ export function whatsappVariables(key: WhatsAppTemplateKey, facts: NoticeFacts):
     case 'tutor_pending_nudge':
       return numbered([lessonWho(facts.studentName, 'ללא שם'), date, time]);
     case 'tutor_weekly_digest':
-      return numbered([(facts.digestLine ?? '').replace(/[\r\n\t]/g, ' ').trim() || 'השבוע אין שיעורים.']);
+      // First name only: no other personal data leaves in the message.
+      return numbered([
+        namedPerson(facts.tutorName).split(' ')[0] || 'וברכה',
+        String(Math.max(0, Math.trunc(facts.lessonCount ?? 0))),
+        WEEKLY_SUMMARY_URL,
+      ]);
     default: {
       const never: never = key;
       throw new Error(`unknown whatsapp template ${never}`);

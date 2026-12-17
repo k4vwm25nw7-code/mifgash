@@ -2,7 +2,7 @@
 // and the Deno function both load it. Selection here mirrors the SQL in
 // 0071_pro_automations.sql.
 
-import { escapeHtml, pRtl, PUBLIC_APP_BASE, rlmPlainText, wrapRtlEmailHtml } from './notices.ts';
+import { escapeHtml, pRtl, PUBLIC_APP_BASE, rlmPlainText, WEEKLY_SUMMARY_URL, wrapRtlEmailHtml } from './notices.ts';
 
 const TIME_ZONE = 'Asia/Jerusalem';
 const AUTO_DECLINE_MS = 48 * 3600 * 1000;
@@ -127,12 +127,6 @@ export function weeklyDigestDue(now: Date): boolean {
 /** Opted-in pros only. Demo profiles are never mailed. */
 export function weeklyDigestCandidate(optIn: boolean, isDemo: boolean): boolean {
   return optIn === true && isDemo === false;
-}
-
-export function digestWhatsappLine(lessonCount: number): string {
-  if (lessonCount <= 0) return 'השבוע אין שיעורים.';
-  if (lessonCount === 1) return 'השבוע שיעור אחד.';
-  return `השבוע ${lessonCount} שיעורים.`;
 }
 
 /**
@@ -418,7 +412,7 @@ export function buildWeeklyDigestEmail(input: {
   const lessonsHtml = content.lessonHtml.length > 0 ? content.lessonHtml : ['אין שיעורים בשבוע הקרוב.'];
   const open = content.openLines.length > 0 ? content.openLines : ['אין שעות פנויות בשבוע הקרוב.'];
   const openHtml = content.openHtml.length > 0 ? content.openHtml : ['אין שעות פנויות בשבוע הקרוב.'];
-  const url = `${PUBLIC_APP_BASE}/dashboard`;
+  const url = WEEKLY_SUMMARY_URL;
   const plainParts = [greeting, '', intro, '', 'שיעורים', ...lessons];
   if (content.requestLines.length > 0) plainParts.push('', 'בקשות שמחכות', ...content.requestLines);
   plainParts.push(
@@ -428,7 +422,7 @@ export function buildWeeklyDigestEmail(input: {
     '',
     'אפשר לכבות את הסיכום השבועי בפרופיל.',
     '',
-    `ללוח הניהול: ${url}`,
+    `הסיכום באפליקציה: ${url}`,
     '',
     'מפגש',
   );
@@ -440,7 +434,7 @@ export function buildWeeklyDigestEmail(input: {
     pRtl('שעות פנויות'),
     ...openHtml.map((item) => pRtl(item)),
     pRtl('אפשר לכבות את הסיכום השבועי בפרופיל.'),
-    button(url, 'ללוח הניהול'),
+    button(url, 'לסיכום באפליקציה'),
     pRtl('מפגש'),
   );
   return {
