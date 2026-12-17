@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test';
 import {
   adminClient,
   createUser,
+  hideFromPublicSearch,
   readAndSealOutbox,
   readState,
   sessionFor,
@@ -58,6 +59,7 @@ test.beforeAll(async () => {
   const notice = await readAndSealOutbox(admin, 'admin_tutor_notice_emails', { tutor_id: tutor.id });
   expect(notice).toHaveLength(1);
   expect(notice[0].sent_at).toBeNull();
+  await hideFromPublicSearch(admin, tutor.id);
   assertOk(await admin.from('tutor_private').insert({ tutor_id: tutor.id }), 'private');
   assertOk(
     await admin.from('lesson_types').insert({ tutor_id: tutor.id, name: 'שיעור דיווח', minutes: 60, price_ils: 90 }),
@@ -93,7 +95,7 @@ test('a student reports the profile and an admin closes the report', async ({ br
     await page.getByRole('button', { name: 'דיווח', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'דיווח על פרופיל' });
     await expect(sheet).toBeVisible();
-    await sheet.getByRole('checkbox', { name: 'ספאם', exact: true }).click();
+    await sheet.getByRole('radio', { name: 'ספאם', exact: true }).click();
     await sheet.getByLabel('פירוט').fill(details);
     await sheet.getByRole('button', { name: 'שליחת הדיווח' }).click();
     await expect(sheet.getByText('הדיווח נשלח. נטפל בו בהקדם.')).toBeVisible();
