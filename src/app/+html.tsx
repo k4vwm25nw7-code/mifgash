@@ -45,6 +45,24 @@ export default function Root({ children }: PropsWithChildren) {
         <link rel="apple-touch-icon" sizes="180x180" href={`${BASE}/apple-touch-icon-book.png`} />
         <title>מפגש – מורים פרטיים</title>
         <ScrollViewStyleReset />
+        {/* Web crossfade for book, login and contact. The API is only started
+            when the browser has it and motion is allowed; this keeps the
+            animation inside no-preference and cancels it if motion is reduced. */}
+        <style>{`
+          @media (prefers-reduced-motion: no-preference) {
+            ::view-transition-old(root),
+            ::view-transition-new(root) {
+              animation-duration: 150ms;
+              animation-timing-function: ease-out;
+            }
+          }
+          @media (prefers-reduced-motion: reduce) {
+            ::view-transition-old(root),
+            ::view-transition-new(root) {
+              animation: none !important;
+            }
+          }
+        `}</style>
         {headNodes}
       </head>
       <body {...bodyAttributes}>

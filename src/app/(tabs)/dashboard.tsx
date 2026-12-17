@@ -5,6 +5,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { BookingCard, BookingCardSkeleton } from '@/components/BookingCard';
 import { Button } from '@/components/Button';
 import { Enter } from '@/components/Enter';
+import { ListItem } from '@/components/ListItem';
 import { LinkCard } from '@/components/LinkCard';
 import { PressableScale } from '@/components/PressableScale';
 import { slop, TouchSlop } from '@/components/TouchSlop';
@@ -205,6 +206,10 @@ export default function Dashboard() {
 function TutorDashboard({ userId }: { userId: string }) {
   const [data, setData] = useState<Data | null>(null);
   const [view, setView] = useState<'day' | 'week' | 'history'>('week');
+  // Mount the day list on first visit, then keep it mounted while hidden so
+  // leaving the day does not exit every row. The first visit still plays enter.
+  const [daySeen, setDaySeen] = useState(false);
+  if (view === 'day' && !daySeen) setDaySeen(true);
   // null means today; set by navigation.
   const [chosenDay, setChosenDay] = useState<string | null>(null);
   // 0 is the current Israel month. The summary can move back, not ahead.
@@ -740,18 +745,18 @@ function TutorDashboard({ userId }: { userId: string }) {
         </Section>
       ) : null}
 
-      {pending.length > 0 ? (
-        <View style={styles.list}>
-          <ListTitle>{`ממתינות לאישור (${pending.length})`}</ListTitle>
-          {pending.map((b, i) => (
-            <Enter key={b.id} index={i}>
+      <View style={styles.list}>
+        {pending.length > 0 ? <ListTitle>{`ממתינות לאישור (${pending.length})`}</ListTitle> : null}
+        {pending.map((b, i) => (
+          <ListItem key={b.id}>
+            <Enter index={i}>
               <BookingCard booking={b} movedTo={movedTo(b)} showTutor={false}>
                 {actions(b, false)}
               </BookingCard>
             </Enter>
-          ))}
-        </View>
-      ) : null}
+          </ListItem>
+        ))}
+      </View>
 
       <View style={styles.toolbar}>
         <Segmented
@@ -802,12 +807,21 @@ function TutorDashboard({ userId }: { userId: string }) {
             setView('day');
           }}
         />
-      ) : (
-        <View style={styles.list}>
+      ) : null}
+      {/* After the first visit the day list stays mounted and is only hidden,
+          so switching to week or history does not exit every row. */}
+      {daySeen ? (
+      <View
+        style={[styles.list, view !== 'day' && styles.hiddenList]}
+        aria-hidden={view !== 'day'}
+        accessibilityElementsHidden={view !== 'day'}
+        importantForAccessibility={view === 'day' ? 'auto' : 'no-hide-descendants'}
+        pointerEvents={view === 'day' ? 'auto' : 'none'}>
           <ListTitle>{formatDayLabel(selectedDay)}</ListTitle>
           {dayItems.length === 0 ? <EmptyState title="אין שיעורים ביום הזה." /> : null}
           {dayItems.map((item, i) => (
-            <Enter key={item.key} index={i}>
+            <ListItem key={item.key}>
+            <Enter index={i}>
               {item.kind === 'booking' ? (
                 <BookingCard booking={item.booking} movedTo={movedTo(item.booking)} showTutor={false}>
                   {actions(item.booking)}
@@ -829,9 +843,10 @@ function TutorDashboard({ userId }: { userId: string }) {
                 </OccurrenceCard>
               )}
             </Enter>
+            </ListItem>
           ))}
-        </View>
-      )}
+      </View>
+      ) : null}
       {moving ? (
         <MoveLessonSheet
           key={moving.session}
@@ -970,6 +985,7 @@ function PagerButton({ label, onPress }: { label: string; onPress: () => void })
 
 const styles = StyleSheet.create({
   list: { gap: space.md },
+  hiddenList: { display: 'none' },
   listTitle: { ...type.heading, color: colors.text },
   toolbar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: space.sm },
   pager: {

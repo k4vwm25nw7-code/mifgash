@@ -1,3 +1,4 @@
+import { AnimatedCount } from '@/components/AnimatedCount';
 import { Icon, type IconName } from '@/components/Icon';
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -513,7 +514,13 @@ export function FilterSheet({
             <Button title="ניקוי" variant="ghost" onPress={onClearAll} disabled={!anyFilter} />
             <PressableScale accessibilityRole="button" onPress={onClose} style={styles.show}>
               {counting ? <ActivityIndicator size="small" color={colors.onPrimary} /> : null}
-              <Text style={styles.showLabel}>{resultsLabel(count, failed)}</Text>
+              <AnimatedCount
+                count={failed ? null : count}
+                text={resultsLabel(count, failed)}
+                holdOnNull={!failed}
+                tick={false}
+                style={styles.showLabel}
+              />
             </PressableScale>
           </View>
         </View>

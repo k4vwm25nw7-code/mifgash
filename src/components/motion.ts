@@ -22,6 +22,11 @@ export const ENTER_MAX_STAGGERED = 8;
 
 export const quick = { duration: 180, easing: Easing.bezier(0.33, 1, 0.68, 1), reduceMotion: system } satisfies WithTimingConfig;
 
+// A row leaving a list fades; the rows below close the gap. Both honour
+// the system reduce-motion setting (ReduceMotion.System on the builders).
+export const LIST_EXIT_MS = 180;
+export const LIST_REFLOW_MS = 220;
+
 // The reduce-motion replacement for movement: opacity only, so it always plays.
 export const crossfade = { duration: 150, reduceMotion: ReduceMotion.Never } satisfies WithTimingConfig;
 

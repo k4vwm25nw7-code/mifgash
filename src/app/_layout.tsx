@@ -5,10 +5,12 @@ import { Heebo_900Black } from '@expo-google-fonts/heebo/900Black';
 import { FontDisplay, useFonts } from 'expo-font';
 import { router, Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Platform, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { FavoriteUndoBanner } from '@/components/FavoriteUndoBanner';
+import { listenForModalCrossfade, repatchModalRouter, syncModalPath } from '@/components/installModalCrossfade';
 import { ErrorState } from '@/components/States';
 import { colors, space } from '@/components/theme';
 import { AuthProvider, useAuth } from '@/lib/auth';
@@ -22,6 +24,7 @@ import {
 } from '@/lib/chunkRecovery';
 import { FamilyProvider } from '@/lib/family';
 import { FavoritesProvider } from '@/lib/favoritesContext';
+import { modalStackAnimation } from '@/lib/modalMotion';
 
 const CHUNK_FAIL_MESSAGE = 'לא הצלחנו לטעון את הדף. רעננו את המסך.';
 const CHUNK_GUARD_CLEAR_MS = 10_000;
@@ -88,6 +91,15 @@ export const unstable_settings = {
   screenErrorBoundary: ErrorBoundary,
 };
 
+const subscribeNoop = () => () => {};
+
+// False in the static HTML and during hydration, then true. Reduced motion is
+// read from the browser at module init, so applying it on the first client
+// render would disagree with the static tree.
+function useMotionReady(): boolean {
+  return useSyncExternalStore(subscribeNoop, () => true, () => false);
+}
+
 const LANDED_KEY = 'mifgash.landed';
 let landedThisRun = false;
 
@@ -123,6 +135,21 @@ function TutorLanding() {
 }
 
 export default function RootLayout() {
+  const pathname = usePathname();
+  // book, login and contact. slide_from_bottom is a Y translation on Android
+  // (fromYDelta), so RTL does not mirror it. Web ignores the native animation
+  // and crossfades through the View Transitions API when the browser has it
+  // and prefers-reduced-motion is not set; sync runs before paint so the
+  // browser snapshots the new screen rather than the old one.
+  const reduceMotion = useReducedMotion();
+  const modalAnimation = modalStackAnimation(useMotionReady() && reduceMotion);
+  useLayoutEffect(() => {
+    syncModalPath(pathname);
+  }, [pathname]);
+  useEffect(() => {
+    repatchModalRouter();
+  });
+  useEffect(() => listenForModalCrossfade(), []);
   // Nothing waits for the font: text renders in the system font until Heebo
   // swaps in. The static render emits the @font-face rules into the HTML.
   useFonts([
@@ -155,14 +182,14 @@ export default function RootLayout() {
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="tutor" />
                 <Stack.Screen name="t" />
-                <Stack.Screen name="book" />
-                <Stack.Screen name="login" />
+                <Stack.Screen name="book" options={{ presentation: 'modal', animation: modalAnimation }} />
+                <Stack.Screen name="login" options={{ presentation: 'modal', animation: modalAnimation }} />
                 <Stack.Screen name="family" />
                 <Stack.Screen name="join" />
                 <Stack.Screen name="become-tutor" />
                 <Stack.Screen name="become-pro" />
                 <Stack.Screen name="delete-account" />
-                <Stack.Screen name="contact" />
+                <Stack.Screen name="contact" options={{ presentation: 'modal', animation: modalAnimation }} />
                 <Stack.Screen name="unsubscribe" />
                 <Stack.Screen name="admin" />
                 <Stack.Screen name="tutor-students" />
