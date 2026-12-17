@@ -3,3 +3,23 @@ PARALLEL LANE NOTE: This brief runs in parallel with other lanes. Before merging
 ENGINE: claude
 MODEL: sonnet
 TASK: On the phone login screen (card currently showing heading "כניסה עם מספר טלפון" and below it a separate small input label "נייד" above the 050-1234567 TextInput): merge the word "נייד" into the heading above in the same font/style so the heading reads "כניסה עם מספר טלפון נייד", and remove the separate "נייד" label above the phone input field (keep a clear accessibilityLabel on the TextInput). Check if the same login card appears on any other route/component (e.g. auth/login screen or modal) and keep it consistent. Update affected tests, pass tsc, lint, unit tests, relevant e2e specs, and pr-checks.yml, squash-merge to main, and confirm Cloudflare Pages deploy succeeds.
+
+
+---
+## Result (2026-12-18 00:38, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 17, cost: $0.2304585, 8 min
+
+The phone login heading now reads "כניסה עם מספר טלפון נייד", and the separate "נייד" label above the input is gone.
+
+- **What changed:** `LoginForm` has the new heading, and `Field` has a new `hideLabel` option. The phone input still has `accessibilityLabel="נייד"`. The same `LoginForm` is used by `/login` and the profile tab's signed-out state, so both match. I updated the heading assertion in `whatsapp-login.spec.mjs`.
+- **PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/248
+- **Merged:** yes, squash-merged after the `pr-checks.yml` run on the rebased branch passed.
+- **Migration:** none, so nothing applied.
+- **Tests:**
+  - `tsc` and lint passed.
+  - Unit tests: 704 passed, 0 failed.
+  - E2E `whatsapp-login` and `tabs` specs: 9 of 9 passed.
+- **Deploy:** I ran `deploy.yml` on main and it finished green.
+- **Cleanup:** `npm run cleanup:test-users` deleted 0 users.
+- **Not done:** I didn't check the live public search for the 13 demo tutors plus the real approved profile.
+- **Not run:** the RLS tests, since no database or policy code changed.
