@@ -120,7 +120,7 @@ test('a tutor gets the tutor tabs and lands on the dashboard', async ({ browser 
     await tab(page, 'פרופיל').click();
     await page.getByRole('link', { name: 'חיפוש בעלי מקצוע', exact: true }).and(page.locator(':not([inert] *)')).click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByText(/נמצאו \d+ מורים/)).toBeVisible();
+    await expect(page.getByText(/נמצאו \d+ בעלי מקצוע/)).toBeVisible();
     await expect(page).toHaveURL(/\/$/);
     await expect(tabBar(page).locator('[aria-selected="true"]')).toHaveCount(0);
   } finally {

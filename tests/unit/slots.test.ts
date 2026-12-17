@@ -52,9 +52,9 @@ describe('cancelBeforeLessonPhrase', () => {
 
 describe('closedChangeNotice', () => {
   it('never says "1 שעות" or "0 שעות"', () => {
-    assert.equal(closedChangeNotice(1), 'ביטול או העברה עד שעה לפני השיעור. לשינוי יש לפנות למורה.');
-    assert.equal(closedChangeNotice(0), 'אפשר לבטל או להעביר עד תחילת השיעור. לשינוי יש לפנות למורה.');
-    assert.equal(closedChangeNotice(24), 'ביטול או העברה עד 24 שעות לפני השיעור. לשינוי יש לפנות למורה.');
+    assert.equal(closedChangeNotice(1), 'ביטול או העברה עד שעה לפני השיעור. לשינוי יש לפנות לבעל המקצוע.');
+    assert.equal(closedChangeNotice(0), 'אפשר לבטל או להעביר עד תחילת השיעור. לשינוי יש לפנות לבעל המקצוע.');
+    assert.equal(closedChangeNotice(24), 'ביטול או העברה עד 24 שעות לפני השיעור. לשינוי יש לפנות לבעל המקצוע.');
   });
 });
 

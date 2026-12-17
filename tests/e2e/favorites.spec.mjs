@@ -44,7 +44,7 @@ test('hearts a tutor, lists them in מועדפים, unhearts to empty', async ({
     const loaded = roleLoaded(page);
     await page.goto('');
     await loaded;
-    await expect(page.getByText(/^נמצאו \d+ מורים$/)).toBeVisible();
+    await expect(page.getByText(/^נמצאו \d+ בעלי מקצוע$/)).toBeVisible();
     const card = page.locator(`a[href*="tutor?id=${tutorId}"]`).first();
     await card.scrollIntoViewIfNeeded();
     await heartOnCard(card).click();
@@ -56,7 +56,7 @@ test('hearts a tutor, lists them in מועדפים, unhearts to empty', async ({
 
     // The search tab stays mounted but inert, so its heart must not match.
     await page.getByRole('button', { name: 'הסרה ממועדפים', exact: true }).and(page.locator(':not([inert] *)')).click();
-    await expect(page.getByText('עוד לא שמרת מורים.')).toBeVisible();
+    await expect(page.getByText('עוד לא שמרת בעלי מקצוע.')).toBeVisible();
   } finally {
     await context.close();
   }
@@ -112,7 +112,7 @@ test('tutor profile bottom favorites button syncs with header and מועדפים
     await expect(remove).toHaveAttribute('aria-pressed', 'false');
 
     await page.goto('favorites');
-    await expect(page.getByText('עוד לא שמרת מורים.')).toBeVisible();
+    await expect(page.getByText('עוד לא שמרת בעלי מקצוע.')).toBeVisible();
   } finally {
     await context.close();
   }
@@ -153,7 +153,7 @@ test('signed-out מועדפים tab shows the sign-in prompt', async ({ page }) 
 
 test('signed-out heart tap opens the profile tab', async ({ page }) => {
   await page.goto('');
-  await expect(page.getByText(/^נמצאו \d+ מורים$/)).toBeVisible();
+  await expect(page.getByText(/^נמצאו \d+ בעלי מקצוע$/)).toBeVisible();
   const card = page.locator(`a[href*="tutor?id=${tutorId}"]`).first();
   await card.scrollIntoViewIfNeeded();
   await heartOnCard(card).click();
@@ -172,7 +172,7 @@ test('a failed favorites load shows an error and retry works', async ({ browser 
     await expect(page.getByText('לא הצלחנו לטעון את המועדפים')).toBeVisible();
     await page.unrouteAll();
     await page.getByRole('button', { name: 'נסו שוב', exact: true }).click();
-    await expect(page.getByText('עוד לא שמרת מורים.')).toBeVisible();
+    await expect(page.getByText('עוד לא שמרת בעלי מקצוע.')).toBeVisible();
   } finally {
     await context.close();
   }

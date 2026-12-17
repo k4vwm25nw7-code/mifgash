@@ -26,7 +26,7 @@ test('a. signed-out browse shows the hero and loads tutors', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'קל לקבוע', exact: true })).toBeVisible();
   await expect(page.getByText('רואים מועדים פנויים וקובעים שיעור בכמה הקשות.')).toHaveCount(0);
   await expect(cards(page).first()).toBeVisible();
-  await expect(page.getByText(/^נמצאו \d+ מורים$/)).toBeVisible();
+  await expect(page.getByText(/^נמצאו \d+ בעלי מקצוע$/)).toBeVisible();
   // Ratings stay on the full profile. Preview cards show none, even when the tutor has reviews.
   await expect(cards(page).filter({ hasText: '★' })).toHaveCount(0);
   await expect(cards(page).getByText('פנוי השבוע', { exact: true })).toHaveCount(0);
@@ -265,14 +265,14 @@ test('e. session location is multi-select and matches any chosen mode', async ({
   await sheet.getByRole('button', { name: 'אופן הלימוד: הכול', exact: true }).click();
   const all = sheet.getByRole('checkbox', { name: 'הכול', exact: true });
   const online = sheet.getByRole('checkbox', { name: 'אונליין', exact: true });
-  const atHome = sheet.getByRole('checkbox', { name: 'אצל המורה', exact: true });
+  const atHome = sheet.getByRole('checkbox', { name: 'אצל בעל המקצוע', exact: true });
   await expect(all).toBeChecked();
   await online.click();
   await expect(all).not.toBeChecked();
   await atHome.click();
   await expect(online).toBeChecked();
   await expect(atHome).toBeChecked();
-  await expect(sheet.getByRole('button', { name: 'אופן הלימוד: אונליין, אצל המורה', exact: true })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'אופן הלימוד: אונליין, אצל בעל המקצוע', exact: true })).toBeVisible();
   await all.click();
   await expect(all).toBeChecked();
   await expect(online).not.toBeChecked();

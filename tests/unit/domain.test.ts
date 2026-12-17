@@ -94,6 +94,7 @@ import {
   formatModeParam,
   hasActiveFilters,
   parseModeParam,
+  browseRole,
   teachingModesSummary,
   toggleTeachingMode,
   lessonMarkChoices,
@@ -290,7 +291,11 @@ describe('tutorQueryFilters', () => {
     assert.equal(toggleTeachingMode(['at_home'], 'at_home'), undefined);
     assert.equal(teachingModesSummary(undefined), 'הכול');
     assert.equal(teachingModesSummary(['online', 'at_home'], 'fitness'), 'אונליין, אצל המאמן');
-    assert.equal(teachingModesSummary(['at_home']), 'אצל המורה');
+    assert.equal(teachingModesSummary(['at_home'], 'academic'), 'אצל המורה');
+    assert.equal(teachingModesSummary(['at_home']), 'אצל בעל המקצוע');
+    assert.deepEqual(browseRole(undefined), { pro: 'בעל מקצוע', pros: 'בעלי מקצוע' });
+    assert.deepEqual(browseRole('music'), { pro: 'מורה', pros: 'מורים' });
+    assert.deepEqual(browseRole('fitness'), { pro: 'מאמן', pros: 'מאמנים' });
     assert.equal(hasActiveFilters({ mode: [] }), false);
     assert.equal(activeFilterCount({ mode: ['online', 'at_home'], domain: 'fitness' }), 2);
     assert.deepEqual(parseModeParam('online'), ['online']);

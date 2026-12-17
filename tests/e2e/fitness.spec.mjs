@@ -59,7 +59,7 @@ test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services b
 
   await page.goto('?c=fitness');
   await expect(page.getByRole('heading', { name: 'קל לקבוע', exact: true })).toBeVisible();
-  const search = page.getByRole('button', { name: /^חיפוש מאמנים: ספורט,/ });
+  const search = page.getByRole('button', { name: /^חיפוש בעלי מקצוע: ספורט,/ });
   await expect(search).toBeVisible();
   const card = cards(page).filter({ hasText: name });
   await expect(card).toBeVisible();
@@ -103,7 +103,7 @@ test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services b
   await filters.getByRole('button', { name: /^הצגת / }).click();
   await expect(filters).toBeHidden();
   await expect(card).toBeVisible();
-  await expect(page.getByRole('button', { name: /^חיפוש מאמנים: ספורט, .*, פנוי השבוע, 3 מסננים פעילים$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^חיפוש בעלי מקצוע: ספורט, .*, פנוי השבוע, 3 מסננים פעילים$/ })).toBeVisible();
 
   // Music has no trainers: the fitness tutor leaves the list.
   await search.click();
@@ -113,7 +113,7 @@ test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services b
   await filters.getByRole('button', { name: /^(הצגת |אין מורים)/ }).click();
   await expect(filters).toBeHidden();
   await expect(card).toHaveCount(0);
-  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
+  await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
   await expect(filters).toBeVisible();
   await filters.getByRole('button', { name: 'תחום: מוזיקה', exact: true }).click();
   await filters.getByRole('radio', { name: 'ספורט', exact: true }).click();
@@ -306,7 +306,7 @@ test('c. the gender filter in fitness keeps or drops a trainer by gender, and le
   await expect(card).toBeVisible();
   const filters = page.getByRole('dialog', { name: 'סינון' });
   const pickGender = async (label) => {
-    await page.getByRole('button', { name: /^חיפוש מאמנים:/ }).click();
+    await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
     await expect(filters).toBeVisible();
     await filters.getByRole('button', { name: /^מגדר בעל המקצוע: / }).click();
     await filters.getByRole('radio', { name: label, exact: true }).click();
@@ -316,13 +316,13 @@ test('c. the gender filter in fitness keeps or drops a trainer by gender, and le
 
   await pickGender('גבר');
   await expect(card).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^חיפוש מאמנים: .*, 2 מסננים פעילים$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^חיפוש בעלי מקצוע: .*, 2 מסננים פעילים$/ })).toBeVisible();
   await pickGender('אישה');
   await expect(card).toBeVisible();
   await expect(page.getByText('מגדר: אישה', { exact: true })).toBeVisible();
 
   // Music has no gender filter: the section is gone and the pick is dropped.
-  await page.getByRole('button', { name: /^חיפוש מאמנים:/ }).click();
+  await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
   await expect(filters).toBeVisible();
   await filters.getByRole('button', { name: 'תחום: ספורט', exact: true }).click();
   await filters.getByRole('radio', { name: 'מוזיקה', exact: true }).click();

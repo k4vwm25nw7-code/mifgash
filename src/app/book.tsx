@@ -39,7 +39,7 @@ import {
 import { formatDate, formatTimeRange } from '@/lib/format';
 import { blockedBookingMessage, CONTACT_FORBIDDEN_MESSAGE, forbidsContact, type BlockRelation } from '@/lib/moderation';
 
-const browseAction = { title: 'לחיפוש מורים', onPress: () => router.push('/') };
+const browseAction = { title: 'לחיפוש בעלי מקצוע', onPress: () => router.push('/') };
 
 // Same footprint as the summary card.
 function SummarySkeleton() {

@@ -84,7 +84,7 @@ for (const width of WIDTHS) {
 
       // Wait until the list has loaded. A results render resets the scroller,
       // which would undo a collapse that happened during the skeleton.
-      await expect(page.getByText(/^נמצאו \d+ מורים$/)).toBeVisible();
+      await expect(page.getByText(/^נמצאו \d+ בעלי מקצוע$/)).toBeVisible();
       await art.evaluate((node) => {
         let n = node.parentElement;
         while (n) {

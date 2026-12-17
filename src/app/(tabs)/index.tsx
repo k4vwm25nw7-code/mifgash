@@ -50,9 +50,9 @@ import {
 import {
   activeFilterCount,
   bagrutUnitFilterChipLabel,
+  browseRole,
   countLabel,
   DOMAINS,
-  domainTerms,
   formatModeParam,
   GENDER_LABELS,
   localityMatch,
@@ -191,7 +191,7 @@ function SummaryPill({
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={`חיפוש ${domainTerms(query.domain).pros}: ${what}, ${where}, ${when}${active}`}
+      accessibilityLabel={`חיפוש בעלי מקצוע: ${what}, ${where}, ${when}${active}`}
       accessibilityHint="פתיחת החיפוש והסינון"
       focusable={!hidden}
       onPress={onPress}
@@ -452,7 +452,7 @@ export default function Browse() {
   const clearLocality = () => setLocality(undefined);
   const activeCount = activeFilterCount(query);
   const clearAll = () => setQuery(clearedQuery(query));
-  const terms = domainTerms(query.domain);
+  const terms = browseRole(query.domain);
   const storableAlert = hasStorableAlertPayload(query);
   const clearEverything = () => {
     if (query.locality !== undefined) void saveStudentLocality(null);
