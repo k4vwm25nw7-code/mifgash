@@ -1,41 +1,59 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { introDurationMs, introMotion, shouldPlayIntro } from '../../src/lib/intro.ts';
 import {
-  assignIntroLayers,
-  compositeIntroLayers,
-  introCompositeDiff,
-} from '../../src/lib/introLayers.ts';
+  INTRO_LOGO_SIZE,
+  INTRO_SPARK_BOXES,
+  introDurationMs,
+  introMotion,
+  shouldPlayIntro,
+} from '../../src/lib/intro.ts';
+import { compositeIntroLogo, introForegroundDelta, splitIntroLogo } from '../../src/lib/introLayers.ts';
 
 const PLATE = [51, 16, 106];
+const WHITE = [255, 255, 255];
+const OUTLINE = [40, 10, 90];
+// Inside the plate threshold, but enclosed by the hands: it must stay on them.
+const NEAR_PLATE = [55, 18, 110];
 
 function blank(w: number, h: number): Uint8Array {
   const rgba = new Uint8Array(w * h * 4);
   for (let i = 0; i < rgba.length; i += 4) {
-    rgba[i] = PLATE[0];
-    rgba[i + 1] = PLATE[1];
-    rgba[i + 2] = PLATE[2];
+    rgba.set(PLATE, i);
     rgba[i + 3] = 255;
   }
   return rgba;
 }
 
-function put(rgba: Uint8Array, w: number, x: number, y: number, rgb: number[]) {
-  const i = (y * w + x) * 4;
-  rgba[i] = rgb[0];
-  rgba[i + 1] = rgb[1];
-  rgba[i + 2] = rgb[2];
-  rgba[i + 3] = 255;
+function fill(rgba: Uint8Array, w: number, x0: number, y0: number, x1: number, y1: number, rgb: number[]) {
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) rgba.set(rgb, (y * w + x) * 4);
+}
+
+// 100 square: three sparks above, one band of hands touching both edges with an
+// outline and a near-plate pixel inside.
+function logo() {
+  const w = 100;
+  const h = 100;
+  const rgba = blank(w, h);
+  fill(rgba, w, 20, 10, 25, 32, WHITE);
+  fill(rgba, w, 48, 5, 52, 30, WHITE);
+  fill(rgba, w, 75, 10, 80, 32, WHITE);
+  fill(rgba, w, 0, 50, 100, 80, WHITE);
+  fill(rgba, w, 30, 60, 70, 62, OUTLINE);
+  fill(rgba, w, 50, 70, 51, 71, NEAR_PLATE);
+  return { rgba, w, h };
 }
 
 describe('intro timing', () => {
-  it('finishes within a second and a half, sparks as the hands meet', () => {
+  it('finishes within a second and a half and pops the sparks one by one after the logo appears', () => {
     assert.ok(introDurationMs <= 1500);
     assert.equal(introDurationMs, introMotion.exitAtMs + introMotion.exitMs);
-    assert.ok(introMotion.sparkAtMs <= introMotion.slideMs);
-    assert.ok(introMotion.sparkAtMs >= introMotion.slideMs - 40);
-    assert.ok(introMotion.exitAtMs > introMotion.slideMs);
+    assert.equal(introMotion.markFromScale, 0.85);
+    assert.equal(introMotion.sparkAtMs.length, 3);
+    for (let k = 1; k < 3; k++) assert.ok(introMotion.sparkAtMs[k] > introMotion.sparkAtMs[k - 1]);
+    assert.ok(introMotion.sparkAtMs[0] > introMotion.markMs / 2);
+    // A short hold with everything in place before the fade.
+    assert.ok(introMotion.exitAtMs - introMotion.sparkAtMs[2] >= 300);
     assert.ok(introMotion.skipMs < introMotion.exitMs);
   });
 
@@ -45,44 +63,44 @@ describe('intro timing', () => {
     assert.equal(shouldPlayIntro(false, true), false);
     assert.equal(shouldPlayIntro(true, true), false);
   });
+
+  it('places the sparks inside the logo, left to right, above the hands', () => {
+    assert.equal(INTRO_SPARK_BOXES.length, 3);
+    for (const box of INTRO_SPARK_BOXES) {
+      assert.ok(box.x >= 0 && box.y >= 0 && box.w > 0 && box.h > 0);
+      assert.ok(box.x + box.w <= INTRO_LOGO_SIZE && box.y + box.h <= INTRO_LOGO_SIZE * 0.4);
+    }
+    for (let k = 1; k < 3; k++) assert.ok(INTRO_SPARK_BOXES[k].x >= INTRO_SPARK_BOXES[k - 1].x + INTRO_SPARK_BOXES[k - 1].w);
+  });
 });
 
 describe('intro layers', () => {
-  it('keeps a tied overlap pixel on the hand that is in front and rebuilds the picture', () => {
-    const w = 8;
-    const h = 8;
-    const rgba = blank(w, h);
-    const white = [255, 255, 255];
-    const edge = [81, 16, 106];
-    put(rgba, w, 0, 5, white);
-    put(rgba, w, 7, 1, white);
-    put(rgba, w, 2, 7, white);
-    put(rgba, w, 4, 0, white);
-    // Equal-length paths into (3,3). The right hand sits higher, so the tie is its pixel.
-    for (const [x, y] of [
-      [1, 5],
-      [2, 5],
-      [3, 5],
-      [3, 4],
-      [3, 3],
-      [6, 2],
-      [5, 3],
-      [4, 3],
-    ]) {
-      if (rgba[(y * w + x) * 4] === PLATE[0]) put(rgba, w, x, y, edge);
+  it('keeps the hands whole and lifts out only the three sparks', () => {
+    const { rgba, w, h } = logo();
+    const layers = splitIntroLogo(rgba, w, h);
+    assert.deepEqual(layers.plate, PLATE);
+    assert.deepEqual(
+      layers.boxes.map((b) => b.x),
+      [14, 42, 69],
+    );
+    assert.deepEqual(layers.counts.sparks, [5 * 22, 4 * 25, 5 * 22]);
+    // Every hand pixel, the enclosed near-plate one included, and nothing else.
+    assert.equal(layers.counts.hands, 100 * 30);
+    for (let p = 0; p < w * h; p++) {
+      const y = Math.floor(p / w);
+      const onHands = layers.hands[p * 4 + 3] === 255;
+      assert.equal(onHands, y >= 50 && y < 80, `pixel ${p}`);
+      if (onHands) assert.deepEqual([...layers.hands.subarray(p * 4, p * 4 + 3)], [...rgba.subarray(p * 4, p * 4 + 3)]);
     }
 
-    const layers = assignIntroLayers(rgba, w, h);
-    assert.equal(layers.front, 'right');
-    assert.equal(layers.unassigned, 0);
-    assert.equal(layers.right[(3 * w + 3) * 4 + 3], 255);
-    assert.equal(layers.left[(3 * w + 3) * 4 + 3], 0);
-    assert.equal(layers.left[(7 * w + 2) * 4 + 3], 255);
-    assert.equal(layers.sparks[(0 * w + 4) * 4 + 3], 255);
-    assert.equal(layers.left[(5 * w + 0) * 4 + 3], 255);
-    assert.equal(layers.right[(1 * w + 7) * 4 + 3], 255);
+    const composite = compositeIntroLogo(layers.plate, layers.hands, layers.sparks, layers.boxes, w, h);
+    assert.equal(introForegroundDelta(rgba, composite, layers.plate), 0);
+    assert.deepEqual([...composite], [...rgba]);
+  });
 
-    const composite = compositeIntroLayers(layers.plate, layers.left, layers.right, layers.sparks, w, h);
-    assert.deepEqual(introCompositeDiff(rgba, composite), { max: 0, changed: 0, pixels: w * h });
+  it('refuses a picture without exactly three sparks', () => {
+    const { rgba, w, h } = logo();
+    fill(rgba, w, 75, 10, 80, 32, PLATE);
+    assert.throws(() => splitIntroLogo(rgba, w, h), /expected three sparks, found 2/);
   });
 });

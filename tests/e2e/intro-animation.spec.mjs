@@ -1,6 +1,9 @@
-// Opening mark: plays on a cold load, tap skips it, reload plays it again,
-// and reduced motion never shows it. The home screen is already mounted underneath.
+// Opening mark: the whole handshake fades and scales in, the sparks pop one by
+// one, tap skips it, reload plays it again, and reduced motion never shows it.
+// The home screen is already mounted underneath.
 import { expect, test } from '@playwright/test';
+
+const opacity = (locator) => locator.evaluate((el) => Number(getComputedStyle(el).opacity));
 
 test('intro plays over the home screen, skips on tap, and replays on reload', async ({ page }) => {
   const pageErrors = [];
@@ -8,24 +11,16 @@ test('intro plays over the home screen, skips on tap, and replays on reload', as
   await page.goto('');
   const skip = page.getByTestId('intro-skip');
   await expect(skip).toBeVisible();
-  await expect(page.getByTestId('intro-left')).toBeVisible();
-  await expect(page.getByTestId('intro-right')).toBeVisible();
-  await expect(page.getByTestId('intro-sparks')).toBeVisible();
+  await expect(page.getByTestId('intro-hands')).toBeVisible();
+  await expect(page.getByTestId('intro-left')).toHaveCount(0);
+  await expect(page.getByTestId('intro-right')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'קל לקבוע', exact: true })).toBeVisible();
 
-  // Pre-layout the hand sits at -640. Once JS measures the screen it slides in
-  // from the left (still negative, but closer than that placeholder).
-  await expect
-    .poll(async () =>
-      page.getByTestId('intro-left').evaluate((el) => {
-        const transform = getComputedStyle(el).transform;
-        const matrix3d = /matrix3d\(([^)]+)\)/.exec(transform);
-        if (matrix3d) return Number(matrix3d[1].split(',')[12]);
-        const matrix = /matrix\(([^)]+)\)/.exec(transform);
-        return matrix ? Number(matrix[1].split(',')[4]) : null;
-      }),
-    )
-    .toBeGreaterThan(-400);
+  // All three sparks come in, the first one before the last.
+  const sparks = [1, 2, 3].map((k) => page.getByTestId(`intro-spark-${k}`));
+  await expect.poll(() => opacity(sparks[0]), { intervals: [20] }).toBeGreaterThan(0.5);
+  expect(await opacity(sparks[2])).toBeLessThan(await opacity(sparks[0]) + 0.01);
+  await expect.poll(() => opacity(sparks[2]), { intervals: [20] }).toBeGreaterThan(0.5);
 
   await skip.click();
   await expect(skip).toBeHidden();
@@ -36,6 +31,12 @@ test('intro plays over the home screen, skips on tap, and replays on reload', as
   // React 418 is a pre-existing home-page hydration mismatch, unrelated to the intro.
   const ours = pageErrors.filter((err) => !String(err.message).includes('Minified React error #418'));
   expect(ours).toEqual([]);
+});
+
+test('intro ends on its own within about a second and a half', async ({ page }) => {
+  await page.goto('');
+  await expect(page.getByTestId('intro-skip')).toBeVisible();
+  await expect(page.getByTestId('intro-animation')).toHaveCount(0, { timeout: 2500 });
 });
 
 test('reduced motion skips the intro', async ({ page }) => {

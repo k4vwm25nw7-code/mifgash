@@ -1,14 +1,16 @@
-// Cut assets/brand/logo-source.jpg into the intro layers (original pixels only).
+// Mask assets/brand/logo-source.jpg into the intro layers (original pixels only):
+// hands.png is the whole logo minus the three sparks, spark-N.png are the sparks.
 // Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/make-intro-layers.mjs
 // Needs the dev dependency @playwright/test and Google Chrome, same as make-brand-assets.
 import { chromium } from '@playwright/test';
 import { Buffer } from 'node:buffer';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
 
-import { assignIntroLayers, compositeIntroLayers, introCompositeDiff } from '../src/lib/introLayers.ts';
+import { INTRO_SPARK_BOXES } from '../src/lib/intro.ts';
+import { compositeIntroLogo, introForegroundDelta, splitIntroLogo } from '../src/lib/introLayers.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const outDir = fileURLToPath(new URL('../assets/brand/intro/', import.meta.url));
@@ -70,42 +72,36 @@ try {
 
   const rgba = Buffer.from(decoded.rgba, 'base64');
   const { w, h } = decoded;
-  const layers = assignIntroLayers(rgba, w, h);
-  const composite = compositeIntroLayers(layers.plate, layers.left, layers.right, layers.sparks, w, h);
-  const diff = introCompositeDiff(rgba, composite);
-  if (diff.max > layers.bgMax) {
-    throw new Error(`composite differs from the logo by ${diff.max} (limit ${layers.bgMax})`);
-  }
-  if (layers.unassigned) throw new Error(`${layers.unassigned} foreground pixels were not assigned`);
-
-  mkdirSync(outDir, { recursive: true });
-  const files = [
-    ['left.png', layers.left],
-    ['right.png', layers.right],
-    ['sparks.png', layers.sparks],
-  ];
-  for (const [name, data] of files) {
-    const file = png(w, h, data);
-    writeFileSync(join(outDir, name), file);
-    console.log(`${name}: ${file.length} bytes, ${layers.counts[name.slice(0, -4)]} pixels`);
-  }
-  let foregroundMax = 0;
-  for (let i = 0; i < rgba.length; i += 4) {
-    if (!layers.left[i + 3] && !layers.right[i + 3] && !layers.sparks[i + 3]) continue;
-    foregroundMax = Math.max(
-      foregroundMax,
-      Math.abs(rgba[i] - composite[i]),
-      Math.abs(rgba[i + 1] - composite[i + 1]),
-      Math.abs(rgba[i + 2] - composite[i + 2]),
-    );
-  }
-  if (foregroundMax !== 0) throw new Error(`foreground pixels changed (delta ${foregroundMax})`);
+  const layers = splitIntroLogo(rgba, w, h);
+  const composite = compositeIntroLogo(layers.plate, layers.hands, layers.sparks, layers.boxes, w, h);
+  const delta = introForegroundDelta(rgba, composite, layers.plate);
+  if (delta !== 0) throw new Error(`foreground pixels changed (delta ${delta})`);
 
   const plate = layers.plate.map((c) => c.toString(16).padStart(2, '0')).join('');
   if (plate !== '33106a') throw new Error(`logo plate #${plate} does not match theme logoPlate #33106A`);
-  console.log(
-    `plate #${plate}; front hand ${layers.front}; foreground delta ${foregroundMax}; plate-fill max channel delta ${diff.max} on ${diff.changed}/${diff.pixels} pixels`,
-  );
+  const boxes = JSON.stringify(layers.boxes);
+  if (boxes !== JSON.stringify(INTRO_SPARK_BOXES)) {
+    throw new Error(`spark boxes changed; set INTRO_SPARK_BOXES in src/lib/intro.ts to ${boxes}`);
+  }
+
+  rmSync(outDir, { recursive: true, force: true });
+  mkdirSync(outDir, { recursive: true });
+  const files = [
+    ['hands.png', w, h, layers.hands, layers.counts.hands],
+    ...layers.sparks.map((data, k) => [
+      `spark-${k + 1}.png`,
+      layers.boxes[k].w,
+      layers.boxes[k].h,
+      data,
+      layers.counts.sparks[k],
+    ]),
+  ];
+  for (const [name, fw, fh, data, count] of files) {
+    const file = png(fw, fh, data);
+    writeFileSync(join(outDir, name), file);
+    console.log(`${name}: ${fw}x${fh}, ${file.length} bytes, ${count} pixels`);
+  }
+  console.log(`plate #${plate}; foreground delta ${delta}; sparks ${boxes}`);
   console.log(`wrote ${outDir.replace(root, '')}`);
 } finally {
   await browser.close();

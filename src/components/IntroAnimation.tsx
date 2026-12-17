@@ -1,6 +1,6 @@
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Dimensions, Image, Pressable, StyleSheet } from 'react-native';
+import { Image, Pressable, StyleSheet } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -12,18 +12,27 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { introDurationMs, introMotion, shouldPlayIntro } from '@/lib/intro';
+import { INTRO_LOGO_SIZE, INTRO_SPARK_BOXES, introDurationMs, introMotion, shouldPlayIntro } from '@/lib/intro';
 
 import { colors } from './theme';
 
-const leftHand = require('@/assets/brand/intro/left.png');
-const rightHand = require('@/assets/brand/intro/right.png');
-const sparks = require('@/assets/brand/intro/sparks.png');
+const hands = require('@/assets/brand/intro/hands.png');
+const sparkImages = [
+  require('@/assets/brand/intro/spark-1.png'),
+  require('@/assets/brand/intro/spark-2.png'),
+  require('@/assets/brand/intro/spark-3.png'),
+];
 
-// Off-screen on the first paint. The same number on the server and the client.
-const TRAVEL_BEFORE_LAYOUT = 640;
+const sparkSpring = { damping: 11, stiffness: 260, mass: 0.5 };
 
-const sparkSpring = { damping: 12, stiffness: 240, mass: 0.55 };
+// Each spark at its place in the logo, as a share of the mark.
+const share = (px: number) => `${(px / INTRO_LOGO_SIZE) * 100}%` as const;
+const sparkPlaces = INTRO_SPARK_BOXES.map((box) => ({
+  left: share(box.x),
+  top: share(box.y),
+  width: share(box.w),
+  height: share(box.h),
+}));
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -36,9 +45,10 @@ export function IntroAnimation() {
   const reduce = useReducedMotion();
   const [phase, setPhase] = useState<Phase>('hold');
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const travel = useSharedValue(TRAVEL_BEFORE_LAYOUT);
-  const slide = useSharedValue(0);
-  const spark = useSharedValue(0);
+  const mark = useSharedValue(0);
+  const spark1 = useSharedValue(0);
+  const spark2 = useSharedValue(0);
+  const spark3 = useSharedValue(0);
   const exit = useSharedValue(0);
   const moving = phase === 'run' || phase === 'skip';
 
@@ -66,9 +76,10 @@ export function IntroAnimation() {
   useEffect(() => {
     if (phase === 'hold' || phase === 'off') return;
     clearTimers();
+    const sparks = [spark1, spark2, spark3];
     if (phase === 'skip') {
-      cancelAnimation(slide);
-      cancelAnimation(spark);
+      cancelAnimation(mark);
+      for (const spark of sparks) cancelAnimation(spark);
       cancelAnimation(exit);
       exit.value = withTiming(1, { duration: introMotion.skipMs, easing: Easing.out(Easing.quad) }, (finished) => {
         'worklet';
@@ -76,20 +87,20 @@ export function IntroAnimation() {
       });
       return () => clearTimers();
     }
-    const width = Dimensions.get('window').width;
-    travel.value = Math.max(width * 0.55, 1);
-    slide.value = 0;
-    spark.value = 0;
+    mark.value = 0;
+    for (const spark of sparks) spark.value = 0;
     exit.value = 0;
-    slide.value = withTiming(1, { duration: introMotion.slideMs, easing: Easing.out(Easing.cubic) });
+    mark.value = withTiming(1, { duration: introMotion.markMs, easing: Easing.out(Easing.cubic) });
+    sparks.forEach((spark, k) => {
+      timers.current.push(
+        setTimeout(() => {
+          spark.value = withSpring(1, sparkSpring);
+        }, introMotion.sparkAtMs[k]),
+      );
+    });
     timers.current.push(
       setTimeout(() => {
-        spark.value = withSpring(1, sparkSpring);
-      }, introMotion.sparkAtMs),
-    );
-    timers.current.push(
-      setTimeout(() => {
-        exit.value = withTiming(1, { duration: introMotion.exitMs, easing: Easing.in(Easing.cubic) }, (finished) => {
+        exit.value = withTiming(1, { duration: introMotion.exitMs, easing: Easing.in(Easing.quad) }, (finished) => {
           'worklet';
           if (finished) scheduleOnRN(setPhase, 'off');
         });
@@ -100,23 +111,25 @@ export function IntroAnimation() {
       clearTimeout(safety);
       clearTimers();
     };
-  }, [phase, exit, slide, spark, travel]);
+  }, [phase, exit, mark, spark1, spark2, spark3]);
 
   const bgStyle = useAnimatedStyle(() => ({ opacity: 1 - exit.value }));
-  const leftStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: -travel.value * (1 - slide.value) }],
-  }));
-  const rightStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: travel.value * (1 - slide.value) }],
-  }));
-  const sparkStyle = useAnimatedStyle(() => ({
-    opacity: Math.min(1, Math.max(0, spark.value)),
-    transform: [{ scale: 0.84 + 0.16 * spark.value }],
-  }));
+  // The whole logo, never cut: fades in and grows from 0.85 to its full size.
   const markStyle = useAnimatedStyle(() => ({
-    opacity: 1 - exit.value,
-    transform: [{ scale: 1 + 0.1 * exit.value }],
+    opacity: mark.value,
+    transform: [{ scale: introMotion.markFromScale + (1 - introMotion.markFromScale) * mark.value }],
   }));
+  const popStyle = (v: number) => {
+    'worklet';
+    return {
+      opacity: Math.min(1, Math.max(0, v * 1.6)),
+      transform: [{ scale: 0.4 + 0.6 * v }],
+    };
+  };
+  const spark1Style = useAnimatedStyle(() => popStyle(spark1.value));
+  const spark2Style = useAnimatedStyle(() => popStyle(spark2.value));
+  const spark3Style = useAnimatedStyle(() => popStyle(spark3.value));
+  const sparkStyles = [spark1Style, spark2Style, spark3Style];
 
   if (phase === 'off') return null;
 
@@ -132,25 +145,23 @@ export function IntroAnimation() {
         onPress={() => setPhase('skip')}
         style={StyleSheet.absoluteFill}
       />
-      <Animated.View pointerEvents="none" style={[styles.mark, moving ? markStyle : null]}>
-        <Animated.View
-          testID="intro-left"
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, moving ? leftStyle : styles.fromLeft]}>
-          <Image source={leftHand} resizeMode="stretch" accessible={false} style={StyleSheet.absoluteFill} />
-        </Animated.View>
-        <Animated.View
-          testID="intro-right"
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, moving ? rightStyle : styles.fromRight]}>
-          <Image source={rightHand} resizeMode="stretch" accessible={false} style={StyleSheet.absoluteFill} />
-        </Animated.View>
-        <Animated.View
-          testID="intro-sparks"
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, moving ? sparkStyle : styles.sparksHidden]}>
-          <Image source={sparks} resizeMode="stretch" accessible={false} style={StyleSheet.absoluteFill} />
-        </Animated.View>
+      <Animated.View pointerEvents="none" style={[styles.mark, moving ? markStyle : styles.hidden]}>
+        <Image
+          testID="intro-hands"
+          source={hands}
+          resizeMode="stretch"
+          accessible={false}
+          style={StyleSheet.absoluteFill}
+        />
+        {sparkImages.map((source, k) => (
+          <Animated.View
+            key={k}
+            testID={`intro-spark-${k + 1}`}
+            pointerEvents="none"
+            style={[styles.spark, sparkPlaces[k], moving ? sparkStyles[k] : styles.hidden]}>
+            <Image source={source} resizeMode="stretch" accessible={false} style={StyleSheet.absoluteFill} />
+          </Animated.View>
+        ))}
       </Animated.View>
     </Animated.View>
   );
@@ -166,7 +177,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   mark: { width: '78%', maxWidth: 480, aspectRatio: 1 },
-  fromLeft: { transform: [{ translateX: -TRAVEL_BEFORE_LAYOUT }] },
-  fromRight: { transform: [{ translateX: TRAVEL_BEFORE_LAYOUT }] },
-  sparksHidden: { opacity: 0 },
+  spark: { position: 'absolute' },
+  hidden: { opacity: 0 },
 });
