@@ -4028,7 +4028,7 @@ describe('tutor rejection reason and resubmit (migration 0050)', () => {
   });
 
   it('a gender-only edit on a rejected profile returns it to pending', async () => {
-    const T = await makeUser('tutor', {}, 'scan060');
+    const T = await makeUser('tutor');
     assert.ifError(
       (await adm.client.rpc('admin_set_tutor_status', {
         p_tutor_id: T.id,
