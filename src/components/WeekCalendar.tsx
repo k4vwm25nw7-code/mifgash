@@ -1,15 +1,16 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { PixelRatio, StyleSheet, Text, View } from 'react-native';
 
 import type { Booking } from '@/lib/api';
+import { calendarHourHeight } from '@/lib/a11y';
 import { ACTIVE_STATUSES, addDays, gridHours, jerusalemParts } from '@/lib/domain';
-import { formatShortDay, formatTime } from '@/lib/format';
+import { formatDayLabel, formatShortDay, formatTime } from '@/lib/format';
 
 import { STATUS_COLOR } from './BookingCard';
 import { PressableScale } from './PressableScale';
 import { colors, fonts, radius, shadow, space, type } from './theme';
 
 const SHORT_WEEKDAYS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
-const HOUR_HEIGHT = 28;
+const HOUR_HEIGHT = calendarHourHeight(PixelRatio.getFontScale());
 const AXIS_WIDTH = 34;
 
 export type CalendarOccurrence = { key: string; start: string; end: string; label: string };
@@ -54,6 +55,7 @@ export function WeekCalendar({ weekStart, today, bookings, occurrences = [], onS
           <PressableScale
             key={day}
             accessibilityRole="button"
+            accessibilityLabel={day === today ? `${formatDayLabel(day)}, היום` : formatDayLabel(day)}
             onPress={() => onSelectDay(day)}
             style={styles.header}>
             <Text style={[styles.headerName, day === today && styles.todayName]}>{SHORT_WEEKDAYS[i]}</Text>
@@ -94,7 +96,7 @@ export function WeekCalendar({ weekStart, today, bookings, occurrences = [], onS
                         backgroundColor: STATUS_COLOR[b.status],
                       },
                     ]}>
-                    <Text style={styles.blockText} numberOfLines={2}>
+                    <Text style={styles.blockText} numberOfLines={2} maxFontSizeMultiplier={1.3}>
                       {formatTime(b.starts_at)}
                     </Text>
                   </PressableScale>
@@ -116,7 +118,7 @@ export function WeekCalendar({ weekStart, today, bookings, occurrences = [], onS
                       height: Math.max((minutes / 60) * HOUR_HEIGHT - 2, 14),
                     },
                   ]}>
-                  <Text style={[styles.blockText, styles.regularText]} numberOfLines={2}>
+                  <Text style={[styles.blockText, styles.regularText]} numberOfLines={2} maxFontSizeMultiplier={1.3}>
                     {formatTime(o.start)}
                   </Text>
                 </PressableScale>
@@ -139,7 +141,15 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row' },
   emptyWeek: { ...type.small, color: colors.muted, textAlign: 'center', paddingVertical: space.sm },
-  header: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: space.sm, backgroundColor: colors.surface },
+  header: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    paddingVertical: space.sm,
+    backgroundColor: colors.surface,
+  },
   headerName: { ...type.caption, color: colors.muted },
   todayName: { color: colors.primary, fontWeight: fonts.bold },
   headerDate: { minWidth: 36, paddingHorizontal: 4, borderRadius: radius.pill, alignItems: 'center' },

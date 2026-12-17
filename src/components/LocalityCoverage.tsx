@@ -355,6 +355,7 @@ function TextButton({ icon, label, onPress, expanded }: {
   return (
     <PressableScale
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={expanded === undefined ? undefined : { expanded }}
       onPress={onPress}
       style={styles.textButton}>
@@ -426,7 +427,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
-    minHeight: 36,
+    minHeight: 44,
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
     backgroundColor: colors.primaryTint,
@@ -438,8 +439,8 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, gap: 1 },
   rowName: { ...type.body, color: colors.text },
   remove: {
-    width: 32,
-    height: 32,
+    width: 44,
+    height: 44,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -452,7 +453,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
-    minHeight: 32,
+    minHeight: 44,
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
     borderWidth: 1,
