@@ -3,17 +3,4 @@ PARALLEL LANE NOTE: This brief runs in parallel with other lanes. Before merging
 ENGINE: claude
 MODEL: sonnet
 
-TASK: Merge PR #228 (logo source swap, approved by Gilad Dec 17) once pr-checks.yml is green: squash merge, delete branch, then confirm the live site serves the new favicon/icons after the deploy. Do not change the images. If checks fail for reasons unrelated to the images, fix minimally. Final message: merge commit and confirmation.
-
-
----
-## Result (2026-12-17 14:19, lane, claude, attempt 1)
-Status: success, engine: claude, turns: 9, cost: $0.1465862, 3 min
-
-PR #228 is merged and the live site serves the new icons.
-
-- **Merge:** squash commit `29663f3530b28292d673a8a330f03eb131c8bc25` on main. I rebased `logo-v2` onto origin/main first and left the images unchanged. The `logo-v2` branch was deleted by the merge command.
-- **Checks:** the manual `pr-checks.yml` run passed after the rebase (tsc, lint, `npm test`, secrets scan, web build). The automatic `pull_request` run showed `action_required` and never ran, so the manual run is the one I relied on.
-- **Deploy:** I triggered `deploy.yml` on main by hand, and it succeeded.
-- **Live check:** the live `icon-192.png` and `apple-touch-icon.png` match the PR's files byte for byte, so they are the new ones. I didn't compare the favicon or `icon-512.png` separately.
-- **Not run:** there was no migration and no test-user activity, so I skipped the demo-tutor listing check and `cleanup:test-users`.
+TASK: Merge PR #228 (new spark handshake logo, branch logo-spark, approved by Gilad Dec 17 15:25) once pr-checks.yml is green: squash merge, delete branch, then confirm the live site serves the new favicon/icons after the deploy. Do not change the images. If checks fail for reasons unrelated to the images, fix minimally. Final message: merge commit and confirmation.
