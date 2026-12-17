@@ -4,14 +4,19 @@ import { describe, it } from 'node:test';
 
 import {
   BLOCKED_PROFILE_TITLE,
+  blockedBookingMessage,
+  blockedUserIds,
   CONTACT_FORBIDDEN_MESSAGE,
   excludeBlocked,
   forbidsContact,
   forbidsContactWith,
   hidesFromLists,
   mapBlockError,
+  mapReportError,
   REPORT_DETAILS_MAX,
+  REPORT_DUPLICATE_MESSAGE,
   REPORT_FAILED_MESSAGE,
+  REPORT_LIMIT_MESSAGE,
   REPORT_REASON_LABELS,
   REPORT_REASONS,
   REPORT_SENT_MESSAGE,
@@ -36,6 +41,8 @@ const HEBREW = [
   mapBlockError('not allowed'),
   mapBlockError('not signed in'),
   mapBlockError('other'),
+  mapReportError('too many reports'),
+  mapReportError('already reported'),
   validateReportDetails('x'.repeat(REPORT_DETAILS_MAX + 1)) ?? '',
 ];
 
@@ -82,6 +89,21 @@ describe('moderation copy and filters', () => {
     assert.equal(await settleBlockCheck(Promise.resolve('blocked_by')), 'blocked_by');
     assert.equal(forbidsContact('unknown'), true);
     assert.equal(hidesFromLists('unknown'), false);
+  });
+
+  it('maps a block on booking and a report limit to Hebrew', () => {
+    assert.equal(blockedBookingMessage('blocked user'), CONTACT_FORBIDDEN_MESSAGE);
+    assert.equal(blockedBookingMessage('slot not available'), null);
+    assert.equal(mapReportError('too many reports'), REPORT_LIMIT_MESSAGE);
+    assert.equal(mapReportError('already reported'), REPORT_DUPLICATE_MESSAGE);
+    assert.equal(mapReportError('network down'), REPORT_FAILED_MESSAGE);
+    assert.deepEqual(
+      blockedUserIds([
+        { id: '1', blocked_id: 'tutor', label: '', created_at: '' },
+        { id: '2', blocked_id: null, label: 'בדיקה', created_at: '' },
+      ]),
+      ['tutor'],
+    );
   });
 
   it('drops blocked tutors from a list without changing the source', () => {

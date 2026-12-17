@@ -55,6 +55,16 @@ async function managementQuery(query) {
   return res.json();
 }
 
+// Migration 0070 changes booking access, report limits and block reads.
+// Tests skip those assertions until it is applied.
+let migrated0070;
+async function has0070() {
+  migrated0070 ??= managementQuery("select to_regprocedure('public.my_blocks()') is not null as ok").then(
+    (rows) => rows[0].ok,
+  );
+  return migrated0070;
+}
+
 // A denied read is either a privilege error or zero rows; both hide the data.
 function assertHidden({ data, error }) {
   if (error) return;
@@ -5094,7 +5104,7 @@ describe('content reports and blocks', () => {
   const made = [];
 
   async function ugcUser(kind) {
-    const email = `test-ugc050-${randomUUID()}@example.com`;
+    const email = `test-scan160-${randomUUID()}@example.com`;
     const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
     assert.ifError(error);
     const id = data.user.id;
@@ -5199,6 +5209,7 @@ describe('content reports and blocks', () => {
   });
 
   it('keeps blocks private and reports the relation both ways', async () => {
+    const migrated = await has0070();
     const [student, tutor, stranger] = await Promise.all([ugcUser('student'), ugcUser('tutor'), ugcUser('student')]);
     const before = await student.client.rpc('block_relation', { p_other: tutor.id });
     assert.ifError(before.error);
@@ -5211,20 +5222,29 @@ describe('content reports and blocks', () => {
     });
     assert.ok(self.error);
 
-    const blocked = await student.client.from('user_blocks').insert({
-      blocker_id: student.id,
-      blocked_id: tutor.id,
-      label: 'בדיקת דיווח',
-    }).select('blocked_id');
-    assert.ifError(blocked.error);
-    assert.equal(blocked.data[0].blocked_id, tutor.id);
+    const blockTutor = () =>
+      student.client.from('user_blocks').insert({ blocker_id: student.id, blocked_id: tutor.id, label: 'בדיקת דיווח' });
+    assert.ifError((await blockTutor()).error);
+    const stored = await admin.from('user_blocks').select('blocked_id').eq('blocker_id', student.id);
+    assert.ifError(stored.error);
+    assert.deepEqual(stored.data.map((row) => row.blocked_id), [tutor.id]);
 
-    const mine = await student.client.from('user_blocks').select('blocked_id, label');
-    assert.ifError(mine.error);
-    assert.deepEqual(mine.data.map((row) => row.blocked_id), [tutor.id]);
+    if (migrated) {
+      assert.ok((await student.client.from('user_blocks').select('blocked_id')).error, 'blocked_id is not selectable');
+      const mine = await student.client.rpc('my_blocks');
+      assert.ifError(mine.error);
+      assert.equal(mine.data.length, 1);
+      assert.equal(mine.data[0].label, 'בדיקת דיווח');
+      // Approved, but not listed yet (no lesson type, no hours): the id stays hidden.
+      assert.equal(mine.data[0].blocked_id, null);
+    } else {
+      const mine = await student.client.from('user_blocks').select('blocked_id, label');
+      assert.ifError(mine.error);
+      assert.deepEqual(mine.data.map((row) => row.blocked_id), [tutor.id]);
+    }
     assertHidden(await tutor.client.from('user_blocks').select('blocker_id').eq('blocker_id', student.id));
-    assertHidden(await stranger.client.from('user_blocks').select('blocked_id'));
-    assertHidden(await anon.from('user_blocks').select('blocked_id'));
+    assertHidden(await stranger.client.from('user_blocks').select('label'));
+    assertHidden(await anon.from('user_blocks').select('label'));
 
     const studentSide = await student.client.rpc('block_relation', { p_other: tutor.id });
     const tutorSide = await tutor.client.rpc('block_relation', { p_other: student.id });
@@ -5232,7 +5252,8 @@ describe('content reports and blocks', () => {
     assert.equal(tutorSide.data, 'blocked_by');
     const who = await tutor.client.rpc('users_who_blocked_me');
     assert.ifError(who.error);
-    assert.ok(who.data.includes(student.id));
+    // 0070 returns tutors only, so a student's login id is absent.
+    assert.equal(who.data.includes(student.id), !migrated);
     assert.equal((await anon.rpc('block_relation', { p_other: tutor.id })).error?.code, '42501');
 
     const day = addDays(today, 9);
@@ -5258,18 +5279,33 @@ describe('content reports and blocks', () => {
         })
       ).error,
     );
-    const booked = await student.client
-      .rpc('book_slot', {
-        p_lesson_type: types.data[0].id,
-        p_starts_at: at(day, '10:00'),
-        p_note: 'הודעה לבדיקה',
-      })
-      .single();
+    const bookAt = (hhmm) =>
+      student.client
+        .rpc('book_slot', { p_lesson_type: types.data[0].id, p_starts_at: at(day, hhmm), p_note: 'הודעה לבדיקה' })
+        .single();
+    if (migrated) {
+      const refused = await bookAt('10:00');
+      assert.equal(refused.error?.code, '42501');
+      assert.match(refused.error.message, /blocked user/);
+      const listed = await student.client.rpc('my_blocks');
+      assert.ifError(listed.error);
+      assert.equal(listed.data[0].blocked_id, tutor.id, 'a listed tutor id is returned');
+      assert.ifError((await student.client.from('user_blocks').delete().eq('id', listed.data[0].id)).error);
+    }
+    const booked = await bookAt('10:00');
     assert.ifError(booked.error);
+    if (migrated) assert.ifError((await blockTutor()).error);
     const counter = await tutor.client.rpc('block_booking_counterparty', { p_booking: booked.data.booking_id });
     assert.ifError(counter.error);
     const both = await student.client.rpc('block_relation', { p_other: tutor.id });
     assert.equal(both.data, 'both');
+    if (migrated) {
+      const tutorBlocks = await tutor.client.rpc('my_blocks');
+      assert.ifError(tutorBlocks.error);
+      assert.equal(tutorBlocks.data.length, 1);
+      assert.equal(tutorBlocks.data[0].blocked_id, null, 'a student login id is never returned');
+      assert.ok((await tutor.client.from('user_blocks').select('blocked_id')).error);
+    }
 
     const { data: profile } = await admin
       .from('family_members')
@@ -5305,10 +5341,100 @@ describe('content reports and blocks', () => {
     assert.ok(hidden.data.includes(review.data.id));
     const author = await student.client.from('reviews').select('student_id').eq('id', review.data.id);
     assert.ok(author.error || (author.data ?? []).every((row) => row.student_id == null));
+    if (migrated) {
+      const mine = await student.client.rpc('my_blocks');
+      assert.ifError(mine.error);
+      assert.equal(mine.data.length, 2);
+      assert.ok(!mine.data.some((row) => row.blocked_id === stranger.id), 'the review author id stays hidden');
+      const authorBlock = mine.data.find((row) => row.blocked_id === null);
+      assert.equal(authorBlock.label, 'בדיקה');
+      assert.ifError((await student.client.from('user_blocks').delete().eq('id', authorBlock.id)).error);
+      assert.deepEqual((await student.client.rpc('hidden_review_ids', { p_tutor: tutor.id })).data, []);
+      const tutorBlock = mine.data.find((row) => row.blocked_id === tutor.id);
+      const removed = await student.client.from('user_blocks').delete().eq('id', tutorBlock.id).select('id');
+      assert.ifError(removed.error);
+      assert.equal(removed.data.length, 1);
+      const tutorOwn = (await tutor.client.rpc('my_blocks')).data[0];
+      const foreign = await student.client.from('user_blocks').delete().eq('id', tutorOwn.id).select('id');
+      assert.ifError(foreign.error);
+      assert.deepEqual(foreign.data, []);
+    } else {
+      const removed = await student.client.from('user_blocks').delete().eq('blocked_id', tutor.id).select('blocked_id');
+      assert.ifError(removed.error);
+      assert.equal(removed.data.length, 1);
+    }
+  });
 
-    const removed = await student.client.from('user_blocks').delete().eq('blocked_id', tutor.id).select('blocked_id');
-    assert.ifError(removed.error);
-    assert.equal(removed.data.length, 1);
+  it('limits reports per reporter (0070)', async (t) => {
+    if (!(await has0070())) return t.skip('migration 0070 not applied');
+    const reporter = await ugcUser('student');
+    const report = (targetId) =>
+      reporter.client.from('content_reports').insert({
+        reporter_id: reporter.id,
+        target_type: 'tutor',
+        target_id: targetId,
+        reason: 'spam',
+        details: '',
+      });
+    try {
+      const first = randomUUID();
+      assert.ifError((await report(first)).error);
+      const again = await report(first);
+      assert.equal(again.error?.code, '23505');
+      assert.match(again.error.message, /already reported/);
+      for (let i = 0; i < 9; i++) assert.ifError((await report(randomUUID())).error);
+      const over = await report(randomUUID());
+      assert.equal(over.error?.code, '54000');
+      assert.match(over.error.message, /too many reports/);
+      const { count, error } = await admin
+        .from('content_reports')
+        .select('id', { count: 'exact', head: true })
+        .eq('reporter_id', reporter.id);
+      assert.ifError(error);
+      assert.equal(count, 10);
+    } finally {
+      await admin.from('content_reports').delete().eq('reporter_id', reporter.id);
+    }
+  });
+});
+
+describe('access fixes (0070)', () => {
+  it('tutor_is_listable is false for a tutor that is not approved', async (t) => {
+    if (!(await has0070())) return t.skip('migration 0070 not applied');
+    const tutor = await makeUser('tutor');
+    assert.ifError(
+      (await tutor.client.from('lesson_types').insert({ tutor_id: tutor.id, name: 'שיעור', minutes: 60, price_ils: 100 }))
+        .error,
+    );
+    assert.ifError((await tutor.client.from('availability_rules').insert({ tutor_id: tutor.id, ...LISTING_RULE })).error);
+    const pending = await anon.rpc('tutor_is_listable', { p_tutor: tutor.id });
+    assert.ifError(pending.error);
+    assert.equal(pending.data, false);
+    assert.equal((await anon.rpc('tutor_is_listable', { p_tutor: randomUUID() })).data, false);
+    assert.ifError((await adm.client.rpc('admin_set_tutor_status', { p_tutor_id: tutor.id, p_status: 'approved' })).error);
+    assert.equal((await anon.rpc('tutor_is_listable', { p_tutor: tutor.id })).data, true);
+    assert.equal((await studentA.client.from('tutors').select('id').eq('id', tutor.id)).data.length, 1);
+  });
+
+  it('client roles cannot execute trigger and internal helpers', async (t) => {
+    if (!(await has0070())) return t.skip('migration 0070 not applied');
+    const rows = await managementQuery(`
+      select f, r, has_function_privilege(r, f, 'execute') as ok
+      from unnest(array['public.tutors_bagrut_units_prune()', 'public.content_reports_limit()',
+                        'public.visible_tutor_id(uuid)', 'public.my_blocks()']) f,
+           unnest(array['anon', 'authenticated']) r`);
+    const can = (f, r) => rows.find((row) => row.f === f && row.r === r).ok;
+    for (const r of ['anon', 'authenticated']) {
+      assert.equal(can('public.tutors_bagrut_units_prune()', r), false, `prune ${r}`);
+      assert.equal(can('public.content_reports_limit()', r), false, `limit ${r}`);
+      assert.equal(can('public.visible_tutor_id(uuid)', r), false, `visible ${r}`);
+    }
+    assert.equal(can('public.my_blocks()', 'anon'), false);
+    assert.equal(can('public.my_blocks()', 'authenticated'), true);
+    const [col] = await managementQuery(
+      "select has_column_privilege('authenticated', 'public.user_blocks', 'blocked_id', 'select') as ok",
+    );
+    assert.equal(col.ok, false);
   });
 });
 

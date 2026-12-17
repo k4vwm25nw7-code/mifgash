@@ -1,7 +1,7 @@
 // Pure rules for reporting and blocking. Import-free so node --test can load it.
-// Blocking is enforced in the app: search, lists, profile contact and booking.
-// book_slot is unchanged. A block check that fails to load counts as a block
-// for contact ('unknown'), never as 'none'.
+// Blocking is enforced in the app and, once migration 0070 is applied, in
+// create_booking for a student booking or reschedule. A block check that fails
+// to load counts as a block for contact ('unknown'), never as 'none'.
 
 export const REPORT_TARGET_TYPES = ['tutor', 'review', 'booking'] as const;
 export type ReportTargetType = (typeof REPORT_TARGET_TYPES)[number];
@@ -97,6 +97,33 @@ export function mapBlockError(message: string): string {
   if (/not allowed/.test(message)) return 'אין הרשאה לחסום כאן.';
   if (/not authenticated|not signed in/.test(message)) return 'יש להתחבר כדי לחסום.';
   return 'החסימה נכשלה. נסו שוב.';
+}
+
+/** One own block from my_blocks(). blocked_id is set only for a tutor the caller can see. */
+export type BlockRow = {
+  id: string;
+  blocked_id: string | null;
+  label: string;
+  created_at: string;
+};
+
+export function blockedUserIds(rows: readonly BlockRow[]): string[] {
+  return rows.flatMap((row) => (row.blocked_id ? [row.blocked_id] : []));
+}
+
+/** The server refused a booking because of a block; null for any other error. */
+export function blockedBookingMessage(message: string): string | null {
+  return /blocked user/.test(message) ? CONTACT_FORBIDDEN_MESSAGE : null;
+}
+
+export const REPORT_LIMIT_MESSAGE = 'שלחת הרבה דיווחים. נסו שוב מאוחר יותר.';
+export const REPORT_DUPLICATE_MESSAGE = 'כבר דיווחת על התוכן הזה. נטפל בו בהקדם.';
+
+/** content_reports limits (migration 0070) -> Hebrew copy. */
+export function mapReportError(message: string): string {
+  if (/too many reports/.test(message)) return REPORT_LIMIT_MESSAGE;
+  if (/already reported/.test(message)) return REPORT_DUPLICATE_MESSAGE;
+  return REPORT_FAILED_MESSAGE;
 }
 
 export const REPORT_SENT_MESSAGE = 'הדיווח נשלח. נטפל בו בהקדם.';

@@ -15,7 +15,7 @@ import { Section } from '@/components/Section';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
-import { deleteTutorAlert, fetchLocalities, getWhatsappOptIn, listBlockedUsers, listTutorAlerts, setWhatsappOptIn, unblockUser, type TutorAlert, type UserBlock } from '@/lib/api';
+import { deleteTutorAlert, fetchLocalities, getWhatsappOptIn, listBlockedUsers, listTutorAlerts, removeBlock, setWhatsappOptIn, type TutorAlert, type UserBlock } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { isEmail, isSixDigitCode, otpErrorMessage, RESEND_SECONDS } from '@/lib/authFlow';
 import { accountLabel, formatIsraeliPhone, normalizeIsraeliPhone, type Locality } from '@/lib/domain';
@@ -343,8 +343,8 @@ function BlockedUsersSection() {
     setBusyId(id);
     setUnblockError(null);
     try {
-      await unblockUser(id);
-      setBlocks((prev) => prev?.filter((row) => row.blocked_id !== id) ?? []);
+      await removeBlock(id);
+      setBlocks((prev) => prev?.filter((row) => row.id !== id) ?? []);
     } catch {
       setUnblockError('לא ניתן לבטל את החסימה. נסו שוב.');
     } finally {
@@ -371,18 +371,18 @@ function BlockedUsersSection() {
       ) : (
         <View style={styles.list}>
           {blocks.map((row) => (
-            <View key={row.blocked_id} style={styles.alertRow}>
+            <View key={row.id} style={styles.alertRow}>
               <Text style={styles.label}>
                 {row.label.trim() || 'משתמש'} · {formatDate(row.created_at)}
               </Text>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`ביטול חסימה: ${row.label.trim() || 'משתמש'}`}
-                disabled={busyId === row.blocked_id}
-                onPress={() => void unblock(row.blocked_id)}
+                disabled={busyId === row.id}
+                onPress={() => void unblock(row.id)}
                 hitSlop={8}
                 style={({ pressed }) => [styles.alertDelete, pressed && styles.rowPressed]}>
-                <Text style={styles.danger}>{busyId === row.blocked_id ? '…' : 'ביטול חסימה'}</Text>
+                <Text style={styles.danger}>{busyId === row.id ? '…' : 'ביטול חסימה'}</Text>
               </Pressable>
             </View>
           ))}

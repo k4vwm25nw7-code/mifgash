@@ -10,6 +10,7 @@ import { SlotPicker, SlotsSkeleton } from '@/components/SlotPicker';
 import { colors, fonts, space, type, ui } from '@/components/theme';
 import { rescheduleBooking, type Booking, type BookingResult, type Calendar } from '@/lib/api';
 import { cancelBeforeLessonPhrase, jerusalemDay, mapBookingError, type Tutor } from '@/lib/domain';
+import { blockedBookingMessage } from '@/lib/moderation';
 import { formatDayLabel, formatTimeRange } from '@/lib/format';
 
 type Props = {
@@ -46,7 +47,8 @@ export function MoveLessonSheet({ open, onClose, booking, tutor, calendar, onMov
       onClose();
     } catch (e) {
       haptic('error');
-      setError(mapBookingError(e instanceof Error ? e.message : '', true));
+      const message = e instanceof Error ? e.message : '';
+      setError(blockedBookingMessage(message) ?? mapBookingError(message, true));
       setStep(1);
       setPickerKey((k) => k + 1);
     } finally {
