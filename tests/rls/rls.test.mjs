@@ -5972,3 +5972,152 @@ describe('lane test tutors do not notify admins (0077)', () => {
     assert.deepEqual(notice.data, []);
   });
 });
+
+// Brief 420: test-db420- is this lane's prefix, so parallel cleanups do not
+// delete these users. The tutor is a lane login, so it is is_test. The admin is
+// not a 0036 throwaway login, so off localhost it is a real admin to RLS.
+describe('is_test tutors hidden from admins in RLS (0078)', () => {
+  const LIVE = 'https://mifgash-il.pages.dev';
+  const PROTECTED = '502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa';
+  const made = [];
+  let ready = false;
+  let adm;
+  let tutor;
+  let student;
+  let bookingId;
+
+  const asLive = (session) =>
+    createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Origin: LIVE, Authorization: `Bearer ${session.access_token}` } },
+    });
+
+  async function laneUser() {
+    const email = `test-db420-${randomUUID()}@example.com`;
+    const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
+    assert.ifError(error);
+    made.push(data.user.id);
+    assert.notEqual(data.user.id, PROTECTED);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const { client, session } = await signInAs(admin, email);
+        return { id: data.user.id, client, live: asLive(session) };
+      } catch (signInError) {
+        if (signInError?.status !== 429 || attempt >= 8) throw signInError;
+        await new Promise((resolve) => setTimeout(resolve, 30_000));
+      }
+    }
+  }
+
+  before(async () => {
+    const [row] = await managementQuery(
+      "select to_regprocedure('public.tutor_hidden_from_admin(uuid)') is not null as ok",
+    );
+    ready = row.ok === true;
+    if (!ready) return;
+    [adm, tutor, student] = await Promise.all([laneUser(), laneUser(), laneUser()]);
+    assert.ifError((await admin.from('profiles').update({ role: 'admin' }).eq('id', adm.id)).error);
+    assert.ifError((await tutor.client.from('tutors').insert({ id: tutor.id, ...DEFAULT_TUTOR })).error);
+    assert.ifError((await admin.from('tutors').update({ status: 'approved' }).eq('id', tutor.id)).error);
+    const type = await tutor.client
+      .from('lesson_types')
+      .insert({ tutor_id: tutor.id, name: 'שיעור', minutes: 60, price_ils: 120 })
+      .select('id')
+      .single();
+    assert.ifError(type.error);
+    assert.ifError(
+      (await tutor.client.from('availability_rules').insert(everyDay(['20:00', '21:00']).map((r) => ({ tutor_id: tutor.id, ...r })))).error,
+    );
+    // The localhost Origin is the e2e runner, which may book a test tutor.
+    bookingId = assertBooked(await book(student, type.data.id, at(addDays(today, 5), '20:00')), 'pending');
+  });
+
+  after(async () => {
+    const failures = [];
+    for (const id of made) {
+      if (id === PROTECTED) throw new Error('refusing to delete the protected tutor');
+      const { error } = await admin.auth.admin.deleteUser(id);
+      if (error && error.status !== 404) failures.push(`${id}: ${error.message}`);
+    }
+    if (failures.length) throw new Error(failures.join('\n'));
+  });
+
+  it('the lane tutor is is_test', async () => {
+    if (!ready) return;
+    const row = await admin.from('tutors').select('is_test, status').eq('id', tutor.id).single();
+    assert.ifError(row.error);
+    assert.deepEqual(row.data, { is_test: true, status: 'approved' });
+  });
+
+  it('a real admin cannot read the is_test tutor or its lessons', async () => {
+    if (!ready) return;
+    assert.deepEqual((await adm.live.from('tutors').select('id').eq('id', tutor.id)).data, []);
+    const listed = await adm.live.from('tutors').select('id, is_test').in('status', ['pending', 'approved', 'rejected']);
+    assert.ifError(listed.error);
+    assert.ok(!listed.data.some((t) => t.is_test));
+    assert.ok(listed.data.some((t) => t.id === PROTECTED));
+    assert.equal((await adm.live.from('bookings').select('id').eq('id', bookingId)).data.length, 0);
+  });
+
+  it('the admin still reads the demo tutors and its own profile', async () => {
+    if (!ready) return;
+    const demo = await adm.live.from('tutors').select('id').eq('is_demo', true);
+    assert.ifError(demo.error);
+    assert.equal(demo.data.length, 13);
+    const own = await adm.live.from('profiles').select('id').eq('id', adm.id);
+    assert.equal(own.data.length, 1);
+  });
+
+  it('the owner, the lesson parties and the test runner still read the rows', async () => {
+    if (!ready) return;
+    assert.equal((await tutor.live.from('tutors').select('id').eq('id', tutor.id)).data.length, 1);
+    assert.equal((await tutor.live.from('bookings').select('id').eq('id', bookingId)).data.length, 1);
+    assert.equal((await student.live.from('bookings').select('id').eq('id', bookingId)).data.length, 1);
+    assert.equal((await adm.client.from('tutors').select('id').eq('id', tutor.id)).data.length, 1);
+    assert.equal((await adm.client.from('bookings').select('id').eq('id', bookingId)).data.length, 1);
+  });
+
+  it('the helper tells a non-admin nothing', async () => {
+    if (!ready) return;
+    const self = await tutor.live.rpc('tutor_hidden_from_admin', { p_tutor: tutor.id });
+    assert.ifError(self.error);
+    assert.equal(self.data, false);
+    const other = await student.live.rpc('tutor_hidden_from_admin', { p_tutor: tutor.id });
+    assert.equal(other.data, false);
+    const asAdmin = await adm.live.rpc('tutor_hidden_from_admin', { p_tutor: tutor.id });
+    assert.equal(asAdmin.data, true);
+    const anonCall = await createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    }).rpc('tutor_hidden_from_admin', { p_tutor: tutor.id });
+    assert.ok(anonCall.error);
+  });
+
+  it('public search is unchanged: the 13 demo tutors and the protected profile, no test rows', async () => {
+    if (!ready) return;
+    const live = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Origin: LIVE } },
+    });
+    const { data, error } = await live.from('tutors').select('id, is_demo, is_test').eq('status', 'approved');
+    assert.ifError(error);
+    assert.ok(!data.some((t) => t.is_test || t.id === tutor.id));
+    assert.equal(data.filter((t) => t.is_demo).length, 13);
+    assert.ok(data.some((t) => t.id === PROTECTED));
+    const stats = await live.rpc('tutor_stats');
+    assert.ifError(stats.error);
+    assert.ok(!stats.data.some((r) => r.tutor_id === tutor.id));
+    assert.ok(stats.data.some((r) => r.tutor_id === PROTECTED));
+  });
+
+  it('cleanup still deletes an is_test tutor with the service role', async () => {
+    if (!ready) return;
+    const seen = await admin.from('tutors').select('id').eq('id', tutor.id);
+    assert.equal(seen.data.length, 1);
+    const { error } = await admin.auth.admin.deleteUser(tutor.id);
+    assert.ifError(error);
+    assert.deepEqual((await admin.from('tutors').select('id').eq('id', tutor.id)).data, []);
+    const booking = await admin.from('bookings').select('tutor_id').eq('id', bookingId).maybeSingle();
+    assert.ifError(booking.error);
+    assert.equal(booking.data?.tutor_id ?? null, null);
+  });
+});
