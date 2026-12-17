@@ -81,7 +81,7 @@ describe('calendarIcs', () => {
     assert.match(text, /DTEND:20261214T150000Z/);
     assert.match(text, /SUMMARY:שיעור עם דנה כהן · שיעור מתמטיקה/);
     assert.match(text, /הערה: פרק 3\\, משוואות/);
-    assert.match(text, /LOCATION:אונליין או פרונטלי \(מרכז\)\\, בתיאום עם המורה/);
+    assert.match(text, /LOCATION:אונליין או פרונטלי \(מרכז\)\\, בתיאום עם בעל המקצוע/);
     assert.equal(text.includes('calendar.google.com'), false);
     const long = calendarIcs(
       { ...e, description: 'א'.repeat(80) },
