@@ -370,17 +370,29 @@ function weekdayRange(start: string, end: string): HoursPreset['rules'] {
   return SUNDAY_TO_THURSDAY.map((weekday) => ({ weekday, start_min: toMin(start), end_min: toMin(end) }));
 }
 
-const MORNINGS: HoursPreset = { key: 'mornings', label: 'בקרים א׳-ה׳ 06:00-10:00', rules: weekdayRange('06:00', '10:00') };
+// "06:00–10:00" in an LTR isolate like formatTimeRange, so bidi never moves
+// the clock times around the Hebrew day names.
+const clock = (start: string, end: string) => `\u2066${start}–${end}\u2069`;
+
+const MORNINGS: HoursPreset = {
+  key: 'mornings',
+  label: `בקרים א׳–ה׳ ${clock('06:00', '10:00')}`,
+  rules: weekdayRange('06:00', '10:00'),
+};
 const AFTERNOONS: HoursPreset = {
   key: 'afternoons',
-  label: 'אחר הצהריים א׳-ה׳ 14:00-17:00',
+  label: `אחר הצהריים א׳–ה׳ ${clock('14:00', '17:00')}`,
   rules: weekdayRange('14:00', '17:00'),
 };
-const EVENINGS: HoursPreset = { key: 'evenings', label: 'ערבים א׳-ה׳ 17:00-21:00', rules: weekdayRange('17:00', '21:00') };
+const EVENINGS: HoursPreset = {
+  key: 'evenings',
+  label: `ערבים א׳–ה׳ ${clock('17:00', '21:00')}`,
+  rules: weekdayRange('17:00', '21:00'),
+};
 // Friday until before Shabbat, Saturday only after it ends.
 const WEEKEND: HoursPreset = {
   key: 'weekend',
-  label: 'סופ״ש ו׳ 08:00-14:00, ש׳ 19:00-22:00',
+  label: `סופ״ש ו׳ ${clock('08:00', '14:00')}, ש׳ ${clock('19:00', '22:00')}`,
   rules: [
     { weekday: 5, start_min: toMin('08:00'), end_min: toMin('14:00') },
     { weekday: 6, start_min: toMin('19:00'), end_min: toMin('22:00') },
@@ -792,6 +804,8 @@ export type Tutor = {
   in_person: boolean;
   // The cheapest lesson type; null until the tutor adds one.
   price_ils: number | null;
+  // Every lesson type's price, when the query embeds them (search, favorites).
+  services?: PricedService[];
   status: TutorStatus;
   is_demo: boolean;
   // Travel coverage; base and radius are both set or both null. The server
@@ -1895,19 +1909,54 @@ export function startingPrice(prices: number[]): number | null {
   return prices.length > 0 ? 0 : null;
 }
 
-export type PricedMinutes = { minutes: number; price: number };
+export type PricedService = { name: string; minutes: number; price_ils: number };
 
-// The wizard preview leads with the first service still on (the category's
-// main one). "החל מ-" is a second line only when another service is cheaper.
-export function profilePreviewPrice(
-  services: readonly PricedMinutes[],
-): { headline: string; from: string | null } | null {
-  if (services.length === 0) return null;
-  const main = services[0];
-  const headline = main.price === 0 ? FREE_PRICE_LABEL : `מ-₪${main.price} ל-${main.minutes} דק׳`;
-  const from = startingPrice(services.map((service) => service.price));
-  const showFrom = from !== null && from < main.price;
-  return { headline, from: showFrom ? `החל מ-${formatPrice(from)}` : null };
+const INTRO_SERVICE = 'היכרות';
+const FULL_SESSION_MINUTES = 45;
+
+// The service a profile leads with. An intro call never sets the headline
+// price, and a full session (45+ minutes) wins over a short one; among those
+// the cheapest paid service. Falls back step by step, so any list has one.
+export function mainService<T extends PricedService>(types: readonly T[]): T | null {
+  if (types.length === 0) return null;
+  const narrow = (pool: readonly T[], keep: (t: T) => boolean) => {
+    const kept = pool.filter(keep);
+    return kept.length > 0 ? kept : pool;
+  };
+  let pool = narrow(types, (t) => !t.name.includes(INTRO_SERVICE));
+  pool = narrow(pool, (t) => t.minutes >= FULL_SESSION_MINUTES);
+  pool = narrow(pool, (t) => t.price_ils > 0);
+  return pool.reduce((best, t) => (t.price_ils < best.price_ils ? t : best));
+}
+
+// The public price of a profile: the main service ("₪190", "ל-60 דק׳"), and
+// "החל מ-₪50" as a second line only when another service is cheaper.
+export function servicePriceSummary(
+  types: readonly PricedService[],
+): { price: string; per: string; headline: string; from: string | null } | null {
+  const main = mainService(types);
+  if (!main) return null;
+  const price = formatPrice(main.price_ils);
+  const per = main.price_ils === 0 ? '' : `ל-${main.minutes} דק׳`;
+  const from = startingPrice(types.map((t) => t.price_ils));
+  return {
+    price,
+    per,
+    headline: per ? `${price} ${per}` : price,
+    from: from !== null && from < main.price_ils ? fromPriceLabel(from) : null,
+  };
+}
+
+// The price on a search card or the profile hero: the main service when the
+// services are known, else the stored "החל מ-" price.
+export function profilePrice(
+  services: readonly PricedService[] | null | undefined,
+  startingIls: number | null,
+): { price: string; per: string } | null {
+  const summary = services ? servicePriceSummary(services) : null;
+  if (summary) return { price: summary.price, per: summary.per };
+  if (startingIls === null) return null;
+  return { price: startingIls === 0 ? FREE_PRICE_LABEL : fromPriceLabel(startingIls), per: '' };
 }
 
 export function validateSettings(s: TutorSettings): string | null {
@@ -2549,11 +2598,24 @@ export function canApproveStudent(name: string | null | undefined): boolean {
   return !isPlaceholderName(name);
 }
 
+// Under a request the pro cannot approve yet, so the missing button is explained.
+// The name is a snapshot of the booking, so the way forward is a new request.
+export const PENDING_NAME_HINT = 'אי אפשר לאשר בקשה בלי שם. אפשר לדחות, והלקוח יוכל להזמין שוב אחרי שימלא שם.';
+
 export function isFreshSignup(createdAt: string | null | undefined, now: number): boolean {
   const created = createdAt ? Date.parse(createdAt) : NaN;
   if (!Number.isFinite(created)) return false;
   const age = now - created;
   return age >= -60_000 && age < SIGNUP_NAME_WINDOW_MS;
+}
+
+const PRO_JOIN_PATHS = ['/become-pro', '/become-tutor'];
+
+// Under the sign-up name: a pro joining gives the name clients will see.
+export function signupNameHint(pathname: string): string {
+  return PRO_JOIN_PATHS.includes(pathname)
+    ? 'השם שיופיע ללקוחות בפרופיל שלך. אפשר לשנות אותו אחר כך.'
+    : 'כך יופיע השם בשיעורים ובפנייה לבעל המקצוע.';
 }
 
 export function accountNameError(name: string): string | null {
@@ -2863,6 +2925,19 @@ export function outsideHours(
   rules: readonly Pick<AvailabilityRule, 'weekday' | 'start_min' | 'end_min'>[],
 ): boolean {
   return !rules.some((r) => r.weekday === weekday && r.start_min <= startMin && startMin + minutes <= r.end_min);
+}
+
+const SERIES_FALLBACK_START_MIN = 16 * 60;
+
+// Where a new weekly lesson starts: the earliest weekly range (Sunday first)
+// that fits the lesson, else the earliest range, else Sunday 16:00.
+export function defaultSeriesStart(
+  rules: readonly Pick<AvailabilityRule, 'weekday' | 'start_min' | 'end_min'>[],
+  minutes: number,
+): { weekday: number; startMin: number } {
+  const sorted = [...rules].sort((a, b) => a.weekday - b.weekday || a.start_min - b.start_min);
+  const first = sorted.find((r) => r.end_min - r.start_min >= minutes) ?? sorted[0];
+  return first ? { weekday: first.weekday, startMin: first.start_min } : { weekday: 0, startMin: SERIES_FALLBACK_START_MIN };
 }
 
 // A student's lessons: upcoming ones soonest first, past ones newest first.

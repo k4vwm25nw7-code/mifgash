@@ -19,6 +19,7 @@ const LTR_FIELDS = new Set([
   'src/components/PackageFields.tsx',
   'src/components/MoveOccurrenceSheet.tsx',
   'src/components/SeriesSheet.tsx',
+  'src/components/ShareProfileCard.tsx',
 ]);
 
 const root = join(import.meta.dirname, '..', '..');

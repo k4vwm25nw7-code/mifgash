@@ -1,9 +1,10 @@
+import { usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { renameStudent, setMyName } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { accountNameError, isPlaceholderName } from '@/lib/domain';
+import { accountNameError, isPlaceholderName, signupNameHint } from '@/lib/domain';
 import { useFamily } from '@/lib/family';
 import { clearSignupName } from '@/lib/signupName';
 
@@ -24,6 +25,7 @@ export function SignupNameGate() {
   const hold = useSignupNameHold(userId);
   const family = useFamily();
   const profile = family.family?.profiles[0] ?? null;
+  const hint = signupNameHint(usePathname());
   const named = !!profile && !isPlaceholderName(profile.name);
 
   useEffect(() => {
@@ -44,6 +46,7 @@ export function SignupNameGate() {
         </ScreenShell>
       ) : (
         <NameForm
+          hint={hint}
           userId={userId}
           profileId={profile.id}
           onSaved={async () => {
@@ -57,10 +60,12 @@ export function SignupNameGate() {
 }
 
 function NameForm({
+  hint,
   userId,
   profileId,
   onSaved,
 }: {
+  hint: string;
   userId: string;
   profileId: string;
   onSaved: () => Promise<void>;
@@ -91,7 +96,7 @@ function NameForm({
 
   return (
     <ScreenShell title="איך קוראים לך?" subtitle="השם נדרש לפני שממשיכים" back={null}>
-      <Section hint="כך יופיע השם בשיעורים ובפנייה לבעל המקצוע.">
+      <Section hint={hint}>
         <Field label="שם" value={name} onChangeText={setName} maxLength={60} error={error ?? undefined} />
         <Button title="המשך" onPress={() => void save()} busy={busy} block />
       </Section>

@@ -47,7 +47,7 @@ const PREVIEW_DELAY_MS = 250;
 
 // Where the tutor teaches: in person (base locality, travel radius, a live
 // preview of the covered localities with manual add/remove, "at my home")
-// and online.
+// and online ("גם אונליין" only next to in-person work).
 export function LocalityCoverage({ value, onChange, error, terms = domainTerms(undefined) }: Props) {
   return (
     <View style={styles.wrap}>
@@ -62,7 +62,7 @@ export function LocalityCoverage({ value, onChange, error, terms = domainTerms(u
       <View style={styles.divider} />
       <ToggleRow
         icon="videocam-outline"
-        title="גם אונליין"
+        title={value.in_person ? 'גם אונליין' : 'אונליין'}
         hint={`${terms.sessions} בשיחת וידאו, מכל מקום`}
         value={value.online}
         onChange={(online) => onChange({ online })}

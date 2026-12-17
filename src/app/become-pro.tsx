@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
@@ -11,18 +11,18 @@ import { DomainIcon } from '@/components/FilterSheet';
 import { LocalityCoverage, type Coverage } from '@/components/LocalityCoverage';
 import { PackageFields } from '@/components/PackageFields';
 import { PressableScale } from '@/components/PressableScale';
-import { QrCode } from '@/components/QrCode';
 import { ScreenShell } from '@/components/ScreenShell';
 import { ServiceMinutesField } from '@/components/ServiceMinutesField';
+import { ShareProfileCard } from '@/components/ShareProfileCard';
 import { Banner, GroupLabel, Section } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { ErrorState, LoadingState } from '@/components/States';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
 import { addLessonType, addRule, fetchLocalities, getCalendar, getTutor, saveTutor, uploadAvatar } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { ACTION } from '@/lib/copy';
 import { AvatarError, chooseAvatar, type PickedAvatar } from '@/lib/avatar';
 import {
+  accountDisplayName,
   CATEGORY_TEMPLATES,
   digitsOnly,
   DOMAIN_KEYS,
@@ -41,7 +41,7 @@ import {
   accountPhoneField,
   parseTutorContact,
   presetRules,
-  profilePreviewPrice,
+  servicePriceSummary,
   serviceFormTitle,
   pruneCoverageEdits,
   shareMessage,
@@ -49,14 +49,13 @@ import {
   subjectLevelError,
   subjectsOf,
   teachingModeError,
-  whatsappShareLink,
   type ContactErrors,
   type Domain,
   type TutorGender,
 } from '@/lib/domain';
+import { useFamily } from '@/lib/family';
 import { backStaysInWizard } from '@/lib/tutorJoin';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
-import { copyText, shareLink, type ShareResult } from '@/lib/share';
 
 const STEPS = ['מה', 'איפה', 'שירותים ושעות', 'תמונה וקשר'] as const;
 const PRICE_MAX = 100000;
@@ -189,6 +188,9 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
   const [customError, setCustomError] = useState<string | null>(null);
   const [openPackages, setOpenPackages] = useState<Record<string, boolean>>({});
   const [customPackage, setCustomPackage] = useState(false);
+  // The add-service form and the bio stay closed until asked for.
+  const [customOpen, setCustomOpen] = useState(false);
+  const [bioOpen, setBioOpen] = useState(false);
   const [photo, setPhoto] = useState<PickedAvatar | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [contactErrors, setContactErrors] = useState<ContactErrors>({});
@@ -197,6 +199,9 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
   const [attempt, setAttempt] = useState(0);
   // A link like /become-pro?c=fitness starts on that category.
   const linkDomain = parseDomain(c);
+  // The name given at sign-up is the display name until edited, so it is not asked twice.
+  const accountName = accountDisplayName(useFamily().family);
+  const [nameEdited, setNameEdited] = useState(false);
 
   usePreventRemove(backStaysInWizard(Platform.OS, phase, step), () => {
     setError(null);
@@ -254,6 +259,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
     );
   }
 
+  const named: Draft = { ...draft, display_name: nameEdited ? draft.display_name : (accountName ?? '') };
   const patch = (changes: Partial<Draft>) => {
     setError(null);
     setDraft((d) => ({ ...d, ...changes }));
@@ -298,7 +304,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
   }
 
   async function submit() {
-    const invalid = stepError(3, draft);
+    const invalid = stepError(3, named);
     const contact = parseTutorContact(draft);
     setContactErrors('errors' in contact ? contact.errors : {});
     setError(invalid ?? ('errors' in contact ? 'יש לתקן את השדות המסומנים' : null));
@@ -321,7 +327,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
       await saveTutor(
         userId,
         {
-          display_name: draft.display_name.trim(),
+          display_name: named.display_name.trim(),
           bio: draft.bio.trim(),
           subjects: draft.subjects,
           levels: draft.levels,
@@ -554,6 +560,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
                 ) : null}
               </View>
             ))}
+            {customOpen ? (
             <View style={styles.custom}>
               <GroupLabel>{serviceFormTitle(domain, false)}</GroupLabel>
               <Field
@@ -604,6 +611,9 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
               ) : null}
               <Button title="הוספה" accessibilityLabel={serviceFormTitle(domain, false)} onPress={addCustom} />
             </View>
+            ) : (
+              <Button title={serviceFormTitle(domain, false)} variant="secondary" onPress={() => setCustomOpen(true)} />
+            )}
           </Section>
         </>
       ) : null}
@@ -612,19 +622,26 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
           <Section title="עליך">
             <Field
               label="שם לתצוגה"
-              value={draft.display_name}
-              onChangeText={(display_name) => patch({ display_name })}
+              value={named.display_name}
+              onChangeText={(display_name) => {
+                setNameEdited(true);
+                patch({ display_name });
+              }}
               maxLength={80}
             />
-            <PhotoChoice name={draft.display_name} photo={photo} onChange={setPhoto} />
-            <Field
-              label="כמה מילים עליך"
-              value={draft.bio}
-              onChangeText={(bio) => patch({ bio })}
-              placeholder="ספרו בקצרה על הניסיון שלכם ועל הדרך שבה אתם עובדים"
-              multiline
-              maxLength={2000}
-            />
+            <PhotoChoice name={named.display_name} photo={photo} onChange={setPhoto} />
+            {bioOpen || draft.bio ? (
+              <Field
+                label="כמה מילים עליך"
+                value={draft.bio}
+                onChangeText={(bio) => patch({ bio })}
+                placeholder="ספרו בקצרה על הניסיון שלכם ועל הדרך שבה אתם עובדים"
+                multiline
+                maxLength={2000}
+              />
+            ) : (
+              <Button title="הוספת כמה מילים עליך (לא חובה)" variant="ghost" onPress={() => setBioOpen(true)} />
+            )}
             {hasGenderFilter(domain) ? (
               <GenderChoice value={draft.gender} onChange={(gender) => patch({ gender })} />
             ) : null}
@@ -670,7 +687,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
               </Text>
             ) : null}
           </Section>
-          <Preview draft={draft} photo={photo} />
+          <Preview draft={named} photo={photo} />
           <Banner tone="info" message="כל פרופיל נבדק ומאושר ידנית לפני שהוא מוצג באתר. אמצעי תשלום אפשר להוסיף אחר כך, לא חובה." />
         </>
       ) : null}
@@ -731,11 +748,11 @@ function PhotoChoice({
 
 // "כך הלקוחות רואים אותך": the card shape of the search results.
 function Preview({ draft, photo }: { draft: Draft; photo: PickedAvatar | null }) {
-  const priced = draft.services
-    .filter((s) => s.on)
-    .map((s) => ({ s, price: servicePrice(s) }))
-    .filter((p): p is { s: Service; price: number } => p.price !== null);
-  const preview = profilePreviewPrice(priced.map((p) => ({ minutes: p.s.minutes, price: p.price })));
+  const priced = draft.services.flatMap((s) => {
+    const price = s.on ? servicePrice(s) : null;
+    return price === null ? [] : [{ name: s.name, minutes: s.minutes, price_ils: price }];
+  });
+  const preview = servicePriceSummary(priced);
   return (
     <Section title="כך הלקוחות רואים אותך">
       <View style={styles.preview}>
@@ -800,15 +817,11 @@ function Done({
   hasEmail: boolean;
 }) {
   const origin = usePublicOrigin();
-  const [result, setResult] = useState<ShareResult>(null);
   const url = origin ? shortTutorUrl(origin, publicBase(), userId) : null;
-  const message = url ? shareMessage(domain, url) : '';
-  const canShare = Platform.OS !== 'web' || typeof navigator.share === 'function';
 
+  // No sticky footer here: "סיום" comes after the QR code, so nothing covers it.
   return (
-    <Shell
-      subtitle="נשלח לאישור"
-      footer={<Button title="סיום" onPress={() => router.replace('/dashboard')} block />}>
+    <Shell subtitle="נשלח לאישור">
       <Banner tone="success" message={approvalUpdateMessage(hasEmail)} />
       {hasEmail ? null : (
         <Button title="הוספת מייל" variant="secondary" onPress={() => router.push('/profile')} />
@@ -817,28 +830,15 @@ function Done({
         <Banner tone="warning" message="התמונה לא הועלתה. אפשר להוסיף אותה מעריכת הפרופיל." />
       ) : null}
       {url ? (
-        <Section title="הקישור לדף שלך" hint="לשיתוף עם לקוחות קבועים, בסטטוס או בקבוצות. הדף נפתח לכולם אחרי האישור.">
-          <Text selectable style={styles.url}>
-            {url}
-          </Text>
-          <View style={styles.shareRow}>
-            <Button
-              title={ACTION.copyLink}
-              variant="secondary"
-              onPress={async () => setResult((await copyText(url)) ? 'copied' : 'failed')}
-            />
-            {canShare ? (
-              <Button title="שיתוף" variant="secondary" onPress={async () => setResult(await shareLink('הדף שלי ב־Leenk', url))} />
-            ) : null}
-            <Button title="שליחה בוואטסאפ" onPress={() => void Linking.openURL(whatsappShareLink(message))} />
-          </View>
-          {result === 'copied' ? <Text style={styles.ok}>הקישור הועתק</Text> : null}
-          {result === 'shared' ? <Text style={styles.ok}>הקישור שותף</Text> : null}
-          {result === 'failed' ? <Text style={ui.error}>ההעתקה נכשלה. נסו שוב.</Text> : null}
-          <GroupLabel>קוד QR להדפסה</GroupLabel>
-          <QrCode value={url} fileName="mifgash-qr.svg" />
-        </Section>
+        <ShareProfileCard
+          title="הקישור לדף שלך"
+          hint="לשיתוף עם לקוחות קבועים, בסטטוס או בקבוצות. הדף נפתח לכולם אחרי האישור."
+          url={url}
+          message={shareMessage(domain, url)}
+          qrOpen
+        />
       ) : null}
+      <Button title="סיום" onPress={() => router.replace('/dashboard')} block />
     </Shell>
   );
 }
@@ -885,7 +885,4 @@ const styles = StyleSheet.create({
   previewText: { flex: 1, gap: 2 },
   previewName: { ...type.label, fontWeight: fonts.bold, color: colors.text },
   previewPrice: { ...type.small, fontWeight: fonts.medium, color: colors.primary },
-  url: { ...type.small, color: colors.text, textAlign: 'left', writingDirection: 'ltr' },
-  shareRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  ok: { ...type.small, color: colors.success },
 });

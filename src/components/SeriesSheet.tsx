@@ -12,6 +12,7 @@ import { endLessonSeries, saveLessonSeries } from '@/lib/api';
 import {
   addDays,
   DAY_END_MIN,
+  defaultSeriesStart,
   formatTimeOfDay,
   LESSON_MINUTES,
   mapLessonError,
@@ -42,9 +43,15 @@ type Props = {
 // Add, change or end a weekly lesson: day, start time, length, first day.
 export function SeriesSheet({ open, onClose, studentId, series, lessonTypes, rules, today, now, onSaved }: Props) {
   const started = !!series && series.first_day < today;
-  const [weekday, setWeekday] = useState(series?.weekday ?? 0);
-  const [time, setTime] = useState(series ? formatTimeOfDay(series.start_min) : '16:00');
+  // A new lesson opens inside the working hours, not at a fixed hour.
+  const [start] = useState(() =>
+    series ? { weekday: series.weekday, startMin: series.start_min } : defaultSeriesStart(rules, 60),
+  );
+  const [weekday, setWeekday] = useState(start.weekday);
+  const [time, setTime] = useState(formatTimeOfDay(start.startMin));
   const [minutes, setMinutes] = useState(series?.minutes ?? 60);
+  // Saving outside the working hours needs a tap on purpose.
+  const [allowOutside, setAllowOutside] = useState(false);
   const [lessonTypeId, setLessonTypeId] = useState<string | null>(series?.lesson_type_id ?? null);
   const [firstDay, setFirstDay] = useState(series && !started ? series.first_day : today);
   const [confirmEnd, setConfirmEnd] = useState(false);
@@ -82,8 +89,9 @@ export function SeriesSheet({ open, onClose, studentId, series, lessonTypes, rul
     }
   }
 
+  const blockedByHours = warnHours && !allowOutside;
   const save = () => {
-    if (timeError || !day || startMin === null) return;
+    if (timeError || !day || startMin === null || blockedByHours) return;
     void run(
       () => saveLessonSeries({ id: series?.id ?? null, studentId, weekday, startMin, minutes, lessonTypeId, firstDay: day }),
       series ? 'השיעור הקבוע עודכן' : 'השיעור הקבוע נוסף',
@@ -113,7 +121,7 @@ export function SeriesSheet({ open, onClose, studentId, series, lessonTypes, rul
           label="שעת התחלה"
           value={time}
           onChangeText={setTime}
-          placeholder="16:00"
+          placeholder={formatTimeOfDay(start.startMin)}
           inputMode="numeric"
           keyboardType="numbers-and-punctuation"
           error={time.trim() ? timeError : 'יש להזין שעה'}
@@ -158,7 +166,10 @@ export function SeriesSheet({ open, onClose, studentId, series, lessonTypes, rul
           <Text style={ui.muted}>השינוי חל מהיום והלאה. שיעורים שכבר היו נשארים כמו שהם.</Text>
         ) : null}
         {warnHours ? (
-          <Banner tone="warning" message="השיעור מחוץ לשעות הפעילות. אפשר לשמור בכל זאת." />
+          <View style={styles.group}>
+            <Banner tone="warning" message="השעה מחוץ לשעות הפעילות שלך." />
+            <Chip label="לשמור מחוץ לשעות הפעילות" selected={allowOutside} onPress={() => setAllowOutside((v) => !v)} />
+          </View>
         ) : null}
         <Text style={ui.muted}>השעה הזו לא תוצע להזמנה באפליקציה.</Text>
         {error ? <Banner tone="danger" message={error} /> : null}
@@ -175,7 +186,7 @@ export function SeriesSheet({ open, onClose, studentId, series, lessonTypes, rul
           </View>
         ) : (
           <View style={ui.row}>
-            <Button title="שמירה" onPress={save} busy={busy} disabled={busy || !!timeError || !day} />
+            <Button title="שמירה" onPress={save} busy={busy} disabled={busy || !!timeError || !day || blockedByHours} />
             {series ? (
               <Button
                 title="סיום השיעור הקבוע"

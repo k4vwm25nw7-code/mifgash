@@ -81,7 +81,7 @@ test('screens above the tabs hide the bar, and back returns to the tab', async (
 
     await tab(page, 'פרופיל').click();
     await page.getByRole('link', { name: 'מלמדים או מאמנים? הצטרפות כבעלי מקצוע' }).click();
-    await expect(page).toHaveURL(/\/become-tutor$/);
+    await expect(page).toHaveURL(/\/become-pro$/);
     await expect(tabBar(page)).toBeHidden();
     await page.goBack();
     await expect(page).toHaveURL(/\/profile$/);
@@ -142,9 +142,9 @@ test('signed out, the profile tab is the sign-in form', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'שליחת קוד התחברות' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'התנתקות' })).toHaveCount(0);
 
-  // The join entry asks to sign in and then returns to the join form.
+  // The join entry asks to sign in and then returns to the join wizard.
   await page.getByRole('link', { name: 'מלמדים או מאמנים? הצטרפות כבעלי מקצוע' }).click();
-  await expect(page).toHaveURL(/\/become-tutor$/);
+  await expect(page).toHaveURL(/\/become-pro$/);
   await page.getByRole('button', { name: 'להתחברות' }).click();
-  await expect(page).toHaveURL(/\/login\?next=%2Fbecome-tutor$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Fbecome-pro$/);
 });

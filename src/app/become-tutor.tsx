@@ -8,7 +8,6 @@ import { Chip } from '@/components/Chip';
 import { Enter } from '@/components/Enter';
 import { Field } from '@/components/Field';
 import { GenderChoice } from '@/components/GenderChoice';
-import { LinkCard } from '@/components/LinkCard';
 import { LocalityCoverage, type Coverage } from '@/components/LocalityCoverage';
 import { PressableScale } from '@/components/PressableScale';
 import { ScreenShell } from '@/components/ScreenShell';
@@ -17,9 +16,9 @@ import { Banner, GroupLabel, Section } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { ErrorState, LoadingState } from '@/components/States';
 import { colors, radius, space, type, ui } from '@/components/theme';
-import { fetchLocalities, getTutor, getTutorPrivate, removeAvatar, saveTutor, uploadAvatar } from '@/lib/api';
+import { fetchLocalities, getTutor, getTutorPrivate, removeAvatar, saveTutor } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { AvatarError, chooseAndUploadAvatar, chooseAvatar, type PickedAvatar } from '@/lib/avatar';
+import { AvatarError, chooseAndUploadAvatar } from '@/lib/avatar';
 import {
   asksGender,
   bagrutSubjectsWithUnitChoice,
@@ -29,7 +28,6 @@ import {
   FITNESS_LEVELS,
   FITNESS_SUBJECT_GROUPS,
   FITNESS_SUBJECTS,
-  accountPhoneField,
   formatIsraeliPhone,
   LEVELS,
   MUSIC_LEVELS,
@@ -45,13 +43,14 @@ import {
   subjectLevelError,
   teachingModeError,
   toggleBagrutUnit,
+  tutorTerms,
   valuesIn,
   type ContactErrors,
   type TutorContact,
   type TutorGender,
   type TutorStatus,
 } from '@/lib/domain';
-import { groupStartsOpen, nextSteps, photoPreviewUri, selectedCountLabel } from '@/lib/tutorJoin';
+import { selectedCountLabel } from '@/lib/tutorJoin';
 
 // regions is legacy: loaded and saved back unchanged, no longer edited.
 type Form = Coverage & {
@@ -72,32 +71,6 @@ type Form = Coverage & {
   // The WhatsApp number is the phone number.
   whatsapp_same: boolean;
   gender: TutorGender | null;
-};
-
-const EMPTY: Form = {
-  display_name: '',
-  bio: '',
-  subjects: [],
-  levels: [],
-  bagrut_units: [],
-  regions: [],
-  online: false,
-  in_person: false,
-  at_home: false,
-  base_locality_id: null,
-  radius_km: null,
-  extra_locality_ids: [],
-  excluded_locality_ids: [],
-  payment_url: '',
-  accepts_bit: false,
-  accepts_paybox: false,
-  accepts_cash: false,
-  payment_phone: '',
-  phone: '',
-  email: '',
-  whatsapp: '',
-  whatsapp_same: true,
-  gender: null,
 };
 
 const STATUS_TONE = { pending: 'warning', approved: 'success', rejected: 'danger' } as const;
@@ -156,24 +129,18 @@ function Checkbox({ label, value, onChange }: { label: string; value: boolean; o
   );
 }
 
-const PHOTO_NOT_UPLOADED = 'הפרופיל נשמר, אבל התמונה לא הועלתה. אפשר לנסות שוב מכאן.';
-
-// With a tutor profile, upload and removal save at once (storage policies
-// check the tutor role). Without one (draft), the chosen photo is only kept
-// locally and submit uploads it right after creating the profile.
-function PhotoPicker({ userId, name, photoUrl, onChange, draft, onDraftChange }: {
+// Upload and removal save at once (storage policies check the tutor role).
+function PhotoPicker({ userId, name, photoUrl, onChange }: {
   userId: string;
   name: string;
   photoUrl: string | null;
   onChange: (url: string | null) => void;
-  draft?: PickedAvatar | null;
-  onDraftChange?: (picked: PickedAvatar | null) => void;
 }) {
   // picking: the system picker is open, so the button is disabled but shows
   // no spinner; busy starts once a file was chosen.
   const [phase, setPhase] = useState<'idle' | 'picking' | 'busy'>('idle');
   const [error, setError] = useState<string | null>(null);
-  const uri = photoPreviewUri(photoUrl, draft?.uri);
+  const uri = photoUrl;
   const busy = phase === 'busy';
 
   async function run(start: 'picking' | 'busy', action: () => Promise<void>) {
@@ -193,20 +160,11 @@ function PhotoPicker({ userId, name, photoUrl, onChange, draft, onDraftChange }:
   const replace = () =>
     run(Platform.OS === 'web' ? 'picking' : 'busy', async () => {
       const chosen = () => setPhase('busy');
-      if (onDraftChange) {
-        const picked = await chooseAvatar(chosen);
-        if (picked) onDraftChange(picked);
-        return;
-      }
       const url = await chooseAndUploadAvatar(userId, chosen);
       if (url) onChange(url);
     });
   const remove = () =>
     run('busy', async () => {
-      if (onDraftChange) {
-        onDraftChange(null);
-        return;
-      }
       await removeAvatar(userId);
       onChange(null);
     });
@@ -217,7 +175,9 @@ function PhotoPicker({ userId, name, photoUrl, onChange, draft, onDraftChange }:
       <View style={styles.photoRow}>
         <Avatar name={name || '?'} uri={uri} size={80} />
         <View style={styles.photoActions}>
-          <Button title="החלפת תמונה" variant="secondary" onPress={replace} busy={busy} disabled={phase === 'picking'} />
+          <Button
+            title={uri ? 'החלפת תמונה' : 'בחירת תמונה'}
+            variant="secondary" onPress={replace} busy={busy} disabled={phase === 'picking'} />
           {uri ? <Button title="הסרה" variant="ghost" onPress={remove} disabled={phase !== 'idle'} /> : null}
         </View>
       </View>
@@ -248,26 +208,6 @@ function SubjectGroup({ title, count, open, onToggle, children }: {
       </PressableScale>
       {open ? children : null}
     </View>
-  );
-}
-
-function NextSteps({ hasPhoto }: { hasPhoto: boolean }) {
-  return (
-    <Section title="הצעדים הבאים" hint="כדי שתלמידים יוכלו להזמין שיעור:">
-      {nextSteps(hasPhoto).map((step) => (
-        <View
-          key={step.key}
-          accessible
-          accessibilityLabel={`${step.label}: ${step.done ? 'הושלם' : 'חסר'}`}
-          style={styles.stepRow}>
-          <Text style={[styles.stepMark, step.done ? styles.stepDone : styles.stepMissing]}>
-            {step.done ? '✓' : '✗'}
-          </Text>
-          <Text style={ui.text}>{step.label}</Text>
-        </View>
-      ))}
-      <Button title="להוספת סוגי שיעורים ושעות" onPress={() => router.push('/availability')} />
-    </Section>
   );
 }
 
@@ -346,17 +286,11 @@ function BagrutUnitsPicker({
   );
 }
 
-// The title waits for the profile: it differs for new and existing tutors.
-function Shell({ status, footer, children }: {
-  status?: TutorStatus | null;
-  footer?: ReactNode;
-  children: ReactNode;
-}) {
+// Edits an existing profile. A login without one joins through the wizard
+// (/become-pro), so every new pro gets the same steps.
+function Shell({ footer, children }: { footer?: ReactNode; children: ReactNode }) {
   return (
-    <ScreenShell
-      title={status === undefined ? undefined : status ? 'הפרופיל המקצועי שלי' : 'הצטרפות כבעלי מקצוע'}
-      subtitle={status ? 'הפרטים שתלמידים רואים בחיפוש ובפרופיל' : 'מלמדים או מאמנים? ההצטרפות לוקחת כמה דקות'}
-      footer={footer}>
+    <ScreenShell title="הפרופיל המקצועי שלי" subtitle="הפרטים שלקוחות רואים בחיפוש ובפרופיל" footer={footer}>
       {children}
     </ScreenShell>
   );
@@ -373,28 +307,24 @@ export default function BecomeTutor() {
   }
   if (!session) {
     return (
-      <Shell status={null}>
-        <SignInPrompt message="כדי להצטרף כבעלי מקצוע יש להתחבר." next="/become-tutor" />
+      <Shell>
+        <SignInPrompt message="כדי לערוך את הפרופיל המקצועי יש להתחבר." next="/become-tutor" />
       </Shell>
     );
   }
   // Keyed by user so switching accounts drops the previous user's private data.
-  return <TutorForm key={session.user.id} userId={session.user.id} accountPhone={session.user.phone ?? null} />;
+  return <TutorForm key={session.user.id} userId={session.user.id} />;
 }
 
-function TutorForm({ userId, accountPhone }: { userId: string; accountPhone: string | null }) {
+function TutorForm({ userId }: { userId: string }) {
   const { refreshRole } = useAuth();
   const [form, setForm] = useState<Form | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
-  const [status, setStatus] = useState<TutorStatus | null>(null);
+  const [status, setStatus] = useState<TutorStatus>('pending');
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
-  // A photo chosen before the profile exists; submit uploads it.
-  const [draftPhoto, setDraftPhoto] = useState<PickedAvatar | null>(null);
-  // Set by the first save of a new tutor; shows the next-steps checklist.
-  const [created, setCreated] = useState(false);
   const [openGroups, setOpenGroups] = useState({ study: false, music: false, fitness: false });
   const [paymentLinkOpen, setPaymentLinkOpen] = useState(false);
 
@@ -403,17 +333,20 @@ function TutorForm({ userId, accountPhone }: { userId: string; accountPhone: str
     Promise.all([getTutor(userId), getTutorPrivate(userId)])
       .then(([tutor, priv]) => {
         if (!active) return;
-        setStatus(tutor?.status ?? null);
-        setPhotoUrl(tutor?.photo_url ?? null);
+        if (!tutor) {
+          router.replace('/become-pro');
+          return;
+        }
+        setStatus(tutor.status);
+        setPhotoUrl(tutor.photo_url);
+        // A group with chosen subjects starts open.
         setOpenGroups({
-          study: groupStartsOpen(!!tutor, valuesIn(tutor?.subjects ?? [], SUBJECTS).length),
-          music: groupStartsOpen(!!tutor, valuesIn(tutor?.subjects ?? [], MUSIC_SUBJECTS).length),
-          fitness: groupStartsOpen(!!tutor, valuesIn(tutor?.subjects ?? [], FITNESS_SUBJECTS).length),
+          study: valuesIn(tutor.subjects, SUBJECTS).length > 0,
+          music: valuesIn(tutor.subjects, MUSIC_SUBJECTS).length > 0,
+          fitness: valuesIn(tutor.subjects, FITNESS_SUBJECTS).length > 0,
         });
         setPaymentLinkOpen(!!priv?.payment_url);
-        setForm(
-          tutor
-            ? {
+        setForm({
                 display_name: tutor.display_name,
                 bio: tutor.bio,
                 subjects: tutor.subjects,
@@ -438,19 +371,17 @@ function TutorForm({ userId, accountPhone }: { userId: string; accountPhone: str
                 whatsapp_same: tutor.whatsapp === tutor.phone,
                 whatsapp: tutor.whatsapp && tutor.whatsapp !== tutor.phone ? formatIsraeliPhone(tutor.whatsapp) : '',
                 gender: tutor.gender,
-              }
-            : { ...EMPTY, phone: accountPhoneField(accountPhone) },
-        );
+        });
       })
       .catch(() => active && setError('לא הצלחנו לטעון את הפרופיל'));
     return () => {
       active = false;
     };
-  }, [userId, accountPhone]);
+  }, [userId]);
 
   if (!form) {
     return (
-      <Shell status={error ? null : undefined}>
+      <Shell>
         {error ? <ErrorState message={error} /> : <LoadingState label="טוענים את הפרופיל" sections={3} />}
       </Shell>
     );
@@ -470,7 +401,6 @@ function TutorForm({ userId, accountPhone }: { userId: string; accountPhone: str
     setError(invalid ?? ('errors' in parsed ? 'יש לתקן את השדות המסומנים' : null));
     if (invalid || 'errors' in parsed) return;
     const { payment_url, accepts_bit, accepts_paybox, accepts_cash, payment_phone, ...contact } = parsed.values;
-    const isNew = status === null;
     setBusy(true);
     try {
       // Coverage only applies to in-person lessons; turning them off clears it.
@@ -522,22 +452,7 @@ function TutorForm({ userId, accountPhone }: { userId: string; accountPhone: str
             }
           : f,
       );
-      setStatus((s) => s ?? 'pending');
-      // The row exists now, so the photo can go up. uploadAvatar removes a
-      // first upload again if pointing photo_url at it fails: no orphan file.
-      // A failed upload keeps the draft, so the next save retries it.
-      let photoFailed = false;
-      if (draftPhoto) {
-        try {
-          setPhotoUrl(await uploadAvatar(userId, draftPhoto.jpeg));
-          setDraftPhoto(null);
-        } catch {
-          photoFailed = true;
-        }
-      }
-      if (isNew) setCreated(true);
-      if (photoFailed) setError(PHOTO_NOT_UPLOADED);
-      setSaved(!photoFailed);
+      setSaved(true);
       await refreshRole();
     } catch {
       setError('השמירה נכשלה. בדקו את הפרטים ונסו שוב.');
@@ -547,52 +462,26 @@ function TutorForm({ userId, accountPhone }: { userId: string; accountPhone: str
   }
 
   const linkOpen = paymentLinkOpen || !!fieldErrors.payment_url;
+  // A coach's form says אימונים and מתאמנים, like the wizard.
+  const terms = tutorTerms(form.subjects);
   return (
-    <Shell
-      status={status}
-      footer={<Button title={status ? 'שמירה' : 'שליחה לאישור'} onPress={submit} busy={busy} block />}>
-      {status ? (
-        <>
-          <Banner tone={STATUS_TONE[status]} message={STATUS_COPY[status]} />
-          {status === 'rejected' ? (
-            <Link href="/contact" style={ui.link}>
-              פנייה למנהל האתר
-            </Link>
-          ) : null}
-          {created ? <NextSteps hasPhoto={photoUrl !== null} /> : null}
-        </>
-      ) : (
-        <>
-          <Banner tone="info" message="כל פרופיל מקצועי נבדק ומאושר ידנית לפני שהוא מוצג באתר." />
-          <LinkCard
-            title="הצטרפות מהירה בארבעה צעדים"
-            hint="לבעלי מקצוע בספורט, במוזיקה ובלימודים: שירותים, שעות וקישור לשיתוף מתבנית מוכנה"
-            onPress={() => router.push('/become-pro')}
-          />
-        </>
-      )}
+    <Shell footer={<Button title="שמירה" onPress={submit} busy={busy} block />}>
+      <Banner tone={STATUS_TONE[status]} message={STATUS_COPY[status]} />
+      {status === 'rejected' ? (
+        <Link href="/contact" style={ui.link}>
+          פנייה למנהל האתר
+        </Link>
+      ) : null}
       <Enter>
-        <Section
-          title="עליך"
-          hint={status ? undefined : 'אחרי השמירה מגדירים שעות פעילות, סוגי שיעורים ומחירים.'}>
+        <Section title="עליך">
           <Field label="שם לתצוגה" value={form.display_name} onChangeText={update('display_name')} maxLength={80} />
-          <PhotoPicker
-            userId={userId}
-            name={form.display_name}
-            photoUrl={photoUrl}
-            onChange={(url) => {
-              setPhotoUrl(url);
-              setDraftPhoto(null);
-            }}
-            draft={draftPhoto}
-            onDraftChange={status ? undefined : setDraftPhoto}
-          />
+          <PhotoPicker userId={userId} name={form.display_name} photoUrl={photoUrl} onChange={setPhotoUrl} />
           <Field label="קצת עליי" value={form.bio} onChangeText={update('bio')} multiline maxLength={2000} />
           {asksGender(form.subjects) ? <GenderChoice value={form.gender} onChange={update('gender')} /> : null}
         </Section>
       </Enter>
       <Enter index={1}>
-        <Section title="מה מלמדים" hint="אפשר לבחור מכמה תחומים.">
+        <Section title="במה עוסקים" hint="אפשר לבחור מכמה תחומים.">
           <SubjectGroup
             title="לימודים"
             count={valuesIn(form.subjects, SUBJECTS).length}
@@ -669,10 +558,11 @@ function TutorForm({ userId, accountPhone }: { userId: string; accountPhone: str
         </Section>
       </Enter>
       <Enter index={2}>
-        <Section title="איפה מלמדים" hint="תלמידים מוצאים אותך לפי היישוב שלהם.">
+        <Section title={`איפה ה${terms.sessions}`} hint={`${terms.clients} מוצאים אותך לפי היישוב שלהם.`}>
           <LocalityCoverage
             value={form}
             onChange={patch}
+            terms={terms}
             error={form.in_person && form.base_locality_id == null && error ? 'יש לבחור יישוב בסיס' : null}
           />
         </Section>
@@ -717,7 +607,7 @@ function TutorForm({ userId, accountPhone }: { userId: string; accountPhone: str
         </Section>
       </Enter>
       <Enter index={4}>
-        <Section title="קבלת תשלום (לא חובה)" hint="יוצג רק לתלמידים שהשיעור שלהם אושר.">
+        <Section title="קבלת תשלום (לא חובה)" hint={`יוצג רק ל${terms.clients} שה${terms.session} שלהם אושר.`}>
           <Checkbox label="Bit" value={form.accepts_bit} onChange={update('accepts_bit')} />
           <Checkbox label="PayBox" value={form.accepts_paybox} onChange={update('accepts_paybox')} />
           <Checkbox label="מזומן" value={form.accepts_cash} onChange={update('accepts_cash')} />
@@ -787,10 +677,6 @@ const styles = StyleSheet.create({
   groupChevron: { ...type.label, color: colors.muted },
   bagrutRow: { gap: space.xs },
   bagrutSubject: { ...type.small, color: colors.muted },
-  stepRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  stepMark: { ...type.label, width: 20, textAlign: 'center' },
-  stepDone: { color: colors.success },
-  stepMissing: { color: colors.danger },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44, alignSelf: 'flex-start' },
   checkBox: {
     width: 24,

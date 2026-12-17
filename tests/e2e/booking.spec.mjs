@@ -76,13 +76,25 @@ test('a student without a tutor profile gets the join CTA on the dashboard', asy
   await page.goto('dashboard');
   await expect(page.getByText('עדיין אין לך פרופיל מקצועי.')).toBeVisible();
   await page.getByRole('button', { name: 'הצטרפות כבעלי מקצוע' }).click();
-  await expect(page).toHaveURL(/become-tutor/);
+  await expect(page).toHaveURL(/become-pro/);
 });
 
 test('e. the tutor sees the request on the dashboard and approves it', async () => {
   const page = await tutorContext.newPage();
   await page.goto('dashboard');
   await expect(page.getByText('ממתינות לאישור (1)')).toBeVisible();
+  // A request without a name says why it has no approve button.
+  const setName = async (name) => {
+    const { error } = await admin.from('bookings').update({ student_name: name }).eq('tutor_id', tutor.id);
+    if (error) throw new Error(error.message);
+    await page.reload();
+    await expect(page.getByText('ממתינות לאישור (1)')).toBeVisible();
+  };
+  await setName('ללא שם');
+  await expect(page.getByText(/^אי אפשר לאשר בקשה בלי שם/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'אישור', exact: true })).toHaveCount(0);
+  await setName('נועה בדיקה');
+  await expect(page.getByText(/^אי אפשר לאשר בקשה בלי שם/)).toHaveCount(0);
   // The reload after approving fails (supabase-js retries GETs, so every
   // attempt fails): the approval is saved, so the screen must say the
   // refresh failed, not the update.
