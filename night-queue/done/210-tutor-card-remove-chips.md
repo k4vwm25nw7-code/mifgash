@@ -5,3 +5,16 @@ MODEL: sonnet
 AFTER: 200-ux-199-items-2-4
 
 TASK: Tutor preview cards in search/home results (the card grid). Gilad decided to remove the tag chips from the PREVIEW CARD only (e.g. "פרונטלי", "פנוי השבוע", "אונליין" and similar lesson-mode/availability chips): too much info for a preview. These chips must stay on the full tutor profile page (add them there if any are not already shown). Keep name, subject, photo/avatar and price on the card as they are. Do NOT add a rating or anything else to the card. Remove now-unused card code/styles only. Keep RTL alignment consistent. Update tests. Merge when pr-checks.yml is green. Final message: PR link.
+
+
+---
+## Result (2026-12-17 09:00, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 19 min
+
+I'll start by reading the phase 2 proposal and locating the tutor preview card so the chips come off the card only and stay on the full profile.The preview card currently shows lesson-mode and “פנוי השבוע” chips. I’ll take those off the card, keep location on the card, and show the removed chips on the full profile.https://github.com/k4vwm25nw7-code/mifgash/pull/211
+
+Preview cards no longer show lesson-mode chips (אונליין, פרונטלי, היברידי) or פנוי השבוע. The profile still shows the lesson mode under אופן לימוד, and adds פנוי השבוע when the tutor has a free slot in the next 7 days. Name, photo, subject, price, and the existing rating stay on the card. Distance and region stay too; those are location, not lesson mode or availability.
+
+Merged: yes. Migration: no. Tests: `tsc`, lint, and 624 unit tests passed; Playwright fitness and locality, 5 passed; `pr-checks.yml` succeeded. Deploy to Cloudflare Pages on main succeeded. Public search shows the 13 demo tutors plus בדיקה בדיקה and nothing else. Cleanup deleted 9 stale test users. Nothing left open.The tutor preview cards no longer show lesson-mode or "פנוי השבוע" chips. Those stay on the full profile.
+
+https://github.com/k4vwm25nw7-code/mifgash/pull/211 is merged. The Cloudflare Pages deploy on main succeeded, and the public search still shows the 13 demo tutors plus בדיקה בדיקה.
