@@ -34,14 +34,30 @@ function SectionSkeleton() {
   );
 }
 
+// A labelled busy region around placeholders that match the content still loading.
+export function BusyRegion({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityState={{ busy: true }}
+      role="progressbar"
+      aria-label={label}
+      aria-busy>
+      {children}
+    </View>
+  );
+}
+
 // Placeholders shaped like the content that is loading (section cards unless
 // `children` gives a closer match), announced as a progress bar.
 export function LoadingState({ label, sections = 2, children }: { label: string; sections?: number; children?: ReactNode }) {
   return (
-    <View role="progressbar" aria-label={label} style={styles.loading}>
-      {children ??
-        Array.from({ length: sections }, (_, i) => <SectionSkeleton key={i} />)}
-    </View>
+    <BusyRegion label={label}>
+      <View style={styles.loading}>
+        {children ?? Array.from({ length: sections }, (_, i) => <SectionSkeleton key={i} />)}
+      </View>
+    </BusyRegion>
   );
 }
 
@@ -59,7 +75,14 @@ function FloatingMark() {
     return () => cancelAnimation(lift);
   }, [reduce, lift]);
   const style = useAnimatedStyle(() => ({ transform: [{ translateY: -6 * lift.value }] }));
-  return <Animated.Image source={logo} style={[styles.mark, style]} />;
+  return (
+    <Animated.Image
+      source={logo}
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+      style={[styles.mark, style]}
+    />
+  );
 }
 
 type EmptyProps = {
@@ -93,8 +116,11 @@ export function ErrorState({
   retryTitle?: string;
 }) {
   return (
-    <View role="alert" style={styles.error}>
-      <View style={styles.errorMark}>
+    <View accessibilityRole="alert" role="alert" style={styles.error}>
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={styles.errorMark}>
         <Text style={styles.errorGlyph}>!</Text>
       </View>
       <View style={styles.errorBody}>

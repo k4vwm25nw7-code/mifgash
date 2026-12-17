@@ -7,6 +7,7 @@ import { Glass } from './Glass';
 import { PageTitle } from './PageTitle';
 import { PressableScale } from './PressableScale';
 import { Skeleton, useShimmer } from './Skeleton';
+import { BusyRegion } from './States';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from './theme';
 
 export type Back = { label: string; onPress: () => void };
@@ -33,7 +34,11 @@ type Props = {
 
 function TitleSkeleton() {
   const shimmer = useShimmer();
-  return <Skeleton shimmer={shimmer} onBrand style={styles.titleSkeleton} />;
+  return (
+    <BusyRegion label="טוענים">
+      <Skeleton shimmer={shimmer} onBrand style={styles.titleSkeleton} />
+    </BusyRegion>
+  );
 }
 
 // Every screen without its own hero: a compact gradient hero with back, the
@@ -58,7 +63,9 @@ export function ScreenShell({ title, subtitle, summary, back = backToBrowse, foo
                     accessibilityLabel={back.label}
                     onPress={back.onPress}
                     style={styles.back}>
-                    <Text style={styles.backGlyph}>›</Text>
+                    <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.backGlyph}>
+                      ›
+                    </Text>
                   </PressableScale>
                 ) : (
                   <View />

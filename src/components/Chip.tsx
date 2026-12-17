@@ -1,15 +1,22 @@
-import { StyleSheet, Text } from 'react-native';
+import type { ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { MIN_TOUCH } from '@/lib/a11y';
 
 import { PressableScale } from './PressableScale';
 import { slop, TouchSlop } from './TouchSlop';
-import { colors, fonts, radius, space, type } from './theme';
+import { colors, fonts, radius, space, type, ui } from './theme';
 
-type Props = { label: string; selected: boolean; onPress: () => void };
+type Kind = 'checkbox' | 'radio';
 
-export function Chip({ label, selected, onPress }: Props) {
+type Props = { label: string; selected: boolean; onPress: () => void; kind?: Kind };
+
+// One choice in a set. `radio` is a single choice; the default is a toggle.
+export function Chip({ label, selected, onPress, kind = 'checkbox' }: Props) {
   return (
     <PressableScale
-      accessibilityRole="checkbox"
+      accessibilityRole={kind}
+      accessibilityLabel={label}
       accessibilityState={{ checked: selected }}
       aria-checked={selected}
       onPress={onPress}
@@ -21,9 +28,19 @@ export function Chip({ label, selected, onPress }: Props) {
   );
 }
 
+// A single-choice row. The visible caption stays outside; this names the group.
+export function ChoiceRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={ui.row}>
+      {children}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   chip: {
-    minHeight: 36,
+    minHeight: MIN_TOUCH - 8,
+    minWidth: MIN_TOUCH,
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
     borderWidth: 1,

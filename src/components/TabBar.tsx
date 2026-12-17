@@ -75,7 +75,7 @@ function Tab({ item, active, onPress }: { item: TabLink; active: boolean; onPres
           <Icon name={item.icon} size={ICON} color={colors.primary} />
         </Animated.View>
       </View>
-      <Animated.Text numberOfLines={1} style={[styles.label, active && styles.labelActive, label]}>
+      <Animated.Text numberOfLines={2} style={[styles.label, active && styles.labelActive, label]}>
         {item.label}
       </Animated.Text>
       <Animated.View style={[styles.dot, dot]} />
