@@ -37,6 +37,7 @@ import {
   parseDomain,
   parsePackage,
   parsePrice,
+  accountPhoneField,
   parseTutorContact,
   presetRules,
   serviceFormTitle,
@@ -166,7 +167,7 @@ export default function BecomePro() {
     );
   }
   // Keyed by user so switching accounts drops the previous draft.
-  return <Wizard key={session.user.id} userId={session.user.id} />;
+  return <Wizard key={session.user.id} userId={session.user.id} accountPhone={session.user.phone ?? null} />;
 }
 
 function Shell({ subtitle, footer, children }: { subtitle?: string; footer?: ReactNode; children: ReactNode }) {
@@ -177,12 +178,12 @@ function Shell({ subtitle, footer, children }: { subtitle?: string; footer?: Rea
   );
 }
 
-function Wizard({ userId }: { userId: string }) {
+function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string | null }) {
   const { c } = useLocalSearchParams<{ c?: string }>();
   const { refreshRole } = useAuth();
   const [phase, setPhase] = useState<'checking' | 'ready' | 'failed' | 'done'>('checking');
   const [step, setStep] = useState(0);
-  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [draft, setDraft] = useState<Draft>(() => ({ ...EMPTY, phone: accountPhoneField(accountPhone) }));
   const [custom, setCustom] = useState(EMPTY_CUSTOM);
   const [customError, setCustomError] = useState<string | null>(null);
   const [photo, setPhoto] = useState<PickedAvatar | null>(null);
@@ -641,7 +642,7 @@ function Wizard({ userId }: { userId: string }) {
               />
             )}
             <Field
-              label="מייל"
+              label="מייל (לא חובה)"
               value={draft.email}
               onChangeText={(email) => patch({ email })}
               inputMode="email"

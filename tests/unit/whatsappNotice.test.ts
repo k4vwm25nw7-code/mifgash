@@ -7,6 +7,7 @@ import { deliverable } from '../../supabase/functions/send-tutor-notices/notices
 import {
   chooseNoticeChannel,
   confirmedPhone,
+  inAppNoticeFields,
   isWhatsAppLimitError,
   validateTemplateCatalog,
   WHATSAPP_TEMPLATE_KEYS,
@@ -62,6 +63,7 @@ function ready(overrides: Partial<Parameters<typeof chooseNoticeChannel>[0]> = {
     contentSid: 'HXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
     phone: '+972501234567',
     optedIn: true,
+    email: 'person@example.co.il',
     ...overrides,
   };
 }
@@ -78,6 +80,18 @@ describe('whatsapp channel', () => {
     ]) {
       assert.equal(chooseNoticeChannel(ready(overrides)), 'email');
     }
+    assert.equal(chooseNoticeChannel(ready({ optedIn: false, email: null })), 'in_app');
+    assert.equal(chooseNoticeChannel(ready({ email: 'nobody@example.com' })), 'whatsapp');
+    assert.equal(chooseNoticeChannel(ready({ optedIn: false, email: '' })), 'in_app');
+  });
+
+  it('keeps a notice without a mailbox inside the length caps', () => {
+    const fields = inAppNoticeFields('נושא\u200e', 'שורה\nשנייה');
+    assert.equal(fields.title, 'נושא');
+    assert.match(fields.body, /שורה/);
+    assert.equal(inAppNoticeFields('', '').title, 'עדכון');
+    assert.equal(inAppNoticeFields('א'.repeat(200), 'ב'.repeat(800)).title.length, 120);
+    assert.equal(inAppNoticeFields('א'.repeat(200), 'ב'.repeat(800)).body.length, 500);
   });
 
   it('accepts a confirmed E.164 phone and ignores an unverified one', () => {
@@ -208,7 +222,8 @@ describe('whatsapp delivery', () => {
     assert.deepEqual(emails, ['limited', 'broken']);
   });
 
-  it('skips a phone-only user on a limit and retries other WhatsApp failures', async () => {
+  it('keeps a no-email notice in the app when WhatsApp is limited or off', async () => {
+    const stored: string[] = [];
     const limited: typeof fetch = async () => new Response('63018', { status: 429 });
     const skip = await deliverNotice({
       flagOn: true,
@@ -223,26 +238,52 @@ describe('whatsapp delivery', () => {
       sendEmail: async () => {
         throw new Error('should not email');
       },
+      sendInApp: async () => {
+        stored.push('limit');
+      },
     });
-    assert.equal(skip, 'skip');
+    assert.equal(skip, 'sent');
 
-    const failed: typeof fetch = async () => new Response('no', { status: 500 });
-    const retry = await deliverNotice({
+    let called = false;
+    const off = await deliverNotice({
       flagOn: true,
       twilio,
       contentSid: 'HXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-      user: { ...phoneUser, email: 'nobody@example.com' },
-      optedIn: true,
+      user: { ...phoneUser, email: null },
+      optedIn: false,
       templateKey: 'tutor_approved',
       variables: {},
-      email: 'nobody@example.com',
-      fetchImpl: failed,
+      email: null,
+      fetchImpl: async () => {
+        called = true;
+        return new Response('', { status: 201 });
+      },
+      sendEmail: async () => {
+        throw new Error('should not email');
+      },
+      sendInApp: async () => {
+        stored.push('off');
+      },
+    });
+    assert.equal(off, 'sent');
+    assert.equal(called, false);
+    assert.deepEqual(stored, ['limit', 'off']);
+    assert.equal(deliverable('nobody@example.com'), false);
+
+    const missing = await deliverNotice({
+      flagOn: false,
+      twilio: null,
+      contentSid: null,
+      user: { ...phoneUser, email: null },
+      optedIn: false,
+      templateKey: 'tutor_approved',
+      variables: {},
+      email: null,
       sendEmail: async () => {
         throw new Error('should not email');
       },
     });
-    assert.equal(retry, 'fail');
-    assert.equal(deliverable('nobody@example.com'), false);
+    assert.equal(missing, 'skip');
   });
 
   it('does not call Twilio when the flag or the secrets are missing', async () => {
@@ -279,5 +320,19 @@ describe('whatsapp delivery', () => {
       })?.accountSid,
       'AC',
     );
+  });
+
+  it('keeps the admin new-tutor mail on the operator address', () => {
+    const src = readFileSync(new URL('../../supabase/functions/send-tutor-notices/index.ts', import.meta.url), 'utf8');
+    const start = src.indexOf("from('admin_tutor_notice_emails')");
+    assert.ok(start > 0);
+    const slice = src.slice(start, start + 2200);
+    assert.match(slice, /to: contactTo/);
+    assert.equal(slice.includes('deliverTo('), false);
+    const sql = readFileSync(new URL('../../supabase/migrations/0071_phone_first_auth.sql', import.meta.url), 'utf8');
+    assert.match(sql, /alter column whatsapp_opt_in set default false/);
+    assert.match(sql, /create table public\.in_app_notices/);
+    assert.doesNotMatch(sql, /drop policy/i);
+    assert.doesNotMatch(sql, /delete from/i);
   });
 });

@@ -10,10 +10,9 @@ import { useAuth } from '@/lib/auth';
 import { accountLabel } from '@/lib/domain';
 import { internalPath } from '@/lib/nav';
 import { useMagicLinkCallback } from '@/lib/useMagicLinkCallback';
-import { whatsappAuthEnabled } from '@/lib/whatsappAuth';
 
 function loginSubtitle(): string {
-  return whatsappAuthEnabled() ? 'קוד ב-SMS או במייל, בלי סיסמה' : 'קוד למייל, בלי סיסמה';
+  return 'קוד ב-SMS, בלי סיסמה';
 }
 
 // The magic link's landing page (`emailRedirectTo`); the form also lives in the profile tab.

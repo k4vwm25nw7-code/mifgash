@@ -131,17 +131,74 @@ export async function deletePushToken(token: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+export type WhatsappConsent = { optedIn: boolean; promptedAt: string | null };
+
+const consentListeners = new Set<() => void>();
+
+// The prompt and the settings switch both read this column. Either write wakes the other.
+export function subscribeWhatsappConsent(listener: () => void): () => void {
+  consentListeners.add(listener);
+  return () => consentListeners.delete(listener);
+}
+
+function notifyWhatsappConsent(): void {
+  for (const listener of consentListeners) listener();
+}
+
 export async function getWhatsappOptIn(userId: string): Promise<boolean> {
   const row = check(
     await getSupabase().from('profiles').select('whatsapp_opt_in').eq('id', userId).single<{ whatsapp_opt_in: boolean | null }>(),
   );
-  return row.whatsapp_opt_in !== false;
+  return row.whatsapp_opt_in === true;
+}
+
+export async function getWhatsappConsent(userId: string): Promise<WhatsappConsent> {
+  const row = check(
+    await getSupabase()
+      .from('profiles')
+      .select('whatsapp_opt_in, whatsapp_prompted_at')
+      .eq('id', userId)
+      .single<{ whatsapp_opt_in: boolean | null; whatsapp_prompted_at: string | null }>(),
+  );
+  return { optedIn: row.whatsapp_opt_in === true, promptedAt: row.whatsapp_prompted_at };
+}
+
+async function writeWhatsappChoice(optedIn: boolean, prompted: boolean): Promise<void> {
+  const { data, error: userError } = await getSupabase().auth.getUser();
+  if (userError || !data.user) throw new Error('not signed in');
+  const patch: { whatsapp_opt_in: boolean; whatsapp_prompted_at?: string } = { whatsapp_opt_in: optedIn };
+  if (prompted) patch.whatsapp_prompted_at = new Date().toISOString();
+  const { error } = await getSupabase().from('profiles').update(patch).eq('id', data.user.id);
+  if (error) throw new Error(error.message);
+  notifyWhatsappConsent();
 }
 
 export async function setWhatsappOptIn(value: boolean): Promise<void> {
-  const { data, error: userError } = await getSupabase().auth.getUser();
-  if (userError || !data.user) throw new Error('not signed in');
-  const { error } = await getSupabase().from('profiles').update({ whatsapp_opt_in: value }).eq('id', data.user.id);
+  await writeWhatsappChoice(value, true);
+}
+
+export async function answerWhatsappPrompt(optedIn: boolean): Promise<void> {
+  await writeWhatsappChoice(optedIn, true);
+}
+
+export type InAppNotice = { id: string; title: string; body: string; created_at: string };
+
+export async function listInAppNotices(): Promise<InAppNotice[]> {
+  const { data, error } = await getSupabase()
+    .from('in_app_notices')
+    .select('id, title, body, created_at')
+    .is('read_at', null)
+    .order('created_at', { ascending: false })
+    .limit(20);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as InAppNotice[];
+}
+
+export async function markInAppNoticeRead(id: string): Promise<void> {
+  const { error } = await getSupabase()
+    .from('in_app_notices')
+    .update({ read_at: new Date().toISOString() })
+    .eq('id', id);
   if (error) throw new Error(error.message);
 }
 

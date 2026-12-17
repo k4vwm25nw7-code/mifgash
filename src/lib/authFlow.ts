@@ -3,17 +3,10 @@
 
 export const RESEND_SECONDS = 60;
 
-// A signup checkbox is applied only for a login that was just created, and only
-// to record an opt-out. A checked box matches the column default, so a later
-// sign-in does not turn notifications back on.
-export const SIGNUP_OPT_IN_WINDOW_MS = 10 * 60 * 1000;
-
-export function shouldApplySignupWhatsappOptIn(createdAt: string, now: Date, checked: boolean): boolean {
-  if (checked) return false;
-  const created = Date.parse(createdAt);
-  if (Number.isNaN(created)) return false;
-  const delta = now.getTime() - created;
-  return delta <= SIGNUP_OPT_IN_WINDOW_MS && delta >= -60_000;
+// The one-time WhatsApp prompt is for an account that has not approved notices
+// and has not already answered. A later sign-in does not ask again.
+export function shouldOfferWhatsappPrompt(optedIn: boolean, promptedAt: string | null): boolean {
+  return !optedIn && !promptedAt;
 }
 
 // Supabase phone-provider channel for sign-in and for adding a phone.

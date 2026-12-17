@@ -5473,24 +5473,87 @@ describe('whatsapp notice opt-in', () => {
     if (failures.length) throw new Error(failures.join('\n'));
   });
 
-  it('defaults the new column on, lets the owner change it, and hides the template table', async () => {
+  it('defaults the new column off, lets the owner change it, and hides the template table', async () => {
     const [owner, stranger] = await Promise.all([waUser(), waUser()]);
-    const mine = await owner.client.from('profiles').select('whatsapp_opt_in').eq('id', owner.id).single();
+    const mine = await owner.client.from('profiles').select('whatsapp_opt_in, whatsapp_prompted_at').eq('id', owner.id).single();
     assert.ifError(mine.error);
-    assert.equal(mine.data.whatsapp_opt_in, true);
+    assert.equal(mine.data.whatsapp_opt_in, false);
+    assert.equal(mine.data.whatsapp_prompted_at, null);
     const updated = await owner.client
       .from('profiles')
-      .update({ whatsapp_opt_in: false })
+      .update({ whatsapp_opt_in: true })
       .eq('id', owner.id)
       .select('whatsapp_opt_in')
       .single();
     assert.ifError(updated.error);
-    assert.equal(updated.data.whatsapp_opt_in, false);
+    assert.equal(updated.data.whatsapp_opt_in, true);
     assertHidden(await stranger.client.from('profiles').select('whatsapp_opt_in').eq('id', owner.id));
     assertHidden(await anon.from('whatsapp_templates').select('key'));
     assertHidden(await owner.client.from('whatsapp_templates').select('key'));
     const stored = await admin.from('whatsapp_templates').select('key');
     assert.ifError(stored.error);
     assert.ok((stored.data ?? []).length >= 15);
+  });
+});
+
+describe('phone-first in-app notices', () => {
+  const made = [];
+
+  async function p290User() {
+    const email = `test-p290-${randomUUID()}@example.com`;
+    const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
+    assert.ifError(error);
+    made.push(data.user.id);
+    let client;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        ({ client } = await signInAs(admin, email));
+        break;
+      } catch (signInError) {
+        if (signInError?.status !== 429 || attempt >= 8) throw signInError;
+        await new Promise((resolve) => setTimeout(resolve, 30_000));
+      }
+    }
+    return { id: data.user.id, client };
+  }
+
+  after(async () => {
+    const failures = [];
+    for (const id of made) {
+      const { error } = await admin.auth.admin.deleteUser(id);
+      if (error && error.status !== 404) failures.push(`${id}: ${error.message}`);
+    }
+    if (failures.length) throw new Error(failures.join('\n'));
+  });
+
+  it('stores a notice for the owner only, and clients cannot insert one', async () => {
+    const [owner, stranger] = await Promise.all([p290User(), p290User()]);
+    const inserted = await admin.from('in_app_notices').insert({
+      user_id: owner.id,
+      kind: 'tutor_approved',
+      title: 'הפרופיל אושר',
+      body: 'אפשר להמשיך מהאפליקציה.',
+    }).select('id').single();
+    assert.ifError(inserted.error);
+    const mine = await owner.client.from('in_app_notices').select('id, title').eq('id', inserted.data.id);
+    assert.ifError(mine.error);
+    assert.equal(mine.data.length, 1);
+    assertHidden(await stranger.client.from('in_app_notices').select('title').eq('id', inserted.data.id));
+    assertHidden(await anon.from('in_app_notices').select('title'));
+    const forbidden = await owner.client.from('in_app_notices').insert({
+      user_id: owner.id,
+      kind: 'tutor_approved',
+      title: 'לא',
+      body: 'לקוח לא כותב שורה',
+    });
+    assert.ok(forbidden.error);
+    const read = await owner.client
+      .from('in_app_notices')
+      .update({ read_at: new Date().toISOString() })
+      .eq('id', inserted.data.id)
+      .select('read_at')
+      .single();
+    assert.ifError(read.error);
+    assert.ok(read.data.read_at);
   });
 });

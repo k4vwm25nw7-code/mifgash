@@ -15,7 +15,7 @@ import { Section } from '@/components/Section';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
-import { deleteTutorAlert, fetchLocalities, getWhatsappOptIn, listBlockedUsers, listTutorAlerts, removeBlock, setWhatsappOptIn, type TutorAlert, type UserBlock } from '@/lib/api';
+import { deleteTutorAlert, fetchLocalities, getWhatsappOptIn, listBlockedUsers, listTutorAlerts, removeBlock, setWhatsappOptIn, subscribeWhatsappConsent, type TutorAlert, type UserBlock } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { isEmail, isSixDigitCode, otpErrorMessage, RESEND_SECONDS } from '@/lib/authFlow';
 import { accountLabel, formatIsraeliPhone, normalizeIsraeliPhone, type Locality } from '@/lib/domain';
@@ -23,7 +23,6 @@ import { addContact, verifyAddContact, type Channel } from '@/lib/otp';
 import { navItems, type NavLink } from '@/lib/nav';
 import { alertSummary } from '@/lib/tutorAlerts';
 import { formatDate } from '@/lib/format';
-import { whatsappAuthEnabled } from '@/lib/whatsappAuth';
 
 const FAMILY_LINK: NavLink = { key: 'family', href: '/family', label: 'המשפחה' };
 
@@ -137,8 +136,8 @@ function AddContactSection({ channel }: { channel: Channel }) {
       title={title}
       hint={
         isPhone
-          ? 'אחרי האימות אפשר להתחבר לאותו חשבון גם בקוד ב-SMS.'
-          : 'אחרי האימות אפשר להתחבר לאותו חשבון גם בקוד במייל.'
+          ? 'החשבון נכנס עם מייל. הוסיפו מספר טלפון לאותו חשבון. מספר ששייך לחשבון אחר לא ימוזג.'
+          : 'אחרי האימות אפשר להתחבר לאותו חשבון גם בקוד במייל. המייל לא חובה.'
       }>
       <Field
         label={isPhone ? 'נייד' : 'מייל'}
@@ -263,16 +262,21 @@ function WhatsappNoticesSection({ userId }: { userId: string }) {
 
   useEffect(() => {
     let active = true;
-    getWhatsappOptIn(userId).then(
-      (on) => {
-        if (active) setValue(on);
-      },
-      () => {
-        if (active) setError('לא ניתן לטעון את ההגדרה. נסו שוב.');
-      },
-    );
+    const pull = () => {
+      getWhatsappOptIn(userId).then(
+        (on) => {
+          if (active) setValue(on);
+        },
+        () => {
+          if (active) setError('לא ניתן לטעון את ההגדרה. נסו שוב.');
+        },
+      );
+    };
+    pull();
+    const unsubscribe = subscribeWhatsappConsent(pull);
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [userId]);
 
@@ -294,7 +298,7 @@ function WhatsappNoticesSection({ userId }: { userId: string }) {
   return (
     <Section
       title="עדכונים"
-      hint="עדכונים על שיעורים נשלחים בווטסאפ כשיש מספר מאומת ובחרת לקבל אותם. בלי מספר, אחרי כיבוי, או כשההודעה לא נמסרה, הם נשלחים במייל.">
+      hint="ברירת המחדל כבויה. אחרי אישור, עדכונים נשלחים בווטסאפ כשיש מספר מאומת. בלי אישור הם נשארים באפליקציה, או נשלחים למייל אם הוספתם מייל.">
       {value === null && !error ? (
         <LoadingState label="טוענים את ההגדרה">
           <SkeletonRows count={1} />
@@ -413,11 +417,8 @@ export default function Profile() {
   }
 
   if (!session) {
-    const guestSubtitle = whatsappAuthEnabled()
-      ? 'התחברות בקוד ב-SMS או במייל, בלי סיסמה'
-      : 'התחברות בקוד למייל, בלי סיסמה';
     return (
-      <ScreenShell title="פרופיל" subtitle={guestSubtitle} back={null}>
+      <ScreenShell title="פרופיל" subtitle="התחברות בקוד ב-SMS, בלי סיסמה" back={null}>
         <LoginForm />
         <BecomeTutorCard />
         <LegalLinks />
@@ -430,9 +431,8 @@ export default function Profile() {
   const links = roleLoading ? navLinks : withFamily(navLinks, role);
   const skeletons = items.length - links.length;
   const showTutorJoin = !roleLoading && role !== 'tutor';
-  const waAuth = whatsappAuthEnabled();
-  const showAddPhone = waAuth && !session.user.phone_confirmed_at;
-  const showAddEmail = waAuth && !session.user.email;
+  const showAddPhone = !session.user.phone_confirmed_at;
+  const showAddEmail = !session.user.email;
   return (
     <ScreenShell title="פרופיל" back={null}>
       <Section>

@@ -4,9 +4,10 @@
 // nothing unless NOTICE_EMAIL_ENABLED is 'true' and the x-cron-secret header
 // equals CRON_SECRET. User notices (pros and students) go to WhatsApp when
 // NOTIFY_WHATSAPP_ENABLED is 'true', the login has a verified phone and
-// profiles.whatsapp_opt_in, and a Content SID is stored. Otherwise, and whenever
-// WhatsApp fails, the same notice is emailed. Operator mail (admin, contact,
-// reports) stays on email. Sends through Gmail SMTP on port 465 (implicit TLS;
+// profiles.whatsapp_opt_in, and a Content SID is stored. Otherwise the notice is
+// emailed when the login has a deliverable address, and kept in the app when it
+// does not. Operator mail (admin, contact, reports) stays on email to CONTACT_TO.
+// Sends through Gmail SMTP on port 465 (implicit TLS;
 // Edge blocks 25 and 587) with SMTP_USER / SMTP_PASS. Twilio credentials are
 // TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and
 // TWILIO_MESSAGING_SERVICE_SID.
@@ -37,7 +38,7 @@ import {
   PUBLIC_APP_BASE,
 } from './notices.ts';
 import { STALE_OUTBOX_TABLES, staleClaimCutoffIso } from './staleClaims.ts';
-import { whatsappVariables, type WhatsAppTemplateKey, type NoticeFacts } from './whatsapp.ts';
+import { inAppNoticeFields, whatsappVariables, type WhatsAppTemplateKey, type NoticeFacts } from './whatsapp.ts';
 import { deliverNotice, twilioConfigFrom, type NoticeRecipient } from './whatsappSend.ts';
 import catalog from '../../whatsapp-templates.json' with { type: 'json' };
 
@@ -171,7 +172,7 @@ Deno.serve(async (req) => {
       else {
         const { data, error } = await db.from('profiles').select('whatsapp_opt_in').eq('id', person.id).maybeSingle();
         // deno-lint-ignore no-explicit-any
-        optedIn = !error && (data as any)?.whatsapp_opt_in !== false;
+        optedIn = !error && (data as any)?.whatsapp_opt_in === true;
         optInCache.set(person.id, optedIn);
       }
     }
@@ -184,6 +185,17 @@ Deno.serve(async (req) => {
       templateKey,
       variables: whatsappVariables(templateKey, facts),
       email: person?.email,
+      sendInApp: async () => {
+        if (!person) throw new Error('no recipient');
+        const fields = inAppNoticeFields(mail.subject, mail.text);
+        const { error } = await db.from('in_app_notices').insert({
+          user_id: person.id,
+          kind: templateKey,
+          title: fields.title,
+          body: fields.body,
+        });
+        if (error) throw error;
+      },
       warn: (message) => {
         if (templateWarned.has(message)) return;
         templateWarned.add(message);

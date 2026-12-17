@@ -1,28 +1,26 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { isEmail, isSixDigitCode, otpErrorMessage, RESEND_SECONDS } from '@/lib/authFlow';
 import { formatIsraeliPhone, normalizeIsraeliPhone } from '@/lib/domain';
-import { applySignupWhatsappChoice, sendCode, verifyCode, type Channel } from '@/lib/otp';
-import { whatsappAuthEnabled } from '@/lib/whatsappAuth';
+import { sendCode, verifyCode, type Channel } from '@/lib/otp';
 
 import { Button } from './Button';
 import { CodeStep, useCountdown } from './CodeStep';
 import { Field } from './Field';
 import { Section } from './Section';
-import { colors, radius, space, ui } from './theme';
+import { colors, type as textType } from './theme';
 
-// Email or (when flagged) SMS to a phone, then a 6-digit code; on /login and the profile tab.
+// Phone is the only new sign-in. An existing email login uses the small link,
+// then adds a phone to the same account from the profile.
 export function LoginForm() {
-  const waAuth = whatsappAuthEnabled();
-  const [channel, setChannel] = useState<Channel>(waAuth ? 'phone' : 'email');
+  const [channel, setChannel] = useState<Channel>('phone');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [whatsappOptIn, setWhatsappOptIn] = useState(true);
   const [wait, startWait] = useCountdown();
 
   async function send(to: string) {
@@ -68,7 +66,6 @@ export function LoginForm() {
     setBusy(true);
     try {
       await verifyCode(channel, sentTo, code);
-      await applySignupWhatsappChoice(whatsappOptIn);
     } catch (e) {
       setError(otpErrorMessage(e, 'verify'));
     } finally {
@@ -103,92 +100,56 @@ export function LoginForm() {
         onResend={() => void send(sentTo)}
         changeTitle={phoneSent ? 'שינוי מספר' : 'שינוי מייל'}
         onChange={() => switchTo(channel)}>
-        <WhatsappOptInCheck value={whatsappOptIn} onChange={setWhatsappOptIn} />
-        {phoneSent ? (
-          <Button title="לא קיבלת? כניסה במייל" variant="ghost" onPress={() => switchTo('email')} block />
-        ) : (
-          <Text style={ui.muted}>אפשר גם ללחוץ על הקישור שבמייל.</Text>
-        )}
+        {phoneSent ? null : <Text style={textType.small}>אפשר גם ללחוץ על הקישור שבמייל.</Text>}
       </CodeStep>
     );
   }
 
-  if (waAuth && channel === 'phone') {
+  if (channel === 'email') {
     return (
-      <Section title="כניסה עם מספר טלפון" hint="נשלח קוד התחברות ב-SMS לנייד שלך. אין צורך בסיסמה.">
+      <Section title="חשבון ישן עם מייל" hint="נשלח קוד למייל. אחרי הכניסה מוסיפים מספר טלפון לאותו חשבון.">
         <Field
-          label="נייד"
-          value={phone}
-          onChangeText={setPhone}
-          inputMode="tel"
-          keyboardType="phone-pad"
-          autoComplete="tel"
-          placeholder="050-1234567"
+          label="מייל"
+          value={email}
+          onChangeText={setEmail}
+          inputMode="email"
+          autoCapitalize="none"
+          autoComplete="email"
+          placeholder="name@example.com"
           error={error ?? undefined}
           style={styles.ltr}
         />
-        <WhatsappOptInCheck value={whatsappOptIn} onChange={setWhatsappOptIn} />
-        <Button title="שליחת קוד התחברות" onPress={() => void submitPhone()} busy={busy} block />
-        <Button title="כניסה במייל" variant="ghost" onPress={() => switchTo('email')} block />
+        <Button title="שליחת קוד התחברות" onPress={() => void submitEmail()} busy={busy} block />
+        <Pressable accessibilityRole="link" onPress={() => switchTo('phone')} style={styles.legacy}>
+          <Text style={styles.legacyText}>כניסה עם מספר טלפון</Text>
+        </Pressable>
       </Section>
     );
   }
 
   return (
-    <Section title="המייל שלך" hint="נשלח אליך קוד התחברות במייל. אין צורך בסיסמה.">
+    <Section title="כניסה עם מספר טלפון" hint="נשלח קוד התחברות ב-SMS לנייד. אין צורך בסיסמה.">
       <Field
-        label="מייל"
-        value={email}
-        onChangeText={setEmail}
-        inputMode="email"
-        autoCapitalize="none"
-        autoComplete="email"
-        placeholder="name@example.com"
+        label="נייד"
+        value={phone}
+        onChangeText={setPhone}
+        inputMode="tel"
+        keyboardType="phone-pad"
+        autoComplete="tel"
+        placeholder="050-1234567"
         error={error ?? undefined}
         style={styles.ltr}
       />
-      <WhatsappOptInCheck value={whatsappOptIn} onChange={setWhatsappOptIn} />
-      <Button title="שליחת קוד התחברות" onPress={() => void submitEmail()} busy={busy} block />
-      {waAuth ? <Button title="כניסה עם מספר טלפון" variant="ghost" onPress={() => switchTo('phone')} block /> : null}
+      <Button title="שליחת קוד התחברות" onPress={() => void submitPhone()} busy={busy} block />
+      <Pressable accessibilityRole="link" onPress={() => switchTo('email')} style={styles.legacy}>
+        <Text style={styles.legacyText}>יש לי חשבון ישן עם מייל</Text>
+      </Pressable>
     </Section>
   );
 }
 
-function WhatsappOptInCheck({ value, onChange }: { value: boolean; onChange: (value: boolean) => void }) {
-  return (
-    <View>
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: value }}
-        aria-checked={value}
-        onPress={() => onChange(!value)}
-        style={styles.checkRow}>
-        <View style={[styles.checkBox, value && styles.checkBoxOn]}>
-          {value ? <Text style={styles.checkMark}>✓</Text> : null}
-        </View>
-        <Text style={ui.text}>קבלת עדכונים בווטסאפ</Text>
-      </Pressable>
-      <Text style={ui.muted}>{WHATSAPP_OPT_IN_HINT}</Text>
-    </View>
-  );
-}
-
-const WHATSAPP_OPT_IN_HINT =
-  'אפשר לשנות בכל עת בפרופיל. בלי מספר מאומת, אחרי כיבוי, או כשההודעה לא נמסרה, העדכונים נשלחים במייל.';
-
 const styles = StyleSheet.create({
   ltr: { textAlign: 'left' },
-  checkRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44 },
-  checkBox: {
-    width: 22,
-    height: 22,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.background,
-  },
-  checkBoxOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  checkMark: { color: colors.onPrimary, fontSize: 14, lineHeight: 18 },
+  legacy: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  legacyText: { ...textType.small, color: colors.primary, textDecorationLine: 'underline' },
 });

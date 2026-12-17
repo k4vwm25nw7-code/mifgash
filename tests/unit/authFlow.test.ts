@@ -9,8 +9,7 @@ import {
   otpErrorMessage,
   PHONE_OTP_CHANNEL,
   RESEND_SECONDS,
-  shouldApplySignupWhatsappOptIn,
-  SIGNUP_OPT_IN_WINDOW_MS,
+  shouldOfferWhatsappPrompt,
 } from '../../src/lib/authFlow.ts';
 
 describe('phone OTP channel', () => {
@@ -41,20 +40,12 @@ describe('code input', () => {
   });
 });
 
-describe('signup whatsapp opt-in', () => {
-  const now = new Date('2026-12-16T18:00:00.000Z');
-
-  it('records only an unchecked box on a login created just now', () => {
-    const created = new Date(now.getTime() - 30_000).toISOString();
-    assert.equal(shouldApplySignupWhatsappOptIn(created, now, false), true);
-    assert.equal(shouldApplySignupWhatsappOptIn(created, now, true), false);
-    assert.equal(SIGNUP_OPT_IN_WINDOW_MS, 10 * 60 * 1000);
-  });
-
-  it('leaves an existing login alone', () => {
-    const created = new Date(now.getTime() - SIGNUP_OPT_IN_WINDOW_MS - 1000).toISOString();
-    assert.equal(shouldApplySignupWhatsappOptIn(created, now, false), false);
-    assert.equal(shouldApplySignupWhatsappOptIn('not-a-date', now, false), false);
+describe('whatsapp consent prompt', () => {
+  it('asks once when notices are still off and nobody has answered', () => {
+    assert.equal(shouldOfferWhatsappPrompt(false, null), true);
+    assert.equal(shouldOfferWhatsappPrompt(true, null), false);
+    assert.equal(shouldOfferWhatsappPrompt(false, '2026-12-17T00:00:00.000Z'), false);
+    assert.equal(shouldOfferWhatsappPrompt(true, '2026-12-17T00:00:00.000Z'), false);
   });
 });
 

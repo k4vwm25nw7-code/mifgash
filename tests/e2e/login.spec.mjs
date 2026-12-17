@@ -1,13 +1,13 @@
-// Sign-in with the 6-digit email code. The code request is answered locally,
-// so no email is sent; the code comes from admin generateLink.
+// An existing email login uses the small link, then the profile asks for a phone
+// on the same account. The code request is answered locally, so no email is sent.
 import { expect, test } from '@playwright/test';
 
 import { adminClient, createUser, readState, withBackoff } from './lib.mjs';
 
-test('d. a code from the email signs in and returns to the next page', async ({ page }) => {
+test('d. a legacy email code signs in and asks to add a phone', async ({ page }) => {
   const state = readState();
   const admin = adminClient();
-  const user = await createUser(admin, state, process.env.E2E_STATE_FILE);
+  const user = await createUser(admin, state, process.env.E2E_STATE_FILE, 'p290');
 
   let requested = null;
   await page.route(
@@ -18,10 +18,11 @@ test('d. a code from the email signs in and returns to the next page', async ({ 
     },
   );
 
-  await page.goto('login?next=/family');
-  const optIn = page.getByRole('checkbox', { name: 'קבלת עדכונים בווטסאפ' });
-  await expect(optIn).toBeVisible();
-  await expect(optIn).toBeChecked();
+  await page.goto('login?next=/profile');
+  await expect(page.getByRole('heading', { name: 'כניסה עם מספר טלפון' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'קבלת עדכונים בווטסאפ' })).toHaveCount(0);
+  await expect(page.getByLabel('מייל')).toHaveCount(0);
+  await page.getByRole('link', { name: 'יש לי חשבון ישן עם מייל' }).click();
   await page.getByLabel('מייל').fill(user.email);
   await page.getByRole('button', { name: 'שליחת קוד התחברות' }).click();
   const code = page.getByLabel('קוד');
@@ -38,6 +39,7 @@ test('d. a code from the email signs in and returns to the next page', async ({ 
   await code.fill(data.properties.email_otp);
   await page.getByRole('button', { name: 'התחברות', exact: true }).click();
 
-  await expect(page).toHaveURL(/\/family$/);
-  await expect(page.getByLabel('שם', { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page.getByRole('heading', { name: 'הוספת מספר טלפון' })).toBeVisible();
+  await expect(page.getByText(user.email)).toBeVisible();
 });

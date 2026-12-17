@@ -20,6 +20,7 @@ import {
   countLabel,
   coverCrop,
   DOMAINS,
+  accountPhoneField,
   formatIsraeliPhone,
   gridHours,
   isAllowedImageType,
@@ -853,6 +854,10 @@ describe('accountLabel', () => {
 describe('formatIsraeliPhone and whatsappLink', () => {
   it('formats a stored number for display and for wa.me', () => {
     assert.equal(formatIsraeliPhone('+972501234567'), '050-1234567');
+    assert.equal(accountPhoneField('972501234567'), '050-1234567');
+    assert.equal(accountPhoneField('+972501234567'), '050-1234567');
+    assert.equal(accountPhoneField(''), '');
+    assert.equal(accountPhoneField('not-a-phone'), '');
     assert.equal(whatsappLink('+972501234567'), 'https://wa.me/972501234567');
   });
 });

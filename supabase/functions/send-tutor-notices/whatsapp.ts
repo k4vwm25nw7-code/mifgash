@@ -2,7 +2,7 @@
 // Import-free so node --test and the Deno function both load it.
 // The approved sender is the Messaging Service (env), never a hardcoded SID.
 
-import { lessonReminderDayWord } from './notices.ts';
+import { deliverable, lessonReminderDayWord } from './notices.ts';
 
 const TIME_ZONE = 'Asia/Jerusalem';
 
@@ -86,9 +86,21 @@ export function chooseNoticeChannel(input: {
   contentSid: string | null;
   phone: string | null;
   optedIn: boolean;
-}): 'whatsapp' | 'email' {
-  if (!input.flagOn || !input.twilioReady || !input.contentSid || !input.phone || !input.optedIn) return 'email';
-  return 'whatsapp';
+  email?: string | null;
+}): 'whatsapp' | 'email' | 'in_app' {
+  if (input.flagOn && input.twilioReady && input.contentSid && input.phone && input.optedIn) return 'whatsapp';
+  if (deliverable(input.email)) return 'email';
+  return 'in_app';
+}
+
+// Title and body stored for a person with no deliverable email. Caps match
+// in_app_notices. Direction marks from the mail plain text are dropped.
+export function inAppNoticeFields(subject: string, text: string): { title: string; body: string } {
+  const clean = (value: string) => value.replace(/[\u200e\u200f\r]/g, '').replace(/[ \t]+\n/g, '\n').trim();
+  const title = clean(subject).replace(/\s+/g, ' ').slice(0, 120);
+  const body = clean(text).slice(0, 500);
+  const safeTitle = title || 'עדכון';
+  return { title: safeTitle, body: body || safeTitle };
 }
 
 export function isWhatsAppLimitError(status: number, body: string): boolean {

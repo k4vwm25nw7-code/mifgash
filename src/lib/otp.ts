@@ -1,7 +1,7 @@
 import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 
-import { PHONE_OTP_CHANNEL, shouldApplySignupWhatsappOptIn } from './authFlow';
+import { PHONE_OTP_CHANNEL } from './authFlow';
 import { getSupabase } from './supabase';
 
 // The only module that sends and checks sign-in codes and contact verification.
@@ -40,25 +40,6 @@ export async function addContact(channel: Channel, to: string): Promise<void> {
   const attributes = channel === 'phone' ? { phone: to, channel: PHONE_OTP_CHANNEL } : { email: to };
   const { error } = await getSupabase().auth.updateUser(attributes, { emailRedirectTo: emailRedirectTo() });
   if (error) throw error;
-}
-
-// Records an unchecked signup box on a login that was just created. A checked
-// box matches the column default and is not written, so a later sign-in does
-// not undo a choice made in settings. Failures stay quiet: sign-in already worked.
-export async function applySignupWhatsappChoice(checked: boolean): Promise<void> {
-  try {
-    if (checked) return;
-    const { data, error } = await getSupabase().auth.getUser();
-    if (error || !data.user?.created_at) return;
-    if (!shouldApplySignupWhatsappOptIn(data.user.created_at, new Date(), checked)) return;
-    const { error: updateError } = await getSupabase()
-      .from('profiles')
-      .update({ whatsapp_opt_in: false })
-      .eq('id', data.user.id);
-    if (updateError) return;
-  } catch {
-    return;
-  }
 }
 
 export async function verifyAddContact(channel: Channel, to: string, code: string): Promise<void> {
