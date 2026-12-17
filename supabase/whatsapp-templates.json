@@ -54,37 +54,37 @@
     },
     {
       "key": "tutor_cancel_admin",
-      "name": "mifgash_tutor_cancel_admin",
+      "name": "leenk_tutor_cancel_admin",
       "language": "he",
       "category": "UTILITY",
-      "body": "השיעור בתאריך {{1}} בשעה {{2}} בוטל על ידי הנהלת מפגש. השעה פנויה שוב ביומן.",
+      "body": "השיעור בתאריך {{1}} בשעה {{2}} בוטל על ידי הנהלת Leenk. השעה פנויה שוב ביומן.",
       "samples": {
         "1": "יום חמישי 15 בינואר",
         "2": "16:00"
       },
-      "content_sid": "HX5f0fc9d6d20c22f039c718df102a52a0"
+      "content_sid": "HX56692a82fb0243dae9939baf87df9966"
     },
     {
       "key": "tutor_approved",
-      "name": "mifgash_tutor_approved",
+      "name": "leenk_tutor_approved",
       "language": "he",
       "category": "UTILITY",
-      "body": "הפרופיל שלך במפגש אושר. {{1}} הפרטים זמינים באפליקציה.",
+      "body": "הפרופיל שלך ב־Leenk אושר. {{1}} הפרטים זמינים באפליקציה.",
       "samples": {
         "1": "הוא מופיע בחיפוש."
       },
-      "content_sid": "HXe538d5568df4a89db98a6e3c5fbacfa0"
+      "content_sid": "HXc52dfdd4d97d31ae3c2ec55c9751c058"
     },
     {
       "key": "tutor_rejected",
-      "name": "mifgash_tutor_rejected",
+      "name": "leenk_tutor_rejected",
       "language": "he",
       "category": "UTILITY",
-      "body": "הפרופיל שלך במפגש לא אושר כרגע. {{1}} אפשר לערוך את הפרופיל ולשלוח אותו שוב לבדיקה.",
+      "body": "הפרופיל שלך ב־Leenk לא אושר כרגע. {{1}} אפשר לערוך את הפרופיל ולשלוח אותו שוב לבדיקה.",
       "samples": {
         "1": "לא צוינה סיבה."
       },
-      "content_sid": "HXe248cf919dd84bbc82ca383ae11191ce"
+      "content_sid": "HX5d3b2366f16b38fc902437e8e834d458"
     },
     {
       "key": "family_confirmed",
@@ -158,23 +158,24 @@
     },
     {
       "key": "family_tutor_account_deleted",
-      "name": "mifgash_family_tutor_account_deleted_v2",
+      "name": "leenk_family_tutor_account_deleted",
       "language": "he",
       "category": "UTILITY",
-      "body": "השיעור עם {{1}} {{2}} בוטל כי החשבון של בעל המקצוע נמחק. המועד היה {{3}} בשעה {{4}}. אפשר לחפש בעל מקצוע אחר במפגש.",
+      "body": "השיעור עם {{1}} {{2}} בוטל כי החשבון של בעל המקצוע נמחק. המועד היה {{3}} בשעה {{4}}. אפשר לחפש בעל מקצוע אחר ב־Leenk.",
       "samples": {
         "1": "דנה",
         "2": "עבור נועה",
         "3": "יום חמישי 15 בינואר",
         "4": "16:00"
-      }
+      },
+      "content_sid": "HX9efb25f3d259696afe2dc2f04b414011"
     },
     {
       "key": "lesson_reminder",
-      "name": "mifgash_lesson_reminder",
+      "name": "leenk_lesson_reminder_v2",
       "language": "he",
       "category": "UTILITY",
-      "body": "תזכורת: {{1}} יש שיעור עם {{2}} {{3}} בתאריך {{4}} בשעות {{5}}. הפרטים במפגש.",
+      "body": "תזכורת מ־Leenk לשיעור הקרוב: {{1}} יש שיעור עם {{2}} {{3}} בתאריך {{4}} בשעות {{5}}. את הפרטים המלאים של השיעור אפשר לראות באפליקציה, ושם אפשר גם לעדכן את המועד.",
       "samples": {
         "1": "מחר",
         "2": "דנה",
@@ -182,18 +183,19 @@
         "4": "יום חמישי 15 בינואר",
         "5": "16:00–17:00"
       },
-      "content_sid": "HX9be933bbaf67d58054ab05a7e3ca5f3f"
+      "content_sid": "HX95e856a920d120601d118f6258f38ae9"
     },
     {
       "key": "new_tutor_alert",
-      "name": "mifgash_new_tutor_alert_v2",
+      "name": "leenk_new_tutor_alert",
       "language": "he",
       "category": "UTILITY",
-      "body": "פרופיל חדש שמתאים לסינון ששמרת: {{1}}. {{2}} אפשר לבטל את ההתראה במפגש.",
+      "body": "פרופיל חדש שמתאים לסינון ששמרת: {{1}}. {{2}} אפשר לבטל את ההתראה ב־Leenk.",
       "samples": {
         "1": "דנה, מתמטיקה",
         "2": "החל מ-120 שקלים לשיעור."
-      }
+      },
+      "content_sid": "HX5c7da30effa46fe3a65e2a0981064c68"
     },
     {
       "key": "tutor_pending_nudge",
@@ -209,37 +211,39 @@
     },
     {
       "key": "tutor_weekly_digest",
-      "name": "mifgash_tutor_weekly_digest",
+      "name": "leenk_tutor_weekly_digest",
       "language": "he",
       "category": "UTILITY",
-      "body": "שלום {{1}}, הסיכום השבועי שלך במפגש מוכן. מספר השיעורים בשבוע הקרוב: {{2}}. את השיעורים והשעות הפנויות אפשר לראות כאן: {{3}} אפשר לכבות את הסיכום השבועי בפרופיל.",
+      "body": "שלום {{1}}, הסיכום השבועי שלך ב־Leenk מוכן. מספר השיעורים בשבוע הקרוב: {{2}}. את השיעורים והשעות הפנויות אפשר לראות כאן: {{3}} אפשר לכבות את הסיכום השבועי בפרופיל.",
       "samples": {
         "1": "דנה",
         "2": "3",
         "3": "https://mifgash-il.pages.dev/weekly-summary"
       },
-      "content_sid": "HXb68bb6be3afd2235d5f1c0683435fd76"
+      "content_sid": "HX599da19484cf65e3e00eed1c109debda"
     },
     {
       "key": "admin_new_tutor",
-      "name": "mifgash_admin_new_tutor",
+      "name": "leenk_admin_new_tutor",
       "language": "he",
       "category": "UTILITY",
-      "body": "פרופיל בעל מקצוע חדש ממתין לאישור: {{1}}. אפשר לאשר בעמוד הניהול במפגש.",
+      "body": "פרופיל בעל מקצוע חדש ממתין לאישור: {{1}}. אפשר לאשר בעמוד הניהול ב־Leenk.",
       "samples": {
         "1": "דנה כהן, מתמטיקה"
-      }
+      },
+      "content_sid": "HXec393e2684dbb499c75829af60430180"
     },
     {
       "key": "admin_content_report",
-      "name": "mifgash_admin_content_report",
+      "name": "leenk_admin_content_report",
       "language": "he",
       "category": "UTILITY",
-      "body": "התקבל דיווח חדש על {{1}}, סיבה: {{2}}. הטיפול בעמוד הניהול במפגש.",
+      "body": "התקבל דיווח חדש על {{1}}, סיבה: {{2}}. הטיפול בעמוד הניהול ב־Leenk.",
       "samples": {
         "1": "פרופיל",
         "2": "ספאם"
-      }
+      },
+      "content_sid": "HX2a6c7a873c3cac1cad3e6dd7f321ba9c"
     }
   ]
 }

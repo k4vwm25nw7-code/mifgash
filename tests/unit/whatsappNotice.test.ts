@@ -130,6 +130,33 @@ describe('whatsapp channel', () => {
     for (const key of WHATSAPP_TEMPLATE_KEYS) assert.match(sqlFrom, new RegExp(`'${key}'`));
   });
 
+  it('names the product Leenk in the nine branded templates', () => {
+    const branded = [
+      'tutor_cancel_admin',
+      'tutor_approved',
+      'tutor_rejected',
+      'family_tutor_account_deleted',
+      'lesson_reminder',
+      'new_tutor_alert',
+      'tutor_weekly_digest',
+      'admin_new_tutor',
+      'admin_content_report',
+    ];
+    for (const template of catalog.templates) {
+      assert.equal(template.body.includes('מפגש'), false, template.key);
+    }
+    for (const key of branded) {
+      const template = catalog.templates.find((item) => item.key === key);
+      assert.ok(template);
+      assert.match(template.body, /Leenk/);
+      assert.match(template.name, /^leenk_/);
+      assert.match(template.content_sid ?? '', /^HX[0-9a-f]{32}$/);
+    }
+    const reminder = catalog.templates.find((item) => item.key === 'lesson_reminder');
+    assert.equal(reminder?.name, 'leenk_lesson_reminder_v2');
+    assert.equal(reminder?.body.match(/\{\{\d+\}\}/g)?.length, 5);
+  });
+
   it('fills every template without a slash form or an empty variable', () => {
     const anonymous = { ...facts, studentName: 'תלמיד/ה' };
     for (const key of WHATSAPP_TEMPLATE_KEYS) {
