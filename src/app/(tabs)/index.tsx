@@ -1,6 +1,17 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  AppState,
+  Image,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -26,9 +37,8 @@ import {
 } from '@/components/FilterSheet';
 import { AnimatedCount } from '@/components/AnimatedCount';
 import { AmbientBackground } from '@/components/AmbientBackground';
-import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
-import { PARALLAX } from '@/components/motion';
+import { COLLAPSED_TITLE_SCALE, PARALLAX } from '@/components/motion';
 import { PageTitle } from '@/components/PageTitle';
 import { PressableScale } from '@/components/PressableScale';
 import { BusyRegion, EmptyState, ErrorState } from '@/components/States';
@@ -37,7 +47,7 @@ import { slop, TouchSlop } from '@/components/TouchSlop';
 import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
 import { AutoHideNotice } from '@/components/AutoHideNotice';
 import { Banner } from '@/components/Section';
-import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
+import { colors, fonts, radius, shadow, space, type, ui } from '@/components/theme';
 import { availableOn, availableThisWeek, createTutorAlert, fetchLocalities, listApprovedTutors, listBlockedIds, listTutorStats } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { excludeBlocked } from '@/lib/moderation';
@@ -73,7 +83,15 @@ import {
   type TutorSort,
   type TutorStats,
 } from '@/lib/domain';
-import { heroChromeHeight, heroCollapseDistance } from '@/lib/homeHero';
+import {
+  heroChromeHeight,
+  heroCollapseDistance,
+  WORDMARK_ASPECT,
+  WORDMARK_MAX_WIDTH,
+  wordmarkHeightForWidth,
+  wordmarkWidthCss,
+  wordmarkWidthForViewport,
+} from '@/lib/homeHero';
 import { pullRefreshesSearch, searchResultOnFailure } from '@/lib/searchRefresh';
 import { loadSearchFilters, saveSearchFilters } from '@/lib/searchMemory';
 import { loadStudentLocality, saveStudentLocality } from '@/lib/studentLocality';
@@ -89,16 +107,21 @@ function touchListY(list: readonly { pageY?: number; clientY?: number }[] | unde
 }
 
 const logo = require('@/assets/images/logo.webp');
+const wordmark = require('@/assets/images/leenk-wordmark.png');
 
 const BAR_HEIGHT = 60;
 const SEARCH_PILL = 60;
 // Gap under the bar, matching the column's horizontal padding.
 const HERO_PAD = space.lg;
+// Gap between the wordmark and the search pill.
+const MARK_GAP = space.md;
 // Band under the pill. The sheet covers radius.xl of it; a short lip stays visible.
 const HERO_BELOW_PILL = radius.xl + space.lg;
-const HERO_HEIGHT = heroChromeHeight(BAR_HEIGHT, HERO_PAD, SEARCH_PILL, HERO_BELOW_PILL);
-// The pill fades out over the distance it takes to slide under the fixed bar.
-const COLLAPSE_DISTANCE = heroCollapseDistance(HERO_PAD, SEARCH_PILL);
+// The widest mark sets the collapse, so a large phone fades the artwork out
+// before the compact bar buttons cover it.
+const MARK_HEIGHT = wordmarkHeightForWidth(WORDMARK_MAX_WIDTH);
+const HERO_HEIGHT = heroChromeHeight(BAR_HEIGHT, HERO_PAD, MARK_HEIGHT, MARK_GAP, SEARCH_PILL, HERO_BELOW_PILL);
+const COLLAPSE_DISTANCE = heroCollapseDistance(HERO_PAD, MARK_HEIGHT, MARK_GAP, SEARCH_PILL);
 const SKELETON_CARDS = 4;
 const webScrollHide = { scrollbarWidth: 'none' };
 
@@ -544,6 +567,7 @@ export default function Browse() {
 
   // Hero collapse: scroll-linked, on the UI thread. React state only flips
   // once, when the compact bar's filter button becomes tappable.
+  const { width: viewport } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
   const reduce = useReducedMotion();
   const scrollY = useSharedValue(0);
@@ -563,6 +587,18 @@ export default function Browse() {
     // Moves at half speed while scrolling; stretches on pull-down overscroll.
     return {
       transform: [{ translateY: y > 0 ? y * PARALLAX : y / 2 }, { scale: y < 0 ? 1 - y / HERO_HEIGHT : 1 }],
+    };
+  });
+  const markStyle = useAnimatedStyle(() => {
+    const y = Math.max(scrollY.value, 0);
+    const opacity = interpolate(y, [0, COLLAPSE_DISTANCE * 0.8], [1, 0], Extrapolation.CLAMP);
+    if (reduce) return { opacity, transform: [{ translateY: 0 }, { scale: 1 }] };
+    return {
+      opacity,
+      transform: [
+        { translateY: y * PARALLAX * 0.6 },
+        { scale: interpolate(y, [0, COLLAPSE_DISTANCE], [1, COLLAPSED_TITLE_SCALE], Extrapolation.CLAMP) },
+      ],
     };
   });
   const pillStyle = useAnimatedStyle(() => {
@@ -624,9 +660,33 @@ export default function Browse() {
           )
         }
         style={Platform.OS === 'web' ? (webScrollHide as object) : undefined}>
-        <View testID="home-hero" style={[styles.hero, { minHeight: HERO_HEIGHT + top }]}>
-          <Animated.View style={[styles.stage, stageStyle]} />
+        <View testID="home-hero" style={styles.hero}>
+          <Animated.View testID="home-hero-stage" style={[styles.stage, stageStyle]} />
           <View style={[styles.heroInner, { paddingTop: top + BAR_HEIGHT + HERO_PAD }]}>
+            <Animated.View
+              style={[styles.markSlot, markStyle]}
+              pointerEvents="none"
+              {...hiddenFromAT(collapsed)}>
+              <View
+                accessibilityRole="image"
+                accessibilityLabel="Leenk – FIND. SYNC. IMPROVE"
+                accessible
+                testID="home-wordmark"
+                style={[
+                  styles.mark,
+                  Platform.OS === 'web' ? styles.markWeb : { width: wordmarkWidthForViewport(viewport) },
+                ]}>
+                <Image
+                  source={wordmark}
+                  accessibilityIgnoresInvertColors
+                  accessible={false}
+                  aria-hidden
+                  importantForAccessibility="no"
+                  resizeMode="contain"
+                  style={styles.markImage}
+                />
+              </View>
+            </Animated.View>
             <Animated.View
               style={[styles.pillRow, pillStyle]}
               pointerEvents={collapsed ? 'none' : 'auto'}
@@ -758,7 +818,7 @@ export default function Browse() {
 
       <View style={[styles.bar, { paddingTop: top, height: top + BAR_HEIGHT }]}>
         <Animated.View style={[StyleSheet.absoluteFill, barStyle]} pointerEvents="none">
-          <Glass tone="deep" style={StyleSheet.absoluteFill} />
+          <View testID="home-bar-fill" style={[StyleSheet.absoluteFill, styles.barFill]} />
         </Animated.View>
         <View style={styles.barRow}>
           <View style={styles.brand}>
@@ -820,15 +880,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingTop: space.sm,
   },
-  hero: { overflow: 'hidden', backgroundColor: colors.brandDeep },
-  stage: { ...StyleSheet.absoluteFill, backgroundColor: colors.brandDeep, backgroundImage: heroGradient },
+  hero: { overflow: 'hidden', backgroundColor: colors.heroPlate },
+  stage: { ...StyleSheet.absoluteFill, backgroundColor: colors.heroPlate },
   heroInner: {
     paddingHorizontal: space.lg,
     paddingBottom: HERO_BELOW_PILL,
+    gap: MARK_GAP,
     width: '100%',
     maxWidth: 640,
     alignSelf: 'center',
   },
+  markSlot: { width: '100%', alignItems: 'center', transformOrigin: 'center top' },
+  mark: { aspectRatio: WORDMARK_ASPECT, alignSelf: 'center' },
+  markWeb: { width: wordmarkWidthCss() as unknown as number },
+  markImage: { width: '100%', height: '100%' },
+  barFill: { backgroundColor: colors.heroPlate },
   pillRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   pill: {
     flex: 1,
@@ -889,7 +955,7 @@ const styles = StyleSheet.create({
   },
   // Hero pill: outer top shoulder at the lens end; `end` places it on the magnifier side on web RTL.
   countOnPill: { top: -6, end: 6 },
-  countOnBrand: { top: -4, end: -4, borderColor: colors.brandMid },
+  countOnBrand: { top: -4, end: -4, borderColor: colors.heroPlate },
   countText: { ...type.caption, fontSize: 11, lineHeight: 14, fontWeight: fonts.bold, color: colors.onPrimary },
   body: {
     marginTop: -radius.xl,

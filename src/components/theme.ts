@@ -4,6 +4,9 @@ import type { TextStyle, ViewStyle } from 'react-native';
 export const colors = {
   brandDeep: '#1E1A6B',
   brandMid: '#4D1D9B',
+  // Owner wordmark plate. The home hero and its collapsed bar use this flat
+  // purple so the mark blends; other screens keep brandMid and the gradient.
+  heroPlate: '#32116A',
   primary: '#6D28D9',
   primaryTint: '#EDE9FE',
   // Fills only (e.g. the logo dot), never text: too light on white.

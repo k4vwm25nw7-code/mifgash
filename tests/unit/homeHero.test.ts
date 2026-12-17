@@ -2,23 +2,54 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { heroChromeHeight, heroCollapseDistance } from '../../src/lib/homeHero.ts';
+import {
+  heroChromeHeight,
+  heroCollapseDistance,
+  WORDMARK_ASPECT,
+  WORDMARK_MAX_WIDTH,
+  WORDMARK_MIN_WIDTH,
+  WORDMARK_PX_H,
+  WORDMARK_PX_W,
+  wordmarkHeightForWidth,
+  wordmarkWidthCss,
+  wordmarkWidthForViewport,
+} from '../../src/lib/homeHero.ts';
 
-// space.lg, the search pill, radius.xl + space.lg (the sheet overlap plus a short lip).
 const BAR = 60;
 const PAD = 16;
+const GAP = 12;
 const PILL = 60;
 const BELOW = 40;
 
-describe('compact home hero', () => {
-  it('is the bar, the gap, the pill and the band under the pill', () => {
-    assert.equal(heroChromeHeight(BAR, PAD, PILL, BELOW), 176);
+describe('home wordmark hero', () => {
+  it('keeps the cropped asset aspect', () => {
+    assert.equal(WORDMARK_PX_W, 975);
+    assert.equal(WORDMARK_PX_H, 501);
+    assert.equal(WORDMARK_ASPECT, WORDMARK_PX_W / WORDMARK_PX_H);
   });
 
-  it('finishes collapsing once the pill has moved under the bar', () => {
-    const distance = heroCollapseDistance(PAD, PILL);
-    assert.equal(distance, PAD + PILL);
-    assert.ok(distance < heroChromeHeight(BAR, PAD, PILL, BELOW));
-    assert.equal(distance, 76);
+  it('scales across phones and caps on a wide window', () => {
+    const small = wordmarkWidthForViewport(320);
+    const phone = wordmarkWidthForViewport(375);
+    const large = wordmarkWidthForViewport(430);
+    const desktop = wordmarkWidthForViewport(1280);
+    assert.ok(small >= WORDMARK_MIN_WIDTH);
+    assert.ok(phone > small);
+    assert.ok(large > phone);
+    assert.equal(desktop, WORDMARK_MAX_WIDTH);
+    assert.ok(large <= desktop);
+    const tallest = wordmarkHeightForWidth(desktop);
+    assert.ok(tallest < 200, `desktop mark is ${tallest}px tall`);
+    assert.ok(wordmarkHeightForWidth(small) < tallest);
+    assert.equal(wordmarkWidthCss(), 'clamp(220px, 78vw, 360px)');
+  });
+
+  it('sizes the resting hero and the collapse from the wordmark block', () => {
+    const mark = wordmarkHeightForWidth(WORDMARK_MAX_WIDTH);
+    const height = heroChromeHeight(BAR, PAD, mark, GAP, PILL, BELOW);
+    assert.equal(height, BAR + PAD + mark + GAP + PILL + BELOW);
+    const distance = heroCollapseDistance(PAD, mark, GAP, PILL);
+    assert.equal(distance, PAD + mark + GAP + PILL);
+    assert.ok(distance < height);
   });
 });

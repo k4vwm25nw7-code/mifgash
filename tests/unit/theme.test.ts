@@ -81,6 +81,12 @@ describe('theme contrast (WCAG AA, 4.5:1)', () => {
     assert.equal(colors.onPrimary, '#FFFFFF');
   });
 
+  it('home wordmark plate keeps white readable', () => {
+    assert.equal(colors.heroPlate, '#32116A');
+    const ratio = contrast(colors.onPrimary, colors.heroPlate);
+    assert.ok(ratio >= AA, `white on heroPlate ${colors.heroPlate}: ${ratio.toFixed(2)}`);
+  });
+
   it('tutor expand name font sizes match expand constants', () => {
     assert.equal(tutorCardNameFontSize, CARD_NAME_FONT_SIZE);
     assert.equal(tutorHeroNameFontSize, HERO_NAME_FONT_SIZE);
