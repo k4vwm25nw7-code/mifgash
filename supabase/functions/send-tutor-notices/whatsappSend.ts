@@ -83,6 +83,7 @@ export async function deliverNotice(args: {
   variables: Record<string, string>;
   email: string | null | undefined;
   sendEmail: () => Promise<void>;
+  sendInApp?: () => Promise<void>;
   fetchImpl?: typeof fetch;
   warn?: (message: string) => void;
 }): Promise<'sent' | 'skip' | 'fail'> {
@@ -93,6 +94,7 @@ export async function deliverNotice(args: {
     contentSid: args.contentSid,
     phone,
     optedIn: args.optedIn,
+    email: args.email,
   });
   if (channel === 'whatsapp' && args.twilio && phone && args.contentSid) {
     let result: WhatsAppSendResult;
@@ -104,23 +106,30 @@ export async function deliverNotice(args: {
       );
     } catch {
       result = { ok: false, limit: false, status: 0 };
-      args.warn?.(`send-tutor-notices: WhatsApp failed for ${args.templateKey} (network), using email`);
+      args.warn?.(`send-tutor-notices: WhatsApp failed for ${args.templateKey} (network), using fallback`);
     }
     if (result.ok) return 'sent';
     if (result.status !== 0) {
       args.warn?.(
         result.limit
-          ? `send-tutor-notices: WhatsApp limit for ${args.templateKey}, using email`
-          : `send-tutor-notices: WhatsApp failed for ${args.templateKey} (${result.status}), using email`,
+          ? `send-tutor-notices: WhatsApp limit for ${args.templateKey}, using fallback`
+          : `send-tutor-notices: WhatsApp failed for ${args.templateKey} (${result.status}), using fallback`,
       );
     }
-    if (!deliverable(args.email)) return result.limit ? 'skip' : 'fail';
   } else if (args.flagOn && args.twilio && phone && args.optedIn && !args.contentSid) {
-    args.warn?.(`send-tutor-notices: no WhatsApp template for ${args.templateKey}, using email`);
+    args.warn?.(`send-tutor-notices: no WhatsApp template for ${args.templateKey}, using fallback`);
   }
-  if (!deliverable(args.email)) return 'skip';
+  if (deliverable(args.email)) {
+    try {
+      await args.sendEmail();
+      return 'sent';
+    } catch {
+      return 'fail';
+    }
+  }
+  if (!args.sendInApp) return 'skip';
   try {
-    await args.sendEmail();
+    await args.sendInApp();
     return 'sent';
   } catch {
     return 'fail';

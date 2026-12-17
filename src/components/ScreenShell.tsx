@@ -7,6 +7,8 @@ import { keyboardLift, keyboardPlatform } from '@/lib/keyboardLift';
 import { useKeyboardInset } from '@/lib/useKeyboardInset';
 
 import { Glass } from './Glass';
+import { InAppNotices } from './InAppNotices';
+import { WhatsappConsentPrompt } from './WhatsappConsentPrompt';
 import { BackChevron } from './Icon';
 import { PageTitle } from './PageTitle';
 import { PressableScale } from './PressableScale';
@@ -107,7 +109,11 @@ export function ScreenShell({ title, subtitle, summary, back = backToBrowse, foo
               {summary}
             </View>
           </View>
-          <View style={styles.body}>{children}</View>
+          <View style={styles.body}>
+            <WhatsappConsentPrompt />
+            <InAppNotices />
+            {children}
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
       {footer ? (

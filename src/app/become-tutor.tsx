@@ -29,6 +29,7 @@ import {
   FITNESS_LEVELS,
   FITNESS_SUBJECT_GROUPS,
   FITNESS_SUBJECTS,
+  accountPhoneField,
   formatIsraeliPhone,
   LEVELS,
   MUSIC_LEVELS,
@@ -378,10 +379,10 @@ export default function BecomeTutor() {
     );
   }
   // Keyed by user so switching accounts drops the previous user's private data.
-  return <TutorForm key={session.user.id} userId={session.user.id} />;
+  return <TutorForm key={session.user.id} userId={session.user.id} accountPhone={session.user.phone ?? null} />;
 }
 
-function TutorForm({ userId }: { userId: string }) {
+function TutorForm({ userId, accountPhone }: { userId: string; accountPhone: string | null }) {
   const { refreshRole } = useAuth();
   const [form, setForm] = useState<Form | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -438,14 +439,14 @@ function TutorForm({ userId }: { userId: string }) {
                 whatsapp: tutor.whatsapp && tutor.whatsapp !== tutor.phone ? formatIsraeliPhone(tutor.whatsapp) : '',
                 gender: tutor.gender,
               }
-            : EMPTY,
+            : { ...EMPTY, phone: accountPhoneField(accountPhone) },
         );
       })
       .catch(() => active && setError('לא הצלחנו לטעון את הפרופיל'));
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [userId, accountPhone]);
 
   if (!form) {
     return (
@@ -700,7 +701,7 @@ function TutorForm({ userId }: { userId: string }) {
             />
           )}
           <Field
-            label="מייל"
+            label="מייל (לא חובה)"
             value={form.email}
             onChangeText={update('email')}
             inputMode="email"

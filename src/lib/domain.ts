@@ -1262,6 +1262,14 @@ export function formatIsraeliPhone(phone: string): string {
   return `${local.slice(0, 3)}-${local.slice(3)}`;
 }
 
+// Auth stores "972501234567". The contact field shows "050-1234567", or '' when
+// the value is not an Israeli mobile (so a pro form is not prefilled with junk).
+export function accountPhoneField(phone: string | null | undefined): string {
+  if (!phone) return '';
+  const normalized = normalizeIsraeliPhone(phone);
+  return 'phone' in normalized ? formatIsraeliPhone(normalized.phone) : '';
+}
+
 // What a login signed in with: its email, else its phone (Supabase stores
 // "972501234567") as an LTR-isolated "050-1234567".
 export function accountLabel(user: { email?: string | null; phone?: string | null }): string {

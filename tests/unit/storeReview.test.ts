@@ -82,6 +82,10 @@ describe('store review accounts', () => {
       isStaleTestUser({ email: 'test-scan160-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee@example.com', created_at: OLD }, cutoff),
       true,
     );
+    assert.equal(
+      isStaleTestUser({ email: 'test-p290-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee@example.com', created_at: OLD }, cutoff),
+      true,
+    );
   });
 });
 
