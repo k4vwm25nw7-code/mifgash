@@ -1,11 +1,11 @@
 // Home wordmark: the owner mark, centered, scaling with the viewport, on the
-// plate color of the asset so the purple has no edge. It fades out as the
+// original hero color, as a rounded card with a shadow. It fades out as the
 // search pill collapses into the bar.
 import { expect, test } from '@playwright/test';
 
 const WIDTHS = [375, 430, 1280];
-// homeHero.ts: cropped PNG 975×501, width clamp(220px, 78vw, 360px).
-const ASPECT = 975 / 501;
+// homeHero.ts: owner JPG 1500×844, width clamp(220px, 78vw, 360px).
+const ASPECT = 1500 / 844;
 const MIN_W = 220;
 const MAX_W = 360;
 const RATIO = 0.78;
@@ -57,14 +57,19 @@ for (const width of WIDTHS) {
           const style = getComputedStyle(node);
           return { color: style.backgroundColor, image: style.backgroundImage };
         });
-        expect(plate.color).toBe('rgb(50, 17, 106)');
-        expect(plate.image).toBe('none');
+        expect(plate.color).toBe('rgb(30, 26, 107)');
+        const card = await mark.evaluate((node) => {
+          const style = getComputedStyle(node);
+          return { radius: style.borderTopLeftRadius, shadow: style.boxShadow };
+        });
+        expect(card.radius).toBe('16px');
+        expect(card.shadow).not.toBe('none');
 
         const natural = await mark.locator('img').evaluate((node) => ({
           w: node.naturalWidth,
           h: node.naturalHeight,
         }));
-        expect(natural).toEqual({ w: 975, h: 501 });
+        expect(natural).toEqual({ w: 1500, h: 844 });
 
         const want = expectedWidth(width);
         expect(markBox.width).toBeGreaterThan(want - 3);
@@ -115,8 +120,6 @@ for (const width of WIDTHS) {
         return opacity;
       });
       expect(faded).toBeLessThan(0.05);
-      const bar = await page.getByTestId('home-bar-fill').evaluate((node) => getComputedStyle(node).backgroundColor);
-      expect(bar).toBe('rgb(50, 17, 106)');
     });
   });
 }

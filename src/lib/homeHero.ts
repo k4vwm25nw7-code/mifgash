@@ -1,10 +1,9 @@
 // Home wordmark in the hero. Import-free so node --test can load it.
-// The bundled PNG is the owner JPEG with only the plain purple margin cropped
-// off; the pixels are copied, not redrawn.
+// The owner JPEG is shown unedited, as a rounded card on the original hero.
 
-// Cropped asset (assets/images/leenk-wordmark.png).
-export const WORDMARK_PX_W = 975;
-export const WORDMARK_PX_H = 501;
+// Owner artwork (assets/brand/leenk-wordmark.jpg).
+export const WORDMARK_PX_W = 1500;
+export const WORDMARK_PX_H = 844;
 export const WORDMARK_ASPECT = WORDMARK_PX_W / WORDMARK_PX_H;
 
 // Display width tracks the viewport and stays inside this band: tall enough

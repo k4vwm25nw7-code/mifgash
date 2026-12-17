@@ -37,6 +37,7 @@ import {
 } from '@/components/FilterSheet';
 import { AnimatedCount } from '@/components/AnimatedCount';
 import { AmbientBackground } from '@/components/AmbientBackground';
+import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
 import { COLLAPSED_TITLE_SCALE, PARALLAX } from '@/components/motion';
 import { PageTitle } from '@/components/PageTitle';
@@ -47,7 +48,7 @@ import { slop, TouchSlop } from '@/components/TouchSlop';
 import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
 import { AutoHideNotice } from '@/components/AutoHideNotice';
 import { Banner } from '@/components/Section';
-import { colors, fonts, radius, shadow, space, type, ui } from '@/components/theme';
+import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
 import { availableOn, availableThisWeek, createTutorAlert, fetchLocalities, listApprovedTutors, listBlockedIds, listTutorStats } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { excludeBlocked } from '@/lib/moderation';
@@ -107,7 +108,7 @@ function touchListY(list: readonly { pageY?: number; clientY?: number }[] | unde
 }
 
 const logo = require('@/assets/images/logo.webp');
-const wordmark = require('@/assets/images/leenk-wordmark.png');
+const wordmark = require('@/assets/brand/leenk-wordmark.jpg');
 
 const BAR_HEIGHT = 60;
 const SEARCH_PILL = 60;
@@ -115,6 +116,8 @@ const SEARCH_PILL = 60;
 const HERO_PAD = space.lg;
 // Gap between the wordmark and the search pill.
 const MARK_GAP = space.md;
+// The wordmark is a card: its own darker purple reads as intentional.
+const MARK_RADIUS = 16;
 // Band under the pill. The sheet covers radius.xl of it; a short lip stays visible.
 const HERO_BELOW_PILL = radius.xl + space.lg;
 // The widest mark sets the collapse, so a large phone fades the artwork out
@@ -818,7 +821,7 @@ export default function Browse() {
 
       <View style={[styles.bar, { paddingTop: top, height: top + BAR_HEIGHT }]}>
         <Animated.View style={[StyleSheet.absoluteFill, barStyle]} pointerEvents="none">
-          <View testID="home-bar-fill" style={[StyleSheet.absoluteFill, styles.barFill]} />
+          <Glass tone="deep" style={StyleSheet.absoluteFill} />
         </Animated.View>
         <View style={styles.barRow}>
           <View style={styles.brand}>
@@ -880,8 +883,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingTop: space.sm,
   },
-  hero: { overflow: 'hidden', backgroundColor: colors.heroPlate },
-  stage: { ...StyleSheet.absoluteFill, backgroundColor: colors.heroPlate },
+  hero: { overflow: 'hidden', backgroundColor: colors.brandDeep },
+  stage: { ...StyleSheet.absoluteFill, backgroundColor: colors.brandDeep, backgroundImage: heroGradient },
   heroInner: {
     paddingHorizontal: space.lg,
     paddingBottom: HERO_BELOW_PILL,
@@ -891,10 +894,15 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   markSlot: { width: '100%', alignItems: 'center', transformOrigin: 'center top' },
-  mark: { aspectRatio: WORDMARK_ASPECT, alignSelf: 'center' },
+  mark: {
+    aspectRatio: WORDMARK_ASPECT,
+    alignSelf: 'center',
+    borderRadius: MARK_RADIUS,
+    overflow: 'hidden',
+    boxShadow: '0 6px 18px rgba(10, 6, 40, 0.35)',
+  },
   markWeb: { width: wordmarkWidthCss() as unknown as number },
   markImage: { width: '100%', height: '100%' },
-  barFill: { backgroundColor: colors.heroPlate },
   pillRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   pill: {
     flex: 1,
@@ -955,7 +963,7 @@ const styles = StyleSheet.create({
   },
   // Hero pill: outer top shoulder at the lens end; `end` places it on the magnifier side on web RTL.
   countOnPill: { top: -6, end: 6 },
-  countOnBrand: { top: -4, end: -4, borderColor: colors.heroPlate },
+  countOnBrand: { top: -4, end: -4, borderColor: colors.brandMid },
   countText: { ...type.caption, fontSize: 11, lineHeight: 14, fontWeight: fonts.bold, color: colors.onPrimary },
   body: {
     marginTop: -radius.xl,

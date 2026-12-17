@@ -22,9 +22,9 @@ const PILL = 60;
 const BELOW = 40;
 
 describe('home wordmark hero', () => {
-  it('keeps the cropped asset aspect', () => {
-    assert.equal(WORDMARK_PX_W, 975);
-    assert.equal(WORDMARK_PX_H, 501);
+  it('keeps the owner asset aspect', () => {
+    assert.equal(WORDMARK_PX_W, 1500);
+    assert.equal(WORDMARK_PX_H, 844);
     assert.equal(WORDMARK_ASPECT, WORDMARK_PX_W / WORDMARK_PX_H);
   });
 
@@ -39,7 +39,7 @@ describe('home wordmark hero', () => {
     assert.equal(desktop, WORDMARK_MAX_WIDTH);
     assert.ok(large <= desktop);
     const tallest = wordmarkHeightForWidth(desktop);
-    assert.ok(tallest < 200, `desktop mark is ${tallest}px tall`);
+    assert.ok(tallest < 210, `desktop mark is ${tallest}px tall`);
     assert.ok(wordmarkHeightForWidth(small) < tallest);
     assert.equal(wordmarkWidthCss(), 'clamp(220px, 78vw, 360px)');
   });
