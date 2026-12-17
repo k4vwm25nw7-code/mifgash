@@ -156,19 +156,24 @@ export function LoginForm() {
 
 function WhatsappOptInCheck({ value, onChange }: { value: boolean; onChange: (value: boolean) => void }) {
   return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: value }}
-      aria-checked={value}
-      onPress={() => onChange(!value)}
-      style={styles.checkRow}>
-      <View style={[styles.checkBox, value && styles.checkBoxOn]}>
-        {value ? <Text style={styles.checkMark}>✓</Text> : null}
-      </View>
-      <Text style={ui.text}>קבלת עדכונים בווטסאפ</Text>
-    </Pressable>
+    <View>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: value }}
+        aria-checked={value}
+        onPress={() => onChange(!value)}
+        style={styles.checkRow}>
+        <View style={[styles.checkBox, value && styles.checkBoxOn]}>
+          {value ? <Text style={styles.checkMark}>✓</Text> : null}
+        </View>
+        <Text style={ui.text}>קבלת עדכונים בווטסאפ</Text>
+      </Pressable>
+      <Text style={ui.muted}>{WHATSAPP_OPT_IN_HINT}</Text>
+    </View>
   );
 }
+
+const WHATSAPP_OPT_IN_HINT = 'אפשר לשנות בכל עת בפרופיל. בלי ווטסאפ, העדכונים נשלחים במייל.';
 
 const styles = StyleSheet.create({
   ltr: { textAlign: 'left' },

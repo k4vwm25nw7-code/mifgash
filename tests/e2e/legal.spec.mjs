@@ -21,6 +21,13 @@ test('privacy describes family data and how reviews are shown', async ({ page })
   await expect(page.getByText('בלי לציין מי כתב אותן', { exact: false })).toHaveCount(0);
 });
 
+test('privacy explains message notices with the email fallback', async ({ page }) => {
+  await page.goto('privacy');
+  await expect(page.getByText('בהודעה למספר הטלפון המאומת, אם בחרת בכך', { exact: false })).toBeVisible();
+  await expect(page.getByText('אפשר לכבות את זה בפרופיל', { exact: false })).toBeVisible();
+  await expect(page.getByText('העדכון נשלח לכתובת המייל של החשבון', { exact: false })).toBeVisible();
+});
+
 test('privacy links to the contact form instead of an email address', async ({ page }) => {
   await page.goto('privacy');
   await expect(page.getByRole('heading', { name: 'יצירת קשר', exact: true })).toBeVisible();
