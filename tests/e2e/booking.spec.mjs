@@ -41,6 +41,7 @@ test('d. a student requests a lesson from the booking sheet', async () => {
   await page.getByRole('button', { name: /הזמנת שיעור/ }).click();
   const sheet = page.getByRole('dialog', { name: 'בחירת מועד' });
   await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /^המועד הפנוי הקרוב: / })).toBeVisible();
   const periodHeader = /^(בוקר|צהריים|ערב) · (\d+ מועדים|מועד אחד)$/;
   const headers = sheet.getByRole('button', { name: periodHeader });
   const groupCount = await headers.count();

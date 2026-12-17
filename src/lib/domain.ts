@@ -964,6 +964,57 @@ export function parseStoredLocality(raw: string | null | undefined): number | nu
   return Number(raw);
 }
 
+// Device storage key for the last search filters (searchMemory.ts).
+export const SEARCH_FILTERS_KEY = 'mifgash.searchFilters';
+
+// The search price caps ("עד ₪100" ...); a remembered cap must be one of them.
+export const SEARCH_PRICE_CAPS = [100, 150, 200] as const;
+
+// The filters search remembers on the device: the category and its picks.
+// The locality is remembered on its own (STUDENT_LOCALITY_KEY) and a chosen
+// day is not kept, since it goes stale.
+export type RememberedFilters = Omit<TutorFilters, 'locality'>;
+
+const stringsOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+
+// Only known values survive, so an old or tampered entry never reaches the query.
+export function rememberedFilters(input: unknown): RememberedFilters {
+  if (!input || typeof input !== 'object') return {};
+  const o = input as Record<string, unknown>;
+  const domain = typeof o.domain === 'string' ? parseDomain(o.domain) : undefined;
+  const subjectGroup = domain ? subjectsOf(domain) : DOMAIN_KEYS.flatMap(subjectsOf);
+  const levelGroup = domain ? levelsOf(domain) : DOMAIN_KEYS.flatMap(levelsOf);
+  const subjects = keepFilter(stringsOf(o.subjects), subjectGroup);
+  const levels = keepFilter(stringsOf(o.levels), levelGroup);
+  const out: RememberedFilters = {};
+  if (domain) out.domain = domain;
+  if (subjects) out.subjects = subjects;
+  if (levels) out.levels = levels;
+  const units = pruneBagrutUnits(stringsOf(o.units), subjects ?? [], levels ?? []);
+  if (units) out.units = units;
+  const mode = selectedModes(typeof o.mode === 'string' ? [o.mode] : stringsOf(o.mode));
+  if (mode) out.mode = mode;
+  if (SEARCH_PRICE_CAPS.some((c) => c === o.maxPrice)) out.maxPrice = o.maxPrice as number;
+  if (o.week === true) out.week = true;
+  if (hasGenderFilter(domain) && TUTOR_GENDERS.some((g) => g === o.gender)) out.gender = o.gender as TutorGender;
+  return out;
+}
+
+// The stored text for the filters, or null when nothing is worth keeping.
+export function serializeRememberedFilters(q: TutorFilters): string | null {
+  const kept = rememberedFilters(q);
+  return Object.keys(kept).length > 0 ? JSON.stringify(kept) : null;
+}
+
+export function parseRememberedFilters(raw: string | null | undefined): RememberedFilters {
+  if (!raw) return {};
+  try {
+    return rememberedFilters(JSON.parse(raw));
+  } catch {
+    return {};
+  }
+}
+
 // Adds the value when absent, removes it when present; no picks left is no filter.
 export function toggleFilter(picks: readonly string[] | undefined, value: string): string[] | undefined {
   const next = picks?.includes(value) ? picks.filter((v) => v !== value) : [...(picks ?? []), value];
@@ -1373,6 +1424,13 @@ export function groupSlotsByPeriod(slots: readonly Date[]): { period: SlotPeriod
   const buckets: Record<SlotPeriod, Date[]> = { morning: [], afternoon: [], evening: [] };
   for (const slot of slots) buckets[slotPeriod(slot)].push(slot);
   return SLOT_PERIODS.filter((p) => buckets[p].length > 0).map((period) => ({ period, slots: buckets[period] }));
+}
+
+// The earliest free slot across the days, which come in date order with
+// their slots sorted (SlotPicker's strip); null when every day is full.
+export function firstOpenSlot(days: readonly { day: string; slots: readonly Date[] }[]): { day: string; slot: Date } | null {
+  const open = days.find((d) => d.slots.length > 0);
+  return open ? { day: open.day, slot: open.slots[0] } : null;
 }
 
 export const SLOT_PERIOD_LABEL: Record<SlotPeriod, string> = {

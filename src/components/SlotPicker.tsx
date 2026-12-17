@@ -3,8 +3,8 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { getBusy } from '@/lib/api';
-import { addDays, busyWindow, computeSlots, groupSlotsByPeriod, jerusalemDay, SLOT_PERIOD_LABEL, slotCovered, weekdayOf, WEEKDAYS, type SlotPeriod, type AvailabilityRule, type BusyRange, type LessonType, type TimeOff, type TimeWindow, type TutorSettings, slotCountLabel } from '@/lib/domain';
-import { formatDayLabel, formatShortDay, formatTime } from '@/lib/format';
+import { addDays, busyWindow, computeSlots, firstOpenSlot, groupSlotsByPeriod, jerusalemDay, SLOT_PERIOD_LABEL, slotCovered, weekdayOf, WEEKDAYS, type SlotPeriod, type AvailabilityRule, type BusyRange, type LessonType, type TimeOff, type TimeWindow, type TutorSettings, slotCountLabel } from '@/lib/domain';
+import { formatDayLabel, formatRelativeDay, formatShortDay, formatTime } from '@/lib/format';
 import { useNow } from '@/lib/useNow';
 
 import { Enter } from './Enter';
@@ -30,12 +30,13 @@ type Loaded = { busy: BusyRange[]; range: TimeWindow };
 
 const STRIP_FADE_WIDTH = 20;
 
-// Same footprint as the day strip and a row of slots.
+// Same footprint as the nearest-slot card, the day strip and a row of slots.
 export function SlotsSkeleton() {
   const shimmer = useShimmer();
   return (
     <LoadingState label="טוענים מועדים פנויים">
       <View style={styles.wrap}>
+        <Skeleton shimmer={shimmer} style={styles.skeletonNearest} />
         <View style={styles.strip}>
           {[0, 1, 2, 3, 4].map((i) => (
             <Skeleton key={i} shimmer={shimmer} style={styles.skeletonDay} />
@@ -110,7 +111,8 @@ export function SlotPicker({ tutorId, settings, lessonType, rules, timeOff, excl
     });
   }, [loaded, now, excludeStart, lessonType.minutes, rules, timeOff, settings]);
 
-  const firstOpenDay = useMemo(() => days.find((d) => d.slots.length > 0)?.day ?? null, [days]);
+  const nearest = useMemo(() => firstOpenSlot(days), [days]);
+  const firstOpenDay = nearest?.day ?? null;
   const day = useMemo(() => {
     if (!firstOpenDay) return null;
     return (
@@ -151,6 +153,18 @@ export function SlotPicker({ tutorId, settings, lessonType, rules, timeOff, excl
   return (
     <Enter>
       <View style={styles.wrap}>
+        {nearest ? (
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={`המועד הפנוי הקרוב: ${formatRelativeDay(nearest.day, today)} ${formatTime(nearest.slot)}`}
+            onPress={() => onSelect(nearest.slot.toISOString())}
+            style={styles.nearest}>
+            <Text style={styles.nearestCaption}>המועד הפנוי הקרוב</Text>
+            <Text style={styles.nearestWhen}>
+              {formatRelativeDay(nearest.day, today)} · {formatTime(nearest.slot)}
+            </Text>
+          </PressableScale>
+        ) : null}
         <View style={styles.stripWrap}>
           <ScrollView
             horizontal
@@ -219,6 +233,19 @@ export function SlotPicker({ tutorId, settings, lessonType, rules, timeOff, excl
 
 const styles = StyleSheet.create({
   wrap: { gap: space.md },
+  nearest: {
+    minHeight: 56,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryTint,
+    justifyContent: 'center',
+    gap: 2,
+  },
+  nearestCaption: { ...type.caption, color: colors.primary },
+  nearestWhen: { ...type.body, fontWeight: fonts.bold, color: colors.text, fontVariant: ['tabular-nums'] },
   stripWrap: { position: 'relative' },
   strip: { flexDirection: 'row', gap: space.sm },
   stripScrollPad: { paddingEnd: STRIP_FADE_WIDTH },
@@ -269,6 +296,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   slotText: { ...type.body, fontSize: 15, fontWeight: fonts.bold, color: colors.primary, fontVariant: ['tabular-nums'] },
+  skeletonNearest: { height: 56, borderRadius: radius.lg },
   skeletonDay: { width: 58, height: 60, borderRadius: radius.lg },
   skeletonCaption: { width: 160, height: 12 },
   skeletonSlot: { width: 76, height: 44, borderRadius: radius.pill },

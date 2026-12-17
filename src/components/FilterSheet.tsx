@@ -22,6 +22,7 @@ import {
   POPULAR_SUBJECTS,
   pruneBagrutUnits,
   formatModeParam,
+  SEARCH_PRICE_CAPS,
   selectedModes,
   subjectsOf,
   teachingModeLabel,
@@ -37,7 +38,7 @@ import {
   type Locality,
   type TutorFilters,
 } from '@/lib/domain';
-import { formatDayLabel, formatShortDay } from '@/lib/format';
+import { formatDayLabel, formatRelativeDay, formatShortDay } from '@/lib/format';
 import { hasStorableAlertPayload } from '@/lib/tutorAlerts';
 
 import { BottomSheet } from './LazySheet';
@@ -52,7 +53,7 @@ import { useEnter } from './useEnter';
 export type BrowseQuery = TutorFilters & { day?: string };
 
 export const DAYS_AHEAD = 7;
-export const PRICE_CAPS = [100, 150, 200] as const;
+export const PRICE_CAPS = SEARCH_PRICE_CAPS;
 
 export const DOMAIN_ICONS: Record<Domain, IconName> = {
   academic: 'school-outline',
@@ -86,11 +87,7 @@ export const ANY_TIME = 'מתי שנוח';
 export const WEEK_LABEL = 'פנוי השבוע';
 
 // "היום", "מחר", then "יום שלישי 14/1".
-export function dayLabel(day: string, today: string | null): string {
-  if (day === today) return 'היום';
-  if (today && day === addDays(today, 1)) return 'מחר';
-  return formatDayLabel(day);
-}
+export const dayLabel = formatRelativeDay;
 
 export const modeFilterLabel = (mode: BrowseQuery['mode'], domain: Domain | undefined) =>
   teachingModesSummary(mode, domain);
