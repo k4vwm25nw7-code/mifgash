@@ -1,5 +1,6 @@
 // Mask assets/brand/logo-source.jpg into the intro layers (original pixels only):
-// hands.png is the whole logo minus the three sparks, spark-N.png are the sparks.
+// hand-left.png and hand-right.png are the two hands with their arms, spark-N.png
+// the sparks. Stacked on the logo's plate colour they must give the logo back.
 // Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/make-intro-layers.mjs
 // Needs the dev dependency @playwright/test and Google Chrome, same as make-brand-assets.
 import { chromium } from '@playwright/test';
@@ -9,8 +10,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
 
-import { INTRO_SPARK_BOXES } from '../src/lib/intro.ts';
-import { compositeIntroLogo, introForegroundDelta, splitIntroLogo } from '../src/lib/introLayers.ts';
+import { colors } from '../src/components/theme.ts';
+import { INTRO_LAYER_BOXES } from '../src/lib/intro.ts';
+import { compositeIntroLogo, hexColor, introCompositeDelta, splitIntroLogo } from '../src/lib/introLayers.ts';
+
+// Rounding of alpha on the soft rims; anything more means a layer lost or changed pixels.
+const MAX_STROKE_DELTA = 2;
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const outDir = fileURLToPath(new URL('../assets/brand/intro/', import.meta.url));
@@ -73,35 +78,30 @@ try {
   const rgba = Buffer.from(decoded.rgba, 'base64');
   const { w, h } = decoded;
   const layers = splitIntroLogo(rgba, w, h);
-  const composite = compositeIntroLogo(layers.plate, layers.hands, layers.sparks, layers.boxes, w, h);
-  const delta = introForegroundDelta(rgba, composite, layers.plate);
-  if (delta !== 0) throw new Error(`foreground pixels changed (delta ${delta})`);
+  const composite = compositeIntroLogo(layers, w, h);
+  const delta = introCompositeDelta(rgba, composite, layers, w);
+  if (delta.strokes > MAX_STROKE_DELTA) throw new Error(`the layers do not give the logo back (delta ${delta.strokes})`);
 
-  const plate = layers.plate.map((c) => c.toString(16).padStart(2, '0')).join('');
-  if (plate !== '33106a') throw new Error(`logo plate #${plate} does not match theme logoPlate #33106A`);
-  const boxes = JSON.stringify(layers.boxes);
-  if (boxes !== JSON.stringify(INTRO_SPARK_BOXES)) {
-    throw new Error(`spark boxes changed; set INTRO_SPARK_BOXES in src/lib/intro.ts to ${boxes}`);
+  const plate = hexColor(layers.plate);
+  if (plate !== colors.logoPlate) throw new Error(`logo plate ${plate}; set colors.logoPlate in theme.ts to it`);
+  const boxes = { left: layers.left.box, right: layers.right.box, sparks: layers.sparks.map((s) => s.box) };
+  if (JSON.stringify(boxes) !== JSON.stringify(INTRO_LAYER_BOXES)) {
+    throw new Error(`layer boxes changed; set INTRO_LAYER_BOXES in src/lib/intro.ts to ${JSON.stringify(boxes)}`);
   }
 
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   const files = [
-    ['hands.png', w, h, layers.hands, layers.counts.hands],
-    ...layers.sparks.map((data, k) => [
-      `spark-${k + 1}.png`,
-      layers.boxes[k].w,
-      layers.boxes[k].h,
-      data,
-      layers.counts.sparks[k],
-    ]),
+    ['hand-left.png', layers.left],
+    ['hand-right.png', layers.right],
+    ...layers.sparks.map((layer, k) => [`spark-${k + 1}.png`, layer]),
   ];
-  for (const [name, fw, fh, data, count] of files) {
-    const file = png(fw, fh, data);
+  for (const [name, { box, data, pixels }] of files) {
+    const file = png(box.w, box.h, data);
     writeFileSync(join(outDir, name), file);
-    console.log(`${name}: ${fw}x${fh}, ${file.length} bytes, ${count} pixels`);
+    console.log(`${name}: ${box.w}x${box.h} at ${box.x},${box.y}, ${file.length} bytes, ${pixels} pixels`);
   }
-  console.log(`plate #${plate}; foreground delta ${delta}; sparks ${boxes}`);
+  console.log(`plate ${plate}; delta on the strokes ${delta.strokes}, on the bare plate ${delta.plate} (JPEG noise)`);
   console.log(`wrote ${outDir.replace(root, '')}`);
 } finally {
   await browser.close();
