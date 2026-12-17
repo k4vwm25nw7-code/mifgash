@@ -3,3 +3,20 @@ PARALLEL LANE NOTE: This brief runs in parallel with other lanes. Before merging
 ENGINE: claude
 TASK: PREVIEW ONLY - DO NOT MERGE. Fix the hand segmentation in the intro animation on branch intro-animation (PR #232). Owner feedback: during the slide-in, the LEFT hand layer contains fingers that belong to the RIGHT hand (the right hand's fingers wrapped around the clasp travel with the left hand). Fix scripts/make-intro-layers.mjs so every finger, knuckle and thumb is assigned to the hand it anatomically belongs to: trace each finger region back to its own palm (connected-component / outline analysis along the logo's dark contour lines, plus manual region masks/polygons if needed). Keep all other rules: pixels only from assets/brand/logo-source.jpg, transparent background, final frame pixel-identical to the logo (delta 0), uniform background #34116B, same timing.
 Verification: render each layer ALONE on the plate color and the mid-slide frame to temp PNGs, look at them and confirm that the left layer has only the left hand's fingers and the right layer only the right hand's fingers (count fingers per hand). Iterate until correct. Do not commit frame PNGs. Push to the same branch; the parent deploys the preview.
+
+
+---
+## Result (2026-12-17 19:23, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 22 min
+
+I'll fix the intro-animation hand split so each finger stays with its own palm, then push a preview to the existing branch without merging. First I'm reading the segmentation script, the proposal notes, and the current PR.The split lives in `introLayers.ts`: light pixels flood from each edge and leftover clasp pixels go to the nearest hand. I'll look at the logo and the current layers to see which fingers are on the wrong side.The left layer is carrying the right hand’s wrapping fingers. I’ll map the logo’s light regions and dark contours so each finger can be traced back to its own palm.The four fingertips under the clasp are separate light islands: their outlines touch the left palm they grip, so the split was carrying them with the left hand. They belong to the right hand, the one in front. I'll assign each enclosed tip to the other palm and regenerate the layers.The wrapping fingertips now stay with the right hand. Preview is on the existing branch; it is not merged.
+
+**What changed.** The clasp outline cuts the right hand's four wrapping fingertips off from both palms, so the old split carried them on the left layer. `splitIntroLogo` now follows each of those outline-bounded regions and, when the outline is open to the plate, assigns the fingertip to the hand in front. A light hole that never meets the plate stays in its own palm. Pixels still come only from `logo-source.jpg`. Stacked on `#34116B`, the layers rebuild the logo with stroke delta 0.
+
+Checked on the plate and at mid-slide: the left hand has its own four fingers; the right hand has its thumb and those four fingertips.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/232  
+**Merged:** no (preview only)  
+**Migration:** no  
+**Tests:** `tsc` pass, `expo lint` pass, `npm test` 693/693, intro Playwright 3/3  
+**Deploy:** not run — this lane does not merge; the parent deploys the previewThe web export finished successfully, and the intro Playwright spec passed 3/3 on that build. The fingertip fix is on the preview branch in https://github.com/k4vwm25nw7-code/mifgash/pull/232.
