@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { Chip } from '@/components/Chip';
+import { Chip, ChoiceRow } from '@/components/Chip';
 import { Field } from '@/components/Field';
 import { ScreenShell } from '@/components/ScreenShell';
 import { Banner, Section } from '@/components/Section';
@@ -370,12 +370,23 @@ function Invites({ family, me }: { family: Family; me: FamilyMember }) {
       {choosingChild ? (
         <View style={styles.picker}>
           <Text style={styles.pickerLabel}>הקישור בשביל</Text>
-          <View style={ui.row}>
+          <ChoiceRow label="הקישור בשביל">
             {family.profiles.map((p) => (
-              <Chip key={p.id} label={studentDisplayName(p.name)} selected={childFor === p.id} onPress={() => setChildFor(p.id)} />
+              <Chip
+                kind="radio"
+                key={p.id}
+                label={studentDisplayName(p.name)}
+                selected={childFor === p.id}
+                onPress={() => setChildFor(p.id)}
+              />
             ))}
-            <Chip label="תלמיד חדש" selected={childFor === NEW_STUDENT} onPress={() => setChildFor(NEW_STUDENT)} />
-          </View>
+            <Chip
+              kind="radio"
+              label="תלמיד חדש"
+              selected={childFor === NEW_STUDENT}
+              onPress={() => setChildFor(NEW_STUDENT)}
+            />
+          </ChoiceRow>
           {childFor === NEW_STUDENT ? (
             <Field label="שם הילד" value={newName} onChangeText={setNewName} maxLength={NAME_MAX} />
           ) : null}

@@ -5,7 +5,7 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 import { BookingCard, BookingCardSkeleton } from '@/components/BookingCard';
 import { AddToCalendar, LessonReminder } from '@/components/LessonExtras';
 import { Button } from '@/components/Button';
-import { Chip } from '@/components/Chip';
+import { Chip, ChoiceRow } from '@/components/Chip';
 import { ConfirmCancelSheet } from '@/components/ConfirmCancelSheet';
 import { Enter } from '@/components/Enter';
 import { ContactBlock } from '@/components/ContactBlock';
@@ -203,11 +203,11 @@ function ReviewForm({
   return (
     <View style={styles.panel}>
       <Text style={styles.panelTitle}>{existing ? 'עדכון הביקורת' : 'איך היה השיעור?'}</Text>
-      <View style={ui.row}>
+      <ChoiceRow label="דירוג">
         {[1, 2, 3, 4, 5].map((n) => (
-          <Chip key={n} label={`${n} ★`} selected={rating === n} onPress={() => setRating(n)} />
+          <Chip kind="radio" key={n} label={`${n} ★`} selected={rating === n} onPress={() => setRating(n)} />
         ))}
-      </View>
+      </ChoiceRow>
       <Field
         label="כמה מילים (לא חובה)"
         value={body}
@@ -216,8 +216,16 @@ function ReviewForm({
         maxLength={REVIEW_MAX}
         hint={`${body.trim().length}/${REVIEW_MAX}`}
       />
-      {error ? <Text style={ui.error}>{error}</Text> : null}
-      {saved ? <Text style={ui.muted}>הביקורת נשמרה.</Text> : null}
+      {error ? (
+        <Text role="alert" accessibilityLiveRegion="polite" style={ui.error}>
+          {error}
+        </Text>
+      ) : null}
+      {saved ? (
+        <Text role="status" accessibilityLiveRegion="polite" style={ui.muted}>
+          הביקורת נשמרה.
+        </Text>
+      ) : null}
       <Button title={existing ? 'שמירת השינויים' : 'שליחת ביקורת'} onPress={submit} busy={busy} />
     </View>
   );
@@ -603,7 +611,11 @@ function StudentBookings() {
           </Enter>
         </AutoHideNotice>
       ) : null}
-      {error ? <Text style={ui.error}>{error}</Text> : null}
+      {error ? (
+        <Text role="alert" accessibilityLiveRegion="polite" style={ui.error}>
+          {error}
+        </Text>
+      ) : null}
       {list.length === 0 ? (
         tab === 'upcoming' ? (
           <EmptyState

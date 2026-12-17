@@ -3,7 +3,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Button } from '@/components/Button';
-import { Chip } from '@/components/Chip';
+import { Chip, ChoiceRow } from '@/components/Chip';
 import { Field } from '@/components/Field';
 import { crossfade, ENTER_RISE, sheetOpen } from '@/components/motion';
 import { backToBrowse, ScreenShell } from '@/components/ScreenShell';
@@ -94,11 +94,11 @@ export default function Contact() {
         <Section>
           <View style={styles.group}>
             <GroupLabel>נושא הפנייה</GroupLabel>
-            <View style={ui.row}>
+            <ChoiceRow label="נושא הפנייה">
               {CONTACT_CATEGORIES.map((c) => (
-                <Chip key={c} label={c} selected={c === category} onPress={() => setCategory(c)} />
+                <Chip kind="radio" key={c} label={c} selected={c === category} onPress={() => setCategory(c)} />
               ))}
-            </View>
+            </ChoiceRow>
           </View>
           <Field
             label="ההודעה"

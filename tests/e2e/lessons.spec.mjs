@@ -189,9 +189,9 @@ test('tutor marks paid and the student sees it', async () => {
   if (lessonDay !== jerusalemDay(new Date())) {
     await tutorPage.getByRole('button', { name: 'הבא' }).click();
   }
-  await expect(tutorPage.getByRole('checkbox', { name: 'לא הגיע' })).toHaveCount(0);
-  await expect(tutorPage.getByRole('checkbox', { name: 'שולם במזומן' })).toHaveCount(0);
-  await tutorPage.getByRole('group', { name: 'סטטוס תשלום' }).getByRole('checkbox', { name: 'שולם ב-Bit' }).click();
+  await expect(tutorPage.getByRole('radio', { name: 'לא הגיע' })).toHaveCount(0);
+  await expect(tutorPage.getByRole('radio', { name: 'שולם במזומן' })).toHaveCount(0);
+  await tutorPage.getByRole('radiogroup', { name: 'סטטוס תשלום' }).getByRole('radio', { name: 'שולם ב-Bit' }).click();
   await expect(tutorPage.getByText('שולם ב-Bit', { exact: true }).first()).toBeVisible();
 
   const studentPage = await studentContext.newPage();
@@ -285,10 +285,10 @@ test('tutor marks a finished lesson and the student does not see the mark', asyn
   const tutorPage = await tutorContext.newPage();
   await tutorPage.goto('dashboard');
   await tutorPage.getByRole('radio', { name: 'היסטוריה' }).click();
-  const group = tutorPage.getByRole('group', { name: 'סימון השיעור' });
-  await expect(group.getByRole('checkbox', { name: 'לא סומן' })).toBeChecked();
-  await group.getByRole('checkbox', { name: 'שולם במזומן' }).click();
-  await expect(group.getByRole('checkbox', { name: 'שולם במזומן' })).toBeChecked();
+  const group = tutorPage.getByRole('radiogroup', { name: 'סימון השיעור' });
+  await expect(group.getByRole('radio', { name: 'לא סומן' })).toBeChecked();
+  await group.getByRole('radio', { name: 'שולם במזומן' }).click();
+  await expect(group.getByRole('radio', { name: 'שולם במזומן' })).toBeChecked();
 
   const studentPage = await studentContext.newPage();
   await studentPage.goto('my-bookings');
@@ -297,8 +297,8 @@ test('tutor marks a finished lesson and the student does not see the mark', asyn
   await expect(studentPage.getByText('שולם במזומן')).toHaveCount(0);
   await expect(studentPage.getByText('לא הגיע')).toHaveCount(0);
 
-  await group.getByRole('checkbox', { name: 'לא הגיע' }).click();
-  await expect(group.getByRole('checkbox', { name: 'לא הגיע' })).toBeChecked();
+  await group.getByRole('radio', { name: 'לא הגיע' }).click();
+  await expect(group.getByRole('radio', { name: 'לא הגיע' })).toBeChecked();
   await studentPage.reload();
   await studentPage.getByRole('radio', { name: /עברו/ }).click();
   await expect(studentPage.getByText('לא הגיע')).toHaveCount(0);
@@ -357,7 +357,7 @@ test('student reviews a past lesson and can edit it on the tutor profile', async
   await page.getByRole('radio', { name: /עברו/ }).click();
   await page.getByRole('button').filter({ hasText: 'אפשר לדרג' }).first().click();
   await expect(page.getByText('איך היה השיעור?')).toBeVisible();
-  await page.getByRole('checkbox', { name: '5 ★' }).click();
+  await page.getByRole('radio', { name: '5 ★' }).click();
   await page.getByRole('button', { name: 'שליחת ביקורת' }).click();
   await expect(page.getByText('הביקורת נשמרה.')).toBeVisible();
 
@@ -368,7 +368,7 @@ test('student reviews a past lesson and can edit it on the tutor profile', async
   await page.getByRole('radio', { name: /עברו/ }).click();
   await page.getByRole('button').filter({ hasText: 'בדיקת ביקורת' }).first().click();
   await expect(page.getByText('עדכון הביקורת')).toBeVisible();
-  await page.getByRole('checkbox', { name: '3 ★' }).click();
+  await page.getByRole('radio', { name: '3 ★' }).click();
   await page.getByRole('button', { name: 'שמירת השינויים' }).click();
   await expect(page.getByText('הביקורת נשמרה.')).toBeVisible();
 

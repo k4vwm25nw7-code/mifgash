@@ -932,9 +932,21 @@ function ShareProfile({ url, hint }: { url: string; hint: string }) {
           </PressableScale>
         ) : null}
       </View>
-      {result === 'copied' ? <Text style={styles.shareOk}>הקישור הועתק</Text> : null}
-      {result === 'shared' ? <Text style={styles.shareOk}>הקישור שותף</Text> : null}
-      {result === 'failed' ? <Text style={ui.error}>ההעתקה נכשלה. נסו שוב.</Text> : null}
+      {result === 'copied' ? (
+        <Text role="status" accessibilityLiveRegion="polite" style={styles.shareOk}>
+          הקישור הועתק
+        </Text>
+      ) : null}
+      {result === 'shared' ? (
+        <Text role="status" accessibilityLiveRegion="polite" style={styles.shareOk}>
+          הקישור שותף
+        </Text>
+      ) : null}
+      {result === 'failed' ? (
+        <Text role="alert" accessibilityLiveRegion="polite" style={ui.error}>
+          ההעתקה נכשלה. נסו שוב.
+        </Text>
+      ) : null}
     </Section>
   );
 }
@@ -962,7 +974,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   pagerButton: {
-    minHeight: 38,
+    minHeight: 44,
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
     alignItems: 'center',

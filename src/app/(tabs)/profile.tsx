@@ -161,6 +161,7 @@ function Row({ label, onPress, danger }: { label: string; onPress: () => void; d
   return (
     <Pressable
       accessibilityRole={danger ? 'button' : 'link'}
+      accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
       <Text style={[styles.label, danger && styles.danger]}>{label}</Text>
@@ -235,7 +236,7 @@ function TutorAlertsSection() {
               <Text style={styles.label}>{alertSummary(a, byId(a.locality))}</Text>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="מחיקת התראה"
+                accessibilityLabel={`מחיקת התראה: ${alertSummary(a, byId(a.locality))}`}
                 disabled={busyId === a.id}
                 onPress={() => void remove(a.id)}
                 hitSlop={8}
@@ -376,7 +377,7 @@ function BlockedUsersSection() {
               </Text>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="ביטול חסימה"
+                accessibilityLabel={`ביטול חסימה: ${row.label.trim() || 'משתמש'}`}
                 disabled={busyId === row.blocked_id}
                 onPress={() => void unblock(row.blocked_id)}
                 hitSlop={8}
@@ -498,7 +499,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm,
     paddingHorizontal: space.md,
   },
-  alertDelete: { paddingVertical: space.xs, paddingHorizontal: space.xs },
+  alertDelete: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space.sm },
   alertError: { ...type.small, paddingHorizontal: space.md, paddingBottom: space.sm },
   row: {
     minHeight: 52,

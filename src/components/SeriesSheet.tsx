@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { Chip } from '@/components/Chip';
+import { Chip, ChoiceRow } from '@/components/Chip';
 import { DateField } from '@/components/DateField';
 import { Field } from '@/components/Field';
 import { BottomSheet } from '@/components/LazySheet';
@@ -103,11 +103,11 @@ export function SeriesSheet({ open, onClose, studentId, series, lessonTypes, rul
       <View style={styles.body}>
         <View style={styles.group}>
           <GroupLabel>יום בשבוע</GroupLabel>
-          <View style={ui.row}>
+          <ChoiceRow label="יום בשבוע">
             {WEEKDAYS.map((name, i) => (
-              <Chip key={name} label={name} selected={weekday === i} onPress={() => setWeekday(i)} />
+              <Chip kind="radio" key={name} label={name} selected={weekday === i} onPress={() => setWeekday(i)} />
             ))}
-          </View>
+          </ChoiceRow>
         </View>
         <Field
           label="שעת התחלה"
@@ -122,11 +122,12 @@ export function SeriesSheet({ open, onClose, studentId, series, lessonTypes, rul
         {lessonTypes.length > 0 ? (
           <View style={styles.group}>
             <GroupLabel>סוג שיעור (לא חובה)</GroupLabel>
-            <View style={ui.row}>
-              <Chip label="ללא" selected={lessonTypeId === null} onPress={() => setLessonTypeId(null)} />
+            <ChoiceRow label="סוג שיעור">
+              <Chip kind="radio" label="ללא" selected={lessonTypeId === null} onPress={() => setLessonTypeId(null)} />
               {lessonTypes.map((t) => (
                 <Chip
                   key={t.id}
+                  kind="radio"
                   label={t.name}
                   selected={lessonTypeId === t.id}
                   onPress={() => {
@@ -135,16 +136,16 @@ export function SeriesSheet({ open, onClose, studentId, series, lessonTypes, rul
                   }}
                 />
               ))}
-            </View>
+            </ChoiceRow>
           </View>
         ) : null}
         <View style={styles.group}>
           <GroupLabel>אורך השיעור (דקות)</GroupLabel>
-          <View style={ui.row}>
+          <ChoiceRow label="אורך השיעור בדקות">
             {LESSON_MINUTES.map((m) => (
-              <Chip key={m} label={String(m)} selected={minutes === m} onPress={() => setMinutes(m)} />
+              <Chip kind="radio" key={m} label={String(m)} selected={minutes === m} onPress={() => setMinutes(m)} />
             ))}
-          </View>
+          </ChoiceRow>
         </View>
         <DateField
           label="החל מתאריך"

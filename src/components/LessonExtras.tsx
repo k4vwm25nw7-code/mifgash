@@ -24,7 +24,7 @@ import {
 } from '@/lib/domain';
 import { formatDayLabel, formatTimeRange } from '@/lib/format';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
-import { Chip } from './Chip';
+import { Chip, ChoiceRow } from './Chip';
 import { PressableScale } from './PressableScale';
 import { colors, fonts, radius, space, type, ui } from './theme';
 
@@ -123,17 +123,20 @@ export function PaymentToggle({
 }) {
   const options = lessonMarkChoices(ended);
   return (
-    <View role="group" aria-label={label ?? (ended ? 'סימון השיעור' : 'סטטוס תשלום')} style={styles.payment}>
+    <View style={styles.payment}>
       <Text style={ui.muted}>{ended ? 'סימון' : 'תשלום'}</Text>
-      <View style={[ui.row, busy && styles.busy]}>
-        {options.map((option) => (
-          <Chip
-            key={option.value ?? 'none'}
-            label={option.label}
-            selected={value === option.value}
-            onPress={() => !busy && value !== option.value && onChange(option.value)}
-          />
-        ))}
+      <View style={busy ? styles.busy : undefined}>
+        <ChoiceRow label={label ?? (ended ? 'סימון השיעור' : 'סטטוס תשלום')}>
+          {options.map((option) => (
+            <Chip
+              kind="radio"
+              key={option.value ?? 'none'}
+              label={option.label}
+              selected={value === option.value}
+              onPress={() => !busy && value !== option.value && onChange(option.value)}
+            />
+          ))}
+        </ChoiceRow>
       </View>
     </View>
   );
