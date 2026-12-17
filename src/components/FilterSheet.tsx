@@ -54,13 +54,23 @@ export type BrowseQuery = TutorFilters & { day?: string };
 export const DAYS_AHEAD = 7;
 export const PRICE_CAPS = [100, 150, 200] as const;
 
-export const DOMAIN_ICONS: Record<Domain, IconName> = {
+const DOMAIN_ICONS: Record<Domain, IconName> = {
   academic: 'school-outline',
   music: 'musical-notes-outline',
   fitness: 'barbell-outline',
 };
 
 const DOMAIN_ICON_SIZE = 22;
+
+// The category glyph in one fixed circle, so every tile's icon has the same box
+// whatever the glyph's own shape (the barbell is wide and short, the notes tall).
+export function DomainIcon({ domain, selected }: { domain: Domain; selected: boolean }) {
+  return (
+    <View testID="domain-icon" style={[styles.domainIconCircle, selected && styles.domainIconCircleSelected]}>
+      <Icon name={DOMAIN_ICONS[domain]} size={DOMAIN_ICON_SIZE} color={selected ? colors.primary : colors.muted} />
+    </View>
+  );
+}
 
 function modeOptions(domain: Domain | undefined) {
   return [
@@ -253,7 +263,7 @@ function DomainChoice({ value, onChange }: { value: Domain | undefined; onChange
     <View accessibilityRole="radiogroup" accessibilityLabel="תחום" style={styles.groups}>
       <View style={styles.domainRow}>
         {DOMAIN_KEYS.map((d) => {
-          const t = { value: d, icon: DOMAIN_ICONS[d], hint: CATEGORY_TEMPLATES[d].hint };
+          const t = { value: d, hint: CATEGORY_TEMPLATES[d].hint };
           const selected = value === t.value;
           return (
             <PressableScale
@@ -266,13 +276,7 @@ function DomainChoice({ value, onChange }: { value: Domain | undefined; onChange
                 onChange(t.value);
               }}
               style={[styles.domainTile, selected && styles.domainTileSelected]}>
-              <View style={[styles.domainIconCircle, selected && styles.domainIconCircleSelected]}>
-                <Icon
-                  name={t.icon}
-                  size={DOMAIN_ICON_SIZE}
-                  color={selected ? colors.primary : colors.muted}
-                />
-              </View>
+              <DomainIcon domain={t.value} selected={selected} />
               <Text style={[styles.domainLabel, selected && styles.domainLabelSelected]}>{DOMAINS[t.value]}</Text>
               <Text style={styles.domainHint}>{t.hint}</Text>
             </PressableScale>
@@ -670,7 +674,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.background,
     alignItems: 'flex-start',
-    justifyContent: 'flex-end',
+    // Top-aligned: a one-line hint must not push its icon and caption below the others.
+    justifyContent: 'flex-start',
     gap: 2,
   },
   domainTileSelected: { borderColor: colors.primary, backgroundColor: colors.primaryTint },
