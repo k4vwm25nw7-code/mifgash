@@ -4,6 +4,7 @@
 // reviews. Also test-sms015-<uuid>@example.com, test-ugc050-<uuid>@example.com
 // and test-wa020-<uuid>@example.com, test-e2e070-<uuid>@example.com,
 // test-e2e210-<uuid>@example.com, test-e2e260-<uuid>@example.com,
+// test-e2e370-<uuid>@example.com,
 // test-scan160-<uuid>@example.com, test-p290-<uuid>@example.com,
 // test-pro270-<uuid>@example.com, test-p295-<uuid>@example.com,
 // test-pro275-<uuid>@example.com and test-adm310-<uuid>@example.com.

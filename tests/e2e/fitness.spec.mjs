@@ -58,7 +58,8 @@ test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services b
   expect(priced.data.price_ils).toBe(50);
 
   await page.goto('?c=fitness');
-  await expect(page.getByRole('heading', { name: 'קל לקבוע', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'קל לקבוע', exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('hero-illustration')).toHaveCount(0);
   const search = page.getByRole('button', { name: /^חיפוש בעלי מקצוע: ספורט,/ });
   await expect(search).toBeVisible();
   const card = cards(page).filter({ hasText: name });
