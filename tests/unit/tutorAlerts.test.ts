@@ -100,7 +100,7 @@ describe('alertSummary', () => {
     assert.ok(text.includes('מוזיקה'));
     assert.ok(text.includes('גיטרה'));
     assert.ok(text.includes('בתל אביב'));
-    assert.ok(text.includes('פרונטלי'));
+    assert.ok(text.includes('אצלי'));
     assert.ok(text.includes('₪200'));
   });
 

@@ -879,7 +879,7 @@ export function toggleTeachingMode(
 // "אצל המאמן" for fitness, "אצל המורה" for a tutoring category, "אצל בעל המקצוע" when none is chosen.
 export function teachingModeLabel(mode: TeachingMode, domain?: Domain): string {
   if (mode === 'online') return 'אונליין';
-  if (mode === 'in_person') return 'פרונטלי';
+  if (mode === 'in_person') return 'אצלי';
   if (!domain) return 'אצל בעל המקצוע';
   return `אצל ה${domainTerms(domain).pro}`;
 }
@@ -1042,7 +1042,8 @@ export function distanceLabel(km: number): string {
 // Lesson mode on the full profile ("אופן לימוד"). The preview card does not repeat it.
 export function modeLabel(t: Pick<Tutor, 'online' | 'in_person'>): string {
   if (t.online && t.in_person) return 'היברידי';
-  return t.online ? 'אונליין' : 'פרונטלי';
+  if (t.online) return 'אונליין';
+  return t.in_person ? 'אצלי' : 'פרונטלי';
 }
 
 export const WEEK_OPEN_LABEL = 'פנוי השבוע';

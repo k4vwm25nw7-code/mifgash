@@ -258,7 +258,7 @@ test('e. session location is multi-select and matches any chosen mode', async ({
   const name = (tag) => `מורה מיקום ${tag} ${state.run}-WH`;
   await approvedTutor(admin, state, name('אונליין'), ['מתמטיקה'], ['בגרויות'], { online: true });
   await approvedTutor(admin, state, name('בית'), ['פיזיקה'], ['בגרויות'], { online: false, at_home: true });
-  await approvedTutor(admin, state, name('פרונטלי'), ['כימיה'], ['בגרויות'], { online: false, in_person: true });
+  await approvedTutor(admin, state, name('אצלי'), ['כימיה'], ['בגרויות'], { online: false, in_person: true });
 
   await page.goto('');
   await expect(cards(page).first()).toBeVisible();
@@ -286,18 +286,18 @@ test('e. session location is multi-select and matches any chosen mode', async ({
   await expect(sheet).toBeHidden();
   await expect(cards(page).filter({ hasText: name('אונליין') })).toHaveCount(1);
   await expect(cards(page).filter({ hasText: name('בית') })).toHaveCount(1);
-  await expect(cards(page).filter({ hasText: name('פרונטלי') })).toHaveCount(0);
+  await expect(cards(page).filter({ hasText: name('אצלי') })).toHaveCount(0);
   await expect.poll(() => new URL(page.url()).searchParams.get('mode')).toBe('online,at_home');
 
   // A single legacy value still filters, and the reversed list is the same OR.
   await page.goto('?mode=online');
   await expect(cards(page).filter({ hasText: name('אונליין') })).toHaveCount(1);
   await expect(cards(page).filter({ hasText: name('בית') })).toHaveCount(0);
-  await expect(cards(page).filter({ hasText: name('פרונטלי') })).toHaveCount(0);
+  await expect(cards(page).filter({ hasText: name('אצלי') })).toHaveCount(0);
   await page.goto('?mode=at_home,online');
   await expect(cards(page).filter({ hasText: name('אונליין') })).toHaveCount(1);
   await expect(cards(page).filter({ hasText: name('בית') })).toHaveCount(1);
-  await expect(cards(page).filter({ hasText: name('פרונטלי') })).toHaveCount(0);
+  await expect(cards(page).filter({ hasText: name('אצלי') })).toHaveCount(0);
 });
 
 test('f. sort sheet: default chip, price order and nearest only with a locality', async ({ page }) => {
