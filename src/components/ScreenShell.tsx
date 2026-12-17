@@ -12,7 +12,7 @@ import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from './
 
 export type Back = { label: string; onPress: () => void };
 
-export const backToBrowse: Back = { label: 'חזרה לחיפוש מורים', onPress: () => router.dismissTo('/') };
+export const backToBrowse: Back = { label: 'חזרה לחיפוש בעלי מקצוע', onPress: () => router.dismissTo('/') };
 
 // Back to the previous screen, or to `fallback` when the screen was opened directly.
 export const backTo = (fallback: '/' | '/dashboard'): Back => ({

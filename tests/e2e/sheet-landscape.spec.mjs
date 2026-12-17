@@ -8,10 +8,10 @@ test('a. in landscape the filter sheet content gets most of the height and the f
   page,
 }) => {
   await page.goto('');
-  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
+  await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
   const sheet = page.getByRole('dialog', { name: 'סינון' });
   await expect(sheet).toBeVisible();
-  const show = sheet.getByText(/^הצגת (\d+ מורים|מורה אחד)$/);
+  const show = sheet.getByText(/^הצגת (\d+ בעלי מקצוע|בעל מקצוע אחד)$/);
   await expect(show).toBeVisible();
 
   // Polled: the sheet may still be sliding in.

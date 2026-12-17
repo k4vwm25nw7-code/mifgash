@@ -48,7 +48,7 @@ export function navItems({ signedIn, role, roleLoading }: Viewer): NavEntry[] {
   if (roleLoading) return [{ key: 'role-1', skeleton: true }, { key: 'role-2', skeleton: true }];
   if (role === 'tutor') {
     return [
-      link('/', 'חיפוש מורים'),
+      link('/', 'חיפוש בעלי מקצוע'),
       link('/my-bookings', 'השיעורים שלי'),
       link('/become-tutor', 'הפרופיל המקצועי שלי'),
     ];

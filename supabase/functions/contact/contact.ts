@@ -3,7 +3,7 @@
 // the function's folder); a unit test fails when the two differ. Keep it
 // import-free so `node --test` and Deno can load it.
 
-export const CONTACT_CATEGORIES = ['שאלה', 'בעיה טכנית', 'מורה', 'אחר'] as const;
+export const CONTACT_CATEGORIES = ['שאלה', 'בעיה טכנית', 'בעל מקצוע', 'אחר'] as const;
 export type ContactCategory = (typeof CONTACT_CATEGORIES)[number];
 
 export const MESSAGE_MIN = 10;

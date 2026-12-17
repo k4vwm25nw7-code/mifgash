@@ -57,7 +57,7 @@ describe('validateContact: message', () => {
 
 describe('validateContact: category', () => {
   it('accepts only the 4 categories', () => {
-    assert.deepEqual([...CONTACT_CATEGORIES], ['שאלה', 'בעיה טכנית', 'מורה', 'אחר']);
+    assert.deepEqual([...CONTACT_CATEGORIES], ['שאלה', 'בעיה טכנית', 'בעל מקצוע', 'אחר']);
     for (const category of CONTACT_CATEGORIES) assert.equal(validateContact({ ...ok, category }).ok, true, category);
     for (const category of ['', 'spam', undefined, 3, 'שאלה ']) {
       assert.deepEqual(validateContact({ ...ok, category }), { ok: false, error: 'category' }, String(category));
@@ -98,11 +98,11 @@ describe('mail text', () => {
   });
 
   it('body is plain text with the category, reply address, sign-in flag and the message as is', () => {
-    const body = contactBody({ category: 'מורה', message: '<b>שלום</b> & תודה', replyEmail: 'a@b.co', signedIn: true });
+    const body = contactBody({ category: 'בעל מקצוע', message: '<b>שלום</b> & תודה', replyEmail: 'a@b.co', signedIn: true });
     assert.equal(
       body,
       [
-        `${RLM}קטגוריה: מורה`,
+        `${RLM}קטגוריה: בעל מקצוע`,
         `${RLM}מייל לתשובה: a@b.co`,
         `${RLM}נשלח מחשבון מחובר: כן`,
         RLM,
@@ -118,7 +118,7 @@ describe('mail text', () => {
 
   it('html body escapes markup and wraps RTL table', () => {
     const html = contactBodyHtml({
-      category: 'מורה',
+      category: 'בעל מקצוע',
       message: 'שורה א\nשורה ב',
       replyEmail: 'a@b.co',
       signedIn: true,

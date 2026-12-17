@@ -110,7 +110,7 @@ test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services b
   await filters.getByRole('button', { name: /^(הצגת |אין מורים)/ }).click();
   await expect(filters).toBeHidden();
   await expect(card).toHaveCount(0);
-  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
+  await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
   await expect(filters).toBeVisible();
   await filters.getByRole('button', { name: 'תחום: מוזיקה', exact: true }).click();
   await filters.getByRole('radio', { name: 'ספורט', exact: true }).click();

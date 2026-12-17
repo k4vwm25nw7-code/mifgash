@@ -4,10 +4,10 @@ import { expect, test } from '@playwright/test';
 import { adminClient, readState, signedInContext } from './lib.mjs';
 
 async function shownCount(sheet) {
-  const button = sheet.getByText(/^הצגת (\d+ מורים|מורה אחד)$/);
+  const button = sheet.getByText(/^הצגת (\d+ בעלי מקצוע|בעל מקצוע אחד)$/);
   await expect(button).toBeVisible();
   const label = await button.innerText();
-  return { button, count: label === 'הצגת מורה אחד' ? 1 : Number(label.match(/\d+/)[0]) };
+  return { button, count: label === 'הצגת בעל מקצוע אחד' ? 1 : Number(label.match(/\d+/)[0]) };
 }
 
 // An existing tutor's study group starts open (groupStartsOpen), so open it only when collapsed.
@@ -51,7 +51,7 @@ test('h. tutor saves bagrut units on become-tutor and they persist', async ({ br
 test('i. bagrut unit filter count matches the tutor list', async ({ page }) => {
   await page.goto('');
   await expect(cards(page).first()).toBeVisible();
-  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
+  await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
   const sheet = page.getByRole('dialog', { name: 'סינון' });
   await sheet.getByRole('button', { name: 'מקצוע או תחום: הכול' }).click();
   await sheet.getByRole('checkbox', { name: 'מתמטיקה', exact: true }).click();

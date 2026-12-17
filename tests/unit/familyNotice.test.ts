@@ -75,7 +75,7 @@ describe('buildFamilyBookingEmail', () => {
     assertRlmLines(text);
     assert.ok(text.includes('דנה לא ענה בזמן'), text);
     assert.ok(text.includes('נסגרה אוטומטית'), text);
-    assert.ok(text.includes('לקבוע שיעור במועד אחר או לחפש מורה אחר במפגש'), text);
+    assert.ok(text.includes('לקבוע שיעור במועד אחר או לחפש בעל מקצוע אחר במפגש'), text);
     assert.ok(text.includes(MY_LESSONS), text);
     assert.ok(!text.includes('/ה'), text);
     assert.ok(!text.includes('תשלום'), text);
@@ -119,14 +119,14 @@ describe('buildFamilyBookingEmail', () => {
       tutorName: '',
     });
     assert.equal(subject, 'השיעור בוטל');
-    assert.ok(text.includes('המורה'), text);
-    assert.ok(text.includes('החשבון של המורה נמחק'), text);
-    assert.ok(text.includes('לחפש במפגש מורה אחר ולקבוע שיעור חדש'), text);
+    assert.ok(text.includes('בעל המקצוע'), text);
+    assert.ok(text.includes('החשבון של בעל המקצוע נמחק'), text);
+    assert.ok(text.includes('לחפש במפגש בעל מקצוע אחר ולקבוע שיעור חדש'), text);
     assert.ok(!text.includes('לקבוע שיעור במועד אחר'), text);
     assert.ok(!text.includes('/ה'), text);
     assertRtlTableInBody(html);
-    assert.ok(html.includes('החשבון של המורה נמחק'), html);
-    assert.ok(html.includes('לחפש במפגש מורה אחר ולקבוע שיעור חדש'), html);
+    assert.ok(html.includes('החשבון של בעל המקצוע נמחק'), html);
+    assert.ok(html.includes('לחפש במפגש בעל מקצוע אחר ולקבוע שיעור חדש'), html);
     assert.ok(!html.includes('לקבוע שיעור במועד אחר'), html);
   });
 

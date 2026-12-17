@@ -735,7 +735,7 @@ export default function Browse() {
             <View style={styles.results}>
               {error ? <ErrorState message={error} onRetry={retry} /> : null}
               {!tutors && !error ? (
-                <BusyRegion label="טוענים מורים">
+                <BusyRegion label="טוענים בעלי מקצוע">
                   <View style={{ gap: space.md }}>
                     {Array.from({ length: SKELETON_CARDS }, (_, i) => (
                       <TutorCardSkeleton key={i} />

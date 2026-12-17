@@ -13,12 +13,12 @@ function assertOk({ error }, what) {
 
 const cards = (page) => page.locator('a[href*="tutor?id="]');
 
-// "הצגת N מורים" / "הצגת מורה אחד" once counted.
+// "הצגת N בעלי מקצוע" / "הצגת בעל מקצוע אחד" once counted.
 async function shownCount(sheet) {
-  const button = sheet.getByText(/^הצגת (\d+ מורים|מורה אחד)$/);
+  const button = sheet.getByText(/^הצגת (\d+ בעלי מקצוע|בעל מקצוע אחד)$/);
   await expect(button).toBeVisible();
   const label = await button.innerText();
-  return { button, count: label === 'הצגת מורה אחד' ? 1 : Number(label.match(/\d+/)[0]) };
+  return { button, count: label === 'הצגת בעל מקצוע אחד' ? 1 : Number(label.match(/\d+/)[0]) };
 }
 
 test('a. signed-out browse shows the hero and loads tutors', async ({ page }) => {
@@ -32,7 +32,7 @@ test('a. signed-out browse shows the hero and loads tutors', async ({ page }) =>
 test('b. filters: academic then music; the sheet count matches the list', async ({ page }) => {
   await page.goto('');
   await expect(cards(page).first()).toBeVisible();
-  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
+  await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
   const sheet = page.getByRole('dialog', { name: 'סינון' });
   await expect(sheet).toBeVisible();
 
@@ -55,7 +55,7 @@ test('b. filters: academic then music; the sheet count matches the list', async 
     await expect(sheet).toBeHidden();
     await expect(cards(page)).toHaveCount(count);
     if (domain === 'לימודים') {
-      await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
+      await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
       await expect(sheet).toBeVisible();
     }
   }
@@ -139,7 +139,7 @@ test('c. higher-education level filter finds the throwaway tutor and shows it on
 
   await page.goto('');
   await expect(cards(page).first()).toBeVisible();
-  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
+  await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
   const sheet = page.getByRole('dialog', { name: 'סינון' });
   await expect(sheet).toBeVisible();
   await sheet.getByRole('button', { name: 'שלב או רמה: הכול' }).click();
@@ -167,7 +167,7 @@ test('d. several subjects or several levels show the union of their tutors', asy
   await expect(cards(page).first()).toBeVisible();
   const sheet = page.getByRole('dialog', { name: 'סינון' });
   const pickAndShow = async (header, values) => {
-    await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
+    await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
     await expect(sheet).toBeVisible();
     await sheet.getByRole('button', { name: header }).click();
     for (const v of values) {
@@ -187,8 +187,8 @@ test('d. several subjects or several levels show the union of their tutors', asy
   const subjects = ['מתמטיקה', 'פיזיקה'];
   const subjectsBefore = await unionIds('subjects', subjects);
   await pickAndShow('מקצוע או תחום: הכול', subjects);
-  const pill = page.getByRole('button', { name: /^חיפוש מורים:/ });
-  const bothPicked = /^חיפוש מורים: מתמטיקה \u2066?\+1\u2069?, /;
+  const pill = page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ });
+  const bothPicked = /^חיפוש בעלי מקצוע: מתמטיקה \u2066?\+1\u2069?, /;
   await expect(pill).toHaveAccessibleName(bothPicked);
   await expectUnion(page, subjectsBefore, 'subjects', subjects);
   await expect(throwaways).toHaveCount(2);
@@ -198,12 +198,12 @@ test('d. several subjects or several levels show the union of their tutors', asy
   await expect(page.getByRole('button', { name: 'הסרת הסינון פיזיקה' })).toBeVisible();
   await page.getByRole('button', { name: 'הסרת הסינון מתמטיקה' }).click();
   await expect(page.getByRole('button', { name: 'הסרת הסינון מתמטיקה' })).toHaveCount(0);
-  await expect(pill).toHaveAccessibleName(/^חיפוש מורים: פיזיקה, /);
+  await expect(pill).toHaveAccessibleName(/^חיפוש בעלי מקצוע: פיזיקה, /);
 
   // ניקוי הכול empties the chip row.
   await page.getByRole('button', { name: 'ניקוי הכול' }).click();
   await expect(page.getByRole('button', { name: 'ניקוי הכול' })).toHaveCount(0);
-  await expect(pill).toHaveAccessibleName(/^חיפוש מורים: כל המקצועות, /);
+  await expect(pill).toHaveAccessibleName(/^חיפוש בעלי מקצוע: כל המקצועות, /);
 
   await pickAndShow('מקצוע או תחום: הכול', subjects);
 
@@ -213,7 +213,7 @@ test('d. several subjects or several levels show the union of their tutors', asy
   await expect(sheet.getByRole('button', { name: 'מקצוע או תחום: הכול' })).toBeVisible();
   await (await shownCount(sheet)).button.click();
   await expect(sheet).toBeHidden();
-  await expect(pill).toHaveAccessibleName(/^חיפוש מורים: כל המקצועות, /);
+  await expect(pill).toHaveAccessibleName(/^חיפוש בעלי מקצוע: כל המקצועות, /);
 
   // Two levels, one of them השכלה גבוהה; each shows as its own removable chip.
   const levels = ['בגרויות', 'השכלה גבוהה'];
@@ -235,7 +235,7 @@ test('e. session location is multi-select and matches any chosen mode', async ({
 
   await page.goto('');
   await expect(cards(page).first()).toBeVisible();
-  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
+  await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
   const sheet = page.getByRole('dialog', { name: 'סינון' });
   await expect(sheet).toBeVisible();
   await sheet.getByRole('button', { name: 'אופן הלימוד: הכול', exact: true }).click();

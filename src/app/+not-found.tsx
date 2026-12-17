@@ -12,7 +12,7 @@ export default function NotFound() {
       subtitle="ייתכן שהקישור שגוי או שהדף הוסר."
       back={null}>
       <View style={styles.action}>
-        <Button title="לחיפוש מורים" onPress={() => router.dismissTo('/')} block />
+        <Button title="לחיפוש בעלי מקצוע" onPress={() => router.dismissTo('/')} block />
       </View>
     </ScreenShell>
   );

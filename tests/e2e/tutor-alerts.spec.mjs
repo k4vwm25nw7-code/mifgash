@@ -9,18 +9,18 @@ import { adminClient, createUser, deleteUsers, readState, sessionFor, signedInCo
 const roleLoaded = (page) => page.waitForResponse((r) => r.url().includes('/rest/v1/profiles'));
 
 async function applyMathFilter(page) {
-  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
+  await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
   const sheet = page.getByRole('dialog', { name: 'סינון' });
   await expect(sheet).toBeVisible();
   await sheet.getByRole('button', { name: 'מקצוע או תחום: הכול' }).click();
   const chip = sheet.getByRole('checkbox', { name: 'מתמטיקה', exact: true });
   await chip.click();
   await expect(chip).toBeChecked();
-  const show = sheet.getByText(/^הצגת (\d+ מורים|מורה אחד)$/);
+  const show = sheet.getByText(/^הצגת (\d+ בעלי מקצוע|בעל מקצוע אחד)$/);
   await expect(show).toBeVisible();
   await show.click();
   await expect(sheet).toBeHidden();
-  await expect(page.getByRole('button', { name: /^חיפוש מורים: מתמטיקה/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^חיפוש בעלי מקצוע: מתמטיקה/ })).toBeVisible();
 }
 
 test.describe.configure({ mode: 'serial' });
