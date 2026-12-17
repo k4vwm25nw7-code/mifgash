@@ -44,17 +44,30 @@ export function ShareProfileCard({
       <Text selectable style={[styles.url, styles.urlBreak]}>
         {url}
       </Text>
-      <View style={styles.row}>
+      <View style={styles.stack}>
         <Button
+          block
+          variant="whatsapp"
+          icon="logo-whatsapp"
+          title="שליחה בוואטסאפ"
+          onPress={() => void Linking.openURL(whatsappShareLink(message))}
+        />
+        <Button
+          block
           title={ACTION.copyLink}
           accessibilityLabel={`${ACTION.copyLink} ${url}`}
           variant="secondary"
           onPress={() => void copy()}
         />
         {canShare ? (
-          <Button title="שיתוף" accessibilityLabel={`שיתוף ${url}`} variant="secondary" onPress={() => void share()} />
+          <Button
+            block
+            title="שיתוף"
+            accessibilityLabel={`שיתוף ${url}`}
+            variant="secondary"
+            onPress={() => void share()}
+          />
         ) : null}
-        <Button title="שליחה בוואטסאפ" onPress={() => void Linking.openURL(whatsappShareLink(message))} />
       </View>
       {result === 'copied' ? (
         <Text role="status" accessibilityLiveRegion="polite" style={styles.ok}>
@@ -84,6 +97,6 @@ const styles = StyleSheet.create({
   url: { ...type.small, color: colors.text, textAlign: 'left', writingDirection: 'ltr' },
   // Web: a long link wraps inside the card instead of overflowing it.
   urlBreak: (Platform.OS === 'web' ? { wordBreak: 'break-all' } : {}) as TextStyle,
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  stack: { gap: space.sm, width: '100%' },
   ok: { ...type.small, color: colors.success },
 });
