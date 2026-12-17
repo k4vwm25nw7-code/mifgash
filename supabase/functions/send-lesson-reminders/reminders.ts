@@ -1,6 +1,12 @@
 // Pure rules for lesson reminder pushes. Import-free so `node --test` and the
 // Deno Edge Function both load it.
 
+// Off unless the secret is exactly "true". The legacy PUSH_SENDER_ENABLED
+// secret is not read here.
+export function pushSendingEnabled(flag: string | undefined): boolean {
+  return flag === 'true';
+}
+
 export type ReminderKind = 'day' | 'soon';
 
 export type ReminderBooking = {
