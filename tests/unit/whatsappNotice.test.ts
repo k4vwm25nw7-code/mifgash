@@ -95,13 +95,21 @@ describe('whatsapp channel', () => {
 
   it('keeps the catalog aligned with the migration', () => {
     assert.equal(validateTemplateCatalog(catalog.templates), null);
-    const migration = readdirSync(new URL('../../supabase/migrations/', import.meta.url)).find((name) =>
-      name.endsWith('_whatsapp_notices.sql'),
-    );
+    // 0067 inserts every body; later migrations replace some by key, in file order.
+    const dir = new URL('../../supabase/migrations/', import.meta.url);
+    const files = readdirSync(dir).filter((name) => /^\d{4}_.*\.sql$/.test(name)).sort();
+    const migration = files.find((name) => name.endsWith('_whatsapp_notices.sql'));
     assert.ok(migration);
-    const sql = readFileSync(new URL(`../../supabase/migrations/${migration}`, import.meta.url), 'utf8');
-    const bodies = [...sql.matchAll(/\$wa\$(.*?)\$wa\$/g)].map((match) => match[1]);
-    assert.deepEqual(bodies, catalog.templates.map((template) => template.body));
+    const sql = readFileSync(new URL(migration, dir), 'utf8');
+    const bodies = new Map<string, string>();
+    for (const file of files.slice(files.indexOf(migration))) {
+      const text = readFileSync(new URL(file, dir), 'utf8');
+      for (const match of text.matchAll(/\('([a-z0-9_]+)', \$wa\$(.*?)\$wa\$\)/g)) bodies.set(match[1], match[2]);
+    }
+    assert.deepEqual(
+      Object.fromEntries(bodies),
+      Object.fromEntries(catalog.templates.map((template) => [template.key, template.body])),
+    );
     for (const key of WHATSAPP_TEMPLATE_KEYS) assert.match(sql, new RegExp(`'${key}'`));
   });
 
@@ -119,6 +127,7 @@ describe('whatsapp channel', () => {
         assert.equal(value.includes('/'), false);
       }
     }
+    for (const template of catalog.templates) assert.doesNotMatch(template.body, /מורה/, template.key);
     const moved = whatsappVariables('family_tutor_rescheduled', facts);
     assert.match(moved['3'], /16/);
     assert.equal(whatsappVariables('new_tutor_alert', { ...facts, priceIls: 0 })['2'], 'השיעור ללא תשלום.');

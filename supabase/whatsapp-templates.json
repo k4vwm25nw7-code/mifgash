@@ -158,17 +158,16 @@
     },
     {
       "key": "family_tutor_account_deleted",
-      "name": "mifgash_family_tutor_account_deleted",
+      "name": "mifgash_family_tutor_account_deleted_v2",
       "language": "he",
       "category": "UTILITY",
-      "body": "השיעור עם {{1}} {{2}} בוטל כי חשבון המורה נמחק. המועד היה {{3}} בשעה {{4}}. אפשר לחפש מורה אחר.",
+      "body": "השיעור עם {{1}} {{2}} בוטל כי החשבון של בעל המקצוע נמחק. המועד היה {{3}} בשעה {{4}}. אפשר לחפש בעל מקצוע אחר במפגש.",
       "samples": {
         "1": "דנה",
         "2": "עבור נועה",
         "3": "יום חמישי 15 בינואר",
         "4": "16:00"
-      },
-      "content_sid": "HXe338d8ac1a43c68ed330a7ccc1c489f4"
+      }
     },
     {
       "key": "lesson_reminder",
@@ -187,15 +186,14 @@
     },
     {
       "key": "new_tutor_alert",
-      "name": "mifgash_new_tutor_alert",
+      "name": "mifgash_new_tutor_alert_v2",
       "language": "he",
       "category": "UTILITY",
-      "body": "פרופיל מורה חדש שמתאים לסינון ששמרת: {{1}}. {{2}} אפשר לבטל את ההתראה במפגש.",
+      "body": "פרופיל חדש שמתאים לסינון ששמרת: {{1}}. {{2}} אפשר לבטל את ההתראה במפגש.",
       "samples": {
         "1": "דנה, מתמטיקה",
         "2": "החל מ-120 שקלים לשיעור."
-      },
-      "content_sid": "HXfe332c05cdb935ca468091de6255dc9a"
+      }
     }
   ]
 }
