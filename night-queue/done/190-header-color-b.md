@@ -4,3 +4,24 @@ ENGINE: claude
 MODEL: sonnet
 
 TASK: Gilad chose header color B: #4D1D9B. Set the app header/hero background to #4D1D9B everywhere the current header color (#3B1F8F or the existing header token) is used, through the existing theme token (one source of truth), and keep splash/adaptiveIcon at #4D1D9B. Check white text contrast stays AA. Update tests/snapshots. Merge when green. Final message: files changed.
+
+
+---
+## Result (2026-12-17 08:13, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 9, cost: $0.1530359, 5 min
+
+The header color is now #4D1D9B, set once in the theme token. PR #206 passed pr-checks and is squash-merged, and the deploy to Cloudflare Pages succeeded.
+
+**File changed:** `src/components/theme.ts` only.
+- `brandMid` went from `#3B1F8F` to `#4D1D9B`. Everything that reads the token follows, including the hero and screen shell, because there were no other uses of the old hex.
+- `glassDeep` and `glassDeepSolid`, the translucent bars that match the hero, now use `rgba(77, 29, 155, …)`.
+
+Splash and adaptiveIcon in `app.json` were already `#4D1D9B`, so they didn't change. The existing white-on-`brandMid` contrast test in `tests/unit/theme.test.ts` still passes, so AA holds. No snapshots needed updating.
+
+**Tests:**
+- Unit tests: 609 passed, 0 failed.
+- `tsc`: clean.
+- Lint: 0 errors, 1 warning.
+- pr-checks, which includes the web build: green.
+
+I didn't run the Playwright specs locally. There was no migration, so I didn't run the RLS tests or apply anything to the live database. I also didn't check the live public search for the 13 demo tutors plus the real profile, and I didn't run `npm run cleanup:test-users`.
