@@ -4,10 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 import { adminNoticeAction } from '../../supabase/functions/send-tutor-notices/adminNotice.ts';
-import {
-  hideTestTutorsFromViewer,
-  isLaneTestEmail,
-} from '../../src/lib/testTutors.ts';
+import { isLaneTestEmail } from '../../src/lib/testTutors.ts';
 
 const LANE = 'test-e2e390-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee@example.com';
 const FITNESS_LANE = 'test-e2e210-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee@example.com';
@@ -26,14 +23,19 @@ describe('lane test tutors stay off real admins', () => {
     assert.equal(isLaneTestEmail(null), false);
   });
 
-  it('hides is_test profiles from a real account, and keeps them for localhost and throwaway logins', () => {
-    assert.equal(hideTestTutorsFromViewer({ origin: 'https://mifgash-il.pages.dev', email: REAL }), true);
-    assert.equal(hideTestTutorsFromViewer({ origin: null, email: null }), true);
-    assert.equal(hideTestTutorsFromViewer({ origin: 'http://localhost:8081', email: REAL }), false);
-    assert.equal(hideTestTutorsFromViewer({ origin: 'http://127.0.0.1:8081', email: null }), false);
-    assert.equal(hideTestTutorsFromViewer({ origin: 'https://mifgash-il.pages.dev', email: THROWAWAY }), false);
-    // A lane prefix is not the 0036 throwaway pattern, so off localhost it stays hidden.
-    assert.equal(hideTestTutorsFromViewer({ origin: 'https://mifgash-il.pages.dev', email: FITNESS_LANE }), true);
+  it('hides is_test tutors and their lessons from admins in RLS, with the same exemptions as everyone else', () => {
+    const sql = readFileSync('supabase/migrations/0078_test_tutors_hidden_from_admin_rls.sql', 'utf8');
+    const exempt =
+      '(not is_test or (select public.test_tutors_visible()) or (select public.caller_is_throwaway_test()))';
+    const tutors = sql.slice(sql.indexOf('alter policy tutors_select_authenticated'), sql.indexOf('alter policy bookings_'));
+    assert.equal(tutors.split(exempt).length - 1, 2, 'approved branch and admin branch share one rule');
+    assert.ok(tutors.includes('or id = (select auth.uid())'), 'the owner still reads its own row');
+    const bookings = sql.slice(sql.indexOf('alter policy bookings_select_party_or_admin'));
+    assert.ok(bookings.includes('(select public.is_admin()) and not public.tutor_hidden_from_admin(tutor_id)'));
+    assert.ok(bookings.includes('public.can_access_student(student_profile_id)'));
+    assert.ok(bookings.includes('or tutor_id = (select auth.uid())'));
+    assert.ok(/revoke all on function public\.tutor_hidden_from_admin\(uuid\) from public, anon;/.test(sql));
+    assert.equal(/\b(update|delete from|insert into|drop)\b/i.test(sql.replace(/^--.*$/gm, '')), false);
   });
 
   it('does not deliver an admin notice for an is_test profile', () => {
