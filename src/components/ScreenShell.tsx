@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass } from './Glass';
@@ -30,6 +30,8 @@ type Props = {
   back?: Back | null;
   // Sticky glass bar at the bottom (the screen's main action).
   footer?: ReactNode;
+  // Pull down to reload (iOS and Android; the web has no pull gesture here).
+  onRefresh?: () => Promise<void>;
   children?: ReactNode;
 };
 
@@ -44,8 +46,14 @@ function TitleSkeleton() {
 
 // Every screen without its own hero: a compact gradient hero with back, the
 // menu, the title and a short subtitle, then the content on a white sheet.
-export function ScreenShell({ title, subtitle, summary, back = backToBrowse, footer, children }: Props) {
+export function ScreenShell({ title, subtitle, summary, back = backToBrowse, footer, onRefresh, children }: Props) {
   const { top, bottom } = useSafeAreaInsets();
+  const [refreshing, setRefreshing] = useState(false);
+  const pull = () => {
+    if (!onRefresh) return;
+    setRefreshing(true);
+    onRefresh().finally(() => setRefreshing(false));
+  };
   return (
     <View style={styles.page}>
       <PageTitle title={title} />
@@ -54,6 +62,16 @@ export function ScreenShell({ title, subtitle, summary, back = backToBrowse, foo
           style={styles.page}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          refreshControl={
+            onRefresh && Platform.OS !== 'web' ? (
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={pull}
+                tintColor={colors.primary}
+                colors={[colors.primary]}
+              />
+            ) : undefined
+          }
           contentContainerStyle={footer ? { paddingBottom: bottom + FOOTER_SPACE } : undefined}>
           <View style={[styles.hero, { paddingTop: top }]}>
             <View style={styles.heroColumn}>

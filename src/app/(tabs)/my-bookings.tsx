@@ -236,9 +236,17 @@ type MoveLoad = { tutor: Tutor; calendar: Calendar };
 type SheetMount = { booking: Booking; open: boolean; session: number };
 type Tab = 'upcoming' | 'past';
 
-function Screen({ summary, children }: { summary?: ReactNode; children?: ReactNode }) {
+function Screen({
+  summary,
+  onRefresh,
+  children,
+}: {
+  summary?: ReactNode;
+  onRefresh?: () => Promise<void>;
+  children?: ReactNode;
+}) {
   return (
-    <ScreenShell title="השיעורים שלי" summary={summary} back={null}>
+    <ScreenShell title="השיעורים שלי" summary={summary} back={null} onRefresh={onRefresh}>
       {children}
     </ScreenShell>
   );
@@ -568,6 +576,7 @@ function StudentBookings() {
 
   return (
     <Screen
+      onRefresh={silentReload}
       summary={
         <NextLesson
           next={upcoming[0]}

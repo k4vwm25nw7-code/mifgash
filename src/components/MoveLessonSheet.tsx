@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Enter } from '@/components/Enter';
 import { BottomSheet } from '@/components/LazySheet';
+import { haptic } from '@/components/PressableScale';
 import { Banner } from '@/components/Section';
 import { SlotPicker, SlotsSkeleton } from '@/components/SlotPicker';
 import { colors, fonts, space, type, ui } from '@/components/theme';
@@ -40,9 +41,11 @@ export function MoveLessonSheet({ open, onClose, booking, tutor, calendar, onMov
     setError(null);
     try {
       const result = await rescheduleBooking(booking.id, picked);
+      haptic('success');
       onMoved(result, picked);
       onClose();
     } catch (e) {
+      haptic('error');
       setError(mapBookingError(e instanceof Error ? e.message : '', true));
       setStep(1);
       setPickerKey((k) => k + 1);

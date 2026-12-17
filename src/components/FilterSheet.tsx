@@ -21,6 +21,7 @@ import {
   pickSummary,
   POPULAR_SUBJECTS,
   pruneBagrutUnits,
+  SEARCH_PRICE_CAPS,
   formatModeParam,
   selectedModes,
   subjectsOf,
@@ -52,7 +53,7 @@ import { useEnter } from './useEnter';
 export type BrowseQuery = TutorFilters & { day?: string };
 
 export const DAYS_AHEAD = 7;
-export const PRICE_CAPS = [100, 150, 200] as const;
+export const PRICE_CAPS = SEARCH_PRICE_CAPS;
 
 const DOMAIN_ICONS: Record<Domain, IconName> = {
   academic: 'school-outline',
