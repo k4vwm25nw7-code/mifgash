@@ -2,3 +2,19 @@ Common rules: read AGENTS.md first. Phase 2 spec is in /workspace/apps/mifgash-p
 PARALLEL LANE NOTE: This brief runs in parallel with other lanes. Before merging: rebase on latest origin/main; renumber any new migration to the next free number in supabase/migrations on latest main; pr-checks.yml must pass on the branch after the rebase. Tests clean up their own test users (use a unique email prefix for this brief); never touch tutor profile 502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa. Merge only if green and migrations are purely additive; changes to existing RLS/auth/permissions stay open PRs.
 ENGINE: claude
 TASK: Owner request (Dec 17 15:47): remove, for now, the home screen hero block with the headline "קל לקבוע" and the handshake illustration (src/app/(tabs)/index.tsx ~line 640-670, styles.heroText / headline / handshakeBox / testID hero-illustration). Keep the search summary pill and sort button and everything below. Re-tune the hero height and the scroll/collapse animations so the header area is compact and looks intentional without that block (no empty purple gap), on small and large phones and on web. Remove now-unused styles/imports/values; keep the illustration asset file in the repo (owner may bring it back) unless nothing else references it, in which case still keep it. Update tests that reference hero-illustration. Merge per the merge rule.
+
+
+---
+## Result (2026-12-17 16:08, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 19 min
+
+I'll remove the home hero headline and handshake illustration, then retune the header so the search pill stays compact with no empty purple gap. First I'm reading the home screen and the tests that mention that block.The headline and handshake sit in a tall purple header. I'll drop that block and tighten the height and collapse so the search pill sits in a short band.The header height is still sized for the headline and the drawing. I'll remove that row and set the collapse distance to the search pill's height so the purple band stays short.The resting header is a short purple band: the search pill sits under the wordmark, and the list curves up just beneath it. I'll commit that and open the PR.The home screen no longer shows the "קל לקבוע" headline or the handshake. The search pill and sort button sit in a short purple band, and that band collapses into the top bar as you scroll.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/229  
+**Merged:** yes (squash). No migration.  
+**Deploy:** "Deploy to Cloudflare Pages" on main succeeded (run 50071207919).  
+**Live search:** 14 profiles — the 13 demo tutors plus "בדיקה בדיקה". The headline is gone on the live site.  
+**Tests:** `tsc`, lint, and unit tests passed (674/674). Playwright passed after a fix (header at 375, 430, and 1280, plus browse, fitness, and pull-to-refresh). `pr-checks` passed. `cleanup:test-users` deleted 80 stale test users.  
+The handshake file `assets/images/hq-shaded.webp` is still in the repo.The home headline and handshake are off the live site. The search pill and sort button sit in a short purple band that collapses into the top bar.
+
+Merged: https://github.com/k4vwm25nw7-code/mifgash/pull/229. Deploy to Cloudflare Pages succeeded. Public search shows the 13 demo tutors plus "בדיקה בדיקה".
