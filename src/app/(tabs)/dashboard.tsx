@@ -624,17 +624,6 @@ function TutorDashboard({ userId }: { userId: string }) {
               disabled={busyId === b.id}
             />
           ) : null}
-          {full && canTransition(b.status, 'cancelled') ? (
-            <Button
-              title="ביטול"
-              variant="destructive"
-              onPress={() => {
-                setSuccessBanner(null);
-                setCancel({ booking: b, open: true, session: ++sheetSession.current });
-              }}
-              disabled={busyId === b.id}
-            />
-          ) : null}
           {movable && lessonType ? (
             <Button
               title="העברה"
@@ -647,6 +636,20 @@ function TutorDashboard({ userId }: { userId: string }) {
           report={b.note.trim() ? { targetType: 'booking', targetId: b.id } : null}
           block={{ kind: 'booking', bookingId: b.id }}
           returnTo="/dashboard"
+          leading={
+            full && canTransition(b.status, 'cancelled') ? (
+              <Button
+                title="ביטול"
+                variant="destructive"
+                grow
+                onPress={() => {
+                  setSuccessBanner(null);
+                  setCancel({ booking: b, open: true, session: ++sheetSession.current });
+                }}
+                disabled={busyId === b.id}
+              />
+            ) : null
+          }
         />
       </>
     );

@@ -16,6 +16,8 @@ type Props = {
   busy?: boolean;
   // Stretch to the width of the container.
   block?: boolean;
+  // Share a row equally with sibling buttons.
+  grow?: boolean;
   // Optional icon beside the label.
   icon?: IconName;
 };
@@ -40,6 +42,7 @@ export const buttonStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   block: { alignSelf: 'stretch' },
+  grow: { flex: 1, minWidth: 0 },
   primary: { backgroundColor: colors.primary, boxShadow: shadow.raised },
   secondary: { backgroundColor: colors.primaryTint },
   // Outlined, for a destructive action next to calmer ones.
@@ -51,7 +54,7 @@ export const buttonStyles = StyleSheet.create({
   label: { ...type.body, fontWeight: fonts.bold, textAlign: 'center' },
 });
 
-export function Button({ title, accessibilityLabel, onPress, variant = 'primary', disabled, busy, block, icon }: Props) {
+export function Button({ title, accessibilityLabel, onPress, variant = 'primary', disabled, busy, block, grow, icon }: Props) {
   const inactive = disabled || busy;
   return (
     <PressableScale
@@ -60,7 +63,7 @@ export function Button({ title, accessibilityLabel, onPress, variant = 'primary'
       accessibilityState={{ disabled: !!inactive, busy: !!busy }}
       onPress={onPress}
       disabled={inactive}
-      style={[buttonStyles.base, buttonStyles[variant], block && buttonStyles.block, disabled && buttonStyles.disabled]}>
+      style={[buttonStyles.base, buttonStyles[variant], block && buttonStyles.block, grow && buttonStyles.grow, disabled && buttonStyles.disabled]}>
       {busy ? (
         <ActivityIndicator color={LABEL[variant]} />
       ) : (

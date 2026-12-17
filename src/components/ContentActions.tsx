@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -39,11 +39,14 @@ export function ContentActions({
   block,
   returnTo,
   onBlocked,
+  leading,
 }: {
   report?: ReportTarget | null;
   block?: BlockTarget | null;
   returnTo: string;
   onBlocked?: () => void;
+  // A button that shares the row with report and block, all three the same size.
+  leading?: ReactNode;
 }) {
   const { session } = useAuth();
   const [open, setOpen] = useState(false);
@@ -55,7 +58,7 @@ export function ContentActions({
   const [blockError, setBlockError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
 
-  if (!report && !block) return null;
+  if (!report && !block && !leading) return null;
 
   const signedIn = !!session;
 
@@ -100,14 +103,16 @@ export function ContentActions({
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.row}>
+      <View style={[styles.row, leading !== undefined ? styles.equalRow : null]}>
+        {leading}
         {report ? (
-          <Button title="דיווח" variant="secondary" onPress={() => (requireSignIn() ? setOpen(true) : undefined)} />
+          <Button title="דיווח" variant="secondary" grow={leading !== undefined} onPress={() => (requireSignIn() ? setOpen(true) : undefined)} />
         ) : null}
         {block ? (
           <Button
             title={blocked ? 'נחסם' : 'חסימה'}
             variant="secondary"
+            grow={leading !== undefined}
             onPress={() => void blockNow()}
             disabled={blocked}
             busy={busy && !open}
@@ -162,7 +167,8 @@ export function ContentActions({
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: space.xs, alignItems: 'flex-start' },
+  wrap: { gap: space.xs, alignItems: 'stretch' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  equalRow: { flexWrap: 'nowrap' },
   form: { gap: space.md },
 });
