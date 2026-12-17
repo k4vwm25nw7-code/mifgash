@@ -10,7 +10,7 @@ const BASE = process.env.EXPO_BASE_URL ?? '';
 const DESCRIPTION =
   'Leenk (לינק) מחברת תלמידים והורים למורים פרטיים בכל הארץ: מחפשים לפי מקצוע, יישוב ומחיר, ושולחים בקשה לשיעור בכמה הקשות.';
 const SITE_URL = 'https://mifgash-il.pages.dev/';
-const OG_IMAGE = `${SITE_URL}og-image.png`;
+const OG_IMAGE = `${SITE_URL}og-image.png?v=3`;
 const OG_IMAGE_ALT = 'Leenk – מורים פרטיים בישראל';
 
 export default function Root({ children }: PropsWithChildren) {
@@ -41,8 +41,9 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="twitter:description" content={DESCRIPTION} />
         <meta name="twitter:image" content={OG_IMAGE} />
         <link rel="preconnect" href={SUPABASE_URL} crossOrigin="" />
-        <link rel="manifest" href={`${BASE}/manifest.webmanifest`} />
-        <link rel="apple-touch-icon" sizes="180x180" href={`${BASE}/apple-touch-icon.png?v=2`} />
+        <link rel="icon" href={`${BASE}/favicon.ico?v=3`} />
+        <link rel="manifest" href={`${BASE}/manifest.webmanifest?v=3`} />
+        <link rel="apple-touch-icon" sizes="180x180" href={`${BASE}/apple-touch-icon.png?v=3`} />
         <title>Leenk – לינק למורים פרטיים</title>
         <ScrollViewStyleReset />
         {/* Web crossfade for book, login and contact. The API is only started
