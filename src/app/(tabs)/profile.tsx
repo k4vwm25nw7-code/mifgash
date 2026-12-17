@@ -15,7 +15,7 @@ import { Section } from '@/components/Section';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
-import { deleteTutorAlert, fetchLocalities, getWhatsappOptIn, listBlockedUsers, listTutorAlerts, removeBlock, setWhatsappOptIn, subscribeWhatsappConsent, type TutorAlert, type UserBlock } from '@/lib/api';
+import { deleteTutorAlert, fetchLocalities, getWeeklyDigestOptIn, getWhatsappOptIn, listBlockedUsers, listTutorAlerts, removeBlock, setWeeklyDigestOptIn, setWhatsappOptIn, subscribeWhatsappConsent, type TutorAlert, type UserBlock } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { isEmail, isSixDigitCode, otpErrorMessage, RESEND_SECONDS } from '@/lib/authFlow';
 import { accountLabel, formatIsraeliPhone, normalizeIsraeliPhone, type Locality } from '@/lib/domain';
@@ -325,6 +325,71 @@ function WhatsappNoticesSection({ userId }: { userId: string }) {
   );
 }
 
+function WeeklyDigestSection({ userId }: { userId: string }) {
+  const [value, setValue] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getWeeklyDigestOptIn(userId).then(
+      (on) => {
+        if (active) setValue(on);
+      },
+      () => {
+        if (active) setError('לא ניתן לטעון את ההגדרה. נסו שוב.');
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  const toggle = async () => {
+    if (value === null || busy) return;
+    const next = !value;
+    setBusy(true);
+    setError(null);
+    try {
+      await setWeeklyDigestOptIn(next);
+      setValue(next);
+    } catch {
+      setError('לא ניתן לעדכן את ההגדרה. נסו שוב.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Section
+      title="סיכום שבועי"
+      hint="מייל אחד ביום ראשון בבוקר עם השיעורים והשעות הפנויות של השבוע הקרוב. ההגדרה כבויה עד שמפעילים אותה.">
+      {value === null && !error ? (
+        <LoadingState label="טוענים את ההגדרה">
+          <SkeletonRows count={1} />
+        </LoadingState>
+      ) : value === null ? null : (
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityLabel="סיכום שבועי במייל"
+          accessibilityState={{ checked: value, disabled: busy }}
+          aria-checked={value}
+          disabled={busy}
+          onPress={() => void toggle()}
+          style={({ pressed }) => [styles.alertRow, styles.flush, pressed && styles.rowPressed]}>
+          <Text style={styles.label}>סיכום שבועי במייל</Text>
+          <Text style={styles.label}>{value ? 'פעיל' : 'כבוי'}</Text>
+        </Pressable>
+      )}
+      {error ? (
+        <Text role="alert" style={[styles.danger, styles.alertError]}>
+          {error}
+        </Text>
+      ) : null}
+    </Section>
+  );
+}
+
 function BlockedUsersSection() {
   const [blocks, setBlocks] = useState<UserBlock[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -448,6 +513,7 @@ export default function Profile() {
       </Section>
       <LessonReminderOffer moment="profile" />
       <WhatsappNoticesSection userId={session.user.id} />
+      {role === 'tutor' ? <WeeklyDigestSection userId={session.user.id} /> : null}
       {showTutorJoin ? <BecomeTutorCard /> : null}
       {showAddPhone ? <AddContactSection channel="phone" /> : null}
       {showAddEmail ? <AddContactSection channel="email" /> : null}

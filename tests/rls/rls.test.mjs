@@ -5557,3 +5557,264 @@ describe('phone-first in-app notices', () => {
     assert.ok(read.data.read_at);
   });
 });
+
+describe('pro automations', () => {
+  const made = [];
+  let ready = false;
+  const PROTECTED = '502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa';
+
+  before(async () => {
+    const [row] = await managementQuery(
+      "select to_regprocedure('public.enqueue_pending_request_nudges()') is not null as ok",
+    );
+    ready = row.ok === true;
+  });
+
+  after(async () => {
+    const failures = [];
+    for (const id of made) {
+      if (id === PROTECTED) throw new Error('refusing to delete the protected tutor');
+      const { error } = await admin.auth.admin.deleteUser(id);
+      if (error && error.status !== 404) failures.push(`${id}: ${error.message}`);
+    }
+    if (failures.length) throw new Error(failures.join('\n'));
+  });
+
+  async function laneUser() {
+    const email = `test-pro270-${randomUUID()}@example.com`;
+    const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
+    assert.ifError(error);
+    made.push(data.user.id);
+    assert.notEqual(data.user.id, PROTECTED);
+    let client;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        ({ client } = await signInAs(admin, email));
+        break;
+      } catch (signInError) {
+        if (signInError?.status !== 429 || attempt >= 8) throw signInError;
+        await new Promise((resolve) => setTimeout(resolve, 30_000));
+      }
+    }
+    return { id: data.user.id, email, client };
+  }
+
+  async function laneTutor() {
+    const tutor = await laneUser();
+    const inserted = await tutor.client
+      .from('tutors')
+      .insert({
+        id: tutor.id,
+        display_name: 'בדיקת אוטומציה',
+        bio: 'נוצר אוטומטית',
+        subjects: ['מתמטיקה'],
+        levels: ['בגרויות'],
+        regions: ['מרכז'],
+        online: true,
+        in_person: false,
+        email: 'test-tutor@example.com',
+      })
+      .select('weekly_digest_opt_in')
+      .single();
+    assert.ifError(inserted.error);
+    assert.equal(inserted.data.weekly_digest_opt_in, false);
+    // The login prefix is not the shared throwaway pattern, so the insert queues
+    // an admin notice and leaves is_test false. Seal the notice and hide the row.
+    assert.ifError((await admin.from('tutors').update({ is_test: true }).eq('id', tutor.id)).error);
+    assert.ifError(
+      (
+        await admin
+          .from('admin_tutor_notice_emails')
+          .update({ claimed_at: new Date().toISOString(), sent_at: new Date().toISOString() })
+          .eq('tutor_id', tutor.id)
+      ).error,
+    );
+    return tutor;
+  }
+
+  it('hides the outboxes, keeps the column owner-only, and does not resubmit on the toggle', async (t) => {
+    if (!ready) return t.skip('migration 0071 not applied');
+    for (const table of ['tutor_pending_nudge_emails', 'tutor_weekly_digest_emails']) {
+      const [rls] = await managementQuery(
+        `select rowsecurity from pg_tables where schemaname = 'public' and tablename = '${table}'`,
+      );
+      assert.equal(rls.rowsecurity, true);
+      const grants = await managementQuery(`
+        select grantee, privilege_type from information_schema.role_table_grants
+        where table_schema = 'public' and table_name = '${table}' and grantee in ('anon', 'authenticated')
+        union all
+        select grantee, privilege_type from information_schema.column_privileges
+        where table_schema = 'public' and table_name = '${table}' and grantee in ('anon', 'authenticated')`);
+      assert.deepEqual(grants, []);
+    }
+    const [anonCol] = await managementQuery(
+      "select has_column_privilege('anon', 'public.tutors', 'weekly_digest_opt_in', 'select') as ok",
+    );
+    assert.equal(anonCol.ok, false);
+
+    const [tutor, stranger] = await Promise.all([laneTutor(), laneUser()]);
+    assertHidden(await anon.from('tutors').select('weekly_digest_opt_in').eq('id', tutor.id));
+    assertHidden(await stranger.client.from('tutors').select('weekly_digest_opt_in').eq('id', tutor.id));
+    const turnedOn = await tutor.client
+      .from('tutors')
+      .update({ weekly_digest_opt_in: true })
+      .eq('id', tutor.id)
+      .select('weekly_digest_opt_in')
+      .single();
+    assert.ifError(turnedOn.error);
+    assert.equal(turnedOn.data.weekly_digest_opt_in, true);
+    const strangerWrite = await stranger.client
+      .from('tutors')
+      .update({ weekly_digest_opt_in: false })
+      .eq('id', tutor.id)
+      .select('weekly_digest_opt_in');
+    assert.deepEqual(strangerWrite.data, []);
+
+    assert.ifError((await admin.from('tutors').update({ status: 'rejected' }).eq('id', tutor.id)).error);
+    assert.ifError(
+      (await tutor.client.from('tutors').update({ weekly_digest_opt_in: false }).eq('id', tutor.id)).error,
+    );
+    const { data: afterToggle, error: afterError } = await admin
+      .from('tutors')
+      .select('status, weekly_digest_opt_in')
+      .eq('id', tutor.id)
+      .single();
+    assert.ifError(afterError);
+    assert.deepEqual(afterToggle, { status: 'rejected', weekly_digest_opt_in: false });
+  });
+
+  it('selects a pending request once, skips a short lead and a demo, and does not duplicate', async (t) => {
+    if (!ready) return t.skip('migration 0071 not applied');
+    const tutor = await laneTutor();
+    const student = await laneUser();
+    const profile = await profileOf(student);
+    const inWindow = await fixtureBooking({
+      tutorId: tutor.id,
+      studentId: student.id,
+      studentProfileId: profile,
+      startsAt: new Date(Date.now() + 5 * 24 * HOUR).toISOString(),
+      status: 'pending',
+    });
+    assert.ifError(
+      (
+        await admin
+          .from('bookings')
+          .update({ created_at: new Date(Date.now() - 30 * HOUR).toISOString() })
+          .eq('id', inWindow)
+      ).error,
+    );
+    const tooNew = await fixtureBooking({
+      tutorId: tutor.id,
+      studentId: student.id,
+      studentProfileId: profile,
+      startsAt: new Date(Date.now() + 5 * 24 * HOUR + 2 * HOUR).toISOString(),
+      status: 'pending',
+    });
+    const shortLead = await fixtureBooking({
+      tutorId: tutor.id,
+      studentId: student.id,
+      studentProfileId: profile,
+      startsAt: new Date(Date.now() + 10 * HOUR).toISOString(),
+      status: 'pending',
+    });
+    assert.ifError(
+      (
+        await admin
+          .from('bookings')
+          .update({ created_at: new Date(Date.now() - 2 * HOUR).toISOString() })
+          .eq('id', shortLead)
+      ).error,
+    );
+
+    const listed = async () => {
+      const rows = await managementQuery(`
+        select booking_id from public.pending_nudge_candidates(now())
+        where booking_id in ('${inWindow}', '${tooNew}', '${shortLead}')`);
+      return rows.map((row) => row.booking_id).sort();
+    };
+    assert.deepEqual(await listed(), [inWindow]);
+
+    assert.ifError((await admin.from('tutors').update({ is_demo: true }).eq('id', tutor.id)).error);
+    try {
+      assert.deepEqual(await listed(), []);
+    } finally {
+      assert.ifError((await admin.from('tutors').update({ is_demo: false }).eq('id', tutor.id)).error);
+    }
+    assert.deepEqual(await listed(), [inWindow]);
+
+    const insertOnce = async () => {
+      await managementQuery(`
+        insert into public.tutor_pending_nudge_emails (booking_id, channel)
+        values ('${inWindow}', 'email')
+        on conflict do nothing`);
+    };
+    await insertOnce();
+    await insertOnce();
+    const { data: rows, error } = await admin
+      .from('tutor_pending_nudge_emails')
+      .select('booking_id, channel')
+      .eq('booking_id', inWindow);
+    assert.ifError(error);
+    assert.deepEqual(rows, [{ booking_id: inWindow, channel: 'email' }]);
+    assertHidden(await student.client.from('tutor_pending_nudge_emails').select('booking_id'));
+  });
+
+  it('queues a digest only for an opted-in non-demo pro, once per week', async (t) => {
+    if (!ready) return t.skip('migration 0071 not applied');
+    const [fn] = await managementQuery(`
+      select has_function_privilege('anon', p.oid, 'execute') as anon_exec,
+             has_function_privilege('authenticated', p.oid, 'execute') as auth_exec
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.proname = 'enqueue_weekly_digest_emails'`);
+    assert.equal(fn.anon_exec, false);
+    assert.equal(fn.auth_exec, false);
+    const jobs = await managementQuery(`
+      select jobname, schedule from cron.job
+      where jobname in ('enqueue-pending-request-nudges', 'enqueue-weekly-digest-emails')
+      order by jobname`);
+    assert.deepEqual(jobs, [
+      { jobname: 'enqueue-pending-request-nudges', schedule: '*/15 * * * *' },
+      { jobname: 'enqueue-weekly-digest-emails', schedule: '15 5-21 * * 0' },
+    ]);
+    const due = await managementQuery(`
+      select public.weekly_digest_due('2026-12-20 05:59:00+00') as early,
+             public.weekly_digest_due('2026-12-20 06:00:00+00') as winter,
+             public.weekly_digest_due('2026-12-17 06:00:00+00') as thursday,
+             public.weekly_digest_due('2026-07-05 05:00:00+00') as summer`);
+    assert.deepEqual(due[0], { early: false, winter: true, thursday: false, summer: true });
+
+    const opted = await laneTutor();
+    const quiet = await laneTutor();
+    const week = '2026-12-20';
+    const queued = async (id) => {
+      const [row] = await managementQuery(
+        `select public.enqueue_weekly_digest_rows('${id}'::uuid, '${week}'::date) as n`,
+      );
+      return row.n;
+    };
+    assert.equal(await queued(opted.id), 0);
+    assert.ifError((await opted.client.from('tutors').update({ weekly_digest_opt_in: true }).eq('id', opted.id)).error);
+    assert.equal(await queued(opted.id), 1);
+    assert.equal(await queued(opted.id), 0);
+    assert.equal(await queued(quiet.id), 0);
+    const { data: rows, error } = await admin
+      .from('tutor_weekly_digest_emails')
+      .select('tutor_id, week_start, channel')
+      .eq('tutor_id', opted.id);
+    assert.ifError(error);
+    assert.deepEqual(rows, [{ tutor_id: opted.id, week_start: week, channel: 'email' }]);
+
+    assert.ifError((await admin.from('tutors').update({ is_demo: true, weekly_digest_opt_in: true }).eq('id', quiet.id)).error);
+    try {
+      assert.equal(await queued(quiet.id), 0);
+    } finally {
+      assert.ifError((await admin.from('tutors').update({ is_demo: false }).eq('id', quiet.id)).error);
+    }
+
+    const [nowDue] = await managementQuery('select public.weekly_digest_due(now()) as due');
+    if (!nowDue.due) {
+      const [ran] = await managementQuery('select public.enqueue_weekly_digest_emails() as n');
+      assert.equal(ran.n, 0);
+    }
+  });
+});

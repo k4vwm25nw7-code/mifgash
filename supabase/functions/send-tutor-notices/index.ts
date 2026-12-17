@@ -37,6 +37,18 @@ import {
   familyRecipientIds,
   PUBLIC_APP_BASE,
 } from './notices.ts';
+import {
+  addDays,
+  buildPendingNudgeEmail,
+  buildWeeklyDigestEmail,
+  digestWhatsappLine,
+  zonedToUtc,
+  type DigestBooking,
+  type DigestEntry,
+  type DigestRule,
+  type DigestSeries,
+  type DigestTimeOff,
+} from './proAutomations.ts';
 import { STALE_OUTBOX_TABLES, staleClaimCutoffIso } from './staleClaims.ts';
 import { inAppNoticeFields, whatsappVariables, type WhatsAppTemplateKey, type NoticeFacts } from './whatsapp.ts';
 import { deliverNotice, twilioConfigFrom, type NoticeRecipient } from './whatsappSend.ts';
@@ -1133,6 +1145,197 @@ Deno.serve(async (req) => {
       sent++;
       await markSent();
     }
+  }
+
+  const { data: nudgeClaimed, error: nudgeClaimError } = await db
+    .from('tutor_pending_nudge_emails')
+    .update({ claimed_at: new Date().toISOString() })
+    .is('claimed_at', null)
+    .eq('channel', channel)
+    .lt('attempts', MAX_ATTEMPTS)
+    .select('booking_id, attempts');
+  const nudgeRows = applyClaimResult(nudgeClaimError, nudgeClaimed, failedQueues, 'tutor_pending_nudge_emails');
+
+  for (const row of nudgeRows) {
+    const markSent = async () => {
+      await db
+        .from('tutor_pending_nudge_emails')
+        .update({ sent_at: new Date().toISOString() })
+        .eq('booking_id', row.booking_id)
+        .eq('channel', channel);
+    };
+    const releaseClaim = async () => {
+      await db
+        .from('tutor_pending_nudge_emails')
+        .update({ claimed_at: null, attempts: row.attempts + 1 })
+        .eq('booking_id', row.booking_id)
+        .eq('channel', channel);
+    };
+    const { data: booking, error: bookingError } = await db
+      .from('bookings')
+      .select('status, tutor_id, starts_at, ends_at, student_name, tutors(display_name, is_demo), lesson_types(name)')
+      .eq('id', row.booking_id)
+      .maybeSingle();
+    if (bookingError) {
+      await releaseClaim();
+      continue;
+    }
+    // deno-lint-ignore no-explicit-any
+    const tutor = booking?.tutors as any;
+    // deno-lint-ignore no-explicit-any
+    const lessonName = ((booking?.lesson_types as any)?.name ?? '') as string;
+    if (!booking || booking.status !== 'pending' || !booking.tutor_id || tutor?.is_demo) {
+      await markSent();
+      continue;
+    }
+    const { data: tutorUser, error: tutorUserError } = await db.auth.admin.getUserById(booking.tutor_id);
+    if (tutorUserError) {
+      await releaseClaim();
+      continue;
+    }
+    const person = asRecipient(tutorUser?.user);
+    const mail = buildPendingNudgeEmail({
+      tutorName: tutor?.display_name ?? '',
+      studentName: booking.student_name ?? '',
+      lessonName,
+      startsAt: booking.starts_at,
+      endsAt: booking.ends_at,
+    });
+    const outcome = await deliverTo(person, mail, 'tutor_pending_nudge', {
+      tutorName: tutor?.display_name ?? '',
+      studentName: booking.student_name ?? '',
+      startsAt: booking.starts_at,
+      endsAt: booking.ends_at,
+    });
+    await settle(outcome, markSent, releaseClaim);
+  }
+
+  const { data: digestClaimed, error: digestClaimError } = await db
+    .from('tutor_weekly_digest_emails')
+    .update({ claimed_at: new Date().toISOString() })
+    .is('claimed_at', null)
+    .eq('channel', channel)
+    .lt('attempts', MAX_ATTEMPTS)
+    .select('tutor_id, week_start, attempts');
+  const digestRows = applyClaimResult(digestClaimError, digestClaimed, failedQueues, 'tutor_weekly_digest_emails');
+
+  for (const row of digestRows) {
+    const weekStart = String(row.week_start).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) {
+      await db
+        .from('tutor_weekly_digest_emails')
+        .update({ sent_at: new Date().toISOString() })
+        .eq('tutor_id', row.tutor_id)
+        .eq('week_start', row.week_start)
+        .eq('channel', channel);
+      continue;
+    }
+    const markSent = async () => {
+      await db
+        .from('tutor_weekly_digest_emails')
+        .update({ sent_at: new Date().toISOString() })
+        .eq('tutor_id', row.tutor_id)
+        .eq('week_start', row.week_start)
+        .eq('channel', channel);
+    };
+    const releaseClaim = async () => {
+      await db
+        .from('tutor_weekly_digest_emails')
+        .update({ claimed_at: null, attempts: row.attempts + 1 })
+        .eq('tutor_id', row.tutor_id)
+        .eq('week_start', row.week_start)
+        .eq('channel', channel);
+    };
+    const { data: tutor, error: tutorError } = await db
+      .from('tutors')
+      .select('display_name, weekly_digest_opt_in, is_demo')
+      .eq('id', row.tutor_id)
+      .maybeSingle();
+    if (tutorError) {
+      await releaseClaim();
+      continue;
+    }
+    if (!tutor || tutor.weekly_digest_opt_in !== true || tutor.is_demo) {
+      await markSent();
+      continue;
+    }
+    const { data: tutorUser, error: tutorUserError } = await db.auth.admin.getUserById(row.tutor_id);
+    if (tutorUserError) {
+      await releaseClaim();
+      continue;
+    }
+    const [rulesRes, offRes, bookingsRes, studentsRes, seriesRes, entriesRes] = await Promise.all([
+      db.from('availability_rules').select('weekday, start_min, end_min').eq('tutor_id', row.tutor_id),
+      db.from('time_off').select('first_day, last_day').eq('tutor_id', row.tutor_id),
+      db
+        .from('bookings')
+        .select('starts_at, ends_at, status, student_name, lesson_types(name)')
+        .eq('tutor_id', row.tutor_id)
+        .in('status', ['pending', 'confirmed'])
+        .gte('starts_at', zonedToUtc(weekStart, 0).toISOString())
+        .lt('starts_at', zonedToUtc(addDays(weekStart, 7), 0).toISOString()),
+      db.from('tutor_students').select('id, name, active').eq('tutor_id', row.tutor_id).eq('active', true),
+      db
+        .from('tutor_lesson_series')
+        .select('id, tutor_student_id, weekday, start_min, minutes, first_day, last_day')
+        .eq('tutor_id', row.tutor_id),
+      db.from('tutor_lesson_entries').select('series_id, occurrence_day, cancelled, moved_to').eq('tutor_id', row.tutor_id),
+    ]);
+    if (rulesRes.error || offRes.error || bookingsRes.error || studentsRes.error || seriesRes.error || entriesRes.error) {
+      await releaseClaim();
+      continue;
+    }
+    const students = new Map((studentsRes.data ?? []).map((student) => [student.id as string, student.name as string]));
+    const rules: DigestRule[] = (rulesRes.data ?? []).map((rule) => ({
+      weekday: rule.weekday,
+      startMin: rule.start_min,
+      endMin: rule.end_min,
+    }));
+    const timeOff: DigestTimeOff[] = (offRes.data ?? []).map((span) => ({
+      firstDay: span.first_day,
+      lastDay: span.last_day,
+    }));
+    const bookings: DigestBooking[] = (bookingsRes.data ?? []).map((booking) => ({
+      startsAt: booking.starts_at,
+      endsAt: booking.ends_at,
+      status: booking.status,
+      studentName: booking.student_name ?? '',
+      // deno-lint-ignore no-explicit-any
+      lessonName: ((booking.lesson_types as any)?.name ?? '') as string,
+    }));
+    const series: DigestSeries[] = (seriesRes.data ?? [])
+      .filter((item) => students.has(item.tutor_student_id))
+      .map((item) => ({
+        id: item.id,
+        studentName: students.get(item.tutor_student_id) ?? '',
+        weekday: item.weekday,
+        startMin: item.start_min,
+        minutes: item.minutes,
+        firstDay: item.first_day,
+        lastDay: item.last_day,
+        active: true,
+      }));
+    const entries: DigestEntry[] = (entriesRes.data ?? []).map((entry) => ({
+      seriesId: entry.series_id,
+      occurrenceDay: entry.occurrence_day,
+      cancelled: entry.cancelled,
+      movedTo: entry.moved_to,
+    }));
+    const mail = buildWeeklyDigestEmail({
+      tutorName: tutor.display_name ?? '',
+      weekStart,
+      rules,
+      timeOff,
+      bookings,
+      series,
+      entries,
+    });
+    const person = asRecipient(tutorUser?.user);
+    const outcome = await deliverTo(person, mail, 'tutor_weekly_digest', {
+      tutorName: tutor.display_name ?? '',
+      digestLine: digestWhatsappLine(mail.lessonCount),
+    });
+    await settle(outcome, markSent, releaseClaim);
   }
 
   if (failedQueues.length > 0) {

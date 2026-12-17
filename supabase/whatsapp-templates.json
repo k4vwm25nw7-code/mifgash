@@ -194,6 +194,28 @@
         "1": "דנה, מתמטיקה",
         "2": "החל מ-120 שקלים לשיעור."
       }
+    },
+    {
+      "key": "tutor_pending_nudge",
+      "name": "mifgash_tutor_pending_nudge",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "יש לך בקשה שמחכה לאישור {{1}}, בתאריך {{2}} בשעה {{3}}. יש לאשר או לדחות בלוח הניהול.",
+      "samples": {
+        "1": "עם נועה",
+        "2": "יום חמישי 15 בינואר",
+        "3": "16:00"
+      }
+    },
+    {
+      "key": "tutor_weekly_digest",
+      "name": "mifgash_tutor_weekly_digest",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "הסיכום השבועי שלך מוכן. {{1}} הפרטים בלוח הניהול.",
+      "samples": {
+        "1": "השבוע 3 שיעורים."
+      }
     }
   ]
 }
