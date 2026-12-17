@@ -89,15 +89,25 @@ for (const width of WIDTHS) {
       const compact = page.getByRole('button', { name: 'חיפוש וסינון', exact: true });
       await expect(compact).toBeVisible();
       await expect(async () => {
-        const joinBox = await join.boundingBox();
         const brandBox = await page.getByText('Leenk', { exact: true }).boundingBox();
         const compactBox = await compact.boundingBox();
         const sortBox = await page.getByRole('button', { name: 'מיון', exact: true }).boundingBox();
-        const buttonsLeft = Math.min(compactBox.x, sortBox.x);
-        expect(joinBox.x + joinBox.width).toBeLessThan(brandBox.x - 8);
-        expect(joinBox.x + joinBox.width).toBeLessThanOrEqual(buttonsLeft + 1);
         expect(Math.max(compactBox.x + compactBox.width, sortBox.x + sortBox.width)).toBeLessThan(brandBox.x - 4);
-        expect(joinBox.height).toBeLessThan(40);
+      }).toPass();
+      // Scrolled down, the join pill is gone: hidden from the accessibility tree and fully faded.
+      await expect(page.getByRole('link', { name: 'הצטרפות כבעל מקצוע' })).toHaveCount(0);
+      await expect(async () => {
+        const opacity = await page.getByRole('link', { name: 'הצטרפות כבעל מקצוע', includeHidden: true }).evaluate((node) => {
+          let n = node;
+          let o = 1;
+          while (n) {
+            const next = Number.parseFloat(getComputedStyle(n).opacity);
+            if (!Number.isNaN(next)) o *= next;
+            n = n.parentElement;
+          }
+          return o;
+        });
+        expect(opacity).toBeLessThan(0.05);
       }).toPass();
       // Collapsed, the pill is hidden from the accessibility tree. includeHidden still finds it.
       const faded = await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/, includeHidden: true }).evaluate((node) => {
