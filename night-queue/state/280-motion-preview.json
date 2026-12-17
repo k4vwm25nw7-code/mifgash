@@ -1,11 +1,11 @@
 {
- "attempts": 1,
- "status": "dispatched",
- "dispatched_at": 1797505114.1937218,
- "next_engine": "claude",
- "dispatches": 2,
- "updated": "2026-12-17T10:58:37Z",
- "engine": "cursor",
- "run_id": "50018750275",
- "reason": "timeout after 100 min"
+  "attempts": 2,
+  "status": "running",
+  "dispatched_at": 1797505114.1937218,
+  "next_engine": "claude",
+  "dispatches": 2,
+  "updated": "2026-12-17T10:59:56Z",
+  "engine": "claude",
+  "run_id": "50036984616",
+  "reason": ""
 }
