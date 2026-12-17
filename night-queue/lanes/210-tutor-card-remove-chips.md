@@ -4,4 +4,4 @@ ENGINE: claude
 MODEL: sonnet
 AFTER: 200-ux-199-items-2-4
 
-TASK: Tutor preview cards in search/home results (the card grid). Gilad decided to remove the tag chips on the card (e.g. "פרונטלי", "פנוי השבוע", "אונליין" and similar lesson-mode/availability chips): too much info for a preview. Keep name, subject, photo/avatar and price as they are. Do NOT add a rating or anything else in their place. Remove now-unused code/styles. Keep RTL alignment consistent. Update tests. Merge when pr-checks.yml is green. Final message: PR link.
+TASK: Tutor preview cards in search/home results (the card grid). Gilad decided to remove the tag chips from the PREVIEW CARD only (e.g. "פרונטלי", "פנוי השבוע", "אונליין" and similar lesson-mode/availability chips): too much info for a preview. These chips must stay on the full tutor profile page (add them there if any are not already shown). Keep name, subject, photo/avatar and price on the card as they are. Do NOT add a rating or anything else to the card. Remove now-unused card code/styles only. Keep RTL alignment consistent. Update tests. Merge when pr-checks.yml is green. Final message: PR link.
