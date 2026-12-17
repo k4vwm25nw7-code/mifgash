@@ -604,7 +604,7 @@ function buildFixtures(demos, demoCalendar, { tutor, student: studentUser }, lea
     // tutors free that day: every other demo.
     searchDay,
     availableOnSearchDay: demos.filter((_, i) => i % 2 === 0).map((d) => d.id),
-    // Same ids the home cards badge with "פנוי השבוע" (one list, not per card).
+    // Ids the profile badges with "פנוי השבוע", and the home week filter.
     availableThisWeek: demos.filter((_, i) => i % 2 === 0).map((d) => d.id),
     // The student's saved tutors, newest first: an academic and a music demo.
     favorites: [false, true]

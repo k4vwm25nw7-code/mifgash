@@ -3,7 +3,7 @@ import { memo, useRef, type ComponentRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { distanceLabel, FREE_PRICE_LABEL, tutorSubjectsDisplayLine, type LocalityMatch, type Tutor, type TutorStats } from '@/lib/domain';
+import { cardPlaceLabel, FREE_PRICE_LABEL, tutorSubjectsDisplayLine, type LocalityMatch, type Tutor, type TutorStats } from '@/lib/domain';
 
 import { Avatar } from './Avatar';
 import { Badge } from './Badge';
@@ -14,29 +14,7 @@ import { Skeleton, useShimmer } from './Skeleton';
 import { colors, fonts, radius, shadow, space, type } from './theme';
 import { useEnter } from './useEnter';
 
-export function modeLabel(t: Pick<Tutor, 'online' | 'in_person'>): string {
-  if (t.online && t.in_person) return 'היברידי';
-  return t.online ? 'אונליין' : 'פרונטלי';
-}
-
-// "מרכז", or "מרכז +2" when the tutor covers more regions.
-function regionsLabel(regions: string[]): string | null {
-  if (regions.length === 0) return null;
-  return regions.length === 1 ? regions[0] : `${regions[0]} \u2066+${regions.length - 1}\u2069`;
-}
-
 const CARD_AVATAR = 60;
-
-// Badges for the card. With a student locality: the teaching mode and the
-// approximate distance for tutors who travel there, "אונליין" for tutors
-// shown only because they teach online. Without one: mode and legacy regions.
-function cardBadges(tutor: Tutor, match: LocalityMatch | null | undefined): { mode: string; place: string | null } {
-  if (match?.kind === 'online') return { mode: 'אונליין', place: null };
-  if (match?.kind === 'covers') return { mode: modeLabel(tutor), place: match.km === null ? null : distanceLabel(match.km) };
-  const mode = modeLabel(tutor);
-  // Online-only tutors list "אונליין" as a legacy region too; show it once.
-  return { mode, place: regionsLabel(tutor.regions.filter((r) => r !== mode)) };
-}
 
 type CardProps = {
   tutor: Tutor;
@@ -44,8 +22,6 @@ type CardProps = {
   match?: LocalityMatch | null;
   favorite?: boolean;
   stats?: TutorStats;
-  // True when tutors_available_week includes this tutor. One list for the page.
-  availableThisWeek?: boolean;
 };
 
 function tutorRatingLine(stats: TutorStats | undefined): string | null {
@@ -61,12 +37,11 @@ export const TutorCard = memo(function TutorCard({
   match,
   favorite = true,
   stats,
-  availableThisWeek = false,
 }: CardProps) {
   const avatarRef = useRef<ComponentRef<typeof View>>(null);
   const nameRef = useRef<ComponentRef<typeof Text>>(null);
   const entering = useEnter(index);
-  const { mode, place } = cardBadges(tutor, match);
+  const place = cardPlaceLabel(tutor, match);
 
   // Measured on press-in, before the link navigates, so the profile can grow
   // its avatar and name out of this card.
@@ -84,15 +59,7 @@ export const TutorCard = memo(function TutorCard({
         <Link href={{ pathname: '/tutor', params: { id: tutor.id } }} prefetch asChild>
           <PressableScale
             accessibilityRole="link"
-            accessibilityLabel={[
-              tutor.display_name,
-              tutorSubjectsDisplayLine(tutor),
-              mode,
-              place,
-              availableThisWeek ? 'פנוי השבוע' : null,
-            ]
-              .filter(Boolean)
-              .join(', ')}
+            accessibilityLabel={[tutor.display_name, tutorSubjectsDisplayLine(tutor), place].filter(Boolean).join(', ')}
             onPressIn={captureOrigin}
             style={styles.cardLink}>
             <View ref={avatarRef}>
@@ -106,13 +73,9 @@ export const TutorCard = memo(function TutorCard({
                 {tutorSubjectsDisplayLine(tutor)}
               </Text>
               {ratingLine ? <Text style={styles.rating}>{ratingLine}</Text> : null}
-              <View style={styles.badges}>
-                <Badge label={mode} tone="brand" clip={false} />
-                {place ? <Badge label={place} clip={false} /> : null}
-              </View>
-              {availableThisWeek ? (
+              {place ? (
                 <View style={styles.badges}>
-                  <Badge label="פנוי השבוע" tone="brand" clip={false} />
+                  <Badge label={place} clip={false} />
                 </View>
               ) : null}
             </View>
@@ -145,10 +108,7 @@ export function TutorCardSkeleton() {
       <View style={styles.body}>
         <Skeleton shimmer={shimmer} style={styles.skeletonName} />
         <Skeleton shimmer={shimmer} style={styles.skeletonLine} />
-        <View style={styles.badges}>
-          <Skeleton shimmer={shimmer} style={styles.skeletonBadge} />
-          <Skeleton shimmer={shimmer} style={styles.skeletonBadge} />
-        </View>
+        <Skeleton shimmer={shimmer} style={styles.skeletonBadge} />
       </View>
       <Skeleton shimmer={shimmer} style={styles.skeletonPrice} />
     </View>

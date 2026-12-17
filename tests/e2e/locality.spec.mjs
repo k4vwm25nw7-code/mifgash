@@ -3,7 +3,7 @@
 // locality and radius and sees the coverage preview. Demo tutors are only read.
 import { expect, test } from '@playwright/test';
 
-import { adminClient, createUser, deleteUsers, readState, sessionFor, signedInContext } from './lib.mjs';
+import { adminClient, createUser, deleteUsers, hideFromPublicSearch, readState, sessionFor, signedInContext } from './lib.mjs';
 
 const RAMAT_GAN = 8600;
 const cards = (page) => page.locator('a[href*="tutor?id="]');
@@ -37,13 +37,13 @@ test('k. a student picks their locality: in-range tutors, online tutors labelled
   // Without a locality every approved tutor is listed.
   await expect(card(page, 'שירה פרץ (דמו)')).toHaveCount(1);
 
-  await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
+  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
   let sheet = page.getByRole('dialog', { name: 'סינון' });
   await pickRamatGan(page, sheet.getByRole('button', { name: 'בחירת יישוב', exact: true }), 'היישוב שלי');
   await sheet.getByText(/^הצגת (\d+ בעלי מקצוע|בעל מקצוע אחד)$/).click();
   await expect(sheet).toBeHidden();
   await expect(page.getByRole('button', { name: 'הסרת הסינון רמת גן' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^חיפוש בעלי מקצוע: [^,]+, רמת גן, / })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^חיפוש מורים: [^,]+, רמת גן, / })).toBeVisible();
 
   // Based in רמת גן (10 km): travels here, distance under a km.
   const gal = card(page, 'גל עדן (דמו)');
@@ -52,12 +52,17 @@ test('k. a student picks their locality: in-range tutors, online tutors labelled
   await shot(page, 'locality-results');
   // ירושלים, 15 km, in person only: out of range.
   await expect(card(page, 'שירה פרץ (דמו)')).toHaveCount(0);
-  // Online only, and hybrid from חיפה: both shown as online.
+  // Online only, and hybrid from חיפה: both still listed. The mode is on the profile.
   for (const name of ['מיכל ארד (דמו)', 'יואב לוי (דמו)']) {
     const c = card(page, name);
     await expect(c).toHaveCount(1);
-    await expect(c.getByText('אונליין', { exact: true })).toBeVisible();
+    await expect(c.getByText('אונליין', { exact: true })).toHaveCount(0);
   }
+  await card(page, 'מיכל ארד (דמו)').click();
+  await expect(page.getByText('אופן לימוד', { exact: true })).toBeVisible();
+  await expect(page.getByText('אונליין', { exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(card(page, 'גל עדן (דמו)')).toHaveCount(1);
   // Based in תל אביב - יפו (10 km): travels here, a few km away.
   const itai = card(page, 'איתי מזרחי (דמו)');
   await expect(itai.getByText(/^~\d+ ק״מ ממך$/)).toBeVisible();
@@ -69,7 +74,7 @@ test('k. a student picks their locality: in-range tutors, online tutors labelled
   await expect(card(page, 'שירה פרץ (דמו)')).toHaveCount(0);
 
   // The filter sheet shows the same locality; clearing it lists everyone again.
-  await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
+  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
   sheet = page.getByRole('dialog', { name: 'סינון' });
   await expect(sheet.getByRole('button', { name: 'היישוב שלי: רמת גן. החלפה', exact: true })).toBeVisible();
   await sheet.getByRole('button', { name: 'ניקוי היישוב' }).click();
@@ -78,14 +83,14 @@ test('k. a student picks their locality: in-range tutors, online tutors labelled
   await expect(sheet).toBeHidden();
   await expect(card(page, 'שירה פרץ (דמו)')).toHaveCount(1);
   await page.reload();
-  await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
+  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
   await expect(page.getByRole('dialog', { name: 'סינון' }).getByRole('button', { name: 'בחירת יישוב', exact: true })).toBeVisible();
 });
 
 test('l. a tutor sets a base locality and radius and sees how many localities they reach', async ({ browser }) => {
   const state = readState();
   const admin = adminClient();
-  const user = await createUser(admin, state, process.env.E2E_STATE_FILE);
+  const user = await createUser(admin, state, process.env.E2E_STATE_FILE, 'e2e210');
   try {
     assertOk(
       await admin.from('tutors').insert({
@@ -101,6 +106,7 @@ test('l. a tutor sets a base locality and radius and sees how many localities th
       }),
       'tutor row',
     );
+    await hideFromPublicSearch(admin, user.id);
     assertOk(
       await admin.from('tutor_private').insert({ tutor_id: user.id, payment_url: 'https://payboxapp.com/e2e-locality' }),
       'tutor private',

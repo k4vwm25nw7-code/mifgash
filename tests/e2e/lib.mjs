@@ -12,8 +12,8 @@ export { adminClient };
 
 const STORAGE_KEY = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
 export const AVATAR_PATH = (id) => `${id}/avatar.jpg`;
-// e2e070 is this lane's prefix so a parallel suite's cleanup regex does not match it.
-const E2E_EMAIL = /^test-(e2e070|e2e|student|tutor|admin|sms015)-[0-9a-f-]+@example\.com$/;
+// e2e070 and e2e210 are lane prefixes so a parallel suite's cleanup regex does not match them.
+const E2E_EMAIL = /^test-(e2e210|e2e070|e2e|student|tutor|admin|sms015)-[0-9a-f-]+@example\.com$/;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -39,8 +39,8 @@ export function writeState(file, state) {
 }
 
 // Creates a confirmed throwaway user (no email is sent) and records its id.
-// `kind` is the email prefix after `test-` (default `e2e`). `e2e070` and
-// `sms015` stay out of the shared cleanup regex so a parallel suite does not
+// `kind` is the email prefix after `test-` (default `e2e`). `e2e070`, `e2e210`
+// and `sms015` stay out of the shared cleanup regex so a parallel suite does not
 // delete those users.
 export async function createUser(admin, state, file, kind = 'e2e') {
   const email = `test-${kind}-${randomUUID()}@example.com`;
@@ -72,7 +72,7 @@ function assertOk({ error }, what) {
 }
 
 // The insert trigger copies is_test from the login email. Prefixes outside that
-// pattern (e2e070) stay public once approved. Mark them hidden before approval.
+// pattern (e2e070, e2e210) stay public once approved. Mark them hidden before approval.
 // A localhost Origin still sees the row, which is how these specs read it.
 export async function hideFromPublicSearch(admin, tutorId) {
   assertOk(await admin.from('tutors').update({ is_test: true }).eq('id', tutorId), 'hide test tutor');
