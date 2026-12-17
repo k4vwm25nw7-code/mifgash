@@ -88,9 +88,10 @@ export function LoginForm() {
   }
 
   return (
-    <Section title="כניסה עם מספר טלפון">
+    <Section title="כניסה עם מספר טלפון נייד">
       <Field
         label="נייד"
+        hideLabel
         value={phone}
         onChangeText={setPhone}
         inputMode="tel"

@@ -3,13 +3,13 @@ import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-na
 
 import { colors, radius, space, type } from './theme';
 
-type Props = TextInputProps & { label: string; hint?: string; error?: string };
+type Props = TextInputProps & { label: string; hint?: string; error?: string; hideLabel?: boolean };
 
-export function Field({ label, hint, error, style, onFocus, onBlur, ...input }: Props) {
+export function Field({ label, hideLabel, hint, error, style, onFocus, onBlur, ...input }: Props) {
   const [focused, setFocused] = useState(false);
   return (
     <View style={styles.wrap}>
-      <Text style={styles.label}>{label}</Text>
+      {hideLabel ? null : <Text style={styles.label}>{label}</Text>}
       <TextInput
         placeholderTextColor={colors.muted}
         accessibilityLabel={label}
