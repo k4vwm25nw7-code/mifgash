@@ -1,7 +1,7 @@
 import { AnimatedCount } from '@/components/AnimatedCount';
 import { Icon, type IconName } from '@/components/Icon';
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import {
@@ -22,7 +22,7 @@ import {
   pickSummary,
   POPULAR_SUBJECTS,
   pruneBagrutUnits,
-  SEARCH_PRICE_CAPS,
+  parseMaxPrice,
   formatModeParam,
   selectedModes,
   subjectsOf,
@@ -54,7 +54,6 @@ import { useEnter } from './useEnter';
 export type BrowseQuery = TutorFilters & { day?: string };
 
 export const DAYS_AHEAD = 7;
-export const PRICE_CAPS = SEARCH_PRICE_CAPS;
 
 const DOMAIN_ICONS: Record<Domain, IconName> = {
   academic: 'school-outline',
@@ -81,8 +80,8 @@ function modeOptions(domain: Domain | undefined) {
   ];
 }
 const PRICE_OPTIONS = [
-  { value: 'all', label: 'ללא הגבלה' },
-  ...PRICE_CAPS.map((p) => ({ value: String(p), label: `עד ₪${p}` })),
+  { value: 'all' as const, label: 'ללא הגבלה' },
+  { value: 'custom' as const, label: 'עד סכום' },
 ];
 
 const GENDER_TITLE = 'מגדר בעל המקצוע';
@@ -129,6 +128,61 @@ export function withDomain(q: BrowseQuery, domain: Domain | undefined): BrowseQu
 export const clearedQuery = (q: BrowseQuery): BrowseQuery => (q.locality === undefined ? {} : { locality: q.locality });
 
 type SectionId = 'domain' | 'subject' | 'level' | 'mode' | 'gender' | 'day' | 'price';
+
+// "ללא הגבלה" or a typed maximum. The typed text is local, so a half-typed or empty
+// field keeps the custom choice open while the query holds the last valid number.
+function PriceFilter({
+  label,
+  maxPrice,
+  onChange,
+}: {
+  label: string;
+  maxPrice: number | undefined;
+  onChange: (v: number | undefined) => void;
+}) {
+  const [custom, setCustom] = useState(maxPrice !== undefined);
+  const [text, setText] = useState(maxPrice === undefined ? '' : String(maxPrice));
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={styles.priceBox}>
+      <Segmented
+        label={label}
+        options={PRICE_OPTIONS}
+        value={custom ? 'custom' : 'all'}
+        onChange={(v) => {
+          setCustom(v === 'custom');
+          if (v === 'all') {
+            setText('');
+            onChange(undefined);
+          }
+        }}
+      />
+      {custom ? (
+        <View style={[styles.priceInputRow, focused && styles.priceInputFocused]}>
+          <Text style={styles.priceCurrency}>₪</Text>
+          <TextInput
+            autoFocus={maxPrice === undefined}
+            value={text}
+            onChangeText={(t) => {
+              const digits = t.replace(/\D/g, '').slice(0, 4);
+              setText(digits);
+              onChange(parseMaxPrice(digits));
+            }}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            keyboardType="number-pad"
+            inputMode="numeric"
+            maxLength={4}
+            placeholder="למשל 150"
+            placeholderTextColor={colors.muted}
+            accessibilityLabel="מחיר מרבי בשקלים"
+            style={styles.priceInput}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 function Chevron({ open }: { open: boolean }) {
   return <View style={[styles.chevron, { transform: [{ rotate: open ? '-135deg' : '45deg' }] }]} />;
@@ -628,11 +682,10 @@ export function FilterSheet({
           active={query.maxPrice !== undefined}
           open={section === 'price'}
           onToggle={toggle('price')}>
-          <Segmented
+          <PriceFilter
             label={priceTitle}
-            options={PRICE_OPTIONS}
-            value={query.maxPrice === undefined ? 'all' : String(query.maxPrice)}
-            onChange={(v) => set('maxPrice')(v === 'all' ? undefined : Number(v))}
+            maxPrice={query.maxPrice}
+            onChange={set('maxPrice')}
           />
         </Section>
       </View>
@@ -641,6 +694,21 @@ export function FilterSheet({
 }
 
 const styles = StyleSheet.create({
+  priceBox: { gap: space.sm },
+  priceInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 48,
+    gap: space.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    backgroundColor: colors.surface,
+  },
+  priceInputFocused: { borderColor: colors.primary, backgroundColor: colors.background },
+  priceCurrency: { ...type.body, color: colors.muted },
+  priceInput: { ...type.body, flex: 1, color: colors.text, textAlign: 'right', outlineWidth: 0 },
   locality: { paddingBottom: space.sm },
   sections: { gap: 0 },
   section: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { activeFilterCount } from '../../src/lib/domain.ts';
+import { activeFilterCount, parseMaxPrice, rememberedFilters } from '../../src/lib/domain.ts';
 
 describe('activeFilterCount', () => {
   it('matches the chips under the search bar', () => {
@@ -26,5 +26,32 @@ describe('DayStrip', () => {
     const strip = source.slice(source.indexOf('function DayStrip('), source.indexOf('\ntype Props'));
     assert.match(strip, /accessibilityRole="radio"/);
     assert.match(strip, /accessibilityRole="radiogroup"/);
+  });
+});
+
+describe('manual price cap', () => {
+  it('accepts positive whole numbers only', () => {
+    assert.equal(parseMaxPrice('150'), 150);
+    assert.equal(parseMaxPrice(' 80 '), 80);
+    assert.equal(parseMaxPrice('9999'), 9999);
+    for (const bad of ['', '0', '-5', '1.5', 'abc', '10000', '1e3', null, 12.5, 0]) {
+      assert.equal(parseMaxPrice(bad), undefined, String(bad));
+    }
+  });
+
+  it('remembers any valid cap, not only presets', () => {
+    assert.deepEqual(rememberedFilters({ maxPrice: 120 }), { maxPrice: 120 });
+    assert.deepEqual(rememberedFilters({ maxPrice: 0 }), {});
+  });
+});
+
+describe('PriceFilter', () => {
+  it('offers no limit or a typed number, with a numeric keyboard', () => {
+    const source = readFileSync(new URL('../../src/components/FilterSheet.tsx', import.meta.url), 'utf8');
+    assert.match(source, /label: 'ללא הגבלה'/);
+    assert.match(source, /label: 'עד סכום'/);
+    assert.match(source, /keyboardType="number-pad"/);
+    assert.match(source, /placeholder="למשל 150"/);
+    assert.doesNotMatch(source, /PRICE_CAPS/);
   });
 });

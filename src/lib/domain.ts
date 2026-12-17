@@ -1076,8 +1076,14 @@ export function parseStoredLocality(raw: string | null | undefined): number | nu
 // Device storage key for the last search filters (searchMemory.ts).
 export const SEARCH_FILTERS_KEY = 'mifgash.searchFilters';
 
-// The search price caps ("עד ₪100" ...); a remembered cap must be one of them.
-export const SEARCH_PRICE_CAPS = [100, 150, 200] as const;
+// The most a search price cap may be; a typed or remembered cap is a whole number from 1 up to it.
+export const SEARCH_PRICE_MAX = 9999;
+
+// The cap typed in the price filter: a positive whole number, or undefined (no limit).
+export function parseMaxPrice(raw: unknown): number | undefined {
+  const n = typeof raw === 'string' ? (/^\d{1,4}$/.test(raw.trim()) ? Number(raw.trim()) : NaN) : raw;
+  return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= SEARCH_PRICE_MAX ? n : undefined;
+}
 
 // The filters search remembers on the device: the category and its picks.
 // The locality is remembered on its own (STUDENT_LOCALITY_KEY) and a chosen
@@ -1104,7 +1110,8 @@ export function rememberedFilters(input: unknown): RememberedFilters {
   if (units) out.units = units;
   const mode = selectedModes(typeof o.mode === 'string' ? [o.mode] : stringsOf(o.mode));
   if (mode) out.mode = mode;
-  if (SEARCH_PRICE_CAPS.some((c) => c === o.maxPrice)) out.maxPrice = o.maxPrice as number;
+  const maxPrice = typeof o.maxPrice === 'number' ? parseMaxPrice(o.maxPrice) : undefined;
+  if (maxPrice !== undefined) out.maxPrice = maxPrice;
   if (o.week === true) out.week = true;
   if (hasGenderFilter(domain) && TUTOR_GENDERS.some((g) => g === o.gender)) out.gender = o.gender as TutorGender;
   return out;

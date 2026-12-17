@@ -383,3 +383,21 @@ test('e. a tutor profile links to phone, mail and WhatsApp', async ({ page }) =>
   await expect(page.locator(`a[href="mailto:${data.email}"]`)).toHaveCount(0);
   await expect(page.locator(`a[href="https://wa.me/${data.whatsapp.slice(1)}"]`)).toHaveCount(0);
 });
+
+test('price filter: no limit by default, a typed maximum, then cleared', async ({ page }) => {
+  await page.goto('');
+  await expect(cards(page).first()).toBeVisible();
+  await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
+  const header = page.getByRole('button', { name: /^מחיר לשיעור/ });
+  await header.click();
+  await expect(page.getByRole('radio', { name: 'ללא הגבלה' })).toBeVisible();
+  await expect(page.getByLabel('מחיר מרבי בשקלים')).toHaveCount(0);
+  await page.getByRole('radio', { name: 'עד סכום' }).click();
+  const input = page.getByLabel('מחיר מרבי בשקלים');
+  await expect(input).toBeVisible();
+  await input.fill('150');
+  await expect(page.getByText('עד ₪150').first()).toBeVisible();
+  await page.getByRole('radio', { name: 'ללא הגבלה' }).click();
+  await expect(input).toHaveCount(0);
+  await expect(page.getByText('עד ₪150')).toHaveCount(0);
+});
