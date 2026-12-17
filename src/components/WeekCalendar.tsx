@@ -49,7 +49,7 @@ export function WeekCalendar({ weekStart, today, bookings, occurrences = [], onS
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.row}>
+      <View style={[styles.row, styles.headerRow]}>
         <View style={{ width: AXIS_WIDTH }} />
         {days.map((day, i) => (
           <PressableScale
@@ -140,6 +140,8 @@ const styles = StyleSheet.create({
     boxShadow: shadow.lifted,
   },
   row: { flexDirection: 'row' },
+  // The tint runs under the hour axis too, so the corner matches the day headers.
+  headerRow: { backgroundColor: colors.surface },
   emptyWeek: { ...type.small, color: colors.muted, textAlign: 'center', paddingVertical: space.sm },
   header: {
     flex: 1,
@@ -148,7 +150,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 2,
     paddingVertical: space.sm,
-    backgroundColor: colors.surface,
   },
   headerName: { ...type.caption, color: colors.muted },
   todayName: { color: colors.primary, fontWeight: fonts.bold },
