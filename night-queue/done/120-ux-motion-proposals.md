@@ -3,3 +3,37 @@ PARALLEL LANE NOTE: This brief runs in parallel with other lanes. Before merging
 ENGINE: claude
 
 TASK: Think through animations, micro-interactions and automations that would make the app feel modern and sophisticated: screen transitions, skeleton loaders, haptics (expo-haptics is installed), a booking success moment, pull-to-refresh polish, list item enter animations, smart defaults (suggest the next free slot, remember last filters), and which automations already exist (reminders etc.). Use what is already installed (react-native-reanimated, expo-haptics, expo-router); no new dependencies unless clearly justified in the doc. Deliver docs/ux-motion-proposals.md with prioritized options (impact, effort, risk, respects reduced-motion). Implement the top 3-5 on one branch with an open PR and DO NOT MERGE (Gilad chooses visual options first). If the Cloudflare Pages setup supports branch previews, deploy a preview for the branch (npx wrangler pages deploy dist --project-name mifgash-il --branch <branch> after npm run build:web; CLOUDFLARE secrets may not be in this job, in that case say so) and put the preview URL and PR URL in the report.
+
+
+---
+## Result (2026-12-17 07:18, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 73, cost: $3.6450469999999986, 25 min
+
+mifgash/pull/199 (body includes "Brief: 120-ux-motion-proposals")
+
+**What changed**
+- **`docs/ux-motion-proposals.md`**:
+  - **What already exists:** the app has more than expected. There are motion settings that respect the system's reduce-motion setting, list items that fade in, skeleton loaders, the booking success animation, press haptics, bottom sheets, a scroll-linked search header, and pull-to-refresh on search. The doc also lists the automations already running: push and email reminders, auto-decline of stale requests, tutor alerts and the various notice emails.
+  - **15 prioritised options**, each rated for impact, effort, risk and reduced-motion support, plus "not recommended" and "decisions needed" sections. No new dependencies.
+- **Implemented on the branch:**
+  1. **Nearest free slot:** a card at the top of the slot picker ("המועד הפנוי הקרוב · היום · 08:15"). One tap picks it, both when booking and when rescheduling.
+  2. **Search remembers the last filters** on the device: category, subjects, levels, modes, price, "פנוי השבוע" and gender. A `?c=` or `?mode=` link takes priority, stored values are checked against the app's lists, and "ניקוי" clears them.
+  3. **Pull to refresh** on "השיעורים שלי" and the tutor dashboard, on iOS and Android only.
+  4. **Success and error haptics** for booking, moving and cancelling a lesson, also native only.
+
+**Merged:** no. The brief says you choose the visual options first.
+
+**Migration:** none, and no changes to RLS, auth or permissions.
+
+**Tests**
+- tsc and lint are clean, and `npm test` passed 613/613, including new unit tests.
+- The relevant Playwright specs passed, including a new test that filters survive a reload and that a `?c=` link wins, and a check for the new slot card. The full e2e suite was not run.
+- pr-checks.yml on the rebased branch passed.
+- expo-doctor passed 20/20, iOS and Android prebuild and export are OK, and the secret checks are clean.
+- RLS tests were not run because there is no migration.
+
+**Deploy / preview:** none. This job has no Cloudflare credentials, so I couldn't deploy a branch preview. I also didn't trigger `deploy.yml`, because it always deploys to `main`, which is production.
+
+**Open**
+- One existing test fails intermittently: `booking.spec.mjs` test d's period-header `aria-expanded` check. It also failed on an unmodified main build at 05:07 UTC, after passing on main a few minutes earlier, so this branch didn't cause it.
+- `npm run cleanup:test-users` deleted 0 users.
