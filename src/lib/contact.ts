@@ -14,6 +14,14 @@ const EMAIL_MAX = 254;
 
 const RLM = '\u200F';
 
+// Rate-limit key: only the client IP set by the platform's edge proxy
+// (cf-connecting-ip, which Cloudflare overwrites on every request). Callers
+// control x-forwarded-for and x-real-ip, so those are never read; requests
+// without a trusted IP share one 'unknown' bucket.
+export function rateLimitIp(headers: { get(name: string): string | null }): string {
+  return headers.get('cf-connecting-ip')?.trim() || 'unknown';
+}
+
 export type ContactValidationError = 'message_short' | 'message_long' | 'category' | 'email';
 export type ContactErrorCode =
   | ContactValidationError

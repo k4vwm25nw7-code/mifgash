@@ -13,6 +13,7 @@ import {
   MESSAGE_MAX,
   MESSAGE_MIN,
   messageLength,
+  rateLimitIp,
   validateContact,
   type ContactErrorCode,
 } from '../../src/lib/contact.ts';
@@ -153,6 +154,28 @@ describe('contactErrorText', () => {
     assert.equal(new Set(codes.map(contactErrorText)).size, codes.length);
     assert.equal(contactErrorText('method_not_allowed'), contactErrorText('server'));
     assert.equal(contactErrorText('toString'), contactErrorText('server'));
+  });
+});
+
+describe('rateLimitIp', () => {
+  const h = (init: Record<string, string>) => new Headers(init);
+
+  it('uses the gateway-set cf-connecting-ip', () => {
+    assert.equal(rateLimitIp(h({ 'cf-connecting-ip': ' 203.0.113.7 ' })), '203.0.113.7');
+  });
+
+  it('ignores caller-controlled x-forwarded-for and x-real-ip', () => {
+    assert.equal(rateLimitIp(h({ 'x-forwarded-for': '198.51.100.1, 10.0.0.1' })), 'unknown');
+    assert.equal(rateLimitIp(h({ 'x-real-ip': '198.51.100.2' })), 'unknown');
+    assert.equal(
+      rateLimitIp(h({ 'cf-connecting-ip': '203.0.113.7', 'x-forwarded-for': '198.51.100.1', 'x-real-ip': '198.51.100.2' })),
+      '203.0.113.7',
+    );
+  });
+
+  it('puts requests without a trusted IP in one shared bucket', () => {
+    assert.equal(rateLimitIp(h({})), 'unknown');
+    assert.equal(rateLimitIp(h({ 'cf-connecting-ip': '   ' })), 'unknown');
   });
 });
 
