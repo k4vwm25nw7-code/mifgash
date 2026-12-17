@@ -1,6 +1,6 @@
 # STORE.md — הכנה להגשה ל-App Store ול-Google Play
 
-עודכן: 14 בדצמבר 2026. מסמך פנימי; הטקסטים לחנות עצמם נמצאים למטה וגם ב-`store/listing.md`.
+עודכן: 17 בדצמבר 2026. מסמך פנימי; הטקסטים לחנות עצמם נמצאים למטה וגם ב-`store/listing.md`.
 שם בחנויות: **מפגש – מורים פרטיים**. שם על מסך הבית: **מפגש** (`locales/he.json`).
 
 ## מזהים והגדרות בנייה
@@ -16,7 +16,8 @@
 | RTL | `expo-localization` עם `supportsRTL: true`, `forcesRTL: true`; Android `supportsRtl="true"` |
 | שפה | `CFBundleAllowMixedLocalizations`, ו-`CFBundleDevelopmentRegion: he` (נוסף) |
 | הצפנה | `usesNonExemptEncryption: false` |
-| הרשאות iOS | רק `NSPhotoLibraryUsageDescription` בעברית (בחירת תמונת פרופיל). מצלמה ומיקרופון כבויים. להתראות אין מחרוזת שימוש ב-Info.plist (דיאלוג המערכת). `NSLocalNetworkUsageDescription` של dev-client מוסר אוטומטית בבניית Release כל עוד הנוסח נשאר ברירת המחדל של Expo |
+| הרשאות iOS | רק `NSPhotoLibraryUsageDescription` בעברית (בחירת תמונת פרופיל), גם ב-`infoPlist` וגם בתוסף התמונות. מצלמה ומיקרופון כבויים. להתראות אין מחרוזת שימוש ב-Info.plist (דיאלוג המערכת). `NSLocalNetworkUsageDescription` של dev-client מוסר אוטומטית בבניית Release כל עוד הנוסח נשאר ברירת המחדל של Expo |
+| קישורים | `associatedDomains`: `applinks:mifgash-il.pages.dev`. אנדרואיד: intent filter ל-`https://mifgash-il.pages.dev` עם `autoVerify`. קובץ האימות של אפל עדיין לא באתר (ראו למטה) |
 | הרשאות Android | INTERNET, ACCESS_NETWORK_STATE (טעינת תמונות), VIBRATE, POST_NOTIFICATIONS. חסום ב-`blockedPermissions`: CAMERA, RECORD_AUDIO, אחסון חיצוני ו-READ_MEDIA_*, SYSTEM_ALERT_WINDOW, RECEIVE_BOOT_COMPLETED (אין התראות מקומיות מתוזמנות) |
 | תיקיות native | אין בריפו (managed). נבדק עם `expo prebuild --no-install` בתיקייה זמנית |
 
@@ -175,3 +176,44 @@ Tracking: לא. Data used to track you: אין.
 - [ ] התחברות ל-EAS אם צריך בנייה בענן (התוכנית החינמית)
 - [ ] אישור להגשה הראשונה לכל חנות
 - [ ] מפתחות התראות (APNs / FCM) אם רוצים התראות push באפליקציה
+
+## חסום עד אישור Apple Developer
+
+אין לבנות לחנות ואין להעלות מפתחות לפני שיש חשבון מאושר. הבנייה עצמה רק סמוך להעלאה.
+
+- [ ] **Team ID.** בלי המזהה אי אפשר לחתום, אי אפשר Associated Domains אמיתי, ואי אפשר את קובץ האימות.
+- [ ] **מפתח APNs (קובץ .p8).** ההתראות בקוד כבויות: `NOTIFY_PUSH_ENABLED` לא מוגדר, ולכן פונקציה שנפרסת מהעץ הזה מחזירה 204 ולא שולחת. העותק שרץ היום עדיין קורא את `PUSH_SENDER_ENABLED`. לא לפרוס מחדש את `send-lesson-reminders` לפני שהמפתח הועלה ל-EAS. אין מפתח FCM נפרד במשימה הזו; גם הוא ממתין לחשבון החתימה.
+- [ ] **apple-app-site-association.** לא נוסף לריפו ולא לאתר. אחרי שיש Team ID, לפרסם ב-`https://mifgash-il.pages.dev/.well-known/apple-app-site-association` (בלי סיומת, `Content-Type: application/json`) את:
+
+```json
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "TEAMID.com.mifgash.app",
+        "paths": ["*"]
+      }
+    ]
+  }
+}
+```
+
+החלפת `TEAMID` במזהה האמיתי. `app.json` כבר מכיל `applinks:mifgash-il.pages.dev`.
+- [ ] **assetlinks.json לאנדרואיד.** ה-intent filter מוכן עם `autoVerify`, אבל `https://mifgash-il.pages.dev/.well-known/assetlinks.json` צריך את טביעת ה-SHA-256 של מפתח החתימה של Play. בלי הקובץ הקישור לא נפתח אוטומטית באפליקציה.
+- [ ] **TestFlight.** דורש את החשבון, תעודות, פרופיל חתימה, ובנייה ראשונה. לא מריצים `eas build` לפני ההעלאה.
+- [ ] **תעודות ומפתח העלאה** (certificates / profiles) ו-Apple ID עם אימות דו-שלבי.
+
+## Device test checklist
+
+אחרי בנייה על מכשיר או סימולטור (לא Expo Go: הוא לא כופה RTL ולא פותח `mifgash://`).
+
+- [ ] בקשת התראות לא מופיעה בפתיחה ולא בכניסה. היא מופיעה אחרי הזמנת שיעור ובפרופיל, מתחת להסבר בעברית. סירוב לא שואל שוב באותו מסך. יציאה מוחקת את האסימון.
+- [ ] עם `NOTIFY_PUSH_ENABLED` כבוי לא יוצאת התראה. אחרי מפתח APNs והדלקה, תזכורת לשיעור מאושר מגיעה למורה, להורה ולכניסה של אותו פרופיל תלמיד, לא לכניסה של פרופיל אחר במשפחה.
+- [ ] אזור בטוח: במסך בית ובפרופיל מורה הפס העליון נשאר כהה בגלילה. במסכי `ScreenShell` הגיבור גולל החוצה, ואייקוני הסטטוס הבהירים עלולים להיעלם על הרקע הלבן. לא תוקן כאן כי פס קבוע לא יושב על הגרדיאנט. פס הטאבים לא אמור לכסות את השורה האחרונה או את פס הבית.
+- [ ] מקלדת: בהתחברות, בטופס הצטרפות, בהזמנת שיעור (הכפתור בתחתית עולה מעל המקלדת ב-iOS), ובגליונות (סינון, סדרה, תלמיד, יישוב) השדה הפעיל לא נשאר מתחת למקלדת. באנדרואיד מסך מלא משנה גודל ולא קופץ פעמיים.
+- [ ] חזרה: החלקה מהקצה ב-iOS חוזרת ממסך מורה, הזמנה והתחברות. כפתור החזרה של אנדרואיד סוגר גליון ואז יוצא מהמסך.
+- [ ] קישורים החוצה: טלפון, מייל, וואטסאפ, קישור תשלום ויומן נפתחים באפליקציה הנכונה. שיתוף פרופיל מעתיק כתובת `https://mifgash-il.pages.dev`.
+- [ ] בחירת תמונה: הדיאלוג בעברית, בלי מצלמה, חיתוך מרובע, העלאה, והתצוגה ב-RTL.
+- [ ] תאריך: שדה `DD/MM/YYYY` עם מקלדת מספרים נשאר משמאל לימין בתוך מסך RTL (סוף סדרה, ימי חופש). לא להחליף לבורר התאריכים של המערכת לפני בדיקה כזו.
+- [ ] אחרי פרסום AASA ו-assetlinks: `https://mifgash-il.pages.dev/tutor?id=` ו-`/join?token=` נפתחים באפליקציה המותקנת. עד אז הם נשארים באתר.
