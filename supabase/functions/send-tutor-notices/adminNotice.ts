@@ -15,6 +15,13 @@ function collapseWhitespace(text: string): string {
   return text.trim().replace(/\s+/g, ' ');
 }
 
+// A test profile must not reach a real admin by email, WhatsApp or an in-app
+// notice. The insert trigger skips is_test, and the sender checks again because
+// a lane login is flagged only after the outbox row exists.
+export function adminNoticeAction(isTest: boolean | null | undefined): 'send' | 'skip' {
+  return isTest === true ? 'skip' : 'send';
+}
+
 export function buildAdminNewTutorEmail({
   tutorName,
   subjects,

@@ -5916,3 +5916,59 @@ describe('a new login needs a phone (migration 0073)', () => {
     assert.ifError(error);
   });
 });
+
+// Lane prefix for this brief. Parallel cleanups do not know test-e2e390-.
+describe('lane test tutors do not notify admins (0077)', () => {
+  const made = [];
+  const PROTECTED = '502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa';
+  let ready = false;
+
+  before(async () => {
+    const [row] = await managementQuery(
+      "select to_regprocedure('public.is_lane_test_email(text)') is not null as ok",
+    );
+    ready = row.ok === true;
+  });
+
+  after(async () => {
+    const failures = [];
+    for (const id of made) {
+      if (id === PROTECTED) throw new Error('refusing to delete the protected tutor');
+      const { error } = await admin.auth.admin.deleteUser(id);
+      if (error && error.status !== 404) failures.push(`${id}: ${error.message}`);
+    }
+    if (failures.length) throw new Error(failures.join('\n'));
+  });
+
+  it('flags a test-e2e390 tutor and queues no admin notice', async () => {
+    if (!ready) return;
+    const email = `test-e2e390-${randomUUID()}@example.com`;
+    const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
+    assert.ifError(error);
+    const id = data.user.id;
+    made.push(id);
+    assert.notEqual(id, PROTECTED);
+    let client;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        ({ client } = await signInAs(admin, email));
+        break;
+      } catch (signInError) {
+        if (signInError?.status !== 429 || attempt >= 8) throw signInError;
+        await new Promise((resolve) => setTimeout(resolve, 30_000));
+      }
+    }
+    const inserted = await client.from('tutors').insert({
+      id,
+      ...DEFAULT_TUTOR,
+      display_name: 'בדיקת הסתרה',
+    });
+    assert.ifError(inserted.error);
+    const row = await admin.from('tutors').select('is_test').eq('id', id).single();
+    assert.ifError(row.error);
+    assert.equal(row.data.is_test, true);
+    const notice = await admin.from('admin_tutor_notice_emails').select('tutor_id').eq('tutor_id', id);
+    assert.ifError(notice.error);
+    assert.deepEqual(notice.data, []);
+  });
+});

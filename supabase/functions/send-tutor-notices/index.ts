@@ -18,7 +18,7 @@ import nodemailer from 'npm:nodemailer@6';
 
 import { cronSecretMatches } from '../cronSecret.ts';
 import { contactBody, contactBodyHtml, contactSubject, type ContactCategory } from '../contact/contact.ts';
-import { adminNoticeRecipients, buildAdminNewTutorEmail } from './adminNotice.ts';
+import { adminNoticeAction, adminNoticeRecipients, buildAdminNewTutorEmail } from './adminNotice.ts';
 import { buildContentReportEmail, REPORT_REASON_LABELS, REPORT_TARGET_LABELS } from './reportNotice.ts';
 import {
   buildCancelEmail,
@@ -721,11 +721,21 @@ Deno.serve(async (req) => {
       };
       const { data: tutor } = await db
         .from('tutors')
-        .select('display_name, subjects, price_ils, gender')
+        .select('display_name, subjects, price_ils, gender, is_test')
         .eq('id', row.tutor_id)
         .maybeSingle();
       if (!tutor) {
         await releaseClaim();
+        continue;
+      }
+      // is_test is often set just after insert (lane emails). Drop the row
+      // without email, WhatsApp or an in-app notice.
+      if (adminNoticeAction(tutor.is_test === true) === 'skip') {
+        await db
+          .from('admin_tutor_notice_emails')
+          .update({ sent_at: new Date().toISOString() })
+          .eq('tutor_id', row.tutor_id)
+          .eq('channel', channel);
         continue;
       }
       const mail = buildAdminNewTutorEmail({
