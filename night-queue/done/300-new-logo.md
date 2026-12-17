@@ -3,3 +3,19 @@ PARALLEL LANE NOTE: This brief runs in parallel with other lanes. Before merging
 ENGINE: claude
 
 TASK: Gilad chose a new logo (Dec 17), committed as assets/brand/logo-source.jpg (1024x1024, purple handshake with stars). Use the image EXACTLY as is: do not recolor, redraw, retouch or "fix" any part of it (the dark areas are intentional). Only resize/crop/pad as needed. 1) Replace the logo everywhere: app icon (app.json icon, iOS icon, Android adaptive icon foreground/background so it is not clipped), splash screen, web favicon and PWA icons, the in-app logo (header, login/signup, about), og image if any. Remove the old logo files that become unused. 2) Check the app palette against the logo; the logo background is a deep purple close to the current header #4D1D9B. Adjust theme colors only if something clearly clashes (keep header B unless it clashes); keep contrast accessible. Gilad waived the preview step for this. 3) Run the build and pr-checks, then merge when green and confirm the live site shows the new favicon and logo. Final message: PR link, which places changed, and any palette change with old and new hex.
+
+
+---
+## Result (2026-12-17 13:29, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 2, cost: $2.334328600000001, 40 min
+
+There was nothing left to do when this reminder fired. Every step in it finished earlier in this session:
+
+- **pr-checks:** run 50036929255 passed. Main moved after that, so I rebased and ran the checks again on the final branch, and that run (50037281569) passed too.
+- **Merge:** PR #224 is squash-merged: https://github.com/k4vwm25nw7-code/mifgash/pull/224
+- **Deploy:** the "Deploy to Cloudflare Pages" run on main (50037770764) succeeded.
+- **Live site:** the favicon, Apple home-screen icon, app-install icons and share image served from https://mifgash-il.pages.dev all match the new build. The header shows the new logo, and search lists 14 pros: the 13 demo tutors plus "בדיקה בדיקה".
+
+There was no migration, and `cleanup:test-users` deleted 0 users.
+
+The only thing still open is the colourful handshake picture next to the "קל לקבוע" headline. It's a separate illustration, not the logo, so I left it as it was, and it still has orange stars. Tell me if you want it changed to match the new logo.
