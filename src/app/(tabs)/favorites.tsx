@@ -8,9 +8,9 @@ import { StudentSwitcher } from '@/components/StudentSwitcher';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
 import { space } from '@/components/theme';
-import { listBlockedIds, listFavoriteTutors } from '@/lib/api';
+import { listBlockedIds, listFavoriteTutors, listTutorStats } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import type { Tutor } from '@/lib/domain';
+import type { Tutor, TutorStats } from '@/lib/domain';
 import { excludeBlocked } from '@/lib/moderation';
 import { useFamily } from '@/lib/family';
 import { useFavorites } from '@/lib/favoritesContext';
@@ -69,6 +69,7 @@ function SavedTutors() {
   const familyReady = !family.loading && !family.failed;
   const { ids, ready, idsLoadFailed, reload } = useFavorites();
   const [tutors, setTutors] = useState<Tutor[] | null>(null);
+  const [stats, setStats] = useState<Map<string, TutorStats>>(new Map());
   const [loadError, setLoadError] = useState(false);
   // Only the newest fetch may update the list or the error.
   const latest = useRef(0);
@@ -77,10 +78,12 @@ function SavedTutors() {
     if (!familyReady || !profileId) return () => undefined;
     const request = ++latest.current;
     setLoadError(false);
-    Promise.all([listFavoriteTutors(profileId), reload(), listBlockedIds()]).then(
-      ([list, , blocked]) => {
+    // A missing rating list still shows the saved tutors; the card stays blank where there is no rating.
+    Promise.all([listFavoriteTutors(profileId), reload(), listBlockedIds(), listTutorStats().catch(() => [] as TutorStats[])]).then(
+      ([list, , blocked, statRows]) => {
         if (request !== latest.current) return;
         setTutors(excludeBlocked(list, new Set(blocked)));
+        setStats(new Map(statRows.map((s) => [s.tutor_id, s])));
       },
       () => request === latest.current && setLoadError(true),
     );
@@ -139,7 +142,7 @@ function SavedTutors() {
       ) : (
         <View style={styles.list}>
           {saved.map((t, i) => (
-            <TutorCard key={t.id} tutor={t} index={i} />
+            <TutorCard key={t.id} tutor={t} index={i} stats={stats.get(t.id)} />
           ))}
         </View>
       )}

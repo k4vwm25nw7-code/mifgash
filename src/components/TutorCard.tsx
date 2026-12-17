@@ -3,7 +3,7 @@ import { memo, useRef, type ComponentRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { cardPlaceLabel, FREE_PRICE_LABEL, tutorSubjectsDisplayLine, type LocalityMatch, type Tutor, type TutorStats } from '@/lib/domain';
+import { cardPlaceLabel, formatTutorRating, FREE_PRICE_LABEL, tutorSubjectsDisplayLine, type LocalityMatch, type Tutor, type TutorStats } from '@/lib/domain';
 
 import { Avatar } from './Avatar';
 import { Badge } from './Badge';
@@ -23,12 +23,6 @@ type CardProps = {
   favorite?: boolean;
   stats?: TutorStats;
 };
-
-function tutorRatingLine(stats: TutorStats | undefined): string | null {
-  if (!stats || stats.review_count < 1 || stats.rating_avg === null) return null;
-  const avg = Math.round(stats.rating_avg * 10) / 10;
-  return `★ ${avg} (${stats.review_count})`;
-}
 
 // Memoized: the search list re-renders on hero collapse and sheet changes.
 export const TutorCard = memo(function TutorCard({
@@ -51,7 +45,8 @@ export const TutorCard = memo(function TutorCard({
     if (avatar && name) setExpandOrigin({ tutor, avatar, name });
   }
 
-  const ratingLine = tutorRatingLine(stats);
+  const ratingLine = formatTutorRating(stats);
+  const ratingSpoken = ratingLine?.replace(/[\u2066\u2069]/g, '');
 
   return (
     <Animated.View style={entering}>
@@ -59,7 +54,7 @@ export const TutorCard = memo(function TutorCard({
         <Link href={{ pathname: '/tutor', params: { id: tutor.id } }} prefetch asChild>
           <PressableScale
             accessibilityRole="link"
-            accessibilityLabel={[tutor.display_name, tutorSubjectsDisplayLine(tutor), place].filter(Boolean).join(', ')}
+            accessibilityLabel={[tutor.display_name, tutorSubjectsDisplayLine(tutor), ratingSpoken, place].filter(Boolean).join(', ')}
             onPressIn={captureOrigin}
             style={styles.cardLink}>
             <View ref={avatarRef}>
@@ -132,7 +127,7 @@ const styles = StyleSheet.create({
   body: { flex: 1, gap: 3, alignItems: 'flex-start' },
   name: { ...type.heading, color: colors.text },
   subjects: { ...type.small, color: colors.muted, alignSelf: 'stretch' },
-  rating: { ...type.small, fontWeight: fonts.medium, color: colors.text },
+  rating: { ...type.small, fontWeight: fonts.medium, color: colors.text, alignSelf: 'flex-start' },
   badges: { flexDirection: 'row', flexWrap: 'nowrap', gap: 6, marginTop: space.xs, alignSelf: 'flex-start', maxWidth: '100%' },
   // Heart on top, price below when present; same column on every card.
   sideCol: { alignItems: 'center', minWidth: 64, alignSelf: 'flex-end', gap: 2 },
@@ -145,4 +140,3 @@ const styles = StyleSheet.create({
   skeletonBadge: { width: 64, height: 22, borderRadius: radius.pill },
   skeletonPrice: { width: 52, height: 44, borderRadius: radius.md, alignSelf: 'flex-end' },
 });
-
