@@ -315,7 +315,7 @@ function WhatsappNoticesSection({ userId }: { userId: string }) {
           onPress={() => void toggle()}
           style={({ pressed }) => [styles.alertRow, styles.flush, pressed && styles.rowPressed]}>
           <Text style={styles.label}>קבלת עדכונים בווטסאפ</Text>
-          <Text style={styles.label}>{value ? 'פעיל' : 'כבוי'}</Text>
+          <Text style={[styles.pill, value ? styles.pillOn : styles.pillOff]}>{value ? 'פעיל' : 'כבוי'}</Text>
         </Pressable>
       )}
       {error ? (
@@ -380,7 +380,7 @@ function WeeklyDigestSection({ userId }: { userId: string }) {
           onPress={() => void toggle()}
           style={({ pressed }) => [styles.alertRow, styles.flush, pressed && styles.rowPressed]}>
           <Text style={styles.label}>סיכום שבועי</Text>
-          <Text style={styles.label}>{value ? 'פעיל' : 'כבוי'}</Text>
+          <Text style={[styles.pill, value ? styles.pillOn : styles.pillOff]}>{value ? 'פעיל' : 'כבוי'}</Text>
         </Pressable>
       )}
       {error ? (
@@ -585,6 +585,19 @@ const styles = StyleSheet.create({
   },
   rowPressed: { backgroundColor: colors.surface },
   label: { ...type.body, fontWeight: fonts.medium, color: colors.text },
+  pill: {
+    ...type.body,
+    fontWeight: fonts.bold,
+    borderWidth: 1.5,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.xs,
+    overflow: 'hidden',
+    textAlign: 'center',
+    minWidth: 72,
+  },
+  pillOn: { color: colors.success, backgroundColor: colors.successTint, borderColor: colors.success },
+  pillOff: { color: colors.danger, backgroundColor: colors.dangerTint, borderColor: colors.danger },
   danger: { color: colors.danger },
   skeletonLabel: { width: 120, height: 18, borderRadius: radius.sm },
 });
