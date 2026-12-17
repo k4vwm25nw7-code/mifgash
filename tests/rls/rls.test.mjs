@@ -5818,3 +5818,49 @@ describe('pro automations', () => {
     }
   });
 });
+
+describe('a new login needs a phone (migration 0073)', () => {
+  const made = [];
+  const keep = (user) => {
+    if (user?.id) made.push(user.id);
+    return user;
+  };
+
+  after(async () => {
+    const failures = [];
+    for (const id of made) {
+      const { error } = await admin.auth.admin.deleteUser(id);
+      if (error && error.status !== 404) failures.push(`${id}: ${error.message}`);
+    }
+    if (failures.length) throw new Error(failures.join('\n'));
+  });
+
+  it('refuses an email-only login outside example.com, before any profile exists', async () => {
+    const email = `p295-${randomUUID()}@gmail.com`;
+    const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
+    keep(data?.user);
+    assert.ok(error, 'email-only login was created');
+    const { data: page } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    assert.equal(page.users.some((u) => u.email === email), false);
+  });
+
+  it('creates a phone login with its profile and family', async () => {
+    const phone = `+97250995${String(Math.floor(Math.random() * 10_000)).padStart(4, '0')}`;
+    const { data, error } = await admin.auth.admin.createUser({ phone, phone_confirm: true });
+    assert.ifError(error);
+    const user = keep(data.user);
+    const profile = await admin.from('profiles').select('role').eq('id', user.id).single();
+    assert.ifError(profile.error);
+    assert.equal(profile.data.role, 'student');
+    const member = await admin.from('family_members').select('role').eq('user_id', user.id).single();
+    assert.ifError(member.error);
+    assert.equal(member.data.role, 'parent');
+  });
+
+  it('still creates reserved example.com test logins', async () => {
+    const email = `test-p295-${randomUUID()}@example.com`;
+    const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
+    keep(data?.user);
+    assert.ifError(error);
+  });
+});

@@ -42,8 +42,8 @@ function SkeletonRows({ count }: { count: number }) {
   ));
 }
 
-// Adds a phone (verified by SMS) or an email to the signed-in login,
-// so both sign-in methods reach the same account.
+// Adds an optional email to the signed-in login, or a phone (verified by SMS)
+// to a login that has none yet. Neither is ever merged with another login.
 function AddContactSection({ channel }: { channel: Channel }) {
   const isPhone = channel === 'phone';
   const [value, setValue] = useState('');

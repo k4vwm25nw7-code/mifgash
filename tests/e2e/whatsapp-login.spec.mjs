@@ -74,25 +74,15 @@ test('w1. SMS code: invalid number, wrong code, then signs in and returns to nex
   expect(verified.at(-1)).toMatchObject({ phone: '+972501234567', token: '222222', type: 'sms' });
 });
 
-test('w2. a rate-limited send names the limit; the legacy email link is separate', async ({ page }) => {
-  await page.route(authPath('otp'), (route) => {
-    const body = route.request().postDataJSON();
-    if (body.phone) return json(route, 429, { code: 'over_sms_send_rate_limit', msg: 'rate limit' });
-    return json(route, 200, {});
-  });
+test('w2. a rate-limited send names the limit; there is no email sign-in', async ({ page }) => {
+  await page.route(authPath('otp'), (route) => json(route, 429, { code: 'over_sms_send_rate_limit', msg: 'rate limit' }));
 
   await page.goto('login');
   await page.getByLabel('נייד').fill('0521234567');
   await page.getByRole('button', { name: 'שליחת קוד התחברות' }).click();
   await expect(page.getByText('יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.')).toBeVisible();
-
-  await page.getByRole('link', { name: 'יש לי חשבון ישן עם מייל' }).click();
-  await page.getByLabel('מייל').fill('test-p290-nobody@example.com');
-  await page.getByRole('button', { name: 'שליחת קוד התחברות' }).click();
-  await expect(page.getByLabel('קוד')).toBeVisible();
-  await page.getByRole('button', { name: 'שינוי מייל' }).click();
-  await page.getByRole('link', { name: 'כניסה עם מספר טלפון' }).click();
-  await expect(page.getByLabel('נייד')).toBeVisible();
+  await expect(page.getByLabel('מייל')).toHaveCount(0);
+  await expect(page.getByText('יש לי חשבון ישן עם מייל')).toHaveCount(0);
   await expect(page.getByRole('checkbox', { name: 'קבלת עדכונים בווטסאפ' })).toHaveCount(0);
 });
 

@@ -134,10 +134,10 @@ Scripts that need the service role key read it at runtime from `~/.config/supaba
 ## Make an admin
 
 ```bash
-node scripts/make-admin.mjs someone@example.com
+node scripts/make-admin.mjs 050-1234567
 ```
 
-This creates the user if missing (confirmed, so no email is sent) and sets `role = 'admin'`.
+The phone must have signed in once by SMS; the script sets `role = 'admin'` on that login. An `@example.com` test email is created if missing (confirmed, so no email is sent).
 
 ## Tests
 
