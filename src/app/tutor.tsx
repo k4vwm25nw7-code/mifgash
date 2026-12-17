@@ -68,11 +68,13 @@ import {
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
+  BLOCK_CHECK_FAILED_MESSAGE,
   BLOCKED_PROFILE_TITLE,
   CONTACT_FORBIDDEN_MESSAGE,
   forbidsContact,
   hidesFromLists,
-  type BlockRelation,
+  settleBlockCheck,
+  type BlockCheck,
 } from '@/lib/moderation';
 import {
   cancelAllowedPhrase,
@@ -476,8 +478,9 @@ function TutorProfile({ id }: { id?: string }) {
   const [relationState, setRelationState] = useState<{
     userId: string;
     tutorId: string;
-    relation: BlockRelation;
+    relation: BlockCheck;
   } | null>(null);
+  const [relationAttempt, setRelationAttempt] = useState(0);
   const [hiddenState, setHiddenState] = useState<{
     userId: string;
     tutorId: string;
@@ -550,7 +553,7 @@ function TutorProfile({ id }: { id?: string }) {
   }, [id, attempt]);
 
   const sessionId = session?.user.id ?? null;
-  const relation: BlockRelation | 'loading' = (() => {
+  const relation: BlockCheck | 'loading' = (() => {
     if (!sessionId || !id || !isUuid(id)) return authLoading ? 'loading' : 'none';
     if (relationState?.userId === sessionId && relationState.tutorId === id) return relationState.relation;
     return 'loading';
@@ -564,14 +567,14 @@ function TutorProfile({ id }: { id?: string }) {
     if (authLoading || !sessionId || !id || !isUuid(id)) return;
     const tutorId = id;
     let active = true;
-    blockRelation(tutorId).then(
+    // A failed check hides contact and booking until a retry succeeds.
+    void settleBlockCheck(blockRelation(tutorId)).then(
       (next) => active && setRelationState({ userId: sessionId, tutorId, relation: next }),
-      () => active && setRelationState({ userId: sessionId, tutorId, relation: 'none' }),
     );
     return () => {
       active = false;
     };
-  }, [authLoading, sessionId, id]);
+  }, [authLoading, sessionId, id, relationAttempt]);
 
   useEffect(() => {
     if (!sessionId || !id || !isUuid(id)) return;
@@ -896,7 +899,11 @@ function TutorProfile({ id }: { id?: string }) {
               <ProfileDetails tutor={data.tutor} />
               <View style={styles.contactGroup}>
                 {showContact ? <ContactBlock contact={data.tutor} /> : null}
-                {contactForbidden ? <Text style={ui.muted}>{CONTACT_FORBIDDEN_MESSAGE}</Text> : null}
+                {relation === 'unknown' ? (
+                  <ErrorState message={BLOCK_CHECK_FAILED_MESSAGE} onRetry={() => setRelationAttempt((n) => n + 1)} />
+                ) : contactForbidden ? (
+                  <Text style={ui.muted}>{CONTACT_FORBIDDEN_MESSAGE}</Text>
+                ) : null}
                 <CopyLink tutorId={data.tutor.id} />
                 {ownProfile ? null : (
                   <ContentActions

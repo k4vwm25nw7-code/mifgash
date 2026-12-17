@@ -317,7 +317,9 @@ export default function Browse() {
   const [ready, setReady] = useState(false);
   const [localities, setLocalities] = useState<Locality[] | null>(null);
   const { session, loading: authLoading } = useAuth();
-  const [blockState, setBlockState] = useState<{ userId: string; ids: ReadonlySet<string> } | null>(null);
+  // ids is null when the blocked list failed to load: the list then shows an error, not unfiltered rows.
+  const [blockState, setBlockState] = useState<{ userId: string; ids: ReadonlySet<string> | null } | null>(null);
+  const [blockAttempt, setBlockAttempt] = useState(0);
   const [alertBusy, setAlertBusy] = useState(false);
   const [alertBanner, setAlertBanner] = useState<{ tone: 'success' | 'danger'; message: string } | null>(null);
 
@@ -361,12 +363,13 @@ export default function Browse() {
 
   const current = result?.query === query ? result : null;
   const loadedTutors = current?.tutors ?? null;
-  const error = current && !loadedTutors ? 'לא הצלחנו לטעון את רשימת המורים' : null;
   const sessionId = session?.user.id ?? null;
   const blocksReady = !authLoading && (sessionId === null || blockState?.userId === sessionId);
   const blockedIds = sessionId && blockState?.userId === sessionId ? blockState.ids : NO_BLOCKS;
+  const blocksFailed = blocksReady && blockedIds === null;
+  const error = (current && !loadedTutors) || blocksFailed ? 'לא הצלחנו לטעון את רשימת המורים' : null;
   const tutors = useMemo(
-    () => (loadedTutors === null || !blocksReady ? null : excludeBlocked(loadedTutors, blockedIds)),
+    () => (loadedTutors === null || !blocksReady || blockedIds === null ? null : excludeBlocked(loadedTutors, blockedIds)),
     [loadedTutors, blocksReady, blockedIds],
   );
 
@@ -375,12 +378,12 @@ export default function Browse() {
     let active = true;
     listBlockedIds().then(
       (ids) => active && setBlockState({ userId: sessionId, ids: new Set(ids) }),
-      () => active && setBlockState({ userId: sessionId, ids: new Set() }),
+      () => active && setBlockState({ userId: sessionId, ids: null }),
     );
     return () => {
       active = false;
     };
-  }, [authLoading, sessionId, reloadId]);
+  }, [authLoading, sessionId, reloadId, blockAttempt]);
 
   // Refetches after a short pause whenever the query changes, the screen is
   // opened again, or the list is pulled to refresh. A superseded request's
@@ -471,6 +474,7 @@ export default function Browse() {
   const retry = () => {
     setResult(null);
     setAttempt((n) => n + 1);
+    if (blocksFailed) setBlockAttempt((n) => n + 1);
   };
   const openSheet = () => setSheetOpen(true);
   const openSort = () => setSortOpen(true);
