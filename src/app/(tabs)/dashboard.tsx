@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { BookingCard, BookingCardSkeleton } from '@/components/BookingCard';
 import { Button } from '@/components/Button';
@@ -10,6 +10,7 @@ import { LinkCard } from '@/components/LinkCard';
 import { PressableScale } from '@/components/PressableScale';
 import { slop, TouchSlop } from '@/components/TouchSlop';
 import { ScreenShell } from '@/components/ScreenShell';
+import { ShareProfileCard } from '@/components/ShareProfileCard';
 import { AutoHideNotice } from '@/components/AutoHideNotice';
 import { Banner, Section, SectionHeader } from '@/components/Section';
 import { Segmented } from '@/components/Segmented';
@@ -59,7 +60,9 @@ import {
   hiddenFromSearch,
   mapLessonError,
   occurrenceBlocked,
+  PENDING_NAME_HINT,
   reschedulePendingCopy,
+  shareMessage,
   shareProfileLinkHint,
   israelMonth,
   jerusalemDay,
@@ -79,13 +82,13 @@ import {
   type LessonMark,
   type LessonSeries,
   type Occurrence,
+  tutorDomains,
+  tutorTerms,
   type Tutor,
   type TutorStudent,
 } from '@/lib/domain';
 import { formatDayLabel, formatTime, formatTimeRange } from '@/lib/format';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
-import { ACTION } from '@/lib/copy';
-import { copyText, shareLink, type ShareResult } from '@/lib/share';
 import { useNow } from '@/lib/useNow';
 import { weeklySummary, weeklySummaryHint } from '@/lib/weeklySummary';
 import {
@@ -147,7 +150,7 @@ async function fetchData(tutorId: string): Promise<Data> {
   return { tutor, bookings, bookingMarks, calendar, rejectionReason, regular: { students, series, entries, marks } };
 }
 
-const toProfile = () => router.push('/become-tutor');
+const toJoin = () => router.push('/become-pro');
 
 function Shell({
   subtitle,
@@ -280,7 +283,7 @@ function TutorDashboard({ userId }: { userId: string }) {
         <EmptyState
           title="עדיין אין לך פרופיל מקצועי."
           hint="ממלאים פרופיל, ואחרי אישור מנהל תלמידים יכולים לקבוע אצלך שיעורים."
-          action={{ title: 'הצטרפות כבעלי מקצוע', onPress: toProfile, primary: true }}
+          action={{ title: 'הצטרפות כבעלי מקצוע', onPress: toJoin, primary: true }}
         />
       </Shell>
     );
@@ -410,7 +413,7 @@ function TutorDashboard({ userId }: { userId: string }) {
   async function respond(id: string, status: BookingStatus) {
     const booking = bookings.find((row) => row.id === id);
     if (status === 'confirmed' && booking && !canApproveStudent(booking.student_name)) {
-      setError('אי אפשר לאשר בלי שם. ממתינים לשם.');
+      setError(PENDING_NAME_HINT);
       return;
     }
     setBusyId(id);
@@ -606,6 +609,9 @@ function TutorDashboard({ userId }: { userId: string }) {
     const lessonType = calendar.lessonTypes.find((t) => t.id === b.lesson_type_id);
     return (
       <>
+        {canTransition(b.status, 'confirmed') && !canApproveStudent(b.student_name) ? (
+          <Text style={ui.muted}>{PENDING_NAME_HINT}</Text>
+        ) : null}
         <View style={ui.row}>
           {canTransition(b.status, 'confirmed') && canApproveStudent(b.student_name) ? (
             <Button title="אישור" onPress={() => respond(b.id, 'confirmed')} busy={busyId === b.id} />
@@ -686,6 +692,7 @@ function TutorDashboard({ userId }: { userId: string }) {
   const readiness = { lessonTypes: calendar.lessonTypes.length > 0, hours: calendar.rules.length > 0 };
   const hidden = hiddenFromSearch(tutor.status, readiness);
   const setupTitle = availabilitySetupTitle(readiness);
+  const terms = tutorTerms(tutor.subjects);
 
   return (
     <Shell subtitle={hidden ? HIDDEN_SUBTITLE : STATUS_COPY[tutor.status]} onRefresh={silentReload}>
@@ -693,10 +700,25 @@ function TutorDashboard({ userId }: { userId: string }) {
         <Banner tone="danger" message={`סיבת הדחייה: ${rejectionReason}`} />
       ) : null}
       {hidden ? <Banner tone="warning" message={HIDDEN_NOTICE} /> : null}
+      {error ? <Banner tone="danger" message={error} /> : null}
+      {pending.length > 0 ? (
+        <View style={styles.list}>
+          <SectionHeader>{`ממתינות לאישור (${pending.length})`}</SectionHeader>
+          {pending.map((b, i) => (
+            <ListItem key={b.id}>
+              <Enter index={i}>
+                <BookingCard booking={b} movedTo={movedTo(b)} showTutor={false}>
+                  {actions(b, false)}
+                </BookingCard>
+              </Enter>
+            </ListItem>
+          ))}
+        </View>
+      ) : null}
       {setupTitle ? (
         <LinkCard
           title={setupTitle}
-          hint="בלי אלה אי אפשר לקבוע אצלך שיעור"
+          hint={`בלי אלה אי אפשר לקבוע אצלך ${terms.session}`}
           onPress={() => router.push('/availability')}
         />
       ) : null}
@@ -706,12 +728,17 @@ function TutorDashboard({ userId }: { userId: string }) {
         onPress={() => router.push('/weekly-summary')}
       />
       <LinkCard
-        title="התלמידים שלי"
-        hint="תלמידים קבועים, שיעורים שבועיים והערות"
+        title={`ה${terms.clients} שלי`}
+        hint={`${terms.clients} קבועים, ${terms.sessions} שבועיים והערות`}
         onPress={() => router.push('/tutor-students')}
       />
       {shareUrl ? (
-        <ShareProfile url={shareUrl} hint={shareProfileLinkHint(tutor.status, hidden)} />
+        <ShareProfileCard
+          title="הקישור לפרופיל שלי"
+          hint={shareProfileLinkHint(tutor.status, hidden)}
+          url={shareUrl}
+          message={shareMessage(tutorDomains(tutor.subjects)[0], shareUrl)}
+        />
       ) : null}
       <MonthStats
         month={summaryMonth}
@@ -743,7 +770,6 @@ function TutorDashboard({ userId }: { userId: string }) {
           </Enter>
         </AutoHideNotice>
       ) : null}
-      {error ? <Banner tone="danger" message={error} /> : null}
       {tomorrowLessons.length > 0 ? (
         <Section title="מחר" hint="טיוטה לוואטסאפ. ההודעה נפתחת מוכנה, והשליחה נשארת אצלך.">
           {tomorrowLessons.map((item) => (
@@ -758,19 +784,6 @@ function TutorDashboard({ userId }: { userId: string }) {
           <WhatsAppDraftRow draft={draftFollowUp.draft} phone={phoneFor(draftFollowUp.studentId)} />
         </Section>
       ) : null}
-
-      <View style={styles.list}>
-        {pending.length > 0 ? <SectionHeader>{`ממתינות לאישור (${pending.length})`}</SectionHeader> : null}
-        {pending.map((b, i) => (
-          <ListItem key={b.id}>
-            <Enter index={i}>
-              <BookingCard booking={b} movedTo={movedTo(b)} showTutor={false}>
-                {actions(b, false)}
-              </BookingCard>
-            </Enter>
-          </ListItem>
-        ))}
-      </View>
 
       <View style={styles.toolbar}>
         <Segmented
@@ -936,51 +949,6 @@ function LessonDraft({ draft, phone }: { draft: WhatsAppDraftInput | null; phone
   return <WhatsAppDraftButton draft={draft} phone={phone} />;
 }
 
-function ShareProfile({ url, hint }: { url: string; hint: string }) {
-  const [result, setResult] = useState<ShareResult>(null);
-  const canShare = Platform.OS !== 'web' || typeof navigator.share === 'function';
-
-  async function copy() {
-    setResult(null);
-    setResult((await copyText(url)) ? 'copied' : 'failed');
-  }
-  async function share() {
-    setResult(null);
-    setResult(await shareLink('הפרופיל שלי ב־Leenk', url));
-  }
-
-  return (
-    <Section title="הקישור לפרופיל שלי" hint={hint}>
-      <View style={styles.shareRow}>
-        <Button
-          title={ACTION.copyLink}
-          accessibilityLabel={`${ACTION.copyLink} ${url}`}
-          variant="secondary"
-          onPress={() => void copy()}
-        />
-        {canShare ? (
-          <Button title="שיתוף" accessibilityLabel={`שיתוף ${url}`} onPress={() => void share()} />
-        ) : null}
-      </View>
-      {result === 'copied' ? (
-        <Text role="status" accessibilityLiveRegion="polite" style={styles.shareOk}>
-          הקישור הועתק
-        </Text>
-      ) : null}
-      {result === 'shared' ? (
-        <Text role="status" accessibilityLiveRegion="polite" style={styles.shareOk}>
-          הקישור שותף
-        </Text>
-      ) : null}
-      {result === 'failed' ? (
-        <Text role="alert" accessibilityLiveRegion="polite" style={ui.error}>
-          ההעתקה נכשלה. נסו שוב.
-        </Text>
-      ) : null}
-    </Section>
-  );
-}
-
 function PagerButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <PressableScale accessibilityRole="button" onPress={onPress} hitSlop={slop(3)} style={styles.pagerButton}>
@@ -1013,6 +981,4 @@ const styles = StyleSheet.create({
   pagerLabel: { ...type.label, color: colors.primary },
   skeletonLink: { height: 64, borderRadius: radius.xl },
   skeletonWeek: { height: 360, borderRadius: radius.xl },
-  shareRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  shareOk: { ...type.small, color: colors.success },
 });

@@ -113,6 +113,8 @@ const TUTOR_COLUMNS =
   'id, display_name, photo_url, bio, subjects, levels, bagrut_units, regions, online, in_person, price_ils, status, is_demo, ' +
   'phone, email, whatsapp, buffer_min, horizon_days, min_notice_hours, cancel_window_hours, auto_confirm, ' +
   'base_locality_id, radius_km, extra_locality_ids, excluded_locality_ids, coverage_locality_ids, at_home, gender';
+// Search and favorites cards also show the main service's price.
+const TUTOR_CARD_COLUMNS = `${TUTOR_COLUMNS}, services:lesson_types(name, minutes, price_ils)`;
 const BOOKING_COLUMNS =
   'id, student_profile_id, student_name, booked_by_name, tutor_id, lesson_type_id, starts_at, ends_at, note, status, created_at, cancel_window_hours, paid_via, cancel_reason, rescheduled_to, ' +
   'tutors(display_name, photo_url, phone, email, whatsapp, online, in_person, regions, subjects, is_demo, base_locality:localities(name_he)), ' +
@@ -413,7 +415,7 @@ export async function listApprovedTutors(
     signal.throwIfAborted();
     let query = getSupabase()
       .from('tutors')
-      .select(TUTOR_COLUMNS, wantCount ? { count: 'exact' } : undefined)
+      .select(TUTOR_CARD_COLUMNS, wantCount ? { count: 'exact' } : undefined)
       .eq('status', 'approved');
     for (const f of clauses) query = 'or' in f ? query.or(f.or) : query.filter(f.column, f.operator, f.value);
     if (ids) query = query.in('id', ids);
@@ -704,7 +706,7 @@ export async function listFavoriteTutors(studentProfileId: string): Promise<Tuto
   const rows = check(
     await getSupabase()
       .from('favorites')
-      .select(`created_at, tutors!inner(${TUTOR_COLUMNS})`)
+      .select(`created_at, tutors!inner(${TUTOR_CARD_COLUMNS})`)
       .eq('student_profile_id', studentProfileId)
       .eq('tutors.status', 'approved')
       .order('created_at', { ascending: false })

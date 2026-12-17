@@ -7,8 +7,7 @@ import {
   bidiPlaceName,
   cardPlaceLabel,
   DEMO_TUTOR_LABEL,
-  FREE_PRICE_LABEL,
-  fromPriceLabel,
+  profilePrice,
   tutorSubjectsDisplayLine,
   type LocalityMatch,
   type Tutor,
@@ -47,6 +46,7 @@ export const TutorCard = memo(function TutorCard({
   const entering = useEnter(index);
   const place = cardPlaceLabel(tutor, match);
   const subjects = tutorSubjectsDisplayLine(tutor, preferredSubjects);
+  const price = profilePrice(tutor.services, tutor.price_ils);
 
   // Measured on press-in, before the link navigates, so the profile can grow
   // its avatar and name out of this card.
@@ -87,12 +87,13 @@ export const TutorCard = memo(function TutorCard({
         {/* Outside the link: a button may not sit in an anchor on the web. */}
         <View style={styles.sideCol}>
           {favorite ? <FavoriteButton tutorId={tutor.id} /> : null}
-          {tutor.price_ils === 0 ? (
-            <Text style={styles.price}>{FREE_PRICE_LABEL}</Text>
-          ) : tutor.price_ils !== null ? (
-            <Text style={styles.price} numberOfLines={1}>
-              {fromPriceLabel(tutor.price_ils)}
-            </Text>
+          {price ? (
+            <>
+              <Text style={styles.price} numberOfLines={1}>
+                {price.price}
+              </Text>
+              {price.per ? <Text style={styles.per}>{price.per}</Text> : null}
+            </>
           ) : null}
         </View>
       </View>
@@ -137,6 +138,7 @@ const styles = StyleSheet.create({
   // Heart on top, price below when present; same column on every card.
   sideCol: { alignItems: 'flex-end', flexShrink: 0, alignSelf: 'flex-end', gap: 2 },
   price: { ...type.price, color: colors.text, flexShrink: 0 },
+  per: { ...type.caption, color: colors.muted },
   skeletonCard: { boxShadow: 'none' },
   skeletonAvatar: { width: CARD_AVATAR, height: CARD_AVATAR, borderRadius: CARD_AVATAR / 2 },
   skeletonName: { width: '55%', height: 18, marginVertical: 4 },

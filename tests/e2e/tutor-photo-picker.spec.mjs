@@ -26,12 +26,15 @@ async function noiseJpeg(page, width, height) {
   return Buffer.from(base64, 'base64');
 }
 
+// "בחירת תמונה" without a photo, "החלפת תמונה" with one.
+const PHOTO_BUTTON = /^(בחירת|החלפת) תמונה$/;
+
 async function openEditor(browser) {
   const { tutor } = readState().users;
   const context = await signedInContext(browser, tutor.session);
   const page = await context.newPage();
   await page.goto('become-tutor');
-  const button = page.getByRole('button', { name: 'החלפת תמונה' });
+  const button = page.getByRole('button', { name: PHOTO_BUTTON });
   await expect(button).toBeVisible();
   return { context, page, button, tutor, photo: page.locator(`img[src*="/avatars/${tutor.id}/avatar.jpg?v="]`).first() };
 }
@@ -50,11 +53,11 @@ test('the button is no spinner while the picker is open, and cancel returns it t
   try {
     await openPicker(page, button);
     await expect(button.getByRole('progressbar')).toHaveCount(0);
-    await expect(button).toHaveText('החלפת תמונה');
+    await expect(button).toHaveText(PHOTO_BUTTON);
 
     await page.locator('input[type=file]').dispatchEvent('cancel');
     await expect(button).toBeEnabled();
-    await expect(button).toHaveText('החלפת תמונה');
+    await expect(button).toHaveText(PHOTO_BUTTON);
     await expect(page.locator('input[type=file]')).toHaveCount(0);
 
     // No cancel event at all: the page getting focus back settles the pick.

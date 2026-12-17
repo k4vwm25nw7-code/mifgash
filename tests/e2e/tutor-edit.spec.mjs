@@ -10,6 +10,7 @@ import {
   readState,
   restTable,
   sessionFor,
+  shieldTestTutor,
   signedInContext,
 } from './lib.mjs';
 
@@ -46,7 +47,7 @@ test('g. tutor uploads a photo and saves contacts; both show publicly', async ({
   try {
     const page = await context.newPage();
     await page.goto('become-tutor');
-    const upload = page.getByRole('button', { name: 'החלפת תמונה' });
+    const upload = page.getByRole('button', { name: /^(בחירת|החלפת) תמונה$/ });
     await expect(upload).toBeVisible();
 
     const chooser = page.waitForEvent('filechooser');
@@ -214,30 +215,27 @@ test('the tutor adds a day off with the date inputs', async ({ browser }) => {
   }
 });
 
-// A login without a tutor row fills the join form: collapsed subject groups,
-// a photo chosen before the first save. Its own throwaway user, so the
-// shared student never becomes a tutor.
-async function fillJoinForm(page, run) {
-  await expect(page.getByRole('heading', { name: 'הצטרפות כבעלי מקצוע' })).toBeVisible();
-  const study = page.getByRole('button', { name: 'לימודים', exact: true });
-  await expect(study).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByRole('checkbox', { name: 'מתמטיקה' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'כלי נגינה', exact: true })).toHaveAttribute('aria-expanded', 'false');
-  await study.click();
+// A login without a tutor row joins through the four-step wizard, the same
+// path from every entry. Its own throwaway user, so the shared student never
+// becomes a tutor.
+async function joinThroughWizard(page, run, { photo = false } = {}) {
+  await expect(page).toHaveURL(/\/become-pro$/);
+  await page.getByRole('radio', { name: 'לימודים', exact: true }).click();
   await page.getByRole('checkbox', { name: 'מתמטיקה' }).click();
   await page.getByRole('checkbox', { name: 'בגרויות' }).click();
-  await expect(page.getByRole('button', { name: 'לימודים · נבחר 1' })).toHaveAttribute('aria-expanded', 'true');
-
+  await page.getByRole('button', { name: 'הבא' }).click();
+  // Without in-person lessons the switch says "אונליין", not "גם אונליין".
+  await page.getByRole('switch', { name: 'אונליין', exact: true }).click();
+  await page.getByRole('button', { name: 'הבא' }).click();
+  await page.getByRole('button', { name: 'הבא' }).click();
   await page.getByLabel('שם לתצוגה').fill(`מורה חדש ${run}`);
-  await page.getByRole('switch', { name: 'גם אונליין' }).click();
   await page.getByLabel('מייל').fill('e2e-join@example.com');
-  await page.getByRole('button', { name: 'יש קישור תשלום? להוספה' }).click();
-  await page.getByLabel('קישור לתשלום (לא חובה)').fill('https://payboxapp.com/e2e-join');
-
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'החלפת תמונה' }).click();
-  await (await chooser).setFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: await generatedJpeg(page) });
-  await expect(page.locator('img[src^="data:image/jpeg"]')).toBeVisible();
+  if (photo) {
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'בחירת תמונה' }).click();
+    await (await chooser).setFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: await generatedJpeg(page) });
+    await expect(page.locator('img[src^="data:image/jpeg"]').first()).toBeVisible();
+  }
 }
 
 async function withNewUser(browser, body) {
@@ -256,35 +254,27 @@ async function withNewUser(browser, body) {
   }
 }
 
-test('a new tutor picks a photo before the first save and sees the next steps', async ({ browser }) => {
+test('a login without a profile is sent to the wizard, which saves the photo with the profile', async ({ browser }) => {
   await withNewUser(browser, async ({ page, admin, user, run }) => {
     await page.goto('become-tutor');
-    await fillJoinForm(page, run);
+    await joinThroughWizard(page, run, { photo: true });
     await page.getByRole('button', { name: 'שליחה לאישור' }).click();
-
-    await expect(page.getByText('נשמר.', { exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'הצעדים הבאים' })).toBeVisible();
-    await expect(page.getByLabel('תמונת פרופיל: הושלם')).toBeVisible();
-    await expect(page.getByLabel('סוגי שיעורים ומחירים: חסר')).toBeVisible();
-    await expect(page.getByLabel('שעות פעילות שבועיות: חסר')).toBeVisible();
-    await expect(page.locator(`img[src*="/avatars/${user.id}/avatar.jpg?v="]`)).toBeVisible();
+    await expect(page.getByText('הפרופיל נשלח לאישור.', { exact: false })).toBeVisible();
+    // The QR code sits above "סיום", which no longer floats over it.
+    const qr = await page.getByRole('img', { name: /^קוד QR לקישור / }).boundingBox();
+    const done = await page.getByRole('button', { name: 'סיום', exact: true }).boundingBox();
+    expect(qr.y + qr.height).toBeLessThanOrEqual(done.y);
 
     const { data, error } = await admin.from('tutors').select('photo_url, status').eq('id', user.id).single();
     if (error) throw new Error(error.message);
     expect(data.status).toBe('pending');
     expect(data.photo_url).toContain(`/avatars/${user.id}/avatar.jpg?v=`);
 
-    await page.getByRole('button', { name: 'להוספת סוגי שיעורים ושעות' }).click();
-    await expect(page).toHaveURL(/\/availability/);
-    // A new tutor lands with the empty sections it must fill open.
-    await expect(page.getByRole('button', { name: 'שעות פעילות שבועיות, אין שעות פעילות' })).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByRole('button', { name: 'סוגי שיעורים ומחירים, אין עדיין סוגי שיעורים' })).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByRole('button', { name: 'ימי חופש, אין ימי חופש' })).toHaveAttribute('aria-expanded', 'false');
-
-    // The dashboard links to the availability tab only while setup is missing.
-    await page.goto('dashboard');
-    await page.getByText('עוד לא הגדרת סוגי שיעורים ושעות').click();
-    await expect(page).toHaveURL(/\/availability/);
+    // Services and hours came from the template, so the dashboard asks for nothing more.
+    await page.getByRole('button', { name: 'סיום', exact: true }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByRole('heading', { name: 'הקישור לפרופיל שלי' })).toBeVisible();
+    await expect(page.getByText(/^עוד לא הגדרת/)).toHaveCount(0);
   });
 });
 
@@ -292,16 +282,24 @@ test('Bit-only payment and empty payment both work for students', async ({ brows
   test.setTimeout(150_000);
   await withNewUser(browser, async ({ page, admin, user, run }) => {
     const phone = '050-2222222';
+    // A fresh profile with no payment details, as the wizard leaves it.
+    assertOk(
+      await admin.from('tutors').insert({
+        id: user.id,
+        display_name: `מורה תשלום ${run}`,
+        subjects: ['מתמטיקה'],
+        levels: ['בגרויות'],
+        online: true,
+        in_person: false,
+        email: `test-bit-${run}@example.com`,
+      }),
+      'tutor row',
+    );
+    await shieldTestTutor(admin, user.id);
     await page.goto('become-tutor');
-    await page.getByRole('button', { name: 'לימודים', exact: true }).click();
-    await page.getByRole('checkbox', { name: 'מתמטיקה' }).click();
-    await page.getByRole('checkbox', { name: 'בגרויות' }).click();
-    await page.getByLabel('שם לתצוגה').fill(`מורה תשלום ${run}`);
-    await page.getByRole('switch', { name: 'גם אונליין' }).click();
     await page.getByRole('checkbox', { name: 'Bit', exact: true }).click();
     await page.getByLabel('מספר נייד לקבלת תשלום').fill(phone);
-    await page.getByLabel('מייל').fill(`test-bit-${run}@example.com`);
-    await page.getByRole('button', { name: 'שליחה לאישור' }).click();
+    await page.getByRole('button', { name: 'שמירה' }).click();
     await expect(page.getByText('נשמר.', { exact: true })).toBeVisible();
 
     const lt = await admin.from('lesson_types').insert({ tutor_id: user.id, name: 'שיעור', minutes: 60, price_ils: 100 }).select('id').single();
@@ -381,24 +379,24 @@ test('Bit-only payment and empty payment both work for students', async ({ brows
   });
 });
 
-test('a failed first photo upload keeps the saved profile and the picker', async ({ browser }) => {
+test('a failed photo upload in the wizard still sends the profile, without a photo', async ({ browser }) => {
   await withNewUser(browser, async ({ page, admin, user, run }) => {
-    await page.goto('become-tutor');
-    await fillJoinForm(page, run);
+    await page.goto('become-pro');
+    await joinThroughWizard(page, run, { photo: true });
     await page.route(`**/storage/v1/object/avatars/${user.id}/avatar.jpg`, (route) => route.abort());
     await page.getByRole('button', { name: 'שליחה לאישור' }).click();
 
-    await expect(page.getByText('הפרופיל נשמר, אבל התמונה לא הועלתה. אפשר לנסות שוב מכאן.')).toBeVisible();
-    await expect(page.getByLabel('תמונת פרופיל: חסר')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'החלפת תמונה' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'שמירה' })).toBeVisible();
+    await expect(page.getByText('התמונה לא הועלתה. אפשר להוסיף אותה מעריכת הפרופיל.')).toBeVisible();
 
-    const { data, error } = await admin.from('tutors').select('photo_url').eq('id', user.id).single();
+    const { data, error } = await admin.from('tutors').select('photo_url, status').eq('id', user.id).single();
     if (error) throw new Error(error.message);
-    expect(data.photo_url).toBeNull();
+    expect(data).toEqual({ photo_url: null, status: 'pending' });
     const files = await admin.storage.from('avatars').list(user.id);
     if (files.error) throw new Error(files.error.message);
     expect(files.data).toEqual([]);
+
+    // The profile editor offers a first photo, not a replacement.
+    await page.goto('become-tutor');
+    await expect(page.getByRole('button', { name: 'בחירת תמונה' })).toBeVisible();
   });
 });
-

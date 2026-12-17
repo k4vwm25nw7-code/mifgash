@@ -4,13 +4,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts, radius, space, type, ui } from './theme';
 
-// Entry to /become-tutor from the profile tab (not the overflow menu).
+// Entry to the join wizard (/become-pro) from the profile tab (not the overflow menu).
 export function BecomeTutorCard() {
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel="מלמדים או מאמנים? הצטרפות כבעלי מקצוע"
-      onPress={() => router.push('/become-tutor')}
+      onPress={() => router.push('/become-pro')}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
       <View style={styles.icon}>
         <Icon name="add-circle-outline" size={22} color={colors.primary} />

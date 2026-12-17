@@ -47,15 +47,16 @@ describe('weekly hours summary', () => {
 });
 
 describe('lesson types summary', () => {
-  it('counts the types and gives the starting price', () => {
+  const t = (name: string, minutes: number, price_ils: number) => ({ name, minutes, price_ils });
+  it('counts the types and gives the main service price, not an intro call', () => {
     assert.equal(lessonTypesSummary([]), 'אין עדיין סוגי שיעורים');
-    assert.equal(lessonTypesSummary([{ price_ils: 150 }]), 'סוג אחד · ₪150');
-    assert.equal(lessonTypesSummary([{ price_ils: 0 }]), 'סוג אחד · חינם');
+    assert.equal(lessonTypesSummary([t('שיעור', 60, 150)]), 'סוג אחד · ₪150 ל-60 דק׳');
+    assert.equal(lessonTypesSummary([t('שיחת היכרות', 30, 0)]), 'סוג אחד · חינם');
     assert.equal(
-      lessonTypesSummary([{ price_ils: 180 }, { price_ils: 100 }, { price_ils: 260 }, { price_ils: 200 }]),
-      '4 סוגים · החל מ-₪100',
+      lessonTypesSummary([t('אימון אישי', 60, 190), t('אימון זוגי', 60, 250), t('שיחת היכרות', 30, 50)]),
+      '3 סוגים · ₪190 ל-60 דק׳',
     );
-    assert.equal(lessonTypesSummary([{ price_ils: 180 }, { price_ils: 0 }]), '2 סוגים · כולל חינם');
+    assert.equal(lessonTypesSummary([t('אימון', 60, 180), t('שיחת היכרות', 30, 0)]), '2 סוגים · ₪180 ל-60 דק׳');
   });
 });
 

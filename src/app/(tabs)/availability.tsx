@@ -234,7 +234,7 @@ function Availability({ userId }: { userId: string }) {
         <EmptyState
           title="עדיין אין לך פרופיל מקצועי."
           hint="אחרי שממלאים פרופיל מגדירים כאן שעות פעילות וסוגי שיעורים."
-          action={{ title: 'הצטרפות כבעלי מקצוע', onPress: () => router.push('/become-tutor'), primary: true }}
+          action={{ title: 'הצטרפות כבעלי מקצוע', onPress: () => router.push('/become-pro'), primary: true }}
         />
       </Shell>
     );

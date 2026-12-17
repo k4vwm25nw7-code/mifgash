@@ -10,7 +10,13 @@ import {
   isFreshSignup,
   isPlaceholderName,
   isSoloSelfFamily,
-  profilePreviewPrice,
+  defaultSeriesStart,
+  mainService,
+  PENDING_NAME_HINT,
+  profilePrice,
+  servicePriceSummary,
+  signupNameHint,
+  CATEGORY_TEMPLATES,
 } from '../../src/lib/domain.ts';
 
 describe('sign-up name', () => {
@@ -44,22 +50,92 @@ describe('approval update', () => {
   });
 });
 
-describe('profile preview price', () => {
+describe('profile price', () => {
+  const t = (name: string, minutes: number, price_ils: number) => ({ name, minutes, price_ils });
+
   it('leads with the main service and mentions a cheaper one on a second line', () => {
-    const preview = profilePreviewPrice([
-      { minutes: 60, price: 190 },
-      { minutes: 60, price: 250 },
-      { minutes: 30, price: 50 },
-    ]);
-    assert.deepEqual(preview, { headline: 'מ-₪190 ל-60 דק׳', from: 'החל מ-₪50' });
+    const summary = servicePriceSummary([t('אימון אישי', 60, 190), t('אימון זוגי', 60, 250), t('שיחת היכרות', 30, 50)]);
+    assert.deepEqual(summary, {
+      price: '₪190',
+      per: 'ל-60 דק׳',
+      headline: '₪190 ל-60 דק׳',
+      from: 'החל מ-\u2066₪50\u2069',
+    });
   });
 
   it('skips the second line when the main service is already the cheapest paid one', () => {
-    const preview = profilePreviewPrice([
-      { minutes: 60, price: 180 },
-      { minutes: 30, price: 0 },
-    ]);
-    assert.deepEqual(preview, { headline: 'מ-₪180 ל-60 דק׳', from: null });
+    const summary = servicePriceSummary([t('אימון אישי', 60, 180), t('שיחת היכרות', 30, 0)]);
+    assert.equal(summary?.headline, '₪180 ל-60 דק׳');
+    assert.equal(summary?.from, null);
+  });
+
+  it('never leads with an intro call, and prefers a full session over a short one', () => {
+    assert.equal(mainService([t('שיחת היכרות', 30, 50), t('אימון', 60, 200)])?.name, 'אימון');
+    assert.equal(mainService([t('שיעור קצר', 30, 80), t('שיעור', 45, 120), t('כפול', 90, 220)])?.name, 'שיעור');
+    // Only short or only intro services: still one main service.
+    assert.equal(mainService([t('שיעור קצר', 30, 80), t('שיעור קצר יותר', 20, 60)])?.name, 'שיעור קצר יותר');
+    assert.equal(mainService([t('שיחת היכרות', 30, 40)])?.name, 'שיחת היכרות');
+    assert.equal(mainService([]), null);
+  });
+
+  it('is free only when every candidate is free', () => {
+    assert.deepEqual(servicePriceSummary([t('שיעור', 60, 0)]), { price: 'חינם', per: '', headline: 'חינם', from: null });
+  });
+
+  it('falls back to the stored starting price without the services', () => {
+    assert.deepEqual(profilePrice(undefined, 120), { price: 'החל מ-\u2066₪120\u2069', per: '' });
+    assert.deepEqual(profilePrice([], 0), { price: 'חינם', per: '' });
+    assert.equal(profilePrice(undefined, null), null);
+    assert.deepEqual(profilePrice([t('אימון', 60, 190), t('שיחת היכרות', 30, 50)], 50), { price: '₪190', per: 'ל-60 דק׳' });
+  });
+});
+
+describe('pending request without a name', () => {
+  it('explains why approval is missing and what to do', () => {
+    assert.match(PENDING_NAME_HINT, /אי אפשר לאשר/);
+    assert.match(PENDING_NAME_HINT, /לדחות/);
+  });
+});
+
+describe('sign-up name hint', () => {
+  it('speaks to a pro on the join screens and to a client elsewhere', () => {
+    assert.match(signupNameHint('/become-pro'), /ללקוחות/);
+    assert.match(signupNameHint('/become-tutor'), /ללקוחות/);
+    assert.equal(signupNameHint('/'), 'כך יופיע השם בשיעורים ובפנייה לבעל המקצוע.');
+  });
+});
+
+describe('weekly lesson default start', () => {
+  const mornings = [0, 1, 2, 3, 4].map((weekday) => ({ weekday, start_min: 6 * 60, end_min: 10 * 60 }));
+
+  it('opens inside the working hours', () => {
+    assert.deepEqual(defaultSeriesStart(mornings, 60), { weekday: 0, startMin: 360 });
+    assert.deepEqual(
+      defaultSeriesStart(
+        [
+          { weekday: 3, start_min: 17 * 60, end_min: 21 * 60 },
+          { weekday: 2, start_min: 9 * 60, end_min: 9 * 60 + 30 },
+        ],
+        60,
+      ),
+      { weekday: 3, startMin: 17 * 60 },
+    );
+  });
+
+  it('falls back to the earliest range, then to Sunday 16:00', () => {
+    assert.deepEqual(defaultSeriesStart([{ weekday: 4, start_min: 600, end_min: 630 }], 60), { weekday: 4, startMin: 600 });
+    assert.deepEqual(defaultSeriesStart([], 60), { weekday: 0, startMin: 960 });
+  });
+});
+
+describe('wizard hour chips', () => {
+  it('keeps every clock range in an LTR isolate', () => {
+    for (const template of Object.values(CATEGORY_TEMPLATES)) {
+      for (const preset of template.hours) {
+        const bare = preset.label.replace(/\u2066[^\u2069]*\u2069/g, '');
+        assert.doesNotMatch(bare, /\d/, preset.label);
+      }
+    }
   });
 });
 

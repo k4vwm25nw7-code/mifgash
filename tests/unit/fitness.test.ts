@@ -133,7 +133,11 @@ describe('category templates', () => {
     );
     assert.deepEqual(
       f.hours.map((h) => h.label),
-      ['בקרים א׳-ה׳ 06:00-10:00', 'ערבים א׳-ה׳ 17:00-21:00', 'סופ״ש ו׳ 08:00-14:00, ש׳ 19:00-22:00'],
+      [
+        'בקרים א׳–ה׳ \u206606:00–10:00\u2069',
+        'ערבים א׳–ה׳ \u206617:00–21:00\u2069',
+        'סופ״ש ו׳ \u206608:00–14:00\u2069, ש׳ \u206619:00–22:00\u2069',
+      ],
     );
     const mornings = presetRules(['mornings'], f.hours);
     assert.deepEqual(

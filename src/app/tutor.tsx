@@ -85,7 +85,8 @@ import {
   DEMO_TUTOR_LABEL,
   bookingApprovalLine,
   formatPrice,
-  fromPriceLabel,
+  mainService,
+  profilePrice,
   publicBio,
   serviceDisplayName,
   PACKAGE_PAYMENT_NOTE,
@@ -831,11 +832,12 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
   const loading = data === undefined;
   const heroTutor = data?.tutor ?? expandOrigin?.tutor ?? null;
   const displayName = heroTutor?.display_name ?? '';
-  const heroPriceLabel =
-    heroTutor?.price_ils !== null && heroTutor?.price_ils !== undefined ? formatPrice(heroTutor.price_ils) : null;
+  // The main service's price, not an intro call's (the card's until the services load).
+  const heroPrice = profilePrice(data?.calendar.lessonTypes ?? heroTutor?.services, heroTutor?.price_ils ?? null);
 
   const calendar = data?.calendar;
-  const lessonType = calendar?.lessonTypes.find((t) => t.id === typeId) ?? calendar?.lessonTypes[0];
+  const lessonType =
+    calendar?.lessonTypes.find((t) => t.id === typeId) ?? (calendar ? (mainService(calendar.lessonTypes) ?? undefined) : undefined);
   const isDemo = data?.tutor.is_demo ?? false;
   const contactForbidden = relation !== 'loading' && forbidsContact(relation);
   const canBook = data
@@ -844,7 +846,7 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
   const showContact = relation !== 'loading' && !contactForbidden && !isDemo;
   const bio = publicBio(data?.tutor.bio);
   const ownProfile = !!session && session.user.id === data?.tutor.id;
-  const priceLabel = data && data.tutor.price_ils !== null ? formatPrice(data.tutor.price_ils) : null;
+  const priceLabel = data && heroPrice ? [heroPrice.price, heroPrice.per].filter(Boolean).join(' ') : null;
   const terms = tutorTerms(heroTutor?.subjects ?? []);
   return (
     <View style={styles.screen}>
@@ -891,11 +893,12 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
                     </View>
                   ) : null}
                   <HeroSubjects tutor={heroTutor} />
-                  {heroPriceLabel ? (
+                  {heroPrice ? (
                     <View style={styles.heroPriceCol}>
                       <Text style={styles.heroPrice} numberOfLines={1}>
-                        {heroTutor.price_ils ? fromPriceLabel(heroTutor.price_ils) : heroPriceLabel}
+                        {heroPrice.price}
                       </Text>
+                      {heroPrice.per ? <Text style={styles.heroPer}>{heroPrice.per}</Text> : null}
                     </View>
                   ) : null}
                 </Animated.View>
@@ -1021,8 +1024,9 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
             </View>
             <View style={styles.ctaPriceCol}>
               <Text style={styles.ctaPrice} numberOfLines={1}>
-                {data?.tutor.price_ils ? fromPriceLabel(data.tutor.price_ils) : priceLabel}
+                {heroPrice?.price}
               </Text>
+              {heroPrice?.per ? <Text style={styles.ctaPer}>{heroPrice.per}</Text> : null}
             </View>
           </PressableScale>
         </View>
@@ -1142,8 +1146,10 @@ const styles = StyleSheet.create({
   },
   detailValue: { ...type.small, color: colors.text, flex: 1, textAlign: 'right' },
   loadedBody: { gap: space.xl },
-  heroPriceCol: { alignItems: 'center', marginTop: space.xs },
+  // One line, so the hero keeps its height: "₪190" then "ל-60 דק׳".
+  heroPriceCol: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: space.xs, marginTop: space.xs },
   heroPrice: { ...type.price, color: colors.onPrimary, flexShrink: 0 },
+  heroPer: { ...type.caption, color: colors.onPrimary },
   heroSkeletonAvatar: { width: HERO_AVATAR, height: HERO_AVATAR, borderRadius: HERO_AVATAR / 2 },
   heroSkeletonName: { width: '50%', height: 28, borderRadius: radius.sm },
   heroSkeletonChip: { width: 72, height: 24, borderRadius: radius.pill },
@@ -1227,4 +1233,5 @@ const styles = StyleSheet.create({
   ctaSub: { ...type.caption, color: colors.onBrandMuted },
   ctaPriceCol: { alignItems: 'flex-end', flexShrink: 0 },
   ctaPrice: { ...type.price, color: colors.onPrimary, flexShrink: 0 },
+  ctaPer: { ...type.caption, color: colors.onPrimary },
 });

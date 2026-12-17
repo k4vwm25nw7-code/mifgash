@@ -152,10 +152,14 @@ test('b. become-pro: four steps from the fitness template create the profile, se
     await page.getByRole('button', { name: 'הבא' }).click();
 
     await expect(page.getByText('צעד 2 מתוך 4: איפה')).toBeVisible();
-    await page.getByRole('switch', { name: /גם אונליין/ }).click();
+    // Without in-person sessions it is "אונליין", not "גם אונליין".
+    await page.getByRole('switch', { name: 'אונליין', exact: true }).click();
     await page.getByRole('button', { name: 'הבא' }).click();
 
     await expect(page.getByText('צעד 3 מתוך 4: שירותים ושעות')).toBeVisible();
+    // The add-service form stays closed until asked for.
+    await expect(page.getByLabel('שם השירות')).toHaveCount(0);
+    await page.getByRole('button', { name: 'הוספת סוג אימון' }).click();
     await expect(page.getByText('הוספת סוג אימון', { exact: true })).toBeVisible();
     // The service name starts empty, with no placeholder, and is required.
     await expect(page.getByLabel('שם השירות')).toHaveValue('');
@@ -180,20 +184,24 @@ test('b. become-pro: four steps from the fitness template create the profile, se
     await page.getByLabel('מחיר בשקלים: אימון זוגי').fill('260');
     // A free service: 0 is a valid price.
     await page.getByLabel('מחיר בשקלים: שיחת היכרות').fill('0');
-    await page.getByRole('checkbox', { name: 'ערבים א׳-ה׳ 17:00-21:00' }).click();
-    await page.getByRole('checkbox', { name: 'סופ״ש ו׳ 08:00-14:00, ש׳ 19:00-22:00' }).click();
+    await page.getByRole('checkbox', { name: /^ערבים / }).click();
+    await page.getByRole('checkbox', { name: /^סופ״ש / }).click();
     await page.getByRole('button', { name: 'הבא' }).click();
 
     await expect(page.getByText('צעד 4 מתוך 4: תמונה וקשר')).toBeVisible();
-    await expect(page.getByLabel('כמה מילים עליך')).toHaveValue('');
+    // No empty bio box: it opens on request, still without a drafted text.
+    await expect(page.getByLabel('כמה מילים עליך', { exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'הוספת כמה מילים עליך (לא חובה)' }).click();
+    await expect(page.getByLabel('כמה מילים עליך', { exact: true })).toHaveValue('');
     await expect(page.getByText('טיוטה לפי הקטגוריה')).toHaveCount(0);
-    await page.getByLabel('כמה מילים עליך').fill('מאמנת כבר עשר שנים, עובדת לפי מטרה.');
+    await page.getByLabel('כמה מילים עליך', { exact: true }).fill('מאמנת כבר עשר שנים, עובדת לפי מטרה.');
     await page.getByLabel('שם לתצוגה').fill(`מאמנת אשף ${state.run}`);
     await page.getByLabel('טלפון נייד').fill('050-1234567');
     const gender = page.getByRole('radiogroup', { name: 'מגדר (לא חובה)' });
     await expect(gender.getByRole('radio', { name: 'לא לציין' })).toBeChecked();
     await gender.getByRole('radio', { name: 'אישה' }).click();
-    await expect(page.getByText('מ-₪180 ל-60 דק׳')).toBeVisible();
+    // The preview leads with the main service; the free intro call is not "the price".
+    await expect(page.getByText('₪180 ל-60 דק׳', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'שליחה לאישור' }).click();
 
     await expect(page.getByText('הפרופיל נשלח לאישור.', { exact: false })).toBeVisible();
@@ -241,7 +249,7 @@ test('b. become-pro: four steps from the fitness template create the profile, se
     // The weekend hours show in the pro's calendar and can be edited there.
     await page.goto('availability');
     await page.getByRole('button', { name: /^שעות פעילות שבועיות, / }).click();
-    await page.getByRole('button', { name: /^סוגי שיעורים ומחירים, 4 סוגים · כולל חינם$/ }).click();
+    await page.getByRole('button', { name: /^סוגי שיעורים ומחירים, 4 סוגים · ₪180 ל-60 דק׳$/ }).click();
     await expect(page.getByText('08:00–14:00', { exact: true })).toBeVisible();
     await expect(page.getByText('19:00–22:00', { exact: true })).toBeVisible();
     await expect(page.getByText('30 דקות · חינם', { exact: true })).toBeVisible();

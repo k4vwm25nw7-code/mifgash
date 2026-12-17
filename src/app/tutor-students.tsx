@@ -11,16 +11,29 @@ import { SignInPrompt } from '@/components/SignInPrompt';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { TutorStudentSheet } from '@/components/TutorStudentSheet';
 import { colors, space, type } from '@/components/theme';
-import { listLessonSeries, listTutorStudents } from '@/lib/api';
+import { getTutor, listLessonSeries, listTutorStudents } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { activeSeries, jerusalemDay, WEEKDAYS, type LessonSeries, type TutorStudent } from '@/lib/domain';
+import {
+  activeSeries,
+  domainTerms,
+  jerusalemDay,
+  tutorTerms,
+  WEEKDAYS,
+  type DomainTerms,
+  type LessonSeries,
+  type TutorStudent,
+} from '@/lib/domain';
 import { formatMinutesRange } from '@/lib/format';
 
-type Data = { students: TutorStudent[]; series: LessonSeries[] };
+type Data = { students: TutorStudent[]; series: LessonSeries[]; terms: DomainTerms };
 
-function Shell({ children }: { children: ReactNode }) {
+// The pro's own words (מתאמנים for a coach) once the profile is loaded.
+function Shell({ terms = domainTerms(undefined), children }: { terms?: DomainTerms; children: ReactNode }) {
   return (
-    <ScreenShell title="התלמידים שלי" subtitle="תלמידים קבועים מחוץ לאפליקציה" back={backTo('/dashboard')}>
+    <ScreenShell
+      title={`ה${terms.clients} שלי`}
+      subtitle={`${terms.clients} קבועים מחוץ לאפליקציה`}
+      back={backTo('/dashboard')}>
       {children}
     </ScreenShell>
   );
@@ -68,10 +81,10 @@ function StudentList({ tutorId }: { tutorId: string }) {
 
   const load = useCallback(() => {
     const request = ++latest.current;
-    Promise.all([listTutorStudents(tutorId), listLessonSeries({ tutorId })]).then(
-      ([students, series]) => {
+    Promise.all([listTutorStudents(tutorId), listLessonSeries({ tutorId }), getTutor(tutorId)]).then(
+      ([students, series, tutor]) => {
         if (request !== latest.current) return;
-        setData({ students, series });
+        setData({ students, series, terms: tutorTerms(tutor?.subjects ?? []) });
         setLoadError(false);
       },
       () => request === latest.current && setLoadError(true),
@@ -117,13 +130,14 @@ function StudentList({ tutorId }: { tutorId: string }) {
     </Enter>
   );
 
+  const { terms } = data;
   return (
-    <Shell>
+    <Shell terms={terms}>
       {loadError ? <ErrorState message="לא הצלחנו לרענן את הרשימה" onRetry={load} /> : null}
       <Text style={styles.intro}>
-        השיעורים הקבועים מופיעים ביומן, והשעות שלהם לא מוצעות להזמנה באפליקציה. הרשימה גלויה רק לך.
+        {`ה${terms.sessions} הקבועים מופיעים ביומן, והשעות שלהם לא מוצעות להזמנה באפליקציה. הרשימה גלויה רק לך.`}
       </Text>
-      <Button title="הוספה לרשימת התלמידים" onPress={openAdd} />
+      <Button title={`הוספה לרשימת ה${terms.clients}`} onPress={openAdd} />
       {data.students.length === 0 ? (
         <EmptyState
           title="עדיין אין תלמידים ברשימה."

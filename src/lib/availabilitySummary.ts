@@ -1,7 +1,7 @@
 import {
   daysBetween,
-  formatPrice,
   formatTimeOfDay,
+  servicePriceSummary,
   WEEKDAYS,
   type AvailabilityRule,
   type LessonType,
@@ -50,12 +50,11 @@ export function weeklyHoursSummary(rules: readonly Pick<AvailabilityRule, 'weekd
   return parts.join(' · ');
 }
 
-// "4 סוגים · החל מ-₪100".
-export function lessonTypesSummary(types: readonly Pick<LessonType, 'price_ils'>[]): string {
-  if (types.length === 0) return 'אין עדיין סוגי שיעורים';
-  const cheapest = Math.min(...types.map((t) => t.price_ils));
-  if (types.length === 1) return `סוג אחד · ${formatPrice(cheapest)}`;
-  return `${types.length} סוגים · ${cheapest === 0 ? 'כולל חינם' : `החל מ-${formatPrice(cheapest)}`}`;
+// "3 סוגים · ₪190 ל-60 דק׳": the main service's price, as clients see it.
+export function lessonTypesSummary(types: readonly Pick<LessonType, 'name' | 'minutes' | 'price_ils'>[]): string {
+  const summary = servicePriceSummary(types);
+  if (!summary) return 'אין עדיין סוגי שיעורים';
+  return `${types.length === 1 ? 'סוג אחד' : `${types.length} סוגים`} · ${summary.headline}`;
 }
 
 // "אין ימי חופש" / "יום חופש אחד" / "5 ימי חופש", counting every listed day.
