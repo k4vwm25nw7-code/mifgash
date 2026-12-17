@@ -168,3 +168,30 @@ test('blocking hides the pro from search and the profile, and unblocking restore
   assertOk(blocks, 'blocks');
   expect(blocks.data).toEqual([]);
 });
+
+test('a failed block check hides contact on the profile and the list in search', async ({ browser }) => {
+  const context = await signedInContext(browser, student.session);
+  try {
+    const page = await context.newPage();
+    const failRelation = (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+    await page.route('**/rest/v1/rpc/block_relation*', failRelation);
+    await page.goto(`tutor?id=${tutor.id}`);
+    await expect(page.getByRole('heading', { name: tutorName })).toBeVisible();
+    await expect(page.getByText('לא הצלחנו לטעון את פרטי הקשר וההזמנה.')).toBeVisible();
+    await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
+    await page.unroute('**/rest/v1/rpc/block_relation*', failRelation);
+    await page.getByRole('button', { name: 'נסו שוב' }).click();
+    await expect(page.locator('a[href^="mailto:"]')).toHaveCount(1);
+
+    const failBlocks = (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+    await page.route('**/rest/v1/user_blocks*', failBlocks);
+    await page.goto('');
+    await expect(page.getByText('לא הצלחנו לטעון את רשימת המורים')).toBeVisible();
+    await expect(page.locator(`a[href*="tutor?id=${tutor.id}"]`)).toHaveCount(0);
+    await page.unroute('**/rest/v1/user_blocks*', failBlocks);
+    await page.getByRole('button', { name: 'נסו שוב' }).click();
+    await expect(page.locator(`a[href*="tutor?id=${tutor.id}"]`)).toHaveCount(1);
+  } finally {
+    await context.close();
+  }
+});

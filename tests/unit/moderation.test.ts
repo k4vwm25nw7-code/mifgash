@@ -18,6 +18,7 @@ import {
   REPORT_TARGET_LABELS,
   reportReasonLabel,
   reportTargetLabel,
+  settleBlockCheck,
   validateReportDetails,
 } from '../../src/lib/moderation.ts';
 import { REPORT_REASON_LABELS as MAIL_REASONS, REPORT_TARGET_LABELS as MAIL_TARGETS } from '../../supabase/functions/send-tutor-notices/reportNotice.ts';
@@ -73,6 +74,14 @@ describe('moderation copy and filters', () => {
     assert.equal(forbidsContactWith('a', blocked, blockedBy), true);
     assert.equal(forbidsContactWith('b', blocked, blockedBy), true);
     assert.equal(forbidsContactWith('c', blocked, blockedBy), false);
+  });
+
+  it('fails closed when the block check cannot be loaded', async () => {
+    assert.equal(await settleBlockCheck(Promise.reject(new Error('network'))), 'unknown');
+    assert.equal(await settleBlockCheck(Promise.resolve('none')), 'none');
+    assert.equal(await settleBlockCheck(Promise.resolve('blocked_by')), 'blocked_by');
+    assert.equal(forbidsContact('unknown'), true);
+    assert.equal(hidesFromLists('unknown'), false);
   });
 
   it('drops blocked tutors from a list without changing the source', () => {

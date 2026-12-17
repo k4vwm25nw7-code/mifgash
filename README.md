@@ -75,7 +75,7 @@ EAS profiles (`eas.json`, run with `npx eas-cli@latest build --profile <name>`):
 
 ### Push notifications
 
-After sign-in the native app asks for notification permission and stores this device's Expo push token through the `register_push_token` RPC (table `push_tokens`); sign-out deletes it. Web does nothing. Without an EAS project id, permission or a token (simulators) registration silently does nothing.
+The native app never asks for notification permission at sign-in: it asks after a booking or from the profile, below a Hebrew explanation, and then stores this device's Expo push token through the `register_push_token` RPC (table `push_tokens`); sign-out deletes it. Web does nothing. Without an EAS project id, permission or a token (simulators) registration silently does nothing.
 
 The lesson reminder sender `supabase/functions/send-lesson-reminders` is **deployed and enabled** on project `splafkvueovbfavyllfd` (`--no-verify-jwt`, secrets `CRON_SECRET` and `PUSH_SENDER_ENABLED=true` set as Supabase secrets, never in the repo). It returns 403 without the `x-cron-secret` header matching `CRON_SECRET` and 204 unless `PUSH_SENDER_ENABLED=true`. It pushes the student and the tutor of each confirmed booking starting in 23-25 hours ("tomorrow") or in 0-2 hours, once per kind (`lesson_reminders_sent`), through the free Expo push service, and deletes tokens Expo reports as `DeviceNotRegistered`. The pure rules in `reminders.ts` are covered by `npm test`.
 
