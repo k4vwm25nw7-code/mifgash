@@ -62,11 +62,12 @@ async function dropCheapService(admin, tutorId) {
 
 // Downward pull on the hero, while the list is still at the top.
 async function pullDown(page) {
-  const hero = page.getByRole('heading', { name: 'קל לקבוע', exact: true });
+  const hero = page.getByTestId('home-hero');
   const box = await hero.boundingBox();
   if (!box) throw new Error('search hero has no box');
+  // The bar band, above the search pill, so the drag does not open the filter sheet.
   const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
+  const y = box.y + 30;
   await page.evaluate(({ x, y }) => {
     const el = document.elementFromPoint(x, y);
     if (!el) throw new Error('no element');
