@@ -44,9 +44,9 @@ describe('lane test tutors stay off real admins', () => {
   });
 
   it('keeps the SQL lane pattern identical to the app and does not replace a policy', () => {
-    const sql = readFileSync('supabase/migrations/0076_hide_test_tutors_from_admin.sql', 'utf8');
+    const sql = readFileSync('supabase/migrations/0077_hide_test_tutors_from_admin.sql', 'utf8');
     const match = sql.match(/lower\(coalesce\(p_email, ''\)\) ~ '(\^test-\[a-z0-9\]\+-\[0-9a-f-\]\{36\}@example\\.com\$)'/);
-    assert.ok(match, 'expected is_lane_test_email pattern in 0076');
+    assert.ok(match, 'expected is_lane_test_email pattern in 0077');
     const pattern = match[1].replace(/\\\\/g, '\\');
     assert.equal(pattern, '^test-[a-z0-9]+-[0-9a-f-]{36}@example\\.com$');
     assert.equal(new RegExp(pattern).test(FITNESS_LANE), true);
