@@ -329,7 +329,7 @@ describe('whatsapp delivery', () => {
     const slice = src.slice(start, start + 2200);
     assert.match(slice, /to: contactTo/);
     assert.equal(slice.includes('deliverTo('), false);
-    const sql = readFileSync(new URL('../../supabase/migrations/0071_phone_first_auth.sql', import.meta.url), 'utf8');
+    const sql = readFileSync(new URL('../../supabase/migrations/0072_phone_first_auth.sql', import.meta.url), 'utf8');
     assert.match(sql, /alter column whatsapp_opt_in set default false/);
     assert.match(sql, /create table public\.in_app_notices/);
     assert.doesNotMatch(sql, /drop policy/i);
