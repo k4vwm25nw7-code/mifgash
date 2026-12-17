@@ -42,6 +42,7 @@ test('w1. SMS code: invalid number, wrong code, then signs in and returns to nex
 
   await page.goto('login?next=/family');
   await expect(page.getByRole('heading', { name: 'כניסה עם מספר טלפון' })).toBeVisible();
+  await expect(page.getByText('נשלח קוד התחברות ב-SMS לנייד. אין צורך בסיסמה.')).toHaveCount(0);
 
   await page.getByLabel('נייד').fill('123');
   await page.getByRole('button', { name: 'שליחת קוד התחברות' }).click();

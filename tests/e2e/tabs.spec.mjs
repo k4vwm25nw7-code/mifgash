@@ -121,6 +121,7 @@ test('a tutor gets the tutor tabs and lands on the dashboard', async ({ browser 
     await page.getByRole('link', { name: 'חיפוש בעלי מקצוע', exact: true }).and(page.locator(':not([inert] *)')).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByText(/נמצאו \d+ בעלי מקצוע/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'הצטרפות כבעל מקצוע' })).toHaveCount(0);
     await expect(page).toHaveURL(/\/$/);
     await expect(tabBar(page).locator('[aria-selected="true"]')).toHaveCount(0);
   } finally {
@@ -136,7 +137,8 @@ test('signed out, the profile tab is the sign-in form', async ({ page }) => {
   await expect(page.getByText('כדי לראות את המועדפים שלך יש להתחבר.')).toBeVisible();
   await tab(page, 'פרופיל').click();
   await expect(page).toHaveURL(/\/profile$/);
-  await expect(page.getByLabel('מייל')).toBeVisible();
+  await expect(page.getByLabel('נייד')).toBeVisible();
+  await expect(page.getByText('נשלח קוד התחברות ב-SMS לנייד. אין צורך בסיסמה.')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'שליחת קוד התחברות' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'התנתקות' })).toHaveCount(0);
 
