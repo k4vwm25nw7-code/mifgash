@@ -4,3 +4,14 @@ ENGINE: claude
 MODEL: sonnet
 
 TASK: Gilad does NOT want any rating on the tutor preview card (TutorCard), in search, home or favorites. PR #210 added/extended it by mistake. Remove the rating line from TutorCard entirely (and its stats prop/fetch in favorites.tsx and search if only used for it, plus formatTutorRating if then unused, with its tests). Rating stays on the full tutor profile page only. Do not bring back the lesson-mode/availability chips on the card (they stay removed; they stay on the full profile page). Update tests. Merge when pr-checks.yml is green. Final message: PR link.
+
+
+---
+## Result (2026-12-17 09:24, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 15 min
+
+I'll remove the rating line from the tutor preview card and keep ratings only on the full profile. First I'm checking the branch and where `TutorCard` shows that rating.Search still needs tutor stats for sorting, so I’ll drop the rating only from the preview card and from favorites, where those stats exist just for that line.https://github.com/k4vwm25nw7-code/mifgash/pull/212
+
+Tutor preview cards in search, home, and favorites no longer show a rating. The rating stays on the full profile. Search still loads stats for sorting; favorites no longer fetches them for the card. `formatTutorRating` and its unit tests are gone. Lesson-mode and "פנוי השבוע" chips stay off the card.
+
+Merged: yes. Migration: no. `pr-checks.yml` passed after the rebase onto `origin/main`. Unit tests: 624 passed, 0 failed. Typecheck and lint passed. Deploy to Cloudflare Pages on main succeeded. Live public search shows 14 tutors: the 13 demos plus בדיקה בדיקה (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`), and the cards have no star line. Cleanup deleted 0 stale test users.
