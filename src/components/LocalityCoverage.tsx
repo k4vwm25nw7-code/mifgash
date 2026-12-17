@@ -8,6 +8,7 @@ import { RadiusSlider } from './RadiusSlider';
 import { GroupLabel } from './Section';
 import { colors, fonts, radius, shadow, space, type } from './theme';
 import { fetchLocalities } from '@/lib/api';
+import { ACTION } from '@/lib/copy';
 import {
   coverageHeadline,
   coveredLocalities,
@@ -105,7 +106,7 @@ function InPerson({ value, onChange, error, terms }: Props & { terms: DomainTerm
     return (
       <View style={[styles.panel, styles.center]} role="alert">
         <Text style={styles.errorText}>לא הצלחנו לטעון את רשימת היישובים.</Text>
-        <TextButton icon="refresh" label="נסו שוב" onPress={retry} />
+        <TextButton icon="refresh" label={ACTION.retry} onPress={retry} />
       </View>
     );
   }

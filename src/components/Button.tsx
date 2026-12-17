@@ -17,7 +17,7 @@ type Props = {
   block?: boolean;
 };
 
-// Label (and spinner) colour per variant.
+// Label (and spinner) colour per variant. `secondary` is the light-purple action.
 const LABEL: Record<Variant, string> = {
   primary: colors.onPrimary,
   secondary: colors.primary,
@@ -25,26 +25,9 @@ const LABEL: Record<Variant, string> = {
   ghost: colors.primary,
 };
 
-export function Button({ title, accessibilityLabel, onPress, variant = 'primary', disabled, busy, block }: Props) {
-  const inactive = disabled || busy;
-  return (
-    <PressableScale
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? title}
-      accessibilityState={{ disabled: !!inactive, busy: !!busy }}
-      onPress={onPress}
-      disabled={inactive}
-      style={[styles.base, styles[variant], block && styles.block, disabled && styles.disabled]}>
-      {busy ? (
-        <ActivityIndicator color={LABEL[variant]} />
-      ) : (
-        <Text style={[styles.label, { color: LABEL[variant] }]}>{title}</Text>
-      )}
-    </PressableScale>
-  );
-}
-
-const styles = StyleSheet.create({
+// The only filled / outlined action-button chrome. Links that cannot be a
+// Pressable (an external anchor) reuse these; screens do not restyle a copy.
+export const buttonStyles = StyleSheet.create({
   base: {
     minHeight: 48,
     paddingHorizontal: space.xl - 4,
@@ -61,3 +44,22 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.45 },
   label: { ...type.body, fontWeight: fonts.bold, textAlign: 'center' },
 });
+
+export function Button({ title, accessibilityLabel, onPress, variant = 'primary', disabled, busy, block }: Props) {
+  const inactive = disabled || busy;
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? title}
+      accessibilityState={{ disabled: !!inactive, busy: !!busy }}
+      onPress={onPress}
+      disabled={inactive}
+      style={[buttonStyles.base, buttonStyles[variant], block && buttonStyles.block, disabled && buttonStyles.disabled]}>
+      {busy ? (
+        <ActivityIndicator color={LABEL[variant]} />
+      ) : (
+        <Text style={[buttonStyles.label, { color: LABEL[variant] }]}>{title}</Text>
+      )}
+    </PressableScale>
+  );
+}

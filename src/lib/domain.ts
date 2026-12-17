@@ -1945,12 +1945,12 @@ export function reviewTargets(
 
 const DEFAULT_REVIEWER = 'ללא שם';
 
-// The reviewer as shown: the first word of the name snapshot, else 'תלמיד/ה'
-// (the server stores the same, see review_first_name).
+// The reviewer as shown: the first word of the name snapshot, else the stored
+// anonymous placeholder (the server stores the same, see review_first_name).
 export function reviewerName(name: string | null | undefined): string {
   const first = name?.trim().split(/\s+/)[0];
   const full = name?.trim();
-  if (!first || full === 'תלמיד/ה' || full === DEFAULT_REVIEWER) return DEFAULT_REVIEWER;
+  if (!first || full === ANONYMOUS_STUDENT_NAME || full === DEFAULT_REVIEWER) return DEFAULT_REVIEWER;
   return first;
 }
 

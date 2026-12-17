@@ -11,7 +11,7 @@ import { PressableScale } from '@/components/PressableScale';
 import { slop, TouchSlop } from '@/components/TouchSlop';
 import { ScreenShell } from '@/components/ScreenShell';
 import { AutoHideNotice } from '@/components/AutoHideNotice';
-import { Banner, Section } from '@/components/Section';
+import { Banner, Section, SectionHeader } from '@/components/Section';
 import { Segmented } from '@/components/Segmented';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
@@ -24,7 +24,7 @@ import { OccurrenceCard } from '@/components/OccurrenceCard';
 import { WhatsAppDraftButton, WhatsAppDraftRow } from '@/components/WhatsAppDraftButton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { WeekCalendar } from '@/components/WeekCalendar';
-import { colors, fonts, radius, space, type, ui } from '@/components/theme';
+import { colors, radius, space, type, ui } from '@/components/theme';
 import { AddToCalendar, LessonReminder, MonthStats, PaymentToggle } from '@/components/LessonExtras';
 import {
   getCalendar,
@@ -83,6 +83,7 @@ import {
 } from '@/lib/domain';
 import { formatDayLabel, formatTime, formatTimeRange } from '@/lib/format';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
+import { ACTION } from '@/lib/copy';
 import { copyText, shareLink, type ShareResult } from '@/lib/share';
 import { useNow } from '@/lib/useNow';
 import { weeklySummary, weeklySummaryHint } from '@/lib/weeklySummary';
@@ -172,15 +173,6 @@ function DashboardSkeleton() {
       <BookingCardSkeleton />
       <Skeleton shimmer={shimmer} style={styles.skeletonWeek} />
     </LoadingState>
-  );
-}
-
-// Heading above a list of lessons.
-function ListTitle({ children }: { children: string }) {
-  return (
-    <Text role="heading" aria-level={2} style={styles.listTitle}>
-      {children}
-    </Text>
   );
 }
 
@@ -762,7 +754,7 @@ function TutorDashboard({ userId }: { userId: string }) {
       ) : null}
 
       <View style={styles.list}>
-        {pending.length > 0 ? <ListTitle>{`ממתינות לאישור (${pending.length})`}</ListTitle> : null}
+        {pending.length > 0 ? <SectionHeader>{`ממתינות לאישור (${pending.length})`}</SectionHeader> : null}
         {pending.map((b, i) => (
           <ListItem key={b.id}>
             <Enter index={i}>
@@ -797,7 +789,7 @@ function TutorDashboard({ userId }: { userId: string }) {
 
       {view === 'history' ? (
         <View style={styles.list}>
-          <ListTitle>היסטוריה</ListTitle>
+          <SectionHeader>היסטוריה</SectionHeader>
           {history.length === 0 ? <EmptyState title="אין עדיין שיעורים קודמים." /> : null}
           {history.map((b, i) => (
             <Enter key={b.id} index={i}>
@@ -833,7 +825,7 @@ function TutorDashboard({ userId }: { userId: string }) {
         accessibilityElementsHidden={view !== 'day'}
         importantForAccessibility={view === 'day' ? 'auto' : 'no-hide-descendants'}
         pointerEvents={view === 'day' ? 'auto' : 'none'}>
-          <ListTitle>{formatDayLabel(selectedDay)}</ListTitle>
+          <SectionHeader>{formatDayLabel(selectedDay)}</SectionHeader>
           {dayItems.length === 0 ? <EmptyState title="אין שיעורים ביום הזה." /> : null}
           {dayItems.map((item, i) => (
             <ListItem key={item.key}>
@@ -954,21 +946,14 @@ function ShareProfile({ url, hint }: { url: string; hint: string }) {
   return (
     <Section title="הקישור לפרופיל שלי" hint={hint}>
       <View style={styles.shareRow}>
-        <PressableScale
-          accessibilityRole="button"
-          accessibilityLabel={`העתקת קישור ${url}`}
-          onPress={copy}
-          style={styles.shareCopy}>
-          <Text style={styles.shareCopyLabel}>העתקת קישור</Text>
-        </PressableScale>
+        <Button
+          title={ACTION.copyLink}
+          accessibilityLabel={`${ACTION.copyLink} ${url}`}
+          variant="secondary"
+          onPress={() => void copy()}
+        />
         {canShare ? (
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel={`שיתוף ${url}`}
-            onPress={share}
-            style={styles.sharePrimary}>
-            <Text style={styles.sharePrimaryLabel}>שיתוף</Text>
-          </PressableScale>
+          <Button title="שיתוף" accessibilityLabel={`שיתוף ${url}`} onPress={() => void share()} />
         ) : null}
       </View>
       {result === 'copied' ? (
@@ -1002,7 +987,6 @@ function PagerButton({ label, onPress }: { label: string; onPress: () => void })
 const styles = StyleSheet.create({
   list: { gap: space.md },
   hiddenList: { display: 'none' },
-  listTitle: { ...type.heading, color: colors.text },
   toolbar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: space.sm },
   pager: {
     flexDirection: 'row',
@@ -1024,25 +1008,5 @@ const styles = StyleSheet.create({
   skeletonLink: { height: 64, borderRadius: radius.xl },
   skeletonWeek: { height: 360, borderRadius: radius.xl },
   shareRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  shareCopy: {
-    minHeight: 44,
-    paddingHorizontal: space.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  shareCopyLabel: { ...type.label, fontWeight: fonts.bold, color: colors.text },
-  sharePrimary: {
-    minHeight: 44,
-    paddingHorizontal: space.lg,
-    borderRadius: radius.md,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sharePrimaryLabel: { ...type.label, fontWeight: fonts.bold, color: colors.onPrimary },
   shareOk: { ...type.small, color: colors.success },
 });

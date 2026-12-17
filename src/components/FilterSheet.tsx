@@ -43,7 +43,7 @@ import { formatDayLabel, formatShortDay } from '@/lib/format';
 import { hasStorableAlertPayload } from '@/lib/tutorAlerts';
 
 import { BottomSheet } from './LazySheet';
-import { Button } from './Button';
+import { Button, buttonStyles } from './Button';
 import { Chip } from './Chip';
 import { LocalityFilter } from './LocalityFilter';
 import { PressableScale } from './PressableScale';
@@ -512,7 +512,10 @@ export function FilterSheet({
           ) : null}
           <View style={styles.footer}>
             <Button title="ניקוי" variant="ghost" onPress={onClearAll} disabled={!anyFilter} />
-            <PressableScale accessibilityRole="button" onPress={onClose} style={styles.show}>
+            <PressableScale
+              accessibilityRole="button"
+              onPress={onClose}
+              style={[buttonStyles.base, buttonStyles.primary, styles.show]}>
               {counting ? <ActivityIndicator size="small" color={colors.onPrimary} /> : null}
               <AnimatedCount
                 count={failed ? null : count}
@@ -739,15 +742,6 @@ const styles = StyleSheet.create({
   },
   alertCtaBusy: { opacity: 0.7 },
   alertCtaLabel: { ...type.body, fontWeight: fonts.medium, color: colors.primary },
-  show: {
-    flex: 1,
-    minHeight: 48,
-    borderRadius: radius.md,
-    backgroundColor: colors.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.sm,
-  },
+  show: { flex: 1, flexDirection: 'row', gap: space.sm },
   showLabel: { ...type.body, fontWeight: fonts.bold, color: colors.onPrimary },
 });

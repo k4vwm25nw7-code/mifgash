@@ -12,10 +12,11 @@ import { Enter } from '@/components/Enter';
 import { ListItem } from '@/components/ListItem';
 import { PressableScale } from '@/components/PressableScale';
 import { ScreenShell } from '@/components/ScreenShell';
+import { SectionHeader } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
-import { colors, fonts, radius, shadow, space, type } from '@/components/theme';
+import { colors, fonts, radius, shadow, space, type, ui } from '@/components/theme';
 import {
   adminSetTutorStatus,
   listAdminUpcomingBookings,
@@ -106,9 +107,7 @@ function ReadinessChip({ ok, label }: { ok: boolean; label: string }) {
 function SectionTitle({ title, count }: { title: string; count?: number }) {
   return (
     <View style={styles.sectionTitle}>
-      <Text role="heading" aria-level={2} style={styles.sectionHeading}>
-        {title}
-      </Text>
+      <SectionHeader>{title}</SectionHeader>
       {count !== undefined ? (
         <View style={styles.count}>
           <Text style={styles.countText}>{count}</Text>
@@ -322,7 +321,7 @@ function AdminPanel() {
           <View style={styles.list}>
             {reports.map((report) => (
               <View key={report.id} style={styles.pending}>
-                <Text style={styles.sectionHeading}>
+                <Text style={ui.heading}>
                   {reportTargetLabel(report.target_type)} · {reportReasonLabel(report.reason)}
                 </Text>
                 <Text style={styles.approveHint}>{formatDate(report.created_at)}</Text>
@@ -414,7 +413,6 @@ const styles = StyleSheet.create({
   list: { gap: space.md },
   bookingRow: { gap: space.sm },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
-  sectionHeading: { ...type.heading, color: colors.text },
   count: {
     minWidth: 26,
     height: 26,

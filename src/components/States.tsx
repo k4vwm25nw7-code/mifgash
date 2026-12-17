@@ -12,6 +12,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { ACTION } from '@/lib/copy';
+
 import { Button } from './Button';
 import { Skeleton, useShimmer } from './Skeleton';
 import { colors, fonts, radius, shadow, space, type } from './theme';
@@ -121,7 +123,7 @@ export function EmptyState({ title, hint, action }: EmptyProps) {
 export function ErrorState({
   message,
   onRetry,
-  retryTitle = 'נסו שוב',
+  retryTitle = ACTION.retry,
 }: {
   message: string;
   onRetry?: () => void;

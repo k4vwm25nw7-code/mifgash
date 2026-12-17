@@ -11,7 +11,7 @@ import { LessonNoteSheet } from '@/components/LessonNoteSheet';
 import { PunchCard } from '@/components/PunchCard';
 import { AutoHideNotice } from '@/components/AutoHideNotice';
 import { backTo, ScreenShell } from '@/components/ScreenShell';
-import { Banner, Section } from '@/components/Section';
+import { Banner, Section, SectionHeader } from '@/components/Section';
 import { SeriesSheet } from '@/components/SeriesSheet';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
@@ -394,17 +394,13 @@ function StudentCard({ tutorId, id }: { tutorId: string; id: string }) {
       </Section>
 
       <View style={styles.list}>
-        <Text role="heading" aria-level={2} style={styles.title}>
-          השיעורים הבאים
-        </Text>
+        <SectionHeader>השיעורים הבאים</SectionHeader>
         {upcoming.length === 0 ? <Text style={ui.muted}>אין שיעורים קרובים.</Text> : null}
         {upcoming.map((o, i) => lessonRow(o, i, false))}
       </View>
 
       <View style={styles.list}>
-        <Text role="heading" aria-level={2} style={styles.title}>
-          שיעורים קודמים
-        </Text>
+        <SectionHeader>שיעורים קודמים</SectionHeader>
         {lessons.past.length === 0 ? <Text style={ui.muted}>עדיין אין שיעורים קודמים.</Text> : null}
         {lessons.past.slice(0, pastShown).map((o, i) => lessonRow(o, i, true))}
         {lessons.past.length > pastShown ? (
@@ -530,7 +526,6 @@ function Detail({ label, value }: { label: string; value: string | null }) {
 
 const styles = StyleSheet.create({
   list: { gap: space.md },
-  title: { ...type.heading, color: colors.text },
   detail: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, alignItems: 'baseline' },
   detailLabel: { ...type.small, color: colors.muted },
   detailValue: { ...type.body, color: colors.text, fontWeight: fonts.medium },

@@ -6,8 +6,9 @@ import { ANONYMOUS_STUDENT_LABEL, averageRating, countLabel, reviewerName, TIME_
 
 import { Button } from './Button';
 import { ContentActions } from './ContentActions';
+import { SectionHeader } from './Section';
 import { EmptyState } from './States';
-import { colors, fonts, type, ui } from './theme';
+import { colors, fonts, space, type, ui } from './theme';
 
 const stars = (rating: number) => '★'.repeat(rating) + '☆'.repeat(5 - rating);
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString('he-IL', { timeZone: TIME_ZONE });
@@ -33,9 +34,7 @@ export function ReviewList({
 
   return (
     <View style={styles.wrap}>
-      <Text role="heading" aria-level={2} style={ui.heading}>
-        ביקורות
-      </Text>
+      <SectionHeader>ביקורות</SectionHeader>
       {average === null ? (
         <EmptyState title="עדיין אין ביקורות." />
       ) : (
@@ -80,7 +79,7 @@ export function ReviewList({
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 8 },
+  wrap: { gap: space.sm },
   average: { ...type.body, fontWeight: fonts.bold, color: colors.text },
   stars: { ...type.body, color: colors.warning, letterSpacing: 2 },
   actions: { alignItems: 'flex-start' },

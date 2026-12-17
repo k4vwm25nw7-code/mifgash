@@ -1,6 +1,6 @@
 // WhatsApp drafts the pro sends by hand. Nothing here contacts WhatsApp;
 // the app only builds the Hebrew text and a wa.me / whatsapp:// link.
-import { addDays, jerusalemDay, zonedToUtc } from './domain.ts';
+import { addDays, ANONYMOUS_STUDENT_NAME, jerusalemDay, zonedToUtc } from './domain.ts';
 import { formatDayLabel, formatTime, formatTimeRange } from './format.ts';
 
 export type WhatsAppDraftKind = 'reminder' | 'reschedule' | 'cancel';
@@ -31,7 +31,7 @@ export function contactPhone(
 
 function nameInMessage(name: string): string {
   const trimmed = name.replace(/\s+/g, ' ').trim();
-  if (!trimmed || trimmed === 'תלמיד/ה' || trimmed === 'ללא שם') return '';
+  if (!trimmed || trimmed === ANONYMOUS_STUDENT_NAME || trimmed === 'ללא שם') return '';
   return trimmed;
 }
 

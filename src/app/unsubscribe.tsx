@@ -6,8 +6,9 @@ import { ScreenShell } from '@/components/ScreenShell';
 import { Banner, Section } from '@/components/Section';
 import { EmptyState, ErrorState } from '@/components/States';
 import { unsubscribeTutorAlert } from '@/lib/api';
+import { ACTION } from '@/lib/copy';
 
-const homeAction = { title: 'חזרה לדף הבית', onPress: () => router.push('/') };
+const homeAction = { title: ACTION.backHome, onPress: () => router.push('/') };
 
 const INTRO =
   'קיבלתם מייל על פרופיל בעל מקצוע חדש שמתאים להתראה ששמרתם. אם לא רוצים עוד מיילים כאלה, אפשר לבטל את ההתראה כאן.';
@@ -24,7 +25,7 @@ export default function UnsubscribeScreen() {
       <ScreenShell title="ביטול התראה" subtitle="התראות על בעלי מקצוע חדשים">
         <EmptyState
           title="אין בקישור מזהה להתראה."
-          hint="אפשר לחזור לדף הבית ולנהל התראות מהפרופיל אחרי התחברות."
+          hint="אפשר לחזור לעמוד הבית ולנהל התראות מהפרופיל אחרי התחברות."
           action={homeAction}
         />
       </ScreenShell>
@@ -67,7 +68,7 @@ function UnsubscribeConfirm({ token }: { token: string }) {
       <Section>
         <Banner tone="info" message={INTRO} />
         {error ? (
-          <ErrorState message="לא הצלחנו לבטל את ההתראה. נסו שוב." retryTitle="נסו שוב" onRetry={submit} />
+          <ErrorState message="לא הצלחנו לבטל את ההתראה. נסו שוב." retryTitle={ACTION.retry} onRetry={submit} />
         ) : (
           <Button title="ביטול ההתראה" onPress={submit} busy={busy} />
         )}

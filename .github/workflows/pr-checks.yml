@@ -25,5 +25,7 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx expo lint
       - run: npm test
+      - name: UI consistency guardrail
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/unit/uiConsistency.test.ts
       - run: bash scripts/check-secrets.sh
       - run: npm run build:web

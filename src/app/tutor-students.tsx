@@ -6,6 +6,7 @@ import { Button } from '@/components/Button';
 import { Enter } from '@/components/Enter';
 import { LinkCard } from '@/components/LinkCard';
 import { backTo, ScreenShell } from '@/components/ScreenShell';
+import { SectionHeader } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { TutorStudentSheet } from '@/components/TutorStudentSheet';
@@ -131,13 +132,13 @@ function StudentList({ tutorId }: { tutorId: string }) {
       ) : null}
       {active.length > 0 ? (
         <View style={styles.list}>
-          <Text role="heading" aria-level={2} style={styles.title}>{`פעילים (${active.length})`}</Text>
+          <SectionHeader>{`פעילים (${active.length})`}</SectionHeader>
           {active.map(row)}
         </View>
       ) : null}
       {former.length > 0 ? (
         <View style={styles.list}>
-          <Text role="heading" aria-level={2} style={styles.title}>{`לשעבר (${former.length})`}</Text>
+          <SectionHeader>{`לשעבר (${former.length})`}</SectionHeader>
           {former.map(row)}
         </View>
       ) : null}
@@ -158,5 +159,4 @@ function StudentList({ tutorId }: { tutorId: string }) {
 const styles = StyleSheet.create({
   intro: { ...type.small, color: colors.muted },
   list: { gap: space.md },
-  title: { ...type.heading, color: colors.text },
 });

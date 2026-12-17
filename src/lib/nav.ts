@@ -1,8 +1,9 @@
 // The tab bar's and the menu's destinations for the current viewer; sign-out
-// is separate. Import-free (types only) so `node --test` can load it.
+// is separate. Import-free so `node --test` can load it.
 import type { Href } from 'expo-router';
 
 import type { Role } from './api';
+import { ACTION } from './copy.ts';
 
 export type NavLink = { key: string; href: Href; label: string };
 // A placeholder for a destination that depends on the role still loading.
@@ -55,7 +56,7 @@ export function navItems({ signedIn, role, roleLoading, isAdmin }: Viewer): NavE
   const admin = hasAdminAccess(role, isAdmin) ? [link('/admin', 'ניהול')] : [];
   if (role === 'tutor') {
     return [
-      link('/', 'חיפוש בעלי מקצוע'),
+      link('/', ACTION.findPros),
       link('/my-bookings', 'השיעורים שלי'),
       link('/become-tutor', 'הפרופיל המקצועי שלי'),
       ...admin,

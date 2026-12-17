@@ -5,10 +5,20 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { Icon } from './Icon';
 import { quick } from './motion';
 import { PressableScale } from './PressableScale';
-import { colors, fonts, radius, shadow, space, type } from './theme';
+import { colors, fonts, radius, shadow, space, type, ui } from './theme';
 import { useEnter } from './useEnter';
 
 type Props = { title?: string; hint?: string; children: ReactNode };
+
+// The one section heading: bold, text colour, heading level 2. List titles
+// outside a card use this too, so a section name is not a second size.
+export function SectionHeader({ children }: { children: string }) {
+  return (
+    <Text role="heading" aria-level={2} style={ui.heading}>
+      {children}
+    </Text>
+  );
+}
 
 // A group of related fields or facts: a white card with a heading and an
 // optional one-line explanation.
@@ -17,11 +27,7 @@ export function Section({ title, hint, children }: Props) {
     <View style={styles.card}>
       {title || hint ? (
         <View style={styles.head}>
-          {title ? (
-            <Text role="heading" aria-level={2} style={styles.title}>
-              {title}
-            </Text>
-          ) : null}
+          {title ? <SectionHeader>{title}</SectionHeader> : null}
           {hint ? <Text style={styles.hint}>{hint}</Text> : null}
         </View>
       ) : null}
@@ -60,7 +66,7 @@ export function CollapsibleSection({ title, summary, hint, open, onToggle, child
           onPress={onToggle}
           style={styles.toggle}>
           <View style={styles.toggleText}>
-            <Text style={styles.title}>{title}</Text>
+            <Text style={ui.heading}>{title}</Text>
             <Text style={styles.summary} numberOfLines={2}>
               {summary}
             </Text>
@@ -122,7 +128,6 @@ const styles = StyleSheet.create({
     boxShadow: shadow.lifted,
   },
   head: { gap: 2 },
-  title: { ...type.heading, color: colors.text },
   hint: { ...type.small, color: colors.muted },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48 },
   toggleText: { flex: 1, gap: 2, alignItems: 'flex-start' },
