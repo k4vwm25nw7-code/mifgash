@@ -28,7 +28,7 @@ import {
   DOMAIN_KEYS,
   DOMAINS,
   FITNESS_SUBJECT_GROUPS,
-  FREE_PRICE_LABEL,
+  approvalUpdateMessage,
   hasGenderFilter,
   levelsOf,
   customServiceStarted,
@@ -41,11 +41,11 @@ import {
   accountPhoneField,
   parseTutorContact,
   presetRules,
+  profilePreviewPrice,
   serviceFormTitle,
   pruneCoverageEdits,
   shareMessage,
   shortTutorUrl,
-  startingPrice,
   subjectLevelError,
   subjectsOf,
   teachingModeError,
@@ -187,6 +187,8 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
   const [draft, setDraft] = useState<Draft>(() => ({ ...EMPTY, phone: accountPhoneField(accountPhone) }));
   const [custom, setCustom] = useState(EMPTY_CUSTOM);
   const [customError, setCustomError] = useState<string | null>(null);
+  const [openPackages, setOpenPackages] = useState<Record<string, boolean>>({});
+  const [customPackage, setCustomPackage] = useState(false);
   const [photo, setPhoto] = useState<PickedAvatar | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [contactErrors, setContactErrors] = useState<ContactErrors>({});
@@ -242,7 +244,14 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
     );
   }
   if (phase === 'done' && draft.domain) {
-    return <Done userId={userId} domain={draft.domain} photoFailed={photoFailed} />;
+    return (
+      <Done
+        userId={userId}
+        domain={draft.domain}
+        photoFailed={photoFailed}
+        hasEmail={draft.email.trim().length > 0}
+      />
+    );
   }
 
   const patch = (changes: Partial<Draft>) => {
@@ -486,6 +495,18 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
       ) : null}
       {step === 2 ? (
         <>
+          <Section title="שעות פעילות" hint="אפשר לבחור יותר מאחד, ולשנות אחר כך ביומן.">
+            <View style={ui.row}>
+              {(domain ? CATEGORY_TEMPLATES[domain].hours : []).map((h) => (
+                <Chip
+                  key={h.key}
+                  label={h.label}
+                  selected={draft.hours.includes(h.key)}
+                  onPress={() => patch({ hours: toggleIn(draft.hours, h.key) })}
+                />
+              ))}
+            </View>
+          </Section>
           <Section
             title="שירותים"
             hint={`טיוטה מוכנה לפי הקטגוריה. אפשר לשנות מחיר, להסיר שירות או להוסיף שירות משלכם. ${PACKAGE_HINT}`}>
@@ -516,10 +537,12 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
                       maxLength={6}
                       style={styles.ltr}
                     />
-                    <PackageFields
+                    <PackageEditor
                       name={s.name}
                       sessions={s.packageSessions}
                       price={s.packagePrice}
+                      open={!!openPackages[String(i)] || s.packageSessions.trim().length > 0 || s.packagePrice.trim().length > 0}
+                      onOpen={() => setOpenPackages((current) => ({ ...current, [String(i)]: true }))}
                       onSessions={(packageSessions) =>
                         patch({ services: draft.services.map((x, j) => (j === i ? { ...x, packageSessions } : x)) })
                       }
@@ -560,9 +583,11 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
                 maxLength={6}
                 style={styles.ltr}
               />
-              <PackageFields
+              <PackageEditor
                 sessions={custom.packageSessions}
                 price={custom.packagePrice}
+                open={customPackage}
+                onOpen={() => setCustomPackage(true)}
                 onSessions={(packageSessions) => {
                   setCustomError(null);
                   setCustom((c) => ({ ...c, packageSessions }));
@@ -578,18 +603,6 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
                 </Text>
               ) : null}
               <Button title="הוספה" accessibilityLabel={serviceFormTitle(domain, false)} onPress={addCustom} />
-            </View>
-          </Section>
-          <Section title="שעות פעילות" hint="אפשר לבחור יותר מאחד, ולשנות אחר כך ביומן.">
-            <View style={ui.row}>
-              {(domain ? CATEGORY_TEMPLATES[domain].hours : []).map((h) => (
-                <Chip
-                  key={h.key}
-                  label={h.label}
-                  selected={draft.hours.includes(h.key)}
-                  onPress={() => patch({ hours: toggleIn(draft.hours, h.key) })}
-                />
-              ))}
             </View>
           </Section>
         </>
@@ -722,8 +735,7 @@ function Preview({ draft, photo }: { draft: Draft; photo: PickedAvatar | null })
     .filter((s) => s.on)
     .map((s) => ({ s, price: servicePrice(s) }))
     .filter((p): p is { s: Service; price: number } => p.price !== null);
-  const from = startingPrice(priced.map((p) => p.price));
-  const cheapest = priced.find((p) => p.price === from);
+  const preview = profilePreviewPrice(priced.map((p) => ({ minutes: p.s.minutes, price: p.price })));
   return (
     <Section title="כך הלקוחות רואים אותך">
       <View style={styles.preview}>
@@ -733,11 +745,8 @@ function Preview({ draft, photo }: { draft: Draft; photo: PickedAvatar | null })
           <Text style={ui.muted} numberOfLines={1}>
             {draft.subjects.slice(0, 2).join(' · ')}
           </Text>
-          {cheapest ? (
-            <Text style={styles.previewPrice}>
-              {cheapest.price === 0 ? FREE_PRICE_LABEL : `מ-₪${cheapest.price} ל-${cheapest.s.minutes} דק׳`}
-            </Text>
-          ) : null}
+          {preview ? <Text style={styles.previewPrice}>{preview.headline}</Text> : null}
+          {preview?.from ? <Text style={ui.muted}>{preview.from}</Text> : null}
         </View>
       </View>
       {draft.bio.trim() ? (
@@ -749,7 +758,47 @@ function Preview({ draft, photo }: { draft: Draft; photo: PickedAvatar | null })
   );
 }
 
-function Done({ userId, domain, photoFailed }: { userId: string; domain: Domain; photoFailed: boolean }) {
+function PackageEditor({
+  name,
+  sessions,
+  price,
+  open,
+  onOpen,
+  onSessions,
+  onPrice,
+}: {
+  name?: string;
+  sessions: string;
+  price: string;
+  open: boolean;
+  onOpen: () => void;
+  onSessions: (value: string) => void;
+  onPrice: (value: string) => void;
+}) {
+  if (!open) {
+    return (
+      <Button
+        title="הוספת כרטיסייה"
+        accessibilityLabel={name ? `הוספת כרטיסייה: ${name}` : 'הוספת כרטיסייה'}
+        variant="ghost"
+        onPress={onOpen}
+      />
+    );
+  }
+  return <PackageFields name={name} sessions={sessions} price={price} onSessions={onSessions} onPrice={onPrice} />;
+}
+
+function Done({
+  userId,
+  domain,
+  photoFailed,
+  hasEmail,
+}: {
+  userId: string;
+  domain: Domain;
+  photoFailed: boolean;
+  hasEmail: boolean;
+}) {
   const origin = usePublicOrigin();
   const [result, setResult] = useState<ShareResult>(null);
   const url = origin ? shortTutorUrl(origin, publicBase(), userId) : null;
@@ -760,7 +809,10 @@ function Done({ userId, domain, photoFailed }: { userId: string; domain: Domain;
     <Shell
       subtitle="נשלח לאישור"
       footer={<Button title="סיום" onPress={() => router.replace('/dashboard')} block />}>
-      <Banner tone="success" message="הפרופיל נשלח לאישור. אחרי האישור הוא יופיע בחיפוש, ונשלח לך מייל." />
+      <Banner tone="success" message={approvalUpdateMessage(hasEmail)} />
+      {hasEmail ? null : (
+        <Button title="הוספת מייל" variant="secondary" onPress={() => router.push('/profile')} />
+      )}
       {photoFailed ? (
         <Banner tone="warning" message="התמונה לא הועלתה. אפשר להוסיף אותה מעריכת הפרופיל." />
       ) : null}

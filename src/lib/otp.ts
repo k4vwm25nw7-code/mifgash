@@ -24,9 +24,14 @@ export async function sendCode(phone: string): Promise<void> {
   if (error) throw error;
 }
 
-export async function verifyCode(phone: string, code: string): Promise<void> {
-  const { error } = await getSupabase().auth.verifyOtp({ phone, token: code, type: 'sms' });
+export async function verifyCode(
+  phone: string,
+  code: string,
+): Promise<{ id: string; created_at: string } | null> {
+  const { data, error } = await getSupabase().auth.verifyOtp({ phone, token: code, type: 'sms' });
   if (error) throw error;
+  const user = data.user;
+  return user ? { id: user.id, created_at: user.created_at } : null;
 }
 
 // Adds a phone or an email to the signed-in login. Supabase refuses one that

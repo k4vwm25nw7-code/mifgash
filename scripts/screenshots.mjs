@@ -1040,7 +1040,7 @@ try {
   });
   await shoot(cdp, '2-tutor-profile', {
     path: `tutor?id=${demo.id}`,
-    waitFor: [demo.display_name, '₪', 'ביקורות', 'יצירת קשר', 'ווטסאפ'],
+    waitFor: [demo.display_name, '₪', 'ביקורות', 'יצירת קשר', 'וואטסאפ'],
   });
   await shoot(cdp, 'v2-tutor-slots', {
     path: `tutor?id=${demo.id}`,

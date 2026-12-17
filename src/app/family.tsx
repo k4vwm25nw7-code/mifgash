@@ -24,7 +24,13 @@ import {
 import { useAuth } from '@/lib/auth';
 import { ACTION } from '@/lib/copy';
 import { finalConfirm } from '@/lib/confirm';
-import { ANONYMOUS_STUDENT_LABEL, canLeaveFamily, canRemoveMember, studentDisplayName } from '@/lib/domain';
+import {
+  ANONYMOUS_STUDENT_LABEL,
+  canLeaveFamily,
+  canRemoveMember,
+  isSoloSelfFamily,
+  studentDisplayName,
+} from '@/lib/domain';
 import { useFamily } from '@/lib/family';
 import { memberDisplay } from '@/lib/familyLabels';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
@@ -83,7 +89,37 @@ export default function FamilyScreen() {
 }
 
 function FamilyDetails({ family, me, onChanged }: { family: Family; me: FamilyMember; onChanged: () => Promise<void> }) {
+  const { role, roleLoading } = useAuth();
+  const [more, setMore] = useState(false);
   const isParent = me.role === 'parent';
+  if (roleLoading) {
+    return (
+      <Screen>
+        <LoadingState label="טוענים את החשבון" />
+      </Screen>
+    );
+  }
+  if (role === 'tutor' && family.members.length <= 1) {
+    return (
+      <ScreenShell title="חשבון אישי" subtitle="השם שרואים בשיעורים">
+        <MyName me={me} onChanged={onChanged} />
+      </ScreenShell>
+    );
+  }
+  if (isSoloSelfFamily(family) && !more) {
+    return (
+      <ScreenShell
+        title="השיעור בשבילי"
+        subtitle="אפשר לקבוע לעצמך. הוספת ילד או הורה היא רשות.">
+        <MyName me={me} onChanged={onChanged} />
+        {family.profiles[0] ? <ProfileRow profile={family.profiles[0]} onChanged={onChanged} /> : null}
+        <Button title="הוספת בני משפחה" variant="secondary" onPress={() => setMore(true)} />
+        <Link href="/delete-account" style={ui.link}>
+          אפשר למחוק את החשבון
+        </Link>
+      </ScreenShell>
+    );
+  }
   return (
     <Screen>
       <MyName me={me} onChanged={onChanged} />

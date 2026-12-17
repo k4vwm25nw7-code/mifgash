@@ -10,6 +10,7 @@ import { Platform, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { FavoriteUndoBanner } from '@/components/FavoriteUndoBanner';
+import { SignupNameGate } from '@/components/SignupNameGate';
 import { listenForModalCrossfade, repatchModalRouter, syncModalPath } from '@/components/installModalCrossfade';
 import { ErrorState } from '@/components/States';
 import { colors, space } from '@/components/theme';
@@ -197,6 +198,7 @@ export default function RootLayout() {
                 <Stack.Screen name="weekly-summary" />
               </Stack>
               <FavoriteUndoBanner />
+              <SignupNameGate />
             </View>
           </FavoritesProvider>
         </FamilyProvider>

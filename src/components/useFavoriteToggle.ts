@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { useFavorites } from '@/lib/favoritesContext';
+import { rememberPendingFavorite } from '@/lib/pendingFavorite';
 
 import { crossfade, quick } from './motion';
 import { haptic } from './PressableScale';
@@ -38,7 +39,8 @@ export function useFavoriteToggle(tutorId: string) {
 
   async function onPress() {
     if (!signedIn) {
-      router.push('/profile');
+      rememberPendingFavorite(tutorId);
+      router.push({ pathname: '/login', params: { next: `/tutor?id=${tutorId}` } });
       return;
     }
     if (idsLoadFailed) {

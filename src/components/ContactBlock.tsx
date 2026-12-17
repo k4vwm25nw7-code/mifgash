@@ -98,7 +98,7 @@ export function ContactBlock({ contact }: { contact: TutorContact }) {
         <ContactButton
           href={whatsappLink(whatsapp)}
           icon="logo-whatsapp"
-          label="ווטסאפ"
+          label="וואטסאפ"
           accessibilityLabel="שליחת הודעה בוואטסאפ"
           variant="whatsapp"
           newTab

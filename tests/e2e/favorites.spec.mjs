@@ -149,7 +149,7 @@ test('signed-out tutor profile favorites button opens the profile tab', async ({
   });
   await profileFav.scrollIntoViewIfNeeded();
   await profileFav.click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(new RegExp(`/login\\?next=.*${tutorId}`));
   await expect(page.getByRole('button', { name: 'שליחת קוד התחברות' })).toBeVisible();
 });
 
@@ -180,7 +180,7 @@ test('signed-out heart tap opens the profile tab', async ({ page }) => {
   const card = page.locator(`a[href*="tutor?id=${tutorId}"]`).first();
   await card.scrollIntoViewIfNeeded();
   await heartOnCard(card).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(new RegExp(`/login\\?next=.*${tutorId}`));
   await expect(page.getByRole('button', { name: 'שליחת קוד התחברות' })).toBeVisible();
 });
 

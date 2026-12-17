@@ -27,8 +27,9 @@ import { formatDate } from '@/lib/format';
 const FAMILY_LINK: NavLink = { key: 'family', href: '/family', label: 'המשפחה' };
 
 function withFamily(links: NavLink[], role: 'student' | 'tutor' | 'admin' | null) {
+  if (role === 'tutor') return links;
   const out = links.flatMap((item) => (item.href === '/my-bookings' ? [item, FAMILY_LINK] : [item]));
-  if (role !== 'tutor' && !out.some((item) => item.href === '/family')) out.unshift(FAMILY_LINK);
+  if (!out.some((item) => item.href === '/family')) out.unshift(FAMILY_LINK);
   return out;
 }
 
@@ -136,8 +137,8 @@ function AddContactSection({ channel }: { channel: Channel }) {
       title={title}
       hint={
         isPhone
-          ? 'החשבון נכנס עם מייל. הוסיפו מספר טלפון לאותו חשבון. מספר ששייך לחשבון אחר לא ימוזג.'
-          : 'אחרי האימות אפשר להתחבר לאותו חשבון גם בקוד במייל. המייל לא חובה.'
+          ? 'לחשבון הזה אין עדיין טלפון. מוסיפים מספר, ומכאן ההתחברות היא בקוד ב-SMS. מספר ששייך לחשבון אחר לא ימוזג.'
+          : 'המייל ליצירת קשר ולעדכונים. הוא לא חובה, וההתחברות נשארת בקוד ב-SMS.'
       }>
       <Field
         label={isPhone ? 'נייד' : 'מייל'}
@@ -517,7 +518,7 @@ export default function Profile() {
       {showTutorJoin ? <BecomeTutorCard /> : null}
       {showAddPhone ? <AddContactSection channel="phone" /> : null}
       {showAddEmail ? <AddContactSection channel="email" /> : null}
-      <TutorAlertsSection />
+      {role === 'tutor' ? null : <TutorAlertsSection />}
       <BlockedUsersSection />
       <View style={styles.list}>
         {links.map((item) => (

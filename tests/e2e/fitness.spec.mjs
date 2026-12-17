@@ -168,9 +168,11 @@ test('b. become-pro: four steps from the fitness template create the profile, se
     await page.getByLabel('מחיר (₪)').fill('200');
     await page.getByRole('button', { name: 'הוספת סוג אימון' }).click();
     await expect(page.getByText('אימון בוקר · 125 דק׳')).toBeVisible();
+    await page.getByRole('button', { name: 'הוספת כרטיסייה: אימון אישי' }).click();
     await page.getByLabel('מפגשים בכרטיסייה: אימון אישי').fill('10');
     await page.getByLabel('מחיר כרטיסייה: אימון אישי').fill('1600');
     await expect(page.getByText(/כרטיסייה של 10 ב-/)).toBeVisible();
+    await page.getByRole('button', { name: 'הוספת כרטיסייה: אימון זוגי' }).click();
     await page.getByLabel('מפגשים בכרטיסייה: אימון זוגי').fill('8');
     await page.getByRole('button', { name: 'הבא' }).click();
     await expect(page.getByText('כרטיסייה צריכה מספר מפגשים ומחיר')).toBeVisible();

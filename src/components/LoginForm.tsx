@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { isSixDigitCode, otpErrorMessage, RESEND_SECONDS } from '@/lib/authFlow';
-import { formatIsraeliPhone, normalizeIsraeliPhone } from '@/lib/domain';
+import { formatIsraeliPhone, isFreshSignup, normalizeIsraeliPhone } from '@/lib/domain';
 import { sendCode, verifyCode } from '@/lib/otp';
+import { armSignupName } from '@/lib/signupName';
 
 import { Button } from './Button';
 import { CodeStep, useCountdown } from './CodeStep';
@@ -52,7 +53,8 @@ export function LoginForm() {
     setError(null);
     setBusy(true);
     try {
-      await verifyCode(sentTo, code);
+      const user = await verifyCode(sentTo, code);
+      if (user && isFreshSignup(user.created_at, Date.now())) armSignupName(user.id);
     } catch (e) {
       setError(otpErrorMessage(e, 'verify'));
     } finally {

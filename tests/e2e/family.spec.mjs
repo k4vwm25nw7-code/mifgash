@@ -120,6 +120,7 @@ test('a. a parent adds נועה, invites a child login, and the child joins', as
   await saveName.click();
   // Disabled again once the saved name is loaded back.
   await expect(saveName).toBeDisabled();
+  await parentPage.getByRole('button', { name: 'הוספת בני משפחה' }).click();
   await parentPage.getByLabel('הוספת תלמיד').fill('נועה');
   await parentPage.getByRole('button', { name: 'הוספה' }).click();
   await expect(parentPage.getByLabel('שם התלמיד')).toHaveCount(2);
@@ -155,7 +156,7 @@ test('c. a child sees only its own lessons, without a switcher; the tutor sees f
 
   const parentPage = await (await contextFor(browser, parent)).newPage();
   await parentPage.goto('my-bookings');
-  const switcher = parentPage.getByRole('radiogroup', { name: 'השיעורים של' });
+  const switcher = parentPage.getByRole('radiogroup', { name: 'השיעורים של', exact: true });
   await expect(switcher).toBeVisible();
   await switcher.getByRole('radio', { name: 'נועה' }).click();
   await expect(parentPage.getByText('שיעור של נועה')).toBeVisible();
@@ -180,6 +181,7 @@ test('b. a student with a lesson invites its parent as the student; the parent s
 
   const kidPage = await (await contextFor(browser, kid)).newPage();
   await kidPage.goto('family');
+  await kidPage.getByRole('button', { name: 'הוספת בני משפחה' }).click();
   const url = await inviteLink(kidPage, 'הזמנת ההורים שלי');
 
   const parentPage = await (await contextFor(browser, kidParent)).newPage();
@@ -191,7 +193,7 @@ test('b. a student with a lesson invites its parent as the student; the parent s
   });
 
   await parentPage.goto('my-bookings');
-  const switcher = parentPage.getByRole('radiogroup', { name: 'השיעורים של' });
+  const switcher = parentPage.getByRole('radiogroup', { name: 'השיעורים של', exact: true });
   await expect(switcher).toBeVisible();
   await switcher.getByRole('radio', { name: 'קובי' }).click();
   await expect(parentPage.getByText('השיעור של קובי')).toBeVisible();

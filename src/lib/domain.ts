@@ -446,6 +446,15 @@ export function bookingWillConfirm(subjects: readonly string[] | null | undefine
   return `ה${session} ייקבע מיד.`;
 }
 
+// After the profile is sent for approval. A phone-only account is not told
+// that an email was sent; the update follows the channels they turned on.
+export function approvalUpdateMessage(hasEmail: boolean): string {
+  const how = hasEmail
+    ? 'נעדכן אותך ב-SMS, בוואטסאפ או במייל, לפי מה שהפעלת'
+    : 'נעדכן אותך ב-SMS או בוואטסאפ, לפי מה שהפעלת';
+  return `הפרופיל נשלח לאישור. אחרי האישור הוא יופיע בחיפוש, ו${how}.`;
+}
+
 export function reschedulePendingCopy(subjects: readonly string[] | null | undefined): string {
   return `בקשת ההעברה נשלחה וממתינה לאישור ${proDefinite(subjects)}`;
 }
@@ -864,19 +873,26 @@ export function hasActiveFilters(q: TutorFilters & { day?: string }): boolean {
     !!q.units?.length;
 }
 
-// The number on the filter buttons: every subject, level and unit, plus one each
-// for locality, domain, mode, day, week, gender and maxPrice when set.
+// One key per chip on the home screen. The badge is this length, so it matches
+// the chips a person can remove. Mode is one chip however many ways are picked.
+export function filterChipKeys(q: TutorFilters & { day?: string }): string[] {
+  const keys: string[] = [];
+  if (q.domain) keys.push('domain');
+  if (q.locality !== undefined) keys.push('locality');
+  if (selectedModes(q.mode)) keys.push('mode');
+  if (q.day) keys.push('day');
+  if (q.week) keys.push('week');
+  for (const subject of q.subjects ?? []) keys.push(`subject:${subject}`);
+  for (const level of q.levels ?? []) keys.push(`level:${level}`);
+  for (const token of q.units ?? []) keys.push(`unit:${token}`);
+  if (q.gender) keys.push('gender');
+  if (q.maxPrice !== undefined) keys.push('price');
+  return keys;
+}
+
+// The number on the filter button: the same set as filterChipKeys.
 export function activeFilterCount(q: TutorFilters & { day?: string }): number {
-  let n = (q.subjects?.length ?? 0) + (q.levels?.length ?? 0) + (q.units?.length ?? 0);
-  if (q.locality !== undefined) n += 1;
-  if (q.domain) n += 1;
-  // The location row is one filter however many modes are picked.
-  if (selectedModes(q.mode)) n += 1;
-  if (q.day) n += 1;
-  if (q.week) n += 1;
-  if (q.gender) n += 1;
-  if (q.maxPrice !== undefined) n += 1;
-  return n;
+  return filterChipKeys(q).length;
 }
 
 // A PostgREST filter: `column=operator.value` in the query string, or the
@@ -1823,6 +1839,21 @@ export function startingPrice(prices: number[]): number | null {
   return prices.length > 0 ? 0 : null;
 }
 
+export type PricedMinutes = { minutes: number; price: number };
+
+// The wizard preview leads with the first service still on (the category's
+// main one). "החל מ-" is a second line only when another service is cheaper.
+export function profilePreviewPrice(
+  services: readonly PricedMinutes[],
+): { headline: string; from: string | null } | null {
+  if (services.length === 0) return null;
+  const main = services[0];
+  const headline = main.price === 0 ? FREE_PRICE_LABEL : `מ-₪${main.price} ל-${main.minutes} דק׳`;
+  const from = startingPrice(services.map((service) => service.price));
+  const showFrom = from !== null && from < main.price;
+  return { headline, from: showFrom ? `החל מ-${formatPrice(from)}` : null };
+}
+
 export function validateSettings(s: TutorSettings): string | null {
   for (const key of Object.keys(SETTINGS_LIMITS) as NumericSetting[]) {
     const { min, max, label } = SETTINGS_LIMITS[key];
@@ -2446,6 +2477,42 @@ export const DELETED_TUTOR_LABEL = 'החשבון של בעל המקצוע נמח
 // Stored by the database for unnamed or anonymized students; shown as 'ללא שם'.
 export const ANONYMOUS_STUDENT_NAME = 'תלמיד/ה';
 export const ANONYMOUS_STUDENT_LABEL = 'ללא שם';
+// Shown to a pro on a request that has no real name yet. Approval stays closed.
+export const PENDING_NAME_LABEL = 'ממתין לשם';
+export const ACCOUNT_NAME_MAX = 60;
+// A phone sign-up from this session still has to give a name. Older accounts
+// are not stopped on the way in.
+export const SIGNUP_NAME_WINDOW_MS = 15 * 60 * 1000;
+
+export function isPlaceholderName(name: string | null | undefined): boolean {
+  const trimmed = (name ?? '').trim();
+  return trimmed.length === 0 || trimmed === ANONYMOUS_STUDENT_NAME || trimmed === ANONYMOUS_STUDENT_LABEL;
+}
+
+export function canApproveStudent(name: string | null | undefined): boolean {
+  return !isPlaceholderName(name);
+}
+
+export function isFreshSignup(createdAt: string | null | undefined, now: number): boolean {
+  const created = createdAt ? Date.parse(createdAt) : NaN;
+  if (!Number.isFinite(created)) return false;
+  const age = now - created;
+  return age >= -60_000 && age < SIGNUP_NAME_WINDOW_MS;
+}
+
+export function accountNameError(name: string): string | null {
+  const trimmed = name.trim();
+  if (trimmed.length < 1 || trimmed.length > ACCOUNT_NAME_MAX || isPlaceholderName(trimmed)) return 'יש להזין שם';
+  return null;
+}
+
+// A parent alone, with one student profile: booking for themselves.
+export function isSoloSelfFamily(family: {
+  members: readonly { role: string }[];
+  profiles: readonly unknown[];
+}): boolean {
+  return family.members.length === 1 && family.members[0]?.role === 'parent' && family.profiles.length === 1;
+}
 
 // Active students whose card has PUNCH_LOW_REMAINING or fewer meetings left.
 // Former students stay on their own card and off the month list.
