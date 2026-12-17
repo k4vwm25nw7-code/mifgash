@@ -19,3 +19,27 @@ Student side:
 12. Move contact details higher on the tutor profile; label "וואטסאפ" consistently.
 13. Demo data: in the bookable demo profile remove empty lines in "about" and the duplicate "אימון אישי" service (test/demo data only; no real user data).
 Tests + pr-checks green, merge, apply any migration at merge, confirm deploy. Result: short Hebrew list of what changed.
+
+
+---
+## Result (2026-12-17 20:33, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 31 min
+
+I'll start from the walkthrough brief and the current screens so the UX fixes stay small and match the existing look.The walkthroughs name thirteen fixes. I’ll map each one to the current screens before changing copy or layout.The walkthrough items are clear. I’ll change the copy and the small screen flows, and I’ll check the live demo profile for the empty about lines and the duplicate service.The empty about text and the duplicate service are on the protected real profile, so that row stays as it is. I’ll apply the screen fixes around it.A child who leaves lands on the compact “booking for myself” screen, which hid the only-member delete link. I’ll put that link back on the compact screen.Family tests passed. I’ll review the full diff, then commit and open the PR.The family spec is green and the diff looks consistent. I’ll commit and open the pull request.התיקונים מהסיור עלו ל-main. https://github.com/k4vwm25nw7-code/mifgash/pull/239 מוזג. בלי מיגרציה. `pr-checks` עבר, ו-Deploy to Cloudflare Pages על main הסתיים בהצלחה (run 50126911718).
+
+בדיקות: `tsc` ו-`expo lint` עברו, `npm test` 695 עברו ו-0 נכשלו. Playwright: `whatsapp-login`, `favorites` ו-`fitness` עברו, ואחרי תיקון המסך המשפחתי `family` עבר 5/5. החיפוש הציבורי מציג 13 מורי דמו ואת «בדיקה בדיקה» בלבד. `cleanup:test-users` מחק 0 משתמשים.
+
+מה השתנה:
+- הקוד מגיע ב-SMS, וחשבון בלי מייל לא נאמר לו שנשלח מייל.
+- הרשמה בטלפון דורשת שם, ובקשה בלי שם מוצגת כ«ממתין לשם» ואי אפשר לאשר אותה מהלוח.
+- באשף: שעות גלויות, כרטיסייה רק כשמוסיפים, והתצוגה המקדימה מראה את מחיר השירות הראשי.
+- בעל מקצוע לבד לא רואה את מסך המשפחה, וכלי ההתראות של תלמידים ירד ממסך העדכונים שלו.
+- במסך הבית יש «בעל מקצוע? הצטרפו».
+- כרטיס הוואטסאפ ירד מתחת לאישור ולרשימת השיעורים.
+- לב בלי התחברות נשמר אחרי הכניסה וחוזר לפרופיל.
+- «העברה» ו«ביטול» גלויים על שיעור קרוב.
+- «סינון» תמיד גלוי, והמספר שווה למספר הצ׳יפים.
+- אחרי הרשמה, מי שקובע לעצמו רואה «השיעור בשבילי», והוספת משפחה היא רשות.
+- פרטי הקשר עלו בפרופיל, והכפתור הוא «וואטסאפ».
+
+פתוח: השורות הריקות ב«אודות» ושירות «אימון אישי» הכפול שייכים לפרופיל המוגן `502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`, ולכן לא נגעתי בו. 13 מורי הדמו כבר נקיים. חסימת האישור בלי שם היא במסך בלבד, כדי לא לשנות הרשאות קיימות.
