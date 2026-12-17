@@ -136,7 +136,7 @@ try {
           g.drawImage(og, 0, 0);
           rounded(g, ogTile.x, ogTile.y, ogTile.size);
         }
-        if (job.webp) return { out: job.out, webp: c.toDataURL('image/webp', 0.95) };
+        if (job.webp) return { out: job.out, webp: c.toDataURL('image/webp', 1) };
         const bytes = g.getImageData(0, 0, job.w, job.h).data;
         let bin = '';
         for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
