@@ -3,3 +3,21 @@ PARALLEL LANE NOTE: This brief runs in parallel with other lanes. Before merging
 ENGINE: claude
 MODEL: sonnet
 TASK: Safari still shows the old logo when bookmarking (browser icon cache; live files are already the new logo). Bust the cache: in src/app/+html.tsx bump the apple-touch-icon query to ?v=3, and make every other icon reference carry ?v=3 too (favicon link, manifest.webmanifest icon srcs, the manifest link itself, og:image). Nothing else. Merge per the merge rule and confirm the live HTML has ?v=3.
+
+
+---
+## Result (2026-12-17 16:11, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 14 min
+
+I'll bust the icon cache by adding `?v=3` to every icon reference, then ship it through checks, merge, and a live HTML check. First I'm reading the current icon links and the branch state.The bookmark icon is still requested as `apple-touch-icon.png?v=2`, and the other icon URLs have no version. I’ll add `?v=3` on each of those references.Web icon URLs now use `?v=3`, so Safari and other browsers fetch the new logo instead of the cached one.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/230  
+**Merged:** yes (squash). No migration, and nothing touched existing RLS, auth, or permissions.  
+**Migration applied:** no  
+**Deploy:** “Deploy to Cloudflare Pages” on main succeeded (run 50071890488).
+
+Live HTML at https://mifgash-il.pages.dev includes `apple-touch-icon.png?v=3`, `favicon.ico?v=3` (the explicit link and the one Expo appends), `manifest.webmanifest?v=3`, and `og-image.png?v=3`. The live manifest icon srcs are `icon-192.png?v=3` and `icon-512.png?v=3`.
+
+**Tests:** `tsc`, lint, and `npm test` passed (676 pass, 0 fail). `pr-checks.yml` passed on the branch after rebase onto latest main (run 50071435469). No Playwright spec covers these head links. No RLS tests (no migration).
+
+Public search shows 14 approved profiles: the 13 demo tutors plus `בדיקה בדיקה` (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`). `npm run cleanup:test-users` deleted 15 stale test users. Nothing left open.
