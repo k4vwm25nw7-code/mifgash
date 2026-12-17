@@ -827,7 +827,7 @@ export default function Browse() {
             </Animated.View>
             {role === 'tutor' ? null : (
               <Animated.View
-                style={joinStyle}
+                style={[styles.joinSlot, joinStyle]}
                 pointerEvents={collapsed ? 'none' : 'auto'}
                 {...hiddenFromAT(collapsed)}>
                 <PressableScale
@@ -1058,4 +1058,6 @@ const styles = StyleSheet.create({
   logo: { width: 30, height: 30 },
   wordmark: { ...type.heading, fontSize: 22, lineHeight: 28, color: colors.onPrimary },
   barActions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  // Overlays the compact buttons on the left edge, so the faded pill takes no layout width.
+  joinSlot: { position: 'absolute', end: 0, top: 0, bottom: 0, justifyContent: 'center' },
 });

@@ -93,6 +93,9 @@ for (const width of WIDTHS) {
         const compactBox = await compact.boundingBox();
         const sortBox = await page.getByRole('button', { name: 'מיון', exact: true }).boundingBox();
         expect(Math.max(compactBox.x + compactBox.width, sortBox.x + sortBox.width)).toBeLessThan(brandBox.x - 4);
+        // Flush left: the hidden join pill takes no width, so the buttons sit where the pill sat.
+        const columnLeft = width > 700 ? (width - 640) / 2 : 0;
+        expect(Math.min(compactBox.x, sortBox.x)).toBeLessThan(columnLeft + 24);
       }).toPass();
       // Scrolled down, the join pill is gone: hidden from the accessibility tree and fully faded.
       await expect(page.getByRole('link', { name: 'הצטרפות כבעל מקצוע' })).toHaveCount(0);
