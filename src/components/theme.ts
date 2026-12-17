@@ -3,7 +3,7 @@ import type { TextStyle, ViewStyle } from 'react-native';
 // Design tokens. Import-free at runtime so node can load it in unit tests.
 export const colors = {
   brandDeep: '#1E1A6B',
-  brandMid: '#3B1F8F',
+  brandMid: '#4D1D9B',
   primary: '#6D28D9',
   primaryTint: '#EDE9FE',
   // Fills only (e.g. the logo dot), never text: too light on white.
@@ -29,8 +29,8 @@ export const colors = {
   glass: 'rgba(255, 255, 255, 0.72)',
   glassSolid: 'rgba(255, 255, 255, 0.94)',
   // Deep glass is brandMid, the purple of the hero, so the collapsed bar matches it.
-  glassDeep: 'rgba(59, 31, 143, 0.78)',
-  glassDeepSolid: 'rgba(59, 31, 143, 0.96)',
+  glassDeep: 'rgba(77, 29, 155, 0.78)',
+  glassDeepSolid: 'rgba(77, 29, 155, 0.96)',
   // Translucent white on the brand gradient (buttons, pills, secondary text).
   onBrandFill: 'rgba(255, 255, 255, 0.16)',
   onBrandBorder: 'rgba(255, 255, 255, 0.24)',
