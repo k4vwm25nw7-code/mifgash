@@ -38,6 +38,7 @@ export const WHATSAPP_TEMPLATE_KEYS = [
   'new_tutor_alert',
   'tutor_pending_nudge',
   'tutor_weekly_digest',
+  'tutor_weekly_digest_v2',
   'admin_new_tutor',
   'admin_content_report',
 ] as const;
@@ -69,6 +70,12 @@ export type NoticeFacts = {
   now?: Date;
   locationLine?: string;
   lessonCount?: number;
+  pastLessonCount?: number;
+  pastPaidIls?: number;
+  upcomingLessonCount?: number;
+  upcomingExpectedIls?: number;
+  pastCancellations?: number;
+  upcomingPending?: number;
   reportTarget?: string;
   reportReason?: string;
 };
@@ -170,6 +177,36 @@ function israelTime(iso: string | undefined): string {
   return timeFormat.format(date);
 }
 
+function digestHeldPhrase(n: number): string {
+  const count = Math.max(0, Math.trunc(n));
+  if (count === 0) return 'אין שיעורים שהתקיימו';
+  if (count === 1) return 'שיעור אחד שהתקיים';
+  return `${count} שיעורים שהתקיימו`;
+}
+
+function digestScheduledPhrase(n: number): string {
+  const count = Math.max(0, Math.trunc(n));
+  if (count === 0) return 'אין שיעורים';
+  if (count === 1) return 'שיעור אחד';
+  return `${count} שיעורים`;
+}
+
+function digestExtraPhrase(cancellations: number, pending: number): string {
+  const parts: string[] = [];
+  const cancelled = Math.max(0, Math.trunc(cancellations));
+  const waiting = Math.max(0, Math.trunc(pending));
+  if (cancelled === 1) parts.push('ביטול אחד בשבוע שעבר.');
+  else if (cancelled > 1) parts.push(`${cancelled} ביטולים בשבוע שעבר.`);
+  if (waiting === 1) parts.push('בקשה אחת מחכה בשבוע הקרוב.');
+  else if (waiting > 1) parts.push(`${waiting} בקשות מחכות בשבוע הקרוב.`);
+  return parts.join(' ') || 'בהצלחה.';
+}
+
+// The approved weekly template stays in use until the v2 Content SID exists.
+export function digestWhatsAppKey(v2Ready: boolean): 'tutor_weekly_digest_v2' | 'tutor_weekly_digest' {
+  return v2Ready ? 'tutor_weekly_digest_v2' : 'tutor_weekly_digest';
+}
+
 function numbered(values: string[]): Record<string, string> {
   const out: Record<string, string> = {};
   values.forEach((value, index) => {
@@ -236,9 +273,22 @@ export function whatsappVariables(key: WhatsAppTemplateKey, facts: NoticeFacts):
       return numbered([lessonWho(facts.studentName, 'ללא שם'), date, time]);
     case 'tutor_weekly_digest':
       // First name only: no other personal data leaves in the message.
+      // The approved template still names the coming week's lesson count.
       return numbered([
         namedPerson(facts.tutorName).split(' ')[0] || 'וברכה',
         String(Math.max(0, Math.trunc(facts.lessonCount ?? 0))),
+        WEEKLY_SUMMARY_URL,
+      ]);
+    case 'tutor_weekly_digest_v2':
+      // Used only after Meta approves this body. Until then the send path
+      // keeps tutor_weekly_digest, whose Content SID is already approved.
+      return numbered([
+        namedPerson(facts.tutorName).split(' ')[0] || 'וברכה',
+        digestHeldPhrase(facts.pastLessonCount ?? 0),
+        String(Math.max(0, Math.trunc(facts.pastPaidIls ?? 0))),
+        digestScheduledPhrase(facts.upcomingLessonCount ?? 0),
+        String(Math.max(0, Math.trunc(facts.upcomingExpectedIls ?? 0))),
+        digestExtraPhrase(facts.pastCancellations ?? 0, facts.upcomingPending ?? 0),
         WEEKLY_SUMMARY_URL,
       ]);
     case 'admin_new_tutor': {

@@ -8,17 +8,36 @@ import { Section } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { colors, fonts, space, type } from '@/components/theme';
-import { getCalendar, listBookings, listLessonEntries, listLessonSeries, listTutorStudents } from '@/lib/api';
+import {
+  getCalendar,
+  listBookingMarks,
+  listBookings,
+  listLessonEntries,
+  listLessonMarks,
+  listLessonSeries,
+  listTutorStudents,
+} from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { formatTimeOfDay } from '@/lib/domain';
+import { formatTimeOfDay, type LessonMark } from '@/lib/domain';
 import { formatDayLabel, formatTimeRange } from '@/lib/format';
-import { weeklySummary, weeklySummaryHint, type SummaryDay, type SummaryInput, type SummaryLesson } from '@/lib/weeklySummary';
+import {
+  pastWeekLines,
+  upcomingWeekLines,
+  weeklyMoney,
+  weeklySummary,
+  weeklySummaryHint,
+  type SummaryDay,
+  type SummaryInput,
+  type SummaryLesson,
+  type WeekSlice,
+  type WeeklyMoneyInput,
+} from '@/lib/weeklySummary';
 
 const TITLE = 'הסיכום השבועי';
 
 function Shell({ subtitle, children }: { subtitle?: string; children: ReactNode }) {
   return (
-    <ScreenShell title={TITLE} subtitle={subtitle ?? 'השיעורים והשעות הפנויות ב-7 הימים הקרובים'} back={backTo('/dashboard')}>
+    <ScreenShell title={TITLE} subtitle={subtitle ?? 'השבוע שעבר והשבוע הקרוב: שיעורים, הכנסה ושעות פנויות'} back={backTo('/dashboard')}>
       {children}
     </ScreenShell>
   );
@@ -53,19 +72,38 @@ export default function WeeklySummaryScreen() {
   return <Summary key={session.user.id} tutorId={session.user.id} />;
 }
 
-async function fetchInput(tutorId: string): Promise<Omit<SummaryInput, 'now'>> {
-  const [bookings, calendar, students, series, entries] = await Promise.all([
+async function fetchInput(tutorId: string): Promise<Omit<SummaryInput, 'now'> & Pick<WeeklyMoneyInput, 'bookings' | 'bookingMarks' | 'lessonMarks' | 'prices'>> {
+  const [bookings, calendar, students, series, entries, bookingMarkRows] = await Promise.all([
     listBookings({ tutorId }),
     getCalendar(tutorId),
     listTutorStudents(tutorId),
     listLessonSeries({ tutorId }),
     listLessonEntries({ tutorId }),
+    listBookingMarks(tutorId),
   ]);
-  return { bookings, rules: calendar.rules, timeOff: calendar.timeOff, students, series, entries };
+  const lessonMarkRows = await listLessonMarks(series.map((item) => item.id));
+  const bookingMarks = new Map(bookingMarkRows.map((row) => [row.booking_id, row.mark]));
+  const lessonMarks = new Map<string, LessonMark>(
+    lessonMarkRows.map((row) => [`${row.series_id}|${row.occurrence_day}`, row.mark]),
+  );
+  return {
+    bookings,
+    rules: calendar.rules,
+    timeOff: calendar.timeOff,
+    students,
+    series,
+    entries,
+    bookingMarks,
+    lessonMarks,
+    prices: new Map(calendar.lessonTypes.map((type) => [type.id, type.price_ils])),
+  };
 }
 
+type Loaded = Omit<SummaryInput, 'now' | 'bookings'> &
+  Pick<WeeklyMoneyInput, 'bookings' | 'bookingMarks' | 'lessonMarks' | 'prices'>;
+
 function Summary({ tutorId }: { tutorId: string }) {
-  const [input, setInput] = useState<Omit<SummaryInput, 'now'> | null>(null);
+  const [input, setInput] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState(false);
   const latest = useRef(0);
 
@@ -102,9 +140,13 @@ function Summary({ tutorId }: { tutorId: string }) {
     );
   }
 
-  const summary = weeklySummary({ ...input, now: new Date() });
+  const now = new Date();
+  const summary = weeklySummary({ ...input, now });
+  const money = weeklyMoney({ ...input, now });
   return (
-    <Shell subtitle={weeklySummaryHint(summary)}>
+    <Shell subtitle={weeklySummaryHint(summary, money.past)}>
+      <WeekTotals title="השבוע שעבר" slice={money.past} lines={pastWeekLines(money.past)} />
+      <WeekTotals title="7 הימים הקרובים" slice={money.upcoming} lines={upcomingWeekLines(money.upcoming, money.pending)} />
       {summary.days.map((day, i) => (
         <DayCard key={day.day} day={day} today={i === 0} />
       ))}
@@ -112,6 +154,20 @@ function Summary({ tutorId }: { tutorId: string }) {
         <Button title="להגדרה בפרופיל" variant="secondary" onPress={() => router.push('/profile')} />
       </Section>
     </Shell>
+  );
+}
+
+function WeekTotals({ title, slice, lines }: { title: string; slice: WeekSlice; lines: string[] }) {
+  return (
+    <Section title={title} hint={`${formatDayLabel(slice.from)} עד ${formatDayLabel(slice.to)}`}>
+      <View style={styles.lines}>
+        {lines.map((line, index) => (
+          <Text key={`${slice.from}-${index}`} style={styles.line}>
+            {line}
+          </Text>
+        ))}
+      </View>
+    </Section>
   );
 }
 

@@ -160,6 +160,11 @@ describe('pro automation mail', () => {
       entries: [],
     });
     assert.equal(mail.subject, 'הסיכום השבועי שלך ב־Leenk');
+    assert.match(mail.text, /השבוע שעבר/);
+    assert.match(mail.text, /השבוע הקרוב/);
+    assert.match(mail.text, /אין שיעורים שהתקיימו/);
+    assert.match(mail.text, /הכנסה/);
+    assert.match(mail.text, /צפי הכנסה/);
     assert.match(mail.text, /שיעורים/);
     assert.match(mail.text, /אין שיעורים בשבוע הקרוב/);
     assert.match(mail.text, /08:00–10:00/);

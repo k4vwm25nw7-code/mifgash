@@ -90,7 +90,7 @@ import {
 import { formatDayLabel, formatTime, formatTimeRange } from '@/lib/format';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 import { useNow } from '@/lib/useNow';
-import { weeklySummary, weeklySummaryHint } from '@/lib/weeklySummary';
+import { weeklyMoney, weeklySummary, weeklySummaryHint } from '@/lib/weeklySummary';
 import {
   contactPhone,
   occurrenceActionDraft,
@@ -363,6 +363,7 @@ function TutorDashboard({ userId }: { userId: string }) {
     summaryBounds.to,
   ).filter((o) => activeStudentIds.has(o.studentId) || Date.parse(o.end) <= clock.getTime());
   const monthOccurrenceByKey = new Map(monthOccurrences.map((o) => [occurrenceKey(o), o]));
+  const prices = new Map(calendar.lessonTypes.map((t) => [t.id, t.price_ils]));
   const monthStats = tutorMonthStats(
     {
       bookings,
@@ -378,7 +379,7 @@ function TutorDashboard({ userId }: { userId: string }) {
       })),
       bookingMarks,
       lessonMarks,
-      prices: new Map(calendar.lessonTypes.map((t) => [t.id, t.price_ils])),
+      prices,
     },
     summaryMonth,
     clock,
@@ -392,6 +393,17 @@ function TutorDashboard({ userId }: { userId: string }) {
     students: regular.students,
     series: regular.series,
     entries: regular.entries,
+  });
+  const weekMoney = weeklyMoney({
+    now: clock,
+    timeOff: calendar.timeOff,
+    bookings,
+    students: regular.students,
+    series: regular.series,
+    entries: regular.entries,
+    bookingMarks,
+    lessonMarks,
+    prices,
   });
 
   // Bookings and other regular lessons around a day, for the move sheet.
@@ -727,7 +739,7 @@ function TutorDashboard({ userId }: { userId: string }) {
       ) : null}
       <LinkCard
         title="הסיכום השבועי"
-        hint={weeklySummaryHint(weekSummary)}
+        hint={weeklySummaryHint(weekSummary, weekMoney.past)}
         onPress={() => router.push('/weekly-summary')}
       />
       <LinkCard

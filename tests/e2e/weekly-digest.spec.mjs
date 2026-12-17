@@ -1,4 +1,4 @@
-// The weekly digest toggle and the in-app summary. Uses test-pro275 so a parallel
+// The weekly digest toggle and the in-app summary. Uses test-w640 so a parallel
 // suite's cleanup does not delete the user. No demo tutors are touched.
 import { expect, test } from '@playwright/test';
 
@@ -12,7 +12,7 @@ function assertOk(result, what) {
 async function withPro(browser, run) {
   const admin = adminClient();
   const state = readState();
-  const user = await createUser(admin, state, process.env.E2E_STATE_FILE, 'pro275');
+  const user = await createUser(admin, state, process.env.E2E_STATE_FILE, 'w640');
   try {
     const { client } = await signInAsWithBackoff(admin, user.email);
     assertOk(
@@ -72,6 +72,8 @@ test('every pro can open the in-app weekly summary from the dashboard', async ({
     await page.goto('dashboard');
     await page.getByRole('link', { name: /^הסיכום השבועי\. 7 הימים הקרובים: / }).click();
     await expect(page).toHaveURL(/\/weekly-summary$/);
+    await expect(page.getByRole('heading', { name: 'השבוע שעבר' })).toBeVisible();
+    await expect(page.getByText('צפי הכנסה:')).toBeVisible();
     await expect(page.getByRole('heading', { name: /^היום, יום / })).toBeVisible();
     await expect(page.getByText('אין שעות פעילות ביום הזה')).toHaveCount(7);
     await expect(page.getByRole('button', { name: 'להגדרה בפרופיל' })).toBeVisible();

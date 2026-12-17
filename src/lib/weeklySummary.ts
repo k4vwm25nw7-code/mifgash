@@ -1,19 +1,26 @@
 // The pro's in-app weekly summary: the next 7 Israel days (today included),
-// their lessons, waiting requests and open hours. The Sunday digest
-// (send-tutor-notices/proAutomations.ts) counts lessons the same way:
-// confirmed bookings plus the regular lessons of active students, cancelled
-// ones left out; waiting requests are listed apart and not counted.
+// their lessons, waiting requests and open hours, plus the previous 7 days
+// (lessons that already ended, income marked paid, cancellations). The Sunday
+// digest (send-tutor-notices/proAutomations.ts) counts the same lessons and
+// the same shekels: confirmed bookings plus regular lessons, cancelled and
+// no-shows left out of the money, rescheduled rows left out of both.
 import {
   addDays,
   bookingStudentLabel,
   expandSeries,
+  formatIls,
+  jerusalemDay,
   jerusalemParts,
   SLOT_STEP_MIN,
+  tutorSpanStats,
   weekdayOf,
   type AvailabilityRule,
   type BookingStatus,
   type LessonEntry,
+  type LessonMark,
   type LessonSeries,
+  type MonthStatsBooking,
+  type MonthStatsInput,
   type TimeOff,
   type TutorStudent,
 } from './domain.ts';
@@ -144,8 +151,139 @@ export function weeklySummary(input: SummaryInput): WeeklySummary {
   return { from, to, lessonCount: lessons.length, requestCount: requests.length, openMinutes, days };
 }
 
-// One line for the dashboard card.
-export function weeklySummaryHint(summary: Pick<WeeklySummary, 'lessonCount' | 'requestCount' | 'openMinutes'>): string {
+export type WeekSlice = {
+  from: string;
+  to: string;
+  lessons: number;
+  cancellations: number;
+  expectedIls: number;
+  paidIls: number;
+};
+
+export type WeeklyMoney = {
+  past: WeekSlice;
+  upcoming: WeekSlice;
+  pending: number;
+};
+
+export type WeeklyMoneyInput = {
+  now: Date;
+  timeOff: readonly Pick<TimeOff, 'first_day' | 'last_day'>[];
+  bookings: readonly MonthStatsBooking[];
+  students: readonly Pick<TutorStudent, 'id' | 'name' | 'active'>[];
+  series: readonly LessonSeries[];
+  entries: readonly LessonEntry[];
+  bookingMarks: ReadonlyMap<string, LessonMark>;
+  lessonMarks: ReadonlyMap<string, LessonMark>;
+  prices: ReadonlyMap<string, number>;
+};
+
+// Previous 7 Israel days, then the next 7 starting on `anchor` (today, or the
+// Sunday the digest was queued for). The two windows share no day.
+export function weeklyWindows(anchor: string): { pastFrom: string; pastTo: string; upcomingFrom: string; upcomingTo: string } {
+  return {
+    pastFrom: addDays(anchor, -7),
+    pastTo: addDays(anchor, -1),
+    upcomingFrom: anchor,
+    upcomingTo: addDays(anchor, WEEKLY_SUMMARY_DAYS - 1),
+  };
+}
+
+function sliceOf(stats: { lessons: number; cancellations: number; expectedIls: number; paidIls: number }, from: string, to: string): WeekSlice {
+  return {
+    from,
+    to,
+    lessons: stats.lessons,
+    cancellations: stats.cancellations,
+    expectedIls: stats.expectedIls,
+    paidIls: stats.paidIls,
+  };
+}
+
+// Past income is the shekels marked paid (cash, Bit or PayBox), the same sum
+// as the month line "סומן כשולם". Upcoming income is the price of scheduled
+// lessons, whether or not they are marked paid. A missing lesson type stays
+// out of both sums. Pending requests are counted apart and are not income.
+export function weeklyMoney(input: WeeklyMoneyInput, anchor = jerusalemDay(input.now)): WeeklyMoney {
+  const windows = weeklyWindows(anchor);
+  const known = new Set(input.students.map((student) => student.id));
+  const active = new Set(input.students.filter((student) => student.active).map((student) => student.id));
+  const names = new Map(input.students.map((student) => [student.id, student.name]));
+  const series = input.series.filter((item) => known.has(item.tutor_student_id));
+  const seriesById = new Map(series.map((item) => [item.id, item]));
+  const nowMs = input.now.getTime();
+  const occurrences = expandSeries(series, input.entries, input.timeOff, windows.pastFrom, windows.upcomingTo)
+    .filter((occurrence) => active.has(occurrence.studentId) || Date.parse(occurrence.end) <= nowMs)
+    .map((occurrence) => ({
+      seriesId: occurrence.seriesId,
+      studentId: occurrence.studentId,
+      studentName: names.get(occurrence.studentId) ?? '',
+      day: occurrence.day,
+      start: occurrence.start,
+      end: occurrence.end,
+      cancelled: occurrence.cancelled,
+      lessonTypeId: seriesById.get(occurrence.seriesId)?.lesson_type_id ?? null,
+    }));
+  const statsInput: MonthStatsInput = {
+    bookings: input.bookings,
+    occurrences,
+    bookingMarks: input.bookingMarks,
+    lessonMarks: input.lessonMarks,
+    prices: input.prices,
+  };
+  let pending = 0;
+  for (const booking of input.bookings) {
+    if (booking.status !== 'pending') continue;
+    const day = jerusalemDay(new Date(booking.starts_at));
+    if (day >= windows.upcomingFrom && day <= windows.upcomingTo) pending += 1;
+  }
+  return {
+    past: sliceOf(tutorSpanStats(statsInput, windows.pastFrom, windows.pastTo, input.now, true), windows.pastFrom, windows.pastTo),
+    upcoming: sliceOf(
+      tutorSpanStats(statsInput, windows.upcomingFrom, windows.upcomingTo, input.now, false),
+      windows.upcomingFrom,
+      windows.upcomingTo,
+    ),
+    pending,
+  };
+}
+
+export function heldLessonLine(n: number): string {
+  if (n === 0) return 'אין שיעורים שהתקיימו';
+  if (n === 1) return 'שיעור אחד שהתקיים';
+  return `${n} שיעורים שהתקיימו`;
+}
+
+export function scheduledLessonLine(n: number): string {
+  if (n === 0) return 'אין שיעורים';
+  if (n === 1) return 'שיעור אחד';
+  return `${n} שיעורים`;
+}
+
+function shekels(n: number): string {
+  return `\u2066${formatIls(n)}\u2069`;
+}
+
+export function pastWeekLines(slice: Pick<WeekSlice, 'lessons' | 'paidIls' | 'cancellations'>): string[] {
+  const lines = [heldLessonLine(slice.lessons), `הכנסה: ${shekels(slice.paidIls)}`];
+  if (slice.cancellations === 1) lines.push('ביטול אחד');
+  else if (slice.cancellations > 1) lines.push(`${slice.cancellations} ביטולים`);
+  return lines;
+}
+
+export function upcomingWeekLines(slice: Pick<WeekSlice, 'lessons' | 'expectedIls'>, pending: number): string[] {
+  const lines = [scheduledLessonLine(slice.lessons), `צפי הכנסה: ${shekels(slice.expectedIls)}`];
+  if (pending === 1) lines.push('בקשה אחת מחכה');
+  else if (pending > 1) lines.push(`${pending} בקשות מחכות`);
+  return lines;
+}
+
+// One line for the dashboard card. `past` adds the previous week's lessons and
+// the income already marked paid.
+export function weeklySummaryHint(
+  summary: Pick<WeeklySummary, 'lessonCount' | 'requestCount' | 'openMinutes'>,
+  past?: Pick<WeekSlice, 'lessons' | 'paidIls'>,
+): string {
   const lessons =
     summary.lessonCount === 0
       ? 'אין שיעורים'
@@ -167,5 +305,7 @@ export function weeklySummaryHint(summary: Pick<WeeklySummary, 'lessonCount' | '
         : hours === 1
           ? 'שעה פנויה'
           : `${hours} שעות פנויות`;
-  return `7 הימים הקרובים: ${lessons}${requests}, ${open}`;
+  const upcoming = `7 הימים הקרובים: ${lessons}${requests}, ${open}`;
+  if (!past) return upcoming;
+  return `${upcoming}. שבוע שעבר: ${scheduledLessonLine(past.lessons)}, הכנסה ${shekels(past.paidIls)}`;
 }

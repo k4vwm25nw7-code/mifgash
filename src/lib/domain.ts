@@ -2460,6 +2460,11 @@ function inIsraelMonth(instant: string, month: string): boolean {
   return jerusalemDay(new Date(instant)).slice(0, 7) === month;
 }
 
+function inIsraelSpan(instant: string, from: string, to: string): boolean {
+  const day = jerusalemDay(new Date(instant));
+  return day >= from && day <= to;
+}
+
 // Null when the lesson has no type, or the type is no longer on the tutor.
 // Zero is a real (free) price.
 function lessonPrice(typeId: string | null, prices: ReadonlyMap<string, number>): number | null {
@@ -2478,7 +2483,14 @@ function isPaidMark(mark: LessonMark | null): boolean {
 // neither a lesson nor a cancellation. Days off never become occurrences.
 // Students are app profiles and regular students counted apart (they are not
 // linked). A lesson with no price is a lesson, and it does not enter the sum.
-export function tutorMonthStats(input: MonthStatsInput, month: string, now: Date): TutorMonthStats {
+// `endedOnly` drops a lesson that has not ended yet (it is not counted and
+// its price stays out). Cancellations and no-shows are unchanged.
+function collectTutorStats(
+  input: MonthStatsInput,
+  include: (instant: string) => boolean,
+  now: Date,
+  endedOnly: boolean,
+): TutorMonthStats {
   const students = new Set<string>();
   const unmarked: UnmarkedMonthLesson[] = [];
   let lessons = 0;
@@ -2500,6 +2512,7 @@ export function tutorMonthStats(input: MonthStatsInput, month: string, now: Date
     item: UnmarkedMonthLesson;
   }) => {
     if (row.rescheduled) return;
+    if (endedOnly && !row.cancelled && row.mark !== 'no_show' && !row.ended) return;
     if (row.cancelled) {
       cancellations += 1;
       return;
@@ -2521,7 +2534,7 @@ export function tutorMonthStats(input: MonthStatsInput, month: string, now: Date
   };
 
   for (const b of input.bookings) {
-    if (!inIsraelMonth(b.starts_at, month)) continue;
+    if (!include(b.starts_at)) continue;
     if (b.status === 'pending' || b.status === 'declined') continue;
     const mark = shownLessonMark(b.paid_via, input.bookingMarks.get(b.id) ?? null);
     const price = lessonPrice(b.lesson_type_id, input.prices);
@@ -2547,7 +2560,7 @@ export function tutorMonthStats(input: MonthStatsInput, month: string, now: Date
   }
 
   for (const o of input.occurrences) {
-    if (!inIsraelMonth(o.start, month)) continue;
+    if (!include(o.start)) continue;
     const mark = input.lessonMarks.get(`${o.seriesId}|${o.day}`) ?? null;
     const price = lessonPrice(o.lessonTypeId, input.prices);
     const name = o.studentName.trim();
@@ -2584,6 +2597,22 @@ export function tutorMonthStats(input: MonthStatsInput, month: string, now: Date
     openLessons,
     unmarked,
   };
+}
+
+export function tutorMonthStats(input: MonthStatsInput, month: string, now: Date): TutorMonthStats {
+  return collectTutorStats(input, (instant) => inIsraelMonth(instant, month), now, false);
+}
+
+// The same totals over inclusive Israel days [from, to]. `endedOnly` is the
+// past week: a lesson that has not finished is not income and not a lesson.
+export function tutorSpanStats(
+  input: MonthStatsInput,
+  from: string,
+  to: string,
+  now: Date,
+  endedOnly = false,
+): TutorMonthStats {
+  return collectTutorStats(input, (instant) => inIsraelSpan(instant, from, to), now, endedOnly);
 }
 
 export const DELETED_TUTOR_LABEL = 'החשבון של בעל המקצוע נמחק';

@@ -14,7 +14,7 @@ const STORAGE_KEY = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-tok
 export const AVATAR_PATH = (id) => `${id}/avatar.jpg`;
 // Lane prefixes stay out of the hourly cron. This suite still deletes its own
 // leftovers, including e2e260, e2e370, e2e410, pro270, pro275 and adm310.
-const E2E_EMAIL = /^test-(e2e410|e2e370|e2e260|e2e210|e2e070|e2e|student|tutor|admin|sms015|pro270|pro275|adm310)-[0-9a-f-]+@example\.com$/;
+const E2E_EMAIL = /^test-(e2e410|e2e370|e2e260|e2e210|e2e070|e2e|student|tutor|admin|sms015|pro270|pro275|w640|adm310)-[0-9a-f-]+@example\.com$/;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
