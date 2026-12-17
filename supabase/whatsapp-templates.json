@@ -219,6 +219,27 @@
         "3": "https://mifgash-il.pages.dev/weekly-summary"
       },
       "content_sid": "HXb68bb6be3afd2235d5f1c0683435fd76"
+    },
+    {
+      "key": "admin_new_tutor",
+      "name": "mifgash_admin_new_tutor",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "פרופיל בעל מקצוע חדש ממתין לאישור: {{1}}. אפשר לאשר בעמוד הניהול במפגש.",
+      "samples": {
+        "1": "דנה כהן, מתמטיקה"
+      }
+    },
+    {
+      "key": "admin_content_report",
+      "name": "mifgash_admin_content_report",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "התקבל דיווח חדש על {{1}}, סיבה: {{2}}. הטיפול בעמוד הניהול במפגש.",
+      "samples": {
+        "1": "פרופיל",
+        "2": "ספאם"
+      }
     }
   ]
 }

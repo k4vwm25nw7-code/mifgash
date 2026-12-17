@@ -512,7 +512,7 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
   const [repeatApplied, setRepeatApplied] = useState<string | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [ctaHovered, ctaHoverHandlers] = useWebHover();
-  const { session, role, loading: authLoading } = useAuth();
+  const { session, isAdmin, loading: authLoading } = useAuth();
   const [relationState, setRelationState] = useState<{
     userId: string;
     tutorId: string;
@@ -983,7 +983,7 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
               {reviewError ? <Text style={ui.error}>{reviewError}</Text> : null}
               <ReviewList
                 reviews={data.reviews.filter((review) => !hiddenReviewIds.has(review.id))}
-                onDelete={role === 'admin' ? removeReview : undefined}
+                onDelete={isAdmin ? removeReview : undefined}
                 returnTo={`/tutor?id=${data.tutor.id}`}
                 onAuthorBlocked={() => setReviewHideAttempt((n) => n + 1)}
               />

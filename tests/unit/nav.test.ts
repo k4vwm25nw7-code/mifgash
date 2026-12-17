@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { internalPath, navItems, tabItems, type NavEntry, type TabEntry } from '../../src/lib/nav.ts';
+import { hasAdminAccess, internalPath, navItems, tabItems, type NavEntry, type TabEntry } from '../../src/lib/nav.ts';
 
 const labels = (items: (NavEntry | TabEntry)[]) => items.map((i) => ('label' in i ? i.label : 'skeleton'));
 
@@ -66,6 +66,19 @@ describe('navItems', () => {
     assert.deepEqual(labels(navItems(as('admin'))), ['ניהול']);
   });
 
+  it('keeps the tutor menu and tabs and adds the admin page for a tutor with the admin flag', () => {
+    const tutorAdmin = { ...as('tutor'), isAdmin: true };
+    assert.deepEqual(labels(navItems(tutorAdmin)), [
+      'חיפוש בעלי מקצוע',
+      'השיעורים שלי',
+      'הפרופיל המקצועי שלי',
+      'ניהול',
+    ]);
+    assert.deepEqual(labels(tabItems(tutorAdmin)), labels(tabItems(as('tutor'))));
+    assert.deepEqual(labels(navItems({ ...as('student'), isAdmin: true })), ['ניהול']);
+    assert.deepEqual(labels(navItems({ ...as('tutor'), isAdmin: false })), labels(navItems(as('tutor'))));
+  });
+
   it('never repeats a tab in the menu', () => {
     for (const v of [signedOut, as('student'), as('tutor'), as('admin')]) {
       const tabs = labels(tabItems(v));
@@ -97,5 +110,17 @@ describe('internalPath', () => {
     assert.equal(internalPath(['/family', '//evil.example']), '/family');
     assert.equal(internalPath(['//evil.example', '/family']), null);
     assert.equal(internalPath([]), null);
+  });
+});
+
+describe('hasAdminAccess', () => {
+  it('matches is_admin(): the admin role or the flag', () => {
+    assert.equal(hasAdminAccess('admin', false), true);
+    assert.equal(hasAdminAccess('admin', null), true);
+    assert.equal(hasAdminAccess('tutor', true), true);
+    assert.equal(hasAdminAccess('student', true), true);
+    assert.equal(hasAdminAccess('tutor', false), false);
+    assert.equal(hasAdminAccess('tutor', null), false);
+    assert.equal(hasAdminAccess(null, undefined), false);
   });
 });

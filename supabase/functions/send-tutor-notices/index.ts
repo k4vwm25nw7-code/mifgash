@@ -6,7 +6,9 @@
 // NOTIFY_WHATSAPP_ENABLED is 'true', the login has a verified phone and
 // profiles.whatsapp_opt_in, and a Content SID is stored. Otherwise the notice is
 // emailed when the login has a deliverable address, and kept in the app when it
-// does not. Operator mail (admin, contact, reports) stays on email to CONTACT_TO.
+// does not. Admin notices (new pros, reports) go to every admin login the same
+// way (role admin or profiles.is_admin) and by email to CONTACT_TO; contact
+// form mail goes to CONTACT_TO only.
 // Sends through Gmail SMTP on port 465 (implicit TLS;
 // Edge blocks 25 and 587) with SMTP_USER / SMTP_PASS. Twilio credentials are
 // TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and
@@ -16,8 +18,8 @@ import nodemailer from 'npm:nodemailer@6';
 
 import { cronSecretMatches } from '../cronSecret.ts';
 import { contactBody, contactBodyHtml, contactSubject, type ContactCategory } from '../contact/contact.ts';
-import { buildAdminNewTutorEmail } from './adminNotice.ts';
-import { buildContentReportEmail } from './reportNotice.ts';
+import { adminNoticeRecipients, buildAdminNewTutorEmail } from './adminNotice.ts';
+import { buildContentReportEmail, REPORT_REASON_LABELS, REPORT_TARGET_LABELS } from './reportNotice.ts';
 import {
   buildCancelEmail,
   buildFamilyBookingEmail,
@@ -641,17 +643,42 @@ Deno.serve(async (req) => {
   }
 
   const contactTo = Deno.env.get('CONTACT_TO') ?? '';
-  if (deliverable(contactTo)) {
-    const { data: adminClaimed, error: adminClaimError } = await db
-      .from('admin_tutor_notice_emails')
-      .update({ claimed_at: new Date().toISOString() })
-      .is('claimed_at', null)
-      .eq('channel', channel)
-      .lt('attempts', MAX_ATTEMPTS)
-      .select('tutor_id, attempts');
-    const adminRows = applyClaimResult(adminClaimError, adminClaimed, failedQueues, 'admin_tutor_notice_emails');
+  // Admin logins by the is_admin() rule (role admin or the flag), each reached
+  // like any other notice: WhatsApp, email, or in the app. null: lookup failed.
+  let adminList: NoticeRecipient[] | null | undefined;
+  async function loadAdmins(): Promise<NoticeRecipient[] | null> {
+    if (adminList !== undefined) return adminList;
+    const { data: rows, error } = await db.from('profiles').select('id').or('role.eq.admin,is_admin.is.true');
+    if (error) {
+      adminList = null;
+      return null;
+    }
+    const people: NoticeRecipient[] = [];
+    for (const row of rows ?? []) {
+      const { data: account, error: accountError } = await db.auth.admin.getUserById(row.id);
+      if (accountError) {
+        adminList = null;
+        return null;
+      }
+      const person = asRecipient(account?.user);
+      if (person) people.push(person);
+    }
+    adminList = adminNoticeRecipients(people, contactTo);
+    return adminList;
+  }
 
-    for (const row of adminRows) {
+  // Admin logins first, then the operator mail, so a retry after a failed
+  // operator mail skips the admins already done (delivered_to).
+  async function deliverAdminNotice(
+    done: readonly string[],
+    admins: readonly NoticeRecipient[],
+    mail: { subject: string; text: string; html: string },
+    templateKey: WhatsAppTemplateKey,
+    facts: NoticeFacts,
+  ): Promise<{ ok: boolean; done: string[]; anySent: boolean }> {
+    const result = await deliverToEach(admins, done, (person) => deliverTo(person, mail, templateKey, facts));
+    if (result.failed) return { ok: false, done: result.done, anySent: result.anySent };
+    if (deliverable(contactTo)) {
       if (!transport) {
         transport = nodemailer.createTransport({
           host: 'smtp.gmail.com',
@@ -660,45 +687,65 @@ Deno.serve(async (req) => {
           auth: { user, pass },
         });
       }
+      try {
+        await transport.sendMail({ from: `מפגש <${user}>`, to: contactTo, ...mail });
+      } catch {
+        return { ok: false, done: result.done, anySent: result.anySent };
+      }
+      return { ok: true, done: result.done, anySent: true };
+    }
+    return { ok: true, done: result.done, anySent: result.anySent };
+  }
+
+  const admins = await loadAdmins();
+  if (admins === null) failedQueues.push('admin_tutor_notice_emails', 'content_report_emails');
+  const adminNoticesReachable = admins !== null && (deliverable(contactTo) || admins.length > 0);
+
+  if (adminNoticesReachable) {
+    const { data: adminClaimed, error: adminClaimError } = await db
+      .from('admin_tutor_notice_emails')
+      .update({ claimed_at: new Date().toISOString() })
+      .is('claimed_at', null)
+      .eq('channel', channel)
+      .lt('attempts', MAX_ATTEMPTS)
+      .select('tutor_id, attempts, delivered_to');
+    const adminRows = applyClaimResult(adminClaimError, adminClaimed, failedQueues, 'admin_tutor_notice_emails');
+
+    for (const row of adminRows) {
+      const releaseClaim = async (deliveredTo?: string[]) => {
+        await db
+          .from('admin_tutor_notice_emails')
+          .update({ claimed_at: null, attempts: row.attempts + 1, ...(deliveredTo ? { delivered_to: deliveredTo } : {}) })
+          .eq('tutor_id', row.tutor_id)
+          .eq('channel', channel);
+      };
       const { data: tutor } = await db
         .from('tutors')
         .select('display_name, subjects, price_ils, gender')
         .eq('id', row.tutor_id)
         .maybeSingle();
       if (!tutor) {
-        await db
-          .from('admin_tutor_notice_emails')
-          .update({ claimed_at: null, attempts: row.attempts + 1 })
-          .eq('tutor_id', row.tutor_id)
-          .eq('channel', channel);
+        await releaseClaim();
         continue;
       }
-      const { subject, text, html } = buildAdminNewTutorEmail({
+      const mail = buildAdminNewTutorEmail({
         tutorName: tutor.display_name ?? '',
         subjects: tutor.subjects ?? [],
         priceIls: tutor.price_ils ?? 0,
         gender: tutor.gender,
       });
-      try {
-        await transport.sendMail({
-          from: `מפגש <${user}>`,
-          to: contactTo,
-          subject,
-          text,
-          html,
-        });
-      } catch {
-        await db
-          .from('admin_tutor_notice_emails')
-          .update({ claimed_at: null, attempts: row.attempts + 1 })
-          .eq('tutor_id', row.tutor_id)
-          .eq('channel', channel);
+      const result = await deliverAdminNotice(row.delivered_to ?? [], admins ?? [], mail, 'admin_new_tutor', {
+        tutorName: tutor.display_name ?? '',
+        subjects: tutor.subjects ?? [],
+      });
+      if (!result.ok) {
+        await releaseClaim(result.done);
         continue;
       }
-      sent++;
+      if (result.anySent) sent++;
       await db
         .from('admin_tutor_notice_emails')
-        .update({ sent_at: new Date().toISOString() })
+        .update({ sent_at: new Date().toISOString(), delivered_to: result.done })
         .eq('tutor_id', row.tutor_id)
         .eq('channel', channel);
     }
@@ -1085,29 +1132,21 @@ Deno.serve(async (req) => {
     }
   }
 
-  if (deliverable(contactTo)) {
+  if (adminNoticesReachable) {
     const { data: reportClaimed, error: reportClaimError } = await db
       .from('content_report_emails')
       .update({ claimed_at: new Date().toISOString() })
       .is('claimed_at', null)
       .eq('channel', channel)
       .lt('attempts', MAX_ATTEMPTS)
-      .select('report_id, attempts');
+      .select('report_id, attempts, delivered_to');
     const reportRows = applyClaimResult(reportClaimError, reportClaimed, failedQueues, 'content_report_emails');
 
     for (const row of reportRows) {
-      if (!transport) {
-        transport = nodemailer.createTransport({
-          host: 'smtp.gmail.com',
-          port: 465,
-          secure: true,
-          auth: { user, pass },
-        });
-      }
-      const markSent = async () => {
+      const markSent = async (deliveredTo?: string[]) => {
         await db
           .from('content_report_emails')
-          .update({ sent_at: new Date().toISOString() })
+          .update({ sent_at: new Date().toISOString(), ...(deliveredTo ? { delivered_to: deliveredTo } : {}) })
           .eq('report_id', row.report_id)
           .eq('channel', channel);
       };
@@ -1126,24 +1165,20 @@ Deno.serve(async (req) => {
         details: report.details ?? '',
         reportId: row.report_id,
       });
-      try {
-        await transport.sendMail({
-          from: `מפגש <${user}>`,
-          to: contactTo,
-          subject: mail.subject,
-          text: mail.text,
-          html: mail.html,
-        });
-      } catch {
+      const result = await deliverAdminNotice(row.delivered_to ?? [], admins ?? [], mail, 'admin_content_report', {
+        reportTarget: REPORT_TARGET_LABELS[report.target_type],
+        reportReason: REPORT_REASON_LABELS[report.reason],
+      });
+      if (!result.ok) {
         await db
           .from('content_report_emails')
-          .update({ claimed_at: null, attempts: row.attempts + 1 })
+          .update({ claimed_at: null, attempts: row.attempts + 1, delivered_to: result.done })
           .eq('report_id', row.report_id)
           .eq('channel', channel);
         continue;
       }
-      sent++;
-      await markSent();
+      if (result.anySent) sent++;
+      await markSent(result.done);
     }
   }
 
