@@ -6,7 +6,7 @@ import { LocalityPicker } from './LocalityPicker';
 import { PressableScale } from './PressableScale';
 import { colors, fonts, radius, space, type } from './theme';
 import { fetchLocalities } from '@/lib/api';
-import type { Locality } from '@/lib/domain';
+import { bidiPlaceName, type Locality } from '@/lib/domain';
 
 type Props = {
   // The chosen locality's id, and its row once the list has loaded.
@@ -57,7 +57,7 @@ export function LocalityFilter({ selectedId, locality, onPick, onClear }: Props)
           <View style={styles.text}>
             {chosen ? (
               <Text style={styles.title} numberOfLines={1}>
-                היישוב שלי: <Text style={styles.name}>{name ?? '…'}</Text>
+                היישוב שלי: <Text style={styles.name}>{name ? bidiPlaceName(name) : '…'}</Text>
               </Text>
             ) : (
               <>

@@ -83,7 +83,11 @@ import {
   modeLabel,
   WEEK_OPEN_LABEL,
   DEMO_TUTOR_LABEL,
+  bookingApprovalLine,
   formatPrice,
+  fromPriceLabel,
+  publicBio,
+  serviceDisplayName,
   PACKAGE_PAYMENT_NOTE,
   packageLabel,
   DEMO_TUTOR_NOTE,
@@ -191,12 +195,13 @@ function Services({
       <View style={styles.servicesCard}>
         {types.map((t, i) => {
           const pkg = packageLabel(t.package_sessions, t.package_price_ils);
+          const label = serviceDisplayName(t, types);
           return (
             <View key={t.id}>
               {i > 0 ? <View style={styles.hairline} /> : null}
               <View style={styles.serviceRow}>
                 <View style={styles.serviceText}>
-                  <Text style={styles.serviceName}>{t.name}</Text>
+                  <Text style={styles.serviceName}>{label}</Text>
                   <Text style={ui.muted}>
                     {t.minutes} דק׳ · {formatPrice(t.price_ils)}
                   </Text>
@@ -205,7 +210,7 @@ function Services({
                 {canBook ? (
                   <PressableScale
                     accessibilityRole="button"
-                    accessibilityLabel={`לקביעה: ${t.name}`}
+                    accessibilityLabel={`לקביעה: ${label}`}
                     onPress={() => onBook(t.id)}
                     style={styles.serviceBook}>
                     <Text style={styles.serviceBookLabel}>לקביעה</Text>
@@ -836,7 +841,8 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
   const canBook = data
     ? data.tutor.status === 'approved' && !isDemo && !!lessonType && relation !== 'loading' && !contactForbidden
     : false;
-  const showContact = relation !== 'loading' && !contactForbidden;
+  const showContact = relation !== 'loading' && !contactForbidden && !isDemo;
+  const bio = publicBio(data?.tutor.bio);
   const ownProfile = !!session && session.user.id === data?.tutor.id;
   const priceLabel = data && data.tutor.price_ils !== null ? formatPrice(data.tutor.price_ils) : null;
   const terms = tutorTerms(heroTutor?.subjects ?? []);
@@ -887,8 +893,9 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
                   <HeroSubjects tutor={heroTutor} />
                   {heroPriceLabel ? (
                     <View style={styles.heroPriceCol}>
-                      {heroTutor.price_ils ? <Text style={styles.heroPriceCaption}>החל מ-</Text> : null}
-                      <Text style={styles.heroPrice}>{heroPriceLabel}</Text>
+                      <Text style={styles.heroPrice} numberOfLines={1}>
+                        {heroTutor.price_ils ? fromPriceLabel(heroTutor.price_ils) : heroPriceLabel}
+                      </Text>
                     </View>
                   ) : null}
                 </Animated.View>
@@ -908,10 +915,10 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
                   <ContactBlock contact={data.tutor} />
                 </View>
               ) : null}
-              {data.tutor.bio ? (
+              {bio ? (
                 <View style={styles.about}>
                   <SectionHeader>אודות</SectionHeader>
-                  <Text style={styles.bioText}>{data.tutor.bio}</Text>
+                  <Text style={styles.bioText}>{bio}</Text>
                 </View>
               ) : null}
               {data.calendar.lessonTypes.length > 0 ? (
@@ -1013,8 +1020,9 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
               <Text style={styles.ctaSub}>בחירת סוג {terms.session} ומועד</Text>
             </View>
             <View style={styles.ctaPriceCol}>
-              {data?.tutor.price_ils ? <Text style={styles.ctaPriceCaption}>החל מ-</Text> : null}
-              <Text style={styles.ctaPrice}>{priceLabel}</Text>
+              <Text style={styles.ctaPrice} numberOfLines={1}>
+                {data?.tutor.price_ils ? fromPriceLabel(data.tutor.price_ils) : priceLabel}
+              </Text>
             </View>
           </PressableScale>
         </View>
@@ -1051,7 +1059,7 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
                 }}
               />
               <Text style={ui.muted}>
-                {data.tutor.auto_confirm ? 'השיעור נקבע מיד עם ההזמנה.' : 'כל הזמנה נשלחת למורה לאישור.'}{' '}
+                {bookingApprovalLine(data.tutor.auto_confirm)}{' '}
                 {cancelAllowedPhrase(data.tutor.cancel_window_hours)}
               </Text>
             </>
@@ -1134,9 +1142,8 @@ const styles = StyleSheet.create({
   },
   detailValue: { ...type.small, color: colors.text, flex: 1, textAlign: 'right' },
   loadedBody: { gap: space.xl },
-  heroPriceCol: { alignItems: 'center', marginTop: space.xs, gap: 2 },
-  heroPriceCaption: { ...type.caption, color: colors.onBrandMuted },
-  heroPrice: { ...type.price, color: colors.onPrimary },
+  heroPriceCol: { alignItems: 'center', marginTop: space.xs },
+  heroPrice: { ...type.price, color: colors.onPrimary, flexShrink: 0 },
   heroSkeletonAvatar: { width: HERO_AVATAR, height: HERO_AVATAR, borderRadius: HERO_AVATAR / 2 },
   heroSkeletonName: { width: '50%', height: 28, borderRadius: radius.sm },
   heroSkeletonChip: { width: 72, height: 24, borderRadius: radius.pill },
@@ -1218,7 +1225,6 @@ const styles = StyleSheet.create({
   heroDemo: { alignItems: 'center', marginTop: space.xs },
   ctaTitle: { ...type.heading, color: colors.onPrimary },
   ctaSub: { ...type.caption, color: colors.onBrandMuted },
-  ctaPriceCol: { alignItems: 'flex-end' },
-  ctaPriceCaption: { ...type.caption, color: colors.onBrandMuted },
-  ctaPrice: { ...type.price, color: colors.onPrimary },
+  ctaPriceCol: { alignItems: 'flex-end', flexShrink: 0 },
+  ctaPrice: { ...type.price, color: colors.onPrimary, flexShrink: 0 },
 });

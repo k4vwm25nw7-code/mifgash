@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BottomSheet } from './LazySheet';
 import { PressableScale } from './PressableScale';
 import { colors, fonts, radius, space, type } from './theme';
-import { districtLabel, searchLocalities, type Locality } from '@/lib/domain';
+import { bidiPlaceName, districtLabel, searchLocalities, type Locality } from '@/lib/domain';
 
 const RESULTS = 30;
 
@@ -97,7 +97,7 @@ export function LocalityPicker({ open, onClose, title, localities, onSelect, sel
                   </View>
                   <View style={styles.rowText}>
                     <Text style={[styles.name, note ? styles.nameMuted : null]} numberOfLines={1}>
-                      {l.name_he}
+                      {bidiPlaceName(l.name_he)}
                     </Text>
                     {l.district ? <Text style={styles.caption}>{districtLabel(l.district)}</Text> : null}
                   </View>

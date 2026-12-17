@@ -378,9 +378,8 @@ test('e. a tutor profile links to phone, mail and WhatsApp', async ({ page }) =>
     .single();
   if (error) throw new Error(`demo tutor lookup: ${error.message}`);
   await page.goto(`tutor?id=${data.id}`);
-  await expect(page.locator(`a[href="tel:${data.phone}"]`)).toBeVisible();
-  await expect(page.locator(`a[href="mailto:${data.email}"]`)).toBeVisible();
-  const whatsapp = page.locator(`a[href="https://wa.me/${data.whatsapp.slice(1)}"]`);
-  await expect(whatsapp).toBeVisible();
-  await expect(whatsapp).toHaveAttribute('target', '_blank');
+  await expect(page.getByText('מורה לדוגמה').first()).toBeVisible();
+  await expect(page.locator(`a[href="tel:${data.phone}"]`)).toHaveCount(0);
+  await expect(page.locator(`a[href="mailto:${data.email}"]`)).toHaveCount(0);
+  await expect(page.locator(`a[href="https://wa.me/${data.whatsapp.slice(1)}"]`)).toHaveCount(0);
 });

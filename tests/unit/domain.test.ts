@@ -11,6 +11,14 @@ import {
   bagrutUnitToken,
   formatBagrutUnitsRange,
   formatTutorSubjectLine,
+  tutorSubjectsDisplayLine,
+  preferSubjects,
+  bidiPlaceName,
+  publicBio,
+  serviceDisplayName,
+  fromPriceLabel,
+  bookingApprovalLine,
+  accountDisplayName,
   pruneBagrutUnits,
   busyWindow,
   canReview,
@@ -115,8 +123,8 @@ import {
 describe('constants', () => {
   it('has the 8 regions, 5 academic levels and 15 subjects from the spec', () => {
     assert.equal(REGIONS.length, 8);
-    assert.equal(LEVELS.length, 5);
-    assert.deepEqual(LEVELS, ['יסודי', 'חטיבת ביניים', 'בגרויות', 'פסיכומטרי', 'השכלה גבוהה']);
+    assert.equal(LEVELS.length, 6);
+    assert.deepEqual(LEVELS, ['יסודי', 'חטיבת ביניים', 'תיכון', 'בגרויות', 'פסיכומטרי', 'השכלה גבוהה']);
     assert.equal(SUBJECTS.length, 15);
     assert.deepEqual(SUBJECTS, [
       'מתמטיקה',
@@ -152,7 +160,7 @@ describe('constants', () => {
     assert.deepEqual(MUSIC_LEVELS, ['מתחילים', 'מתקדמים', 'מקצוענים']);
     assert.deepEqual(DOMAINS, { academic: 'לימודים', music: 'מוזיקה', fitness: 'ספורט' });
     assert.equal(SUBJECTS.length, 15);
-    assert.equal(LEVELS.length, 5);
+    assert.equal(LEVELS.length, 6);
   });
 });
 
@@ -431,7 +439,12 @@ describe('subject vocabulary migration', () => {
   it('checks the same subjects and levels as domain.ts, and leaves RLS alone', () => {
     assert.deepEqual(literals(sql0019, 'tutors_subjects_check'), [...SUBJECTS, ...MUSIC_SUBJECTS]);
     // Music levels before 0055 renamed them (renameLegacyLevels).
-    assert.deepEqual(literals(sql0011, 'tutors_levels_check'), [...LEVELS, 'מתחילים', 'ממשיכים', 'מתקדמים']);
+    assert.deepEqual(literals(sql0011, 'tutors_levels_check'), [
+      ...LEVELS.filter((l) => l !== 'תיכון'),
+      'מתחילים',
+      'ממשיכים',
+      'מתקדמים',
+    ]);
     assert.equal(/not valid/i.test(sql0019), false);
     assert.equal(/create policy|grant |enable row level security/i.test(sql0009), false);
     assert.equal(/create policy|grant |enable row level security/i.test(sql0011), false);
@@ -1512,7 +1525,7 @@ describe('level renames (migration 0055)', () => {
       const pairs = Object.fromEntries([...whens.matchAll(/when '([^']+)' then '([^']+)'/g)].map((m) => [m[1], m[2]]));
       assert.deepEqual(pairs, LEGACY_LEVEL_RENAMES);
     }
-    const allLevels = [...new Set([...LEVELS, ...MUSIC_LEVELS, ...FITNESS_LEVELS])];
+    const allLevels = [...new Set([...LEVELS.filter((l) => l !== 'תיכון'), ...MUSIC_LEVELS, ...FITNESS_LEVELS])];
     for (const constraint of ['tutors_levels_check', 'tutor_alerts_levels_check']) {
       const addAt = sql.indexOf(`add constraint ${constraint}`);
       assert.ok(addAt >= 0, constraint);
@@ -1521,5 +1534,75 @@ describe('level renames (migration 0055)', () => {
       assert.deepEqual(found, allLevels, constraint);
     }
     assert.equal(/create policy|grant |enable row level security/i.test(sql), false);
+  });
+});
+
+describe('student search and profile copy', () => {
+  it('puts the filtered subject first and keeps the rest in stored order', () => {
+    const tutor = { subjects: ['מדעי המחשב', 'מתמטיקה', 'פיזיקה'], bagrut_units: [] };
+    assert.equal(tutorSubjectsDisplayLine(tutor), 'מדעי המחשב · מתמטיקה · פיזיקה');
+    assert.equal(tutorSubjectsDisplayLine(tutor, ['מתמטיקה']), 'מתמטיקה · מדעי המחשב · פיזיקה');
+    assert.deepEqual(preferSubjects(['א', 'ב'], []), ['א', 'ב']);
+    assert.deepEqual(preferSubjects(['א', 'ב'], ['אין']), ['א', 'ב']);
+  });
+
+  it('keeps a hyphenated city in written order', () => {
+    const shown = bidiPlaceName('תל אביב - יפו');
+    assert.ok(shown.startsWith('\u2067'));
+    assert.ok(shown.endsWith('\u2069'));
+    assert.ok(shown.includes('תל אביב'));
+    assert.ok(shown.indexOf('תל אביב') < shown.indexOf('יפו'));
+    assert.equal(shown.includes(' - '), false);
+    assert.equal(bidiPlaceName('רמת גן'), 'רמת גן');
+  });
+
+  it('drops unfilled about lines and keeps the rest', () => {
+    const bio = 'מאמן כושר.\nמאמנים כבר ___ שנים\nהכשרה ותעודות: ___\n\nאימונים אישיים.';
+    assert.equal(publicBio(bio), 'מאמן כושר.\nאימונים אישיים.');
+    assert.equal(publicBio('רק שורות ריקות\n___'), 'רק שורות ריקות');
+    assert.equal(publicBio(null), '');
+  });
+
+  it('distinguishes two services that share a name', () => {
+    const types = [
+      { name: 'אימון אישי', minutes: 60, price_ils: 180 },
+      { name: 'אימון אישי', minutes: 45, price_ils: 100 },
+      { name: 'שיחת היכרות', minutes: 30, price_ils: 0 },
+    ];
+    assert.equal(serviceDisplayName(types[0], types), 'אימון אישי · 60 דק׳');
+    assert.equal(serviceDisplayName(types[1], types), 'אימון אישי · 45 דק׳');
+    assert.equal(serviceDisplayName(types[2], types), 'שיחת היכרות');
+    const same = [
+      { name: 'אימון אישי', minutes: 60, price_ils: 180 },
+      { name: 'אימון אישי', minutes: 60, price_ils: 100 },
+    ];
+    assert.equal(serviceDisplayName(same[0], same), 'אימון אישי · ₪180');
+    assert.equal(serviceDisplayName(same[1], same), 'אימון אישי · ₪100');
+  });
+
+  it('keeps the starting price on one line and stays profession-neutral', () => {
+    assert.equal(fromPriceLabel(100), 'החל מ-\u2066₪100\u2069');
+    assert.equal(bookingApprovalLine(false), 'כל הזמנה נשלחת לבעל המקצוע לאישור.');
+    assert.equal(bookingApprovalLine(true), 'השיעור נקבע מיד עם ההזמנה.');
+  });
+
+  it('shows the entered name and ignores the placeholder', () => {
+    assert.equal(accountDisplayName({ me: { name: 'נועה' }, profiles: [{ name: 'נועה' }] }), 'נועה');
+    assert.equal(accountDisplayName({ me: { name: 'תלמיד/ה' }, profiles: [{ name: 'דנה' }] }), 'דנה');
+    assert.equal(accountDisplayName({ me: { name: 'תלמיד/ה' }, profiles: [{ name: 'תלמיד/ה' }, { name: 'דנה' }] }), null);
+    assert.equal(accountDisplayName(null), null);
+  });
+
+  it('adds תיכון to the level checks without touching policies', () => {
+    const sql = readFileSync('supabase/migrations/0080_high_school_level.sql', 'utf8');
+    const allLevels = [...new Set([...LEVELS, ...MUSIC_LEVELS, ...FITNESS_LEVELS])];
+    for (const constraint of ['tutors_levels_check', 'tutor_alerts_levels_check']) {
+      const addAt = sql.indexOf(`add constraint ${constraint}`);
+      assert.ok(addAt >= 0, constraint);
+      const arrayAt = sql.indexOf('array[', addAt);
+      const found = [...sql.slice(arrayAt, sql.indexOf(']', arrayAt)).matchAll(/'([^']*)'/g)].map((m) => m[1]);
+      assert.deepEqual(found, allLevels, constraint);
+    }
+    assert.equal(/create policy|grant |enable row level security|delete from/i.test(sql), false);
   });
 });

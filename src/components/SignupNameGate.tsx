@@ -5,7 +5,7 @@ import { renameStudent, setMyName } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { accountNameError, isPlaceholderName } from '@/lib/domain';
 import { useFamily } from '@/lib/family';
-import { clearSignupName, signupNameArmed, subscribeSignupName } from '@/lib/signupName';
+import { clearSignupName } from '@/lib/signupName';
 
 import { Button } from './Button';
 import { Field } from './Field';
@@ -13,19 +13,9 @@ import { ScreenShell } from './ScreenShell';
 import { Section } from './Section';
 import { ErrorState, LoadingState } from './States';
 import { colors } from './theme';
+import { useSignupNameHold } from './useSignupNameHold';
 
-// Unknown until the effect reads storage, so the first paint matches the static HTML.
-export function useSignupNameHold(userId: string | null): boolean | null {
-  const [hold, setHold] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (!userId) return;
-    const sync = () => setHold(signupNameArmed(userId));
-    const unsubscribe = subscribeSignupName(sync);
-    sync();
-    return unsubscribe;
-  }, [userId]);
-  return userId ? hold : false;
-}
+export { useSignupNameHold };
 
 // After a new phone sign-up, a name is required before the rest of the app.
 export function SignupNameGate() {
