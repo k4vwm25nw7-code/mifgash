@@ -595,6 +595,10 @@ export default function Browse() {
       transform: [{ translateY: reduce ? 0 : y * PARALLAX * 0.3 }],
     };
   });
+  // The join pill is only for the expanded header: it fades out before the compact buttons fade in.
+  const joinStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.value, [0, COLLAPSE_DISTANCE * 0.4], [1, 0], Extrapolation.CLAMP),
+  }));
   const barStyle = useAnimatedStyle(() => ({
     opacity: interpolate(scrollY.value, [COLLAPSE_DISTANCE * 0.55, COLLAPSE_DISTANCE], [0, 1], Extrapolation.CLAMP),
   }));
@@ -822,17 +826,22 @@ export default function Browse() {
               <SortButton onPress={openSort} onBrand hidden={!collapsed} />
             </Animated.View>
             {role === 'tutor' ? null : (
-              <PressableScale
-                accessibilityRole="link"
-                accessibilityLabel="הצטרפות כבעל מקצוע"
-                onPress={() => router.push('/become-pro')}
-                hitSlop={slop(6)}
-                style={styles.joinPill}>
-                <Text style={styles.joinPillText} numberOfLines={1}>
-                  בעלי מקצוע?
-                </Text>
-                <TouchSlop v={6} />
-              </PressableScale>
+              <Animated.View
+                style={joinStyle}
+                pointerEvents={collapsed ? 'none' : 'auto'}
+                {...hiddenFromAT(collapsed)}>
+                <PressableScale
+                  accessibilityRole="link"
+                  accessibilityLabel="הצטרפות כבעל מקצוע"
+                  onPress={() => router.push('/become-pro')}
+                  hitSlop={slop(6)}
+                  style={styles.joinPill}>
+                  <Text style={styles.joinPillText} numberOfLines={1}>
+                    בעלי מקצוע?
+                  </Text>
+                  <TouchSlop v={6} />
+                </PressableScale>
+              </Animated.View>
             )}
           </View>
         </View>
