@@ -3,3 +3,19 @@ PARALLEL LANE NOTE: This brief runs in parallel with other lanes. Before merging
 ENGINE: claude
 MODEL: sonnet
 TASK: PREVIEW ONLY - DO NOT MERGE. On the existing branch lane/400-hero-wordmark-preview (PR #233): owner rejected the header recolor. Revert the hero/header background to the original app color #4D1D9B everywhere (no #32116A). Keep the wordmark image assets/brand/leenk-wordmark.jpg exactly as is (no recolor/edit), shown as a centered card with rounded corners (radius ~16) and a subtle shadow so its darker purple reads as an intentional card, not a stray rectangle. Same scroll-collapse behavior. Push to the same branch; the parent will deploy the preview. Update the PR body.
+
+
+---
+## Result (2026-12-17 17:20, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 15, cost: $0.2960634, 3 min
+
+I reverted the header recolor and pushed it to `lane/400-hero-wordmark-preview` (PR #233, not merged, as briefed). The branch is ready for the parent to deploy as a preview.
+
+- **Header:** the home hero and the collapsed bar are back to the original look: the `brandDeep` base with the app's hero gradient, and the glass bar. The `#32116A` color and its `heroPlate` token are gone from `src` and `tests`.
+- **Wordmark:** `assets/brand/leenk-wordmark.jpg` is used unedited, as a centered card with 16px rounded corners and a soft dark shadow. I deleted the cropped PNG copy.
+- **Collapse:** the scroll behavior is the same as before.
+- **Card height:** the full JPG is taller than the cropped PNG, so the card is about 203px tall on a wide window. I raised a unit-test height cap from 200 to 210 to allow this.
+- **Hero color:** the original hero color is `brandDeep` (`#1E1A6B`) with a gradient, not a flat `#4D1D9B`, so I restored that. The gradient and `#4D1D9B` (`brandMid`) are the colors the other screens already use.
+- **Tests:** 676 unit tests pass and 0 fail. Typecheck, lint and the secret scan are clean. The hero Playwright spec passes 3 of 3 (widths 375, 430 and 1280), and I updated it to check the card's rounded corners and shadow instead of the old plate color. I did not run `test:rls`, since there is no migration.
+- **PR body:** updated with `Brief: 440-wordmark-no-header-recolor`.
+- **Local branch:** it is named `lane/440-wordmark-no-header-recolor`, and I pushed it to the 400 branch. I did not open a new PR.
