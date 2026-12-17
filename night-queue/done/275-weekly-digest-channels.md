@@ -3,3 +3,30 @@ PARALLEL LANE NOTE: This brief runs in parallel with other lanes. Before merging
 ENGINE: claude
 
 TASK: (Runs in parallel with lane 270, which is still finishing PR #217 on Cursor: fetch the #217 branch and build on top of it; rebase onto main and merge only after #217 is merged.) Follow-up on lane 270 (weekly pro digest, item 15). Gilad's final rules (Dec 17): (a) OPT-IN only: a toggle in the pro settings screen ("סיכום שבועי"), default OFF, additive column; nothing is sent to pros who did not turn it on. If 270 shipped it opt-out or always-on, fix that. (b) Delivered in TWO places: in the app (a "הסיכום השבועי" card/screen on the pro dashboard showing next week's lessons and open hours, available to every pro; the toggle only controls the push of the message) AND as a WhatsApp message to pros who opted in. WhatsApp goes through the existing Twilio notification path behind NOTIFY_WHATSAPP_ENABLED with email fallback while the flag is off or delivery fails. A new WhatsApp UTILITY content template is needed: create it in Twilio Content API with variables for the lesson count and a link to the in-app summary (no personal data beyond first name), submit it for WhatsApp approval, and put its SID in config (not a secret). Additive migrations only; apply at merge and record in schema_migrations. Tests: opted-out pros get nothing, opted-in get exactly one per week, fallback to email when WhatsApp is off. Merge when pr-checks.yml is green. Final message: PR link, template SID and its approval status.
+
+
+---
+## Result (2026-12-17 12:57, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 16, cost: $5.698626600000001, 48 min
+
+b68bb6be3afd2235d5f1c0683435fd76`, category UTILITY. I created it through the Twilio Content API and submitted it to WhatsApp. Meta's status is **pending**: it passed the format checks and is waiting for review. The SID is in `supabase/whatsapp-templates.json` and in the `whatsapp_templates` table.
+
+**What changed:**
+- **Opt-in:** #217 already shipped the digest as opt-in, default off, so nothing needed fixing there. The profile toggle is now labelled "סיכום שבועי". Pros who didn't turn it on get nothing; this is checked when rows are queued and again before sending.
+- **In the app:** a "הסיכום השבועי" card on the dashboard opens a new `/weekly-summary` screen for every pro. It shows the next 7 days: lessons, waiting requests and open hours.
+- **WhatsApp message:** first name, lesson count, and a link to `/weekly-summary`. It goes through the existing path behind `NOTIFY_WHATSAPP_ENABLED`. While the flag is off, the template isn't approved yet, or a send fails, the digest goes by email (or as an in-app notice when the pro has no email). The email now links to the in-app summary too.
+- **One behaviour to know:** a pro who opted in to the digest also needs WhatsApp updates switched on in their profile to get it on WhatsApp. Otherwise it arrives by email. I kept the existing WhatsApp consent rule rather than treating the digest toggle as consent.
+- **Migration:** `0074_weekly_digest_whatsapp.sql` (renumbered from 0073, which #222 took). It only updates the one template row: new text and the SID. No table, column, grant, RLS or auth changes and no deletions.
+
+**Migration applied:** yes, recorded in `schema_migrations`; a second `db:apply` applied nothing.
+
+**Tests:**
+- Typecheck and lint: clean.
+- Unit tests: 669/669 pass. The new ones cover opted-out pros getting nothing, exactly one WhatsApp send and no email when it's on, and email fallback when the flag is off or the send fails. "Once per week" is enforced by the table's primary key and covered by #217's RLS test.
+- e2e `weekly-digest.spec.mjs` (test prefix `pro275`): 3/3. `tutor-students.spec.mjs` also passed (4/4) before the final rebase.
+- RLS suite: 230/230.
+- `pr-checks.yml` passed after the final rebase.
+
+**Deploy:** "Deploy to Cloudflare Pages" on main succeeded. Live search shows the 13 demo tutors plus "בדיקה בדיקה" (502eec57…) and nothing else, and `/weekly-summary` loads. `cleanup:test-users` deleted 0 users.
+
+**Still open:** the edge function redeploy above, and Meta's approval of the template.
