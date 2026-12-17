@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -85,11 +85,19 @@ function FloatingMark() {
   );
 }
 
+type ButtonAction = { title: string; onPress: () => void; primary?: boolean };
+
 type EmptyProps = {
   title: string;
   hint?: string;
-  action?: { title: string; onPress: () => void; primary?: boolean };
+  // A labelled button, or a shared control such as FindProButton.
+  action?: ButtonAction | ReactElement;
 };
+
+function isButtonAction(action: ButtonAction | ReactElement): action is ButtonAction {
+  if ('$$typeof' in action || !('title' in action) || !('onPress' in action)) return false;
+  return typeof action.title === 'string' && typeof action.onPress === 'function';
+}
 
 export function EmptyState({ title, hint, action }: EmptyProps) {
   return (
@@ -99,7 +107,11 @@ export function EmptyState({ title, hint, action }: EmptyProps) {
       {hint ? <Text style={styles.hint}>{hint}</Text> : null}
       {action ? (
         <View style={styles.action}>
-          <Button title={action.title} variant={action.primary ? 'primary' : 'secondary'} onPress={action.onPress} />
+          {isButtonAction(action) ? (
+            <Button title={action.title} variant={action.primary ? 'primary' : 'secondary'} onPress={action.onPress} />
+          ) : (
+            action
+          )}
         </View>
       ) : null}
     </View>

@@ -7,6 +7,7 @@ import { Field } from '@/components/Field';
 import { ScreenShell } from '@/components/ScreenShell';
 import { Banner, Section } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
+import { FindProButton } from '@/components/FindProButton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { ui } from '@/components/theme';
 import { acceptInvite, peekInvite, type InvitePreview } from '@/lib/api';
@@ -14,8 +15,6 @@ import { useAuth } from '@/lib/auth';
 import { useFamily } from '@/lib/family';
 import { ANONYMOUS_STUDENT_LABEL, studentDisplayName } from '@/lib/domain';
 import { inviteTitle } from '@/lib/familyLabels';
-
-const browseAction = { title: 'מציאת בעל מקצוע', onPress: () => router.push('/') };
 
 // Server error text -> Hebrew.
 function joinError(message: string): string {
@@ -49,7 +48,7 @@ export default function JoinScreen() {
   if (!token) {
     return (
       <Screen>
-        <EmptyState title="הקישור לא תקין." action={browseAction} />
+        <EmptyState title="הקישור לא תקין." action={<FindProButton />} />
       </Screen>
     );
   }
@@ -118,7 +117,7 @@ function Join({ token }: { token: string }) {
         <EmptyState
           title={preview.status === 'expired' ? 'פג תוקף ההזמנה.' : 'כבר השתמשו בהזמנה הזו.'}
           hint="בקשו מהמשפחה קישור חדש."
-          action={browseAction}
+          action={<FindProButton />}
         />
       </Screen>
     );

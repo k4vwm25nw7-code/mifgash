@@ -21,6 +21,7 @@ import { Banner } from '@/components/Section';
 import { Segmented } from '@/components/Segmented';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
+import { FindProButton } from '@/components/FindProButton';
 import { EmptyState, ErrorState } from '@/components/States';
 import { StudentSwitcher } from '@/components/StudentSwitcher';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
@@ -288,8 +289,6 @@ function NextLesson({ next, onPress }: { next: Booking | undefined; onPress: () 
     </PressableScale>
   );
 }
-
-const browseAction = { title: 'מציאת בעל מקצוע', onPress: () => router.push('/') };
 
 function StudentBookings() {
   const family = useFamily();
@@ -652,13 +651,13 @@ function StudentBookings() {
           <EmptyState
             title="אין שיעורים קרובים."
             hint="בוחרים בעל מקצוע, רואים מועדים פנויים וקובעים שיעור בכמה הקשות."
-            action={browseAction}
+            action={<FindProButton />}
           />
         ) : (
           <EmptyState
             title="אין עדיין שיעורים קודמים."
             hint="שיעורים שהסתיימו או בוטלו יופיעו כאן."
-            action={browseAction}
+            action={<FindProButton />}
           />
         )
       ) : null}
