@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { ListItem } from '@/components/ListItem';
 import { ScreenShell } from '@/components/ScreenShell';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { StudentSwitcher } from '@/components/StudentSwitcher';
@@ -136,13 +137,15 @@ function SavedTutors() {
           hint="לוחצים על הלב בכרטיס של בעל מקצוע, והוא יחכה לך כאן."
           action={browseAction}
         />
-      ) : (
-        <View style={styles.list}>
-          {saved.map((t, i) => (
-            <TutorCard key={t.id} tutor={t} index={i} />
-          ))}
-        </View>
-      )}
+      ) : null}
+      {/* Stays mounted when the last card leaves, so that card can fade out. */}
+      <View style={styles.list}>
+        {saved.map((t, i) => (
+          <ListItem key={t.id}>
+            <TutorCard tutor={t} index={i} />
+          </ListItem>
+        ))}
+      </View>
     </Screen>
   );
 }

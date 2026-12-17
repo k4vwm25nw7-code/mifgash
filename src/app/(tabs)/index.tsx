@@ -24,6 +24,7 @@ import {
   withDomain,
   type BrowseQuery,
 } from '@/components/FilterSheet';
+import { AnimatedCount } from '@/components/AnimatedCount';
 import { AmbientBackground } from '@/components/AmbientBackground';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
@@ -47,6 +48,7 @@ import {
   browseQueryToAlertPayload,
   hasStorableAlertPayload,
 } from '@/lib/tutorAlerts';
+import { nextCountSnapshot, type CountSnapshot } from '@/lib/countMotion';
 import {
   activeFilterCount,
   bagrutUnitFilterChipLabel,
@@ -455,6 +457,22 @@ export default function Browse() {
   const activeCount = activeFilterCount(query);
   const clearAll = () => setQuery(clearedQuery(query));
   const terms = browseRole(query.domain);
+  const incomingCount: CountSnapshot | null =
+    tutors && tutors.length > 0
+      ? {
+          count: tutors.length,
+          text: countLabel(tutors.length, `נמצא ${terms.pro} אחד`, `נמצאו # ${terms.pros}`),
+        }
+      : null;
+  // Keep the last count through a reload so it can tick to the next one.
+  // An empty result clears it; the empty state takes the row's place.
+  // A failed query with nothing on screen must not keep the previous total.
+  const clearCount = (tutors !== null && tutors.length === 0) || (error !== null && tutors === null);
+  const [countSnapshot, setCountSnapshot] = useState<CountSnapshot | null>(incomingCount);
+  const shownCount = nextCountSnapshot(countSnapshot, incomingCount, clearCount);
+  if (shownCount?.count !== countSnapshot?.count || shownCount?.text !== countSnapshot?.text) {
+    setCountSnapshot(shownCount);
+  }
   const storableAlert = hasStorableAlertPayload(query);
   const clearEverything = () => {
     if (query.locality !== undefined) void saveStudentLocality(null);
@@ -755,11 +773,9 @@ export default function Browse() {
                   action={activeCount > 0 ? { title: 'ניקוי הסינון', onPress: clearAll } : undefined}
                 />
               ) : null}
-              {tutors?.length ? (
+              {shownCount ? (
                 <View style={styles.resultsMeta}>
-                  <Text style={ui.muted}>
-                    {countLabel(tutors.length, `נמצא ${terms.pro} אחד`, `נמצאו # ${terms.pros}`)}
-                  </Text>
+                  <AnimatedCount count={shownCount.count} text={shownCount.text} style={ui.muted} />
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`מיון: ${SORT_LABELS[sort]}`}

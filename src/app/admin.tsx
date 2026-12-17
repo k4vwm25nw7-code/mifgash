@@ -9,6 +9,7 @@ import { ConfirmCancelSheet } from '@/components/ConfirmCancelSheet';
 import { ConfirmRejectSheet } from '@/components/ConfirmRejectSheet';
 import { ConfirmUnlistSheet } from '@/components/ConfirmUnlistSheet';
 import { Enter } from '@/components/Enter';
+import { ListItem } from '@/components/ListItem';
 import { PressableScale } from '@/components/PressableScale';
 import { ScreenShell } from '@/components/ScreenShell';
 import { SignInPrompt } from '@/components/SignInPrompt';
@@ -212,7 +213,8 @@ function AdminPanel() {
     const labels = tutorReadinessLabels(flags);
     const locked = sheetBusy || (rejecting?.open === true && rejecting.item.id === t.id);
     return (
-      <Enter key={t.id} index={i}>
+      <ListItem key={t.id}>
+        <Enter index={i}>
         <View style={styles.pending}>
           <TutorCard tutor={t} favorite={false} />
           <View style={styles.readiness}>
@@ -246,7 +248,8 @@ function AdminPanel() {
             </View>
           </View>
         </View>
-      </Enter>
+        </Enter>
+      </ListItem>
     );
   }
 
@@ -348,7 +351,8 @@ function AdminPanel() {
           {upcoming.length === 0 ? <EmptyState title="אין שיעורים קרובים לביטול." /> : null}
           <View style={styles.list}>
             {upcoming.map((b, i) => (
-              <Enter key={b.id} index={i}>
+              <ListItem key={b.id}>
+                <Enter index={i}>
                 <View style={styles.bookingRow}>
                   <BookingCard booking={b} showTutor />
                   <Button
@@ -359,7 +363,8 @@ function AdminPanel() {
                     block
                   />
                 </View>
-              </Enter>
+                </Enter>
+              </ListItem>
             ))}
           </View>
         </>

@@ -8,6 +8,7 @@ import { Button } from '@/components/Button';
 import { Chip, ChoiceRow } from '@/components/Chip';
 import { ConfirmCancelSheet } from '@/components/ConfirmCancelSheet';
 import { Enter } from '@/components/Enter';
+import { ListItem } from '@/components/ListItem';
 import { ContactBlock } from '@/components/ContactBlock';
 import { ContentActions } from '@/components/ContentActions';
 import { Field } from '@/components/Field';
@@ -309,6 +310,10 @@ function StudentBookings() {
   const [moveLoad, setMoveLoad] = useState<MoveLoad | null>(null);
   const [cancel, setCancel] = useState<SheetMount | null>(null);
   const [tab, setTab] = useState<Tab>('upcoming');
+  // Mount the past list on first visit, then keep it hidden instead of
+  // unmounting it, so a tab change does not exit every upcoming lesson.
+  const [pastSeen, setPastSeen] = useState(false);
+  if (tab === 'past' && !pastSeen) setPastSeen(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const now = useNow();
 
@@ -657,13 +662,35 @@ function StudentBookings() {
           />
         )
       ) : null}
-      <View style={styles.list}>
-        {list.map((b, i) => (
-          <Enter key={`${tab}-${b.id}`} index={i}>
-            {tab === 'upcoming' ? renderUpcoming(b) : renderPast(b)}
-          </Enter>
+      {/* Both lists stay mounted. Switching tabs hides one instead of
+          unmounting it, so the exit animation runs only when a lesson leaves
+          (a cancel), not when the segment changes. */}
+      <View
+        style={[styles.list, tab !== 'upcoming' && styles.hiddenList]}
+        aria-hidden={tab !== 'upcoming'}
+        accessibilityElementsHidden={tab !== 'upcoming'}
+        importantForAccessibility={tab === 'upcoming' ? 'auto' : 'no-hide-descendants'}
+        pointerEvents={tab === 'upcoming' ? 'auto' : 'none'}>
+        {upcoming.map((b, i) => (
+          <ListItem key={b.id}>
+            <Enter index={i}>{renderUpcoming(b)}</Enter>
+          </ListItem>
         ))}
       </View>
+      {pastSeen ? (
+        <View
+          style={[styles.list, tab !== 'past' && styles.hiddenList]}
+          aria-hidden={tab !== 'past'}
+          accessibilityElementsHidden={tab !== 'past'}
+          importantForAccessibility={tab === 'past' ? 'auto' : 'no-hide-descendants'}
+          pointerEvents={tab === 'past' ? 'auto' : 'none'}>
+          {past.map((b, i) => (
+            <ListItem key={b.id}>
+              <Enter index={i}>{renderPast(b)}</Enter>
+            </ListItem>
+          ))}
+        </View>
+      ) : null}
       {moving ? (
         <MoveLessonSheet
           key={moving.session}
@@ -720,6 +747,7 @@ const styles = StyleSheet.create({
   skeletonNextLabel: { width: 80, height: 12 },
   skeletonNextWhen: { width: 200, height: 18, marginTop: space.xs },
   list: { gap: space.md },
+  hiddenList: { display: 'none' },
   panel: {
     gap: space.sm,
     padding: space.md,
