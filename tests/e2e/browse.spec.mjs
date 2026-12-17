@@ -61,6 +61,27 @@ test('b. filters: academic then music; the sheet count matches the list', async 
   }
 });
 
+test('b2. search remembers the category on this device; a ?c= link wins', async ({ page }) => {
+  const filterButton = () => page.getByRole('button', { name: /^חיפוש [^:]+:/ });
+  const sheet = page.getByRole('dialog', { name: 'סינון' });
+  await page.goto('');
+  await expect(cards(page).first()).toBeVisible();
+  await filterButton().click();
+  await sheet.getByRole('radio', { name: 'מוזיקה', exact: true }).click();
+  const { button } = await shownCount(sheet);
+  await button.click();
+  await expect(sheet).toBeHidden();
+
+  await page.reload();
+  await expect(cards(page).first()).toBeVisible();
+  await filterButton().click();
+  await expect(sheet.getByRole('button', { name: 'תחום: מוזיקה', exact: true })).toBeVisible();
+
+  await page.goto('?c=fitness');
+  await filterButton().click();
+  await expect(sheet.getByRole('button', { name: 'תחום: ספורט', exact: true })).toBeVisible();
+});
+
 // An approved tutor is listed only with a lesson type and weekly hours (migration 0046).
 async function makeListable(admin, tutorId, price = 100) {
   assertOk(
