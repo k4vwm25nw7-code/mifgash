@@ -2,6 +2,7 @@
 // Fails when UI source grows a raw hex colour, a second copy of the standard
 // action button, a second section-heading element, a slash gender form, or
 // a retired wording for an action that already has a label in src/lib/copy.ts.
+// pr-checks runs this with `npm test`.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
