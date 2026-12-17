@@ -36,6 +36,8 @@ export const WHATSAPP_TEMPLATE_KEYS = [
   'family_tutor_account_deleted',
   'lesson_reminder',
   'new_tutor_alert',
+  'tutor_pending_nudge',
+  'tutor_weekly_digest',
 ] as const;
 
 export type WhatsAppTemplateKey = (typeof WHATSAPP_TEMPLATE_KEYS)[number];
@@ -64,6 +66,7 @@ export type NoticeFacts = {
   priceIls?: number;
   now?: Date;
   locationLine?: string;
+  digestLine?: string;
 };
 
 export function sanitizeTemplateValue(value: string): string {
@@ -225,6 +228,10 @@ export function whatsappVariables(key: WhatsAppTemplateKey, facts: NoticeFacts):
           : 'השיעור ללא תשלום.';
       return numbered([who, price]);
     }
+    case 'tutor_pending_nudge':
+      return numbered([lessonWho(facts.studentName, 'ללא שם'), date, time]);
+    case 'tutor_weekly_digest':
+      return numbered([(facts.digestLine ?? '').replace(/[\r\n\t]/g, ' ').trim() || 'השבוע אין שיעורים.']);
     default: {
       const never: never = key;
       throw new Error(`unknown whatsapp template ${never}`);

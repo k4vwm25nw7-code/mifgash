@@ -202,6 +202,27 @@ export async function markInAppNoticeRead(id: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+export async function getWeeklyDigestOptIn(userId: string): Promise<boolean> {
+  const row = check(
+    await getSupabase()
+      .from('tutors')
+      .select('weekly_digest_opt_in')
+      .eq('id', userId)
+      .maybeSingle<{ weekly_digest_opt_in: boolean | null }>(),
+  );
+  return row?.weekly_digest_opt_in === true;
+}
+
+export async function setWeeklyDigestOptIn(value: boolean): Promise<void> {
+  const { data, error: userError } = await getSupabase().auth.getUser();
+  if (userError || !data.user) throw new Error('not signed in');
+  const { error } = await getSupabase()
+    .from('tutors')
+    .update({ weekly_digest_opt_in: value })
+    .eq('id', data.user.id);
+  if (error) throw new Error(error.message);
+}
+
 export async function getMyRole(userId: string): Promise<Role> {
   const row = check(
     await getSupabase().from('profiles').select('role').eq('id', userId).single<{ role: Role }>(),

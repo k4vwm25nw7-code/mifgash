@@ -114,7 +114,6 @@ describe('whatsapp channel', () => {
     const files = readdirSync(dir).filter((name) => /^\d{4}_.*\.sql$/.test(name)).sort();
     const migration = files.find((name) => name.endsWith('_whatsapp_notices.sql'));
     assert.ok(migration);
-    const sql = readFileSync(new URL(migration, dir), 'utf8');
     const bodies = new Map<string, string>();
     for (const file of files.slice(files.indexOf(migration))) {
       const text = readFileSync(new URL(file, dir), 'utf8');
@@ -124,7 +123,11 @@ describe('whatsapp channel', () => {
       Object.fromEntries(bodies),
       Object.fromEntries(catalog.templates.map((template) => [template.key, template.body])),
     );
-    for (const key of WHATSAPP_TEMPLATE_KEYS) assert.match(sql, new RegExp(`'${key}'`));
+    const sqlFrom = files
+      .slice(files.indexOf(migration))
+      .map((name) => readFileSync(new URL(name, dir), 'utf8'))
+      .join('\n');
+    for (const key of WHATSAPP_TEMPLATE_KEYS) assert.match(sqlFrom, new RegExp(`'${key}'`));
   });
 
   it('fills every template without a slash form or an empty variable', () => {
