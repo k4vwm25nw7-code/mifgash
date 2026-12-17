@@ -156,6 +156,7 @@ Tracking: לא. Data used to track you: אין.
 ## רשימת בדיקה
 
 - [ ] **Before first store submission: switch the GitHub repo back to private (Gilad approves)**
+- [ ] **Right after that: rotate the store-review 6-digit codes in Supabase Auth `sms_test_otp` and update the review notes in mifgash-private**
 
 ### אפשר בלי כסף (נעשה / נשאר)
 - [x] מזהים, גרסאות, אייקונים, splash, RTL, הרשאות
