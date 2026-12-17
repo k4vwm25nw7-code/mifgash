@@ -4,7 +4,6 @@ import { describe, it } from 'node:test';
 import {
   INTRO_LAYER_BOXES,
   INTRO_LOGO_SIZE,
-  INTRO_SLIDE_FROM,
   introDurationMs,
   introMotion,
   introPose,
@@ -52,66 +51,44 @@ function logo() {
 }
 
 describe('intro motion', () => {
-  it('lasts about a second and a half to two seconds, in order: slide, shake, sparks, hold, fade', () => {
+  it('lasts about a second and a half, in order: logo in, sparks, hold, fade', () => {
     const m = introMotion;
-    assert.ok(introDurationMs >= 1500 && introDurationMs <= 2000);
+    assert.ok(introDurationMs >= 1400 && introDurationMs <= 1500);
     assert.equal(introDurationMs, m.exitAtMs + m.exitMs);
     assert.equal(m.sparkAtMs.length, 3);
-    assert.ok(m.sparkAtMs[0] >= m.slideMs);
+    assert.ok(m.sparkAtMs[0] >= m.logoMs * 0.8);
     for (let k = 1; k < 3; k++) assert.ok(m.sparkAtMs[k] > m.sparkAtMs[k - 1]);
     // A short hold with everything in place before the fade.
     assert.ok(m.exitAtMs - (m.sparkAtMs[2] + m.sparkMs) >= 100);
     assert.ok(m.skipMs < m.exitMs);
   });
 
-  it('starts with both hands just out of the mark and ends exactly in the logo pose', () => {
+  it('starts with an invisible, slightly small logo and ends in the logo pose', () => {
     const start = introPose(0);
-    assert.equal(start.leftX, INTRO_SLIDE_FROM.left);
-    assert.equal(start.rightX, INTRO_SLIDE_FROM.right);
-    const { left, right } = INTRO_LAYER_BOXES;
-    assert.ok(left.x + left.w + start.leftX * INTRO_LOGO_SIZE <= 0);
-    assert.ok(right.x + start.rightX * INTRO_LOGO_SIZE >= INTRO_LOGO_SIZE);
+    assert.deepEqual(start.logo, { opacity: 0, scale: introMotion.logoFrom });
     for (const s of start.sparks) assert.equal(s.opacity, 0);
     assert.equal(start.exit, 0);
 
     const end = introPose(introMotion.exitAtMs);
-    assert.deepEqual([end.leftX, end.rightX, end.shakeY, end.exit], [0, 0, 0, 0]);
+    assert.deepEqual(end.logo, { opacity: 1, scale: 1 });
     for (const s of end.sparks) assert.deepEqual(s, { opacity: 1, scale: 1 });
     assert.equal(introPose(introDurationMs).exit, 1);
   });
 
-  it('slides each hand only toward the middle and shakes the clasp up and down', () => {
-    let lastLeft = -Infinity;
-    let lastRight = Infinity;
-    let up = 0;
-    let down = 0;
-    for (let t = 0; t <= introDurationMs; t += 5) {
-      const pose = introPose(t);
-      // An arm never comes off its edge of the mark.
-      assert.ok(pose.leftX <= 0 && pose.leftX >= lastLeft, `left at ${t}`);
-      assert.ok(pose.rightX >= 0 && pose.rightX <= lastRight, `right at ${t}`);
-      lastLeft = pose.leftX;
-      lastRight = pose.rightX;
-      if (t < introMotion.slideMs) assert.equal(pose.shakeY, 0);
-      else {
-        assert.equal(pose.leftX, 0);
-        up = Math.min(up, pose.shakeY);
-        down = Math.max(down, pose.shakeY);
-      }
-      assert.ok(Math.abs(pose.shakeY) <= introMotion.shakeShare);
+  it('eases the logo in without overshoot', () => {
+    let last = introPose(0).logo;
+    for (let t = 5; t <= introDurationMs; t += 5) {
+      const { logo } = introPose(t);
+      assert.ok(logo.opacity >= last.opacity && logo.scale >= last.scale && logo.scale <= 1, `at ${t}`);
+      last = logo;
     }
-    assert.ok(up < -0.01 && down > 0.01);
-    assert.equal(introPose(introMotion.slideMs + introMotion.shakeMs).shakeY, 0);
   });
 
-  it('pops the sparks one by one with a small overshoot', () => {
+  it('pops the sparks one by one', () => {
     const t = introMotion.sparkAtMs[0] + introMotion.sparkMs / 2;
-    const [first, , last] = introPose(t).sparks;
-    assert.ok(first.opacity > 0.5 && last.opacity === 0);
-    const peak = Math.max(
-      ...Array.from({ length: 50 }, (_, k) => introPose(introMotion.sparkAtMs[0] + k * 6).sparks[0].scale),
-    );
-    assert.ok(peak > 1 && peak < 1.15);
+    const [first, second, last] = introPose(t).sparks;
+    assert.ok(first.opacity > 0.5 && first.scale > introMotion.sparkFrom);
+    assert.ok(second.opacity < first.opacity && last.opacity === 0);
   });
 
   it('plays once per cold start and skips reduced motion', () => {
@@ -122,35 +99,32 @@ describe('intro motion', () => {
   });
 
   it('keeps every layer inside the logo, the sparks left to right in the top part', () => {
-    const { left, right, sparks } = INTRO_LAYER_BOXES;
-    for (const box of [left, right, ...sparks]) {
+    const { hands, sparks } = INTRO_LAYER_BOXES;
+    for (const box of [hands, ...sparks]) {
       assert.ok(box.x >= 0 && box.y >= 0 && box.w > 0 && box.h > 0);
       assert.ok(box.x + box.w <= INTRO_LOGO_SIZE && box.y + box.h <= INTRO_LOGO_SIZE);
     }
-    assert.equal(left.x, 0);
-    assert.equal(right.x + right.w, INTRO_LOGO_SIZE);
     for (let k = 1; k < 3; k++) assert.ok(sparks[k].x >= sparks[k - 1].x + sparks[k - 1].w);
-    for (const s of sparks) assert.ok(s.y + s.h <= INTRO_LOGO_SIZE * 0.4);
+    for (const s of sparks) assert.ok(s.y + s.h <= hands.y + hands.h && s.y + s.h <= INTRO_LOGO_SIZE * 0.4);
   });
 });
 
 describe('intro layers', () => {
-  it('splits the hands at the outline, gives it to the hand in front, and rebuilds the logo', () => {
+  it('keeps the handshake in one piece, the sparks apart, and rebuilds the logo', () => {
     const { rgba, w, h } = logo();
     const layers = splitIntroLogo(rgba, w, h);
     assert.deepEqual(layers.plate, PLATE);
     assert.equal(hexColor(layers.plate), '#34116B');
-    assert.deepEqual(layers.left.box, { x: 0, y: 49, w: 60, h: 32 });
-    assert.deepEqual(layers.right.box, { x: 38, y: 38, w: 62, h: 34 });
+    assert.deepEqual(layers.hands.box, { x: 0, y: 38, w: 100, h: 43 });
     assert.deepEqual(
       layers.sparks.map((s) => s.box.x),
       [20, 48, 75],
     );
-    // The right hand holds its whole outline, the left hand stops at it.
-    const right = (x: number, y: number) => layers.right.data[((y - 38) * 62 + x - 38) * 4 + 3];
-    assert.equal(right(38, 60), 255);
-    assert.equal(right(70, 39), 255);
-    assert.equal(right(99, 55), 255);
+    // The outline between the hands stays in the one layer.
+    const alpha = (x: number, y: number) => layers.hands.data[((y - 38) * 100 + x) * 4 + 3];
+    assert.equal(alpha(38, 60), 255);
+    assert.equal(alpha(5, 60), 255);
+    assert.equal(alpha(99, 55), 255);
 
     const composite = compositeIntroLogo(layers, w, h);
     assert.deepEqual(introCompositeDelta(rgba, composite, layers, w), { strokes: 0, plate: 0 });
@@ -158,8 +132,8 @@ describe('intro layers', () => {
 
   it('keeps soft rims as alpha over the plate, also when darker than the plate', () => {
     const { rgba, w, h } = logo();
-    const { left } = splitIntroLogo(rgba, w, h);
-    const px = (x: number, y: number) => [...left.data.subarray(((y - 49) * left.box.w + x) * 4, ((y - 49) * left.box.w + x) * 4 + 4)];
+    const { hands } = splitIntroLogo(rgba, w, h);
+    const px = (x: number, y: number) => [...hands.data.subarray(((y - hands.box.y) * hands.box.w + x) * 4, ((y - hands.box.y) * hands.box.w + x) * 4 + 4)];
     const soft = px(12, 49);
     assert.ok(soft[3] > 100 && soft[3] < 160, `soft alpha ${soft[3]}`);
     // Unmixed towards white, not a purple fringe.
@@ -174,45 +148,5 @@ describe('intro layers', () => {
     const { rgba, w, h } = logo();
     fill(rgba, w, 75, 10, 80, 32, PLATE);
     assert.throws(() => splitIntroLogo(rgba, w, h), /expected three sparks, found 2/);
-  });
-
-  it('refuses hands that meet without an outline between them', () => {
-    const { rgba, w, h } = logo();
-    fill(rgba, w, 38, 60, 41, 70, WHITE);
-    assert.throws(() => splitIntroLogo(rgba, w, h), /regions 1 and 2 touch/);
-  });
-
-  it('gives a wrapped fingertip to the hand it does not lie against', () => {
-    const { rgba, w, h } = logo();
-    // Outline from the left palm out to a tip, with plate outside the outline.
-    fill(rgba, w, 8, 79, 30, 97, OUTLINE);
-    fill(rgba, w, 12, 83, 26, 93, WHITE);
-    const layers = splitIntroLogo(rgba, w, h);
-    const alpha = (layer: { box: { x: number; y: number; w: number; h: number }; data: Uint8Array }, x: number, y: number) => {
-      const { box, data } = layer;
-      if (x < box.x || y < box.y || x >= box.x + box.w || y >= box.y + box.h) return 0;
-      return data[((y - box.y) * box.w + (x - box.x)) * 4 + 3];
-    };
-    // The tip and its outline travel with the right hand. The left palm stays put.
-    assert.equal(alpha(layers.right, 18, 88), 255);
-    assert.equal(alpha(layers.right, 10, 88), 255);
-    assert.equal(alpha(layers.left, 18, 88), 0);
-    assert.equal(alpha(layers.left, 5, 60), 255);
-    // A hole inside the left palm, not open to the plate, stays with that palm.
-    fill(rgba, w, 4, 60, 12, 70, OUTLINE);
-    fill(rgba, w, 6, 62, 10, 68, WHITE);
-    const holed = splitIntroLogo(rgba, w, h);
-    assert.equal(alpha(holed.left, 7, 64), 255);
-    assert.equal(alpha(holed.right, 7, 64), 0);
-    assert.equal(introCompositeDelta(rgba, compositeIntroLogo(holed, w, h), holed, w).strokes, 0);
-
-    // A tip split from the front hand by its own outline stays with that hand.
-    const again = logo();
-    fill(again.rgba, again.w, 70, 72, 92, 96, OUTLINE);
-    fill(again.rgba, again.w, 74, 76, 88, 92, WHITE);
-    const own = splitIntroLogo(again.rgba, again.w, again.h);
-    assert.equal(alpha(own.right, 80, 84), 255);
-    assert.equal(alpha(own.left, 80, 84), 0);
-    assert.equal(introCompositeDelta(again.rgba, compositeIntroLogo(own, again.w, again.h), own, again.w).strokes, 0);
   });
 });

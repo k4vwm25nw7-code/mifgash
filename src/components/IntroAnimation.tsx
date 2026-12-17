@@ -15,8 +15,7 @@ import { INTRO_LAYER_BOXES, INTRO_LOGO_SIZE, introDurationMs, introMotion, intro
 
 import { colors } from './theme';
 
-const leftHand = require('@/assets/brand/intro/hand-left.png');
-const rightHand = require('@/assets/brand/intro/hand-right.png');
+const hands = require('@/assets/brand/intro/hands.png');
 const sparkImages = [
   require('@/assets/brand/intro/spark-1.png'),
   require('@/assets/brand/intro/spark-2.png'),
@@ -31,8 +30,7 @@ const place = (box: { x: number; y: number; w: number; h: number }) => ({
   width: share(box.w),
   height: share(box.h),
 });
-const leftPlace = place(INTRO_LAYER_BOXES.left);
-const rightPlace = place(INTRO_LAYER_BOXES.right);
+const handsPlace = place(INTRO_LAYER_BOXES.hands);
 const sparkPlaces = INTRO_LAYER_BOXES.sparks.map(place);
 
 void SplashScreen.preventAutoHideAsync();
@@ -93,19 +91,9 @@ export function IntroAnimation() {
   const bgStyle = useAnimatedStyle(() => ({
     opacity: 1 - Math.max(introPose(clock.value).exit, skip.value),
   }));
-  const leftStyle = useAnimatedStyle(() => {
-    const pose = introPose(clock.value);
-    return {
-      opacity: size.value > 0 ? 1 : 0,
-      transform: [{ translateX: pose.leftX * size.value }, { translateY: pose.shakeY * size.value }],
-    };
-  });
-  const rightStyle = useAnimatedStyle(() => {
-    const pose = introPose(clock.value);
-    return {
-      opacity: size.value > 0 ? 1 : 0,
-      transform: [{ translateX: pose.rightX * size.value }, { translateY: pose.shakeY * size.value }],
-    };
+  const logoStyle = useAnimatedStyle(() => {
+    const { logo } = introPose(clock.value);
+    return { opacity: size.value > 0 ? logo.opacity : 0, transform: [{ scale: logo.scale }] };
   });
   // Each style reads the shared values itself, so it updates on web as well.
   const sparkStyle = (t: number, markSize: number, k: number) => {
@@ -114,7 +102,7 @@ export function IntroAnimation() {
     const spark = pose.sparks[k];
     return {
       opacity: markSize > 0 ? spark.opacity : 0,
-      transform: [{ translateY: pose.shakeY * markSize }, { scale: spark.scale }],
+      transform: [{ scale: spark.scale }],
     };
   };
   const spark1Style = useAnimatedStyle(() => sparkStyle(clock.value, size.value, 0));
@@ -136,13 +124,14 @@ export function IntroAnimation() {
         onPress={() => setPhase('skip')}
         style={StyleSheet.absoluteFill}
       />
-      <View pointerEvents="none" onLayout={onMarkLayout} style={styles.mark}>
-        <Animated.View testID="intro-left" style={[styles.layer, leftPlace, moving ? leftStyle : styles.hidden]}>
-          <Image source={leftHand} resizeMode="stretch" accessible={false} style={styles.fill} />
-        </Animated.View>
-        <Animated.View testID="intro-right" style={[styles.layer, rightPlace, moving ? rightStyle : styles.hidden]}>
-          <Image source={rightHand} resizeMode="stretch" accessible={false} style={styles.fill} />
-        </Animated.View>
+      <Animated.View
+        testID="intro-logo"
+        pointerEvents="none"
+        onLayout={onMarkLayout}
+        style={[styles.mark, moving ? logoStyle : styles.hidden]}>
+        <View testID="intro-hands" style={[styles.layer, handsPlace]}>
+          <Image source={hands} resizeMode="stretch" accessible={false} style={styles.fill} />
+        </View>
         {sparkImages.map((source, k) => (
           <Animated.View
             key={k}
@@ -151,7 +140,7 @@ export function IntroAnimation() {
             <Image source={source} resizeMode="stretch" accessible={false} style={styles.fill} />
           </Animated.View>
         ))}
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 }
@@ -165,9 +154,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Full width on a phone, so the arms run to the screen's edges. The hands
-  // slide in from the mark's sides and are clipped there.
-  mark: { width: '100%', maxWidth: 560, aspectRatio: 1, overflow: 'hidden' },
+  // Full width on a phone, like the logo on the splash.
+  mark: { width: '100%', maxWidth: 560, aspectRatio: 1 },
   layer: { position: 'absolute' },
   // Web sizes an Image to its file unless width and height are given.
   fill: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },

@@ -1,13 +1,8 @@
-// Split the logo into the intro layers by masking original pixels: the left
-// hand with its arm, the right hand with its arm, and the three sparks.
-// Nothing is redrawn. The outer plate becomes transparent; pixels on the soft
-// rim between a stroke and the plate keep their colour as alpha over the plate
-// (so the edge stays smooth with no purple fringe). The two hands are told apart
-// by the dark outlines inside the clasp: each hand is the light area reachable
-// from its own side of the picture without crossing an outline. A fingertip the
-// front hand wraps around the other one is cut off by that outline, so it touches
-// neither edge; it belongs to the hand in front, crease and all. The
-// outlines go to the hand in front, so stacking the layers on the plate gives the logo.
+// Split the logo into the intro layers by masking original pixels: the whole
+// handshake as one intact layer and the three sparks. Nothing is redrawn. The
+// outer plate becomes transparent; pixels on the soft rim between a stroke and
+// the plate keep their colour as alpha over the plate (so the edge stays smooth
+// with no purple fringe). Stacking the layers on the plate gives the logo.
 // The picture's corner must be plate.
 
 // Distance from the plate colour within which a pixel is plate: first to find
@@ -31,8 +26,7 @@ export type LayerBox = { x: number; y: number; w: number; h: number };
 export type IntroLayer = { box: LayerBox; data: Uint8Array; pixels: number };
 export type IntroLayers = {
   plate: number[];
-  left: IntroLayer;
-  right: IntroLayer;
+  hands: IntroLayer;
   sparks: IntroLayer[];
 };
 
@@ -81,8 +75,7 @@ function flood(seeds: number[], w: number, h: number, labels: Int8Array, label: 
 }
 
 const OUTSIDE = -1;
-const LEFT = 1;
-const RIGHT = 2;
+const HANDS = 1;
 const SPARK = 3; // 3, 4, 5
 
 export function splitIntroLogo(rgba: Rgba, w: number, h: number): IntroLayers {
@@ -153,89 +146,7 @@ export function splitIntroLogo(rgba: Rgba, w: number, h: number): IntroLayers {
   const handId = strokes.indexOf(handStrokes[0]);
   const sparkIds = sparkStrokes.map((s) => strokes.indexOf(s));
 
-  // Each hand: the light pixels reachable from its own edge without crossing
-  // an outline. The two must not meet.
-  const onHands = (p: number) => comp[p] === handId;
-  const light = (p: number) => onHands(p) && (rgba[p * 4] + rgba[p * 4 + 1] + rgba[p * 4 + 2]) / 3 > INTRO_DARK_MAX;
-  const dark = (p: number) => onHands(p) && !light(p);
-  const column = (x: number) => Array.from({ length: h }, (_, y) => y * w + x);
-  flood(column(0), w, h, labels, LEFT, light);
-  flood(column(w - 1), w, h, labels, RIGHT, light);
-
-  // Fingertips and knuckles the outline cuts off from a palm. Follow that outline
-  // (4-connected, so it does not jump a corner onto the other hand). An island
-  // open to the plate is part of the hand in front. An island whose outline
-  // never meets the plate is a hole in a palm and stays with that palm.
-  const seen = new Uint8Array(n);
-  const marked = new Int32Array(n);
-  let epoch = 0;
-  for (let start = 0; start < n; start++) {
-    if (!light(start) || labels[start] !== 0 || seen[start]) continue;
-    const island: number[] = [];
-    const pending: number[] = [start];
-    seen[start] = 1;
-    epoch++;
-    const contour: number[] = [];
-    const pushContour = (r: number) => {
-      if (marked[r] === epoch) return;
-      marked[r] = epoch;
-      contour.push(r);
-    };
-    while (pending.length) {
-      const q = pending.pop() as number;
-      island.push(q);
-      const x = q % w;
-      const y = (q / w) | 0;
-      for (const r of [x > 0 ? q - 1 : -1, x < w - 1 ? q + 1 : -1, y > 0 ? q - w : -1, y < h - 1 ? q + w : -1]) {
-        if (r < 0) continue;
-        if (light(r) && labels[r] === 0 && !seen[r]) {
-          seen[r] = 1;
-          pending.push(r);
-        } else if (dark(r)) pushContour(r);
-      }
-    }
-    let onPlate = false;
-    for (let i = 0; i < contour.length; i++) {
-      const q = contour[i];
-      const x = q % w;
-      const y = (q / w) | 0;
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          if (!dx && !dy) continue;
-          const nx = x + dx;
-          const ny = y + dy;
-          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-          const r = ny * w + nx;
-          if (labels[r] === OUTSIDE) onPlate = true;
-          else if ((dx === 0 || dy === 0) && dark(r)) pushContour(r);
-        }
-      }
-    }
-    // Open to the plate: a fingertip of the hand in front, whether the outline
-    // meets the back palm, this hand's own palm, or only the plate.
-    if (onPlate) {
-      for (const q of island) labels[q] = RIGHT;
-    }
-  }
-
-  // Outlines touching the right hand (the one in front) are its own. The rest
-  // of the hands (other outlines, light islands) go to the nearest hand.
-  const touching = (label: number) => {
-    const seeds: number[] = [];
-    for (let p = 0; p < n; p++) {
-      if (labels[p] !== label) continue;
-      const x = p % w;
-      if (x > 0 && dark(p - 1)) seeds.push(p - 1);
-      if (x < w - 1 && dark(p + 1)) seeds.push(p + 1);
-      if (p >= w && dark(p - w)) seeds.push(p - w);
-      if (p + w < n && dark(p + w)) seeds.push(p + w);
-    }
-    return seeds;
-  };
-  const rightSeeds = touching(RIGHT);
-  const leftSeeds = touching(LEFT);
-  flood(rightSeeds, w, h, labels, RIGHT, (p) => dark(p) && labels[p] === 0);
-  flood(leftSeeds, w, h, labels, LEFT, (p) => dark(p) && labels[p] === 0);
+  for (let p = 0; p < n; p++) if (comp[p] === handId) labels[p] = HANDS;
   sparkIds.forEach((id, k) => {
     for (let p = 0; p < n; p++) if (comp[p] === id) labels[p] = SPARK + k;
   });
@@ -295,7 +206,14 @@ export function splitIntroLogo(rgba: Rgba, w: number, h: number): IntroLayers {
     alpha[p] = a;
     for (let c = 0; c < 3; c++) {
       const v = a ? plate[c] + ((rgba[i + c] - plate[c]) * 255) / a : 0;
-      color[i + c] = Math.max(0, Math.min(255, Math.round(v)));
+      let best = Math.max(0, Math.min(255, Math.round(v)));
+      // Over the plate this channel must give back the logo's value exactly.
+      for (const cand of [best - 1, best + 1]) {
+        if (cand < 0 || cand > 255) continue;
+        const err = (k: number) => Math.abs(Math.round((a * k + (255 - a) * plate[c]) / 255) - rgba[i + c]);
+        if (err(cand) < err(best)) best = cand;
+      }
+      color[i + c] = best;
     }
   }
 
@@ -333,20 +251,19 @@ export function splitIntroLogo(rgba: Rgba, w: number, h: number): IntroLayers {
 
   return {
     plate,
-    left: layer(LEFT),
-    right: layer(RIGHT),
+    hands: layer(HANDS),
     sparks: [0, 1, 2].map((k) => layer(SPARK + k)),
   };
 }
 
-/** The layers stacked on the plate at their places: left hand, right hand, sparks. */
+/** The layers stacked on the plate at their places: the hands, then the sparks. */
 export function compositeIntroLogo(layers: IntroLayers, w: number, h: number) {
   const out = new Uint8ClampedArray(w * h * 4);
   for (let i = 0; i < out.length; i += 4) {
     out.set(layers.plate, i);
     out[i + 3] = 255;
   }
-  for (const { box, data } of [layers.left, layers.right, ...layers.sparks]) {
+  for (const { box, data } of [layers.hands, ...layers.sparks]) {
     for (let y = 0; y < box.h; y++) {
       for (let x = 0; x < box.w; x++) {
         const s = (y * box.w + x) * 4;
@@ -366,7 +283,7 @@ export function compositeIntroLogo(layers: IntroLayers, w: number, h: number) {
  */
 export function introCompositeDelta(original: Rgba, composite: Rgba, layers: IntroLayers, w: number) {
   const covered = new Uint8Array(original.length / 4);
-  for (const { box, data } of [layers.left, layers.right, ...layers.sparks]) {
+  for (const { box, data } of [layers.hands, ...layers.sparks]) {
     for (let y = 0; y < box.h; y++) {
       for (let x = 0; x < box.w; x++) if (data[(y * box.w + x) * 4 + 3]) covered[(box.y + y) * w + box.x + x] = 1;
     }

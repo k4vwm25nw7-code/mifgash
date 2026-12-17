@@ -1,7 +1,6 @@
 // Mask assets/brand/logo-source.jpg into the intro layers (original pixels only):
-// hand-left.png and hand-right.png are the two hands with their arms, spark-N.png
-// the sparks. Fingertips the front hand wraps around the clasp stay with that
-// hand. Stacked on the logo's plate colour they must give the logo back.
+// hands.png is the whole handshake in one piece, spark-N.png the three sparks.
+// Stacked on the logo's plate colour they must give the logo back.
 // Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/make-intro-layers.mjs
 // Needs the dev dependency @playwright/test and Google Chrome, same as make-brand-assets.
 import { chromium } from '@playwright/test';
@@ -15,8 +14,8 @@ import { colors } from '../src/components/theme.ts';
 import { INTRO_LAYER_BOXES } from '../src/lib/intro.ts';
 import { compositeIntroLogo, hexColor, introCompositeDelta, splitIntroLogo } from '../src/lib/introLayers.ts';
 
-// Rounding of alpha on the soft rims; anything more means a layer lost or changed pixels.
-const MAX_STROKE_DELTA = 2;
+// The layers must rebuild the logo exactly.
+const MAX_STROKE_DELTA = 0;
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const outDir = fileURLToPath(new URL('../assets/brand/intro/', import.meta.url));
@@ -85,7 +84,7 @@ try {
 
   const plate = hexColor(layers.plate);
   if (plate !== colors.logoPlate) throw new Error(`logo plate ${plate}; set colors.logoPlate in theme.ts to it`);
-  const boxes = { left: layers.left.box, right: layers.right.box, sparks: layers.sparks.map((s) => s.box) };
+  const boxes = { hands: layers.hands.box, sparks: layers.sparks.map((s) => s.box) };
   if (JSON.stringify(boxes) !== JSON.stringify(INTRO_LAYER_BOXES)) {
     throw new Error(`layer boxes changed; set INTRO_LAYER_BOXES in src/lib/intro.ts to ${JSON.stringify(boxes)}`);
   }
@@ -93,8 +92,7 @@ try {
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   const files = [
-    ['hand-left.png', layers.left],
-    ['hand-right.png', layers.right],
+    ['hands.png', layers.hands],
     ...layers.sparks.map((layer, k) => [`spark-${k + 1}.png`, layer]),
   ];
   for (const [name, { box, data, pixels }] of files) {
