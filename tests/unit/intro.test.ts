@@ -51,9 +51,9 @@ function logo() {
 }
 
 describe('intro motion', () => {
-  it('lasts about a second and a half, in order: logo in, sparks, hold, fade', () => {
+  it('lasts about two seconds, in order: logo in, sparks, hold, fade', () => {
     const m = introMotion;
-    assert.ok(introDurationMs >= 1400 && introDurationMs <= 1500);
+    assert.ok(introDurationMs === 2190);
     assert.equal(introDurationMs, m.exitAtMs + m.exitMs);
     assert.equal(m.sparkAtMs.length, 3);
     assert.ok(m.sparkAtMs[0] >= m.logoMs * 0.8);

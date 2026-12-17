@@ -39,10 +39,10 @@ test('intro plays over the home screen, skips on tap, and replays on reload', as
   expect(ours).toEqual([]);
 });
 
-test('intro ends on its own within about a second and a half', async ({ page }) => {
+test('intro ends on its own within about two seconds', async ({ page }) => {
   await page.goto('');
   await expect(page.getByTestId('intro-skip')).toBeVisible();
-  await expect(page.getByTestId('intro-animation')).toHaveCount(0, { timeout: 3000 });
+  await expect(page.getByTestId('intro-animation')).toHaveCount(0, { timeout: 5000 });
 });
 
 test('reduced motion skips the intro', async ({ page }) => {

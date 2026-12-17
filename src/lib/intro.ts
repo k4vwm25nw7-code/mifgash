@@ -3,15 +3,15 @@
 // fades into the app. introPose is the whole motion as a function of time, so
 // the component runs one clock and the frames can be checked without a device.
 export const introMotion = {
-  logoMs: 520,
+  logoMs: 780,
   // The logo starts at this share of its size.
   logoFrom: 0.88,
-  sparkAtMs: [640, 750, 860],
-  sparkMs: 200,
+  sparkAtMs: [960, 1125, 1290],
+  sparkMs: 300,
   // Sparks start at this share of their size.
   sparkFrom: 0.6,
-  exitAtMs: 1180,
-  exitMs: 280,
+  exitAtMs: 1770,
+  exitMs: 420,
   skipMs: 140,
 } as const;
 
