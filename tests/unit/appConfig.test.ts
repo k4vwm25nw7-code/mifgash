@@ -81,10 +81,11 @@ describe('app.json', () => {
     }
   });
 
-  it('uses the icon plate colour for the splash screen and the adaptive icon', () => {
+  it('uses the icon plate colour for the adaptive icon and the logo plate for the splash screen', () => {
     const splash = plugin('expo-splash-screen');
     assert.equal(expo.android.adaptiveIcon.backgroundColor, '#35136A');
-    assert.equal(splash.backgroundColor, '#35136A');
+    // Same colour as the logo's own plate and the intro behind it, so there is no seam.
+    assert.equal(splash.backgroundColor, '#34116B');
   });
 
   it('configures expo-notifications with an existing Android icon and the icon colour', () => {
