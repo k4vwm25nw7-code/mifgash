@@ -1,8 +1,10 @@
 import { router } from 'expo-router';
 
+import { ACTION } from '@/lib/copy';
+
 import { Button } from './Button';
 
-export const FIND_PRO_LABEL = 'חיפוש בעלי מקצוע';
+export const FIND_PRO_LABEL = ACTION.findPros;
 
 function goToSearch() {
   router.push('/');

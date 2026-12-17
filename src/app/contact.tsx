@@ -11,6 +11,7 @@ import { Banner, GroupLabel, Section } from '@/components/Section';
 import { SuccessBurst } from '@/components/SuccessBurst';
 import { space, ui } from '@/components/theme';
 import { sendContactMessage } from '@/lib/api';
+import { ACTION } from '@/lib/copy';
 import {
   CONTACT_CATEGORIES,
   contactErrorText,
@@ -87,7 +88,7 @@ export default function Contact() {
             <Text role="status" style={styles.done}>
               {contactSubmitNoticeText(sentNotice)}
             </Text>
-            <Button title="חזרה לעמוד הבית" variant="secondary" onPress={backToBrowse.onPress} block />
+            <Button title={ACTION.backHome} variant="secondary" onPress={backToBrowse.onPress} block />
           </Section>
         </Reveal>
       ) : (

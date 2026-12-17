@@ -3,8 +3,8 @@ import { Link, type ExternalPathString } from 'expo-router';
 import { useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
-import { colors, fonts, radius, space, type, ui } from '@/components/theme';
-import { jerusalemDay } from '@/lib/domain';
+import { colors, fonts, space, type, ui } from '@/components/theme';
+import { ANONYMOUS_STUDENT_NAME, jerusalemDay } from '@/lib/domain';
 import { formatDayLabel, formatTimeRange } from '@/lib/format';
 import { copyText, type ShareResult } from '@/lib/share';
 import {
@@ -14,7 +14,7 @@ import {
   type WhatsAppDraftInput,
 } from '@/lib/whatsappDraft';
 
-import { Button } from './Button';
+import { Button, buttonStyles } from './Button';
 
 type Props = {
   draft: WhatsAppDraftInput;
@@ -24,7 +24,7 @@ type Props = {
 
 function draftName(name: string): string {
   const trimmed = name.replace(/\s+/g, ' ').trim();
-  return !trimmed || trimmed === 'תלמיד/ה' || trimmed === 'ללא שם' ? 'ללא שם' : trimmed;
+  return !trimmed || trimmed === ANONYMOUS_STUDENT_NAME || trimmed === 'ללא שם' ? 'ללא שם' : trimmed;
 }
 
 // Name, Israel date and hours, then the button. Used where the lesson card
@@ -77,8 +77,8 @@ export function WhatsAppDraftButton({ draft, phone }: Props) {
         rel="noopener noreferrer"
         accessibilityRole="link"
         accessibilityLabel={label}
-        style={styles.hit}>
-        <Text style={styles.linkLabel}>וואטסאפ</Text>
+        style={[buttonStyles.base, buttonStyles.secondary, styles.anchor]}>
+        <Text style={[buttonStyles.label, { color: colors.primary }]}>וואטסאפ</Text>
       </Link>
     );
   }
@@ -98,15 +98,6 @@ const styles = StyleSheet.create({
   name: { ...type.body, fontWeight: fonts.bold, color: colors.text },
   when: { ...type.small, color: colors.muted },
   wrap: { gap: space.xs, alignItems: 'flex-start' },
-  hit: {
-    backgroundColor: colors.primaryTint,
-    minHeight: 48,
-    paddingHorizontal: space.xl - 4,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-  },
-  linkLabel: { ...type.label, fontWeight: fonts.bold, color: colors.primary },
+  anchor: { alignSelf: 'flex-start' },
   ok: { ...type.small, color: colors.success },
 });

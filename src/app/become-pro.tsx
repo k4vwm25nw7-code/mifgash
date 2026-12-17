@@ -20,6 +20,7 @@ import { ErrorState, LoadingState } from '@/components/States';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
 import { addLessonType, addRule, fetchLocalities, getCalendar, getTutor, saveTutor, uploadAvatar } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { ACTION } from '@/lib/copy';
 import { AvatarError, chooseAvatar, type PickedAvatar } from '@/lib/avatar';
 import {
   CATEGORY_TEMPLATES,
@@ -770,7 +771,7 @@ function Done({ userId, domain, photoFailed }: { userId: string; domain: Domain;
           </Text>
           <View style={styles.shareRow}>
             <Button
-              title="העתקת קישור"
+              title={ACTION.copyLink}
               variant="secondary"
               onPress={async () => setResult((await copyText(url)) ? 'copied' : 'failed')}
             />

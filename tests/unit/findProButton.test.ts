@@ -18,7 +18,8 @@ const SCREENS = [
 describe('find-a-pro button', () => {
   it('is one secondary Button with the shared label and no copied colours', () => {
     const source = readFileSync(join(root, 'src/components/FindProButton.tsx'), 'utf8');
-    assert.match(source, /export const FIND_PRO_LABEL = 'חיפוש בעלי מקצוע'/);
+    assert.match(source, /export const FIND_PRO_LABEL = ACTION\.findPros/);
+    assert.match(readFileSync(join(root, 'src/lib/copy.ts'), 'utf8'), /findPros: 'חיפוש בעלי מקצוע'/);
     assert.match(source, /<Button title=\{FIND_PRO_LABEL\} variant="secondary"/);
     assert.doesNotMatch(source, /StyleSheet|backgroundColor|primaryTint|colors\./);
   });

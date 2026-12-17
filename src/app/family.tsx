@@ -22,6 +22,7 @@ import {
   type StudentProfile,
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { ACTION } from '@/lib/copy';
 import { finalConfirm } from '@/lib/confirm';
 import { ANONYMOUS_STUDENT_LABEL, canLeaveFamily, canRemoveMember, studentDisplayName } from '@/lib/domain';
 import { useFamily } from '@/lib/family';
@@ -403,8 +404,8 @@ function Invites({ family, me }: { family: Family; me: FamilyMember }) {
             {created.url}
           </Text>
           <Button
-            title="העתקת הקישור"
-            variant="ghost"
+            title={ACTION.copyLink}
+            variant="secondary"
             onPress={async () => {
               const ok = await copyText(created.url);
               setCreated({ ...created, result: ok ? 'copied' : 'failed' });

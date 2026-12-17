@@ -48,6 +48,7 @@ import { PageTitle } from '@/components/PageTitle';
 import { BackChevron, Icon } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
 import { ReviewList } from '@/components/ReviewList';
+import { SectionHeader } from '@/components/Section';
 import { SlotPicker } from '@/components/SlotPicker';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { BusyRegion, EmptyState, ErrorState } from '@/components/States';
@@ -96,7 +97,8 @@ import {
   type Tutor,
 } from '@/lib/domain';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
-import { copyText } from '@/lib/share';
+import { ACTION } from '@/lib/copy';
+import { copyText, type ShareResult } from '@/lib/share';
 
 const HERO_HEIGHT = 272;
 const HERO_AVATAR = 104;
@@ -185,9 +187,7 @@ function Services({
   const hasPackage = types.some((t) => packageLabel(t.package_sessions, t.package_price_ils));
   return (
     <View style={styles.services}>
-      <Text role="heading" aria-level={2} style={styles.sectionHeading}>
-        שירותים
-      </Text>
+      <SectionHeader>שירותים</SectionHeader>
       <View style={styles.servicesCard}>
         {types.map((t, i) => {
           const pkg = packageLabel(t.package_sessions, t.package_price_ils);
@@ -298,7 +298,7 @@ function ProfileDetails({ tutor, listedThisWeek }: { tutor: Tutor; listedThisWee
   const mode = modeLabel(tutor);
   const levels = tutor.levels.join(', ');
   const onlineOnly = tutor.online && !tutor.in_person;
-  // "מגיע/ה עד 15 ק״מ מרמת גן" under "הגעה"; the legacy regions under "אזורים" without a base.
+  // Coverage under "הגעה"; the legacy regions under "אזורים" without a base.
   const area =
     base === undefined || extraCount === undefined
       ? { label: 'הגעה', value: '' }
@@ -313,9 +313,7 @@ function ProfileDetails({ tutor, listedThisWeek }: { tutor: Tutor; listedThisWee
   if (rows.length === 0 && badges.length === 0) return null;
   return (
     <View style={styles.detailsCard}>
-      <Text role="heading" aria-level={2} style={styles.sectionHeading}>
-        פרטים
-      </Text>
+      <SectionHeader>פרטים</SectionHeader>
       {rows.map((row, i) => (
         <View key={row.label}>
           {i > 0 ? <View style={styles.hairline} /> : null}
@@ -438,8 +436,6 @@ function BookingHint() {
   return null;
 }
 
-const COPY_FEEDBACK_MS = 2500;
-
 function useWebHover(): [boolean, Pick<PressableProps, 'onHoverIn' | 'onHoverOut'>] {
   const [hover, setHover] = useState(false);
   if (Platform.OS !== 'web') return [false, {}];
@@ -448,53 +444,26 @@ function useWebHover(): [boolean, Pick<PressableProps, 'onHoverIn' | 'onHoverOut
 
 function CopyLink({ tutorId }: { tutorId: string }) {
   const origin = usePublicOrigin() ?? '';
-  const [copied, setCopied] = useState<boolean | null>(null);
-  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [hovered, hoverHandlers] = useWebHover();
+  const [result, setResult] = useState<ShareResult>(null);
 
-  function clearResetTimer() {
-    if (resetTimer.current != null) {
-      clearTimeout(resetTimer.current);
-      resetTimer.current = null;
-    }
-  }
-
-  useEffect(() => () => clearResetTimer(), []);
-
-  async function copy() {
-    clearResetTimer();
-    setCopied(await copyText(tutorShareUrl(origin, publicBase(), tutorId)));
-    resetTimer.current = setTimeout(() => {
-      resetTimer.current = null;
-      setCopied(null);
-    }, COPY_FEEDBACK_MS);
-  }
-  const label =
-    copied === true ? 'הקישור הועתק' : copied === false ? 'ההעתקה נכשלה' : 'העתקת קישור לעמוד';
   return (
     <View style={styles.copy}>
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel="העתקת קישור לעמוד"
-        onPress={copy}
-        {...hoverHandlers}
-        style={[styles.copyButton, hovered && styles.copyButtonHover]}>
-        <View style={styles.copyRow}>
-          {copied === true ? (
-            <Icon name="checkmark" size={20} color={colors.primary} />
-          ) : (
-            <Icon name="link-outline" size={20} color={copied === false ? colors.danger : colors.primary} />
-          )}
-          <Text
-            style={[styles.copyLabel, copied === false && styles.copyLabelError]}
-            numberOfLines={1}>
-            {label}
-          </Text>
-        </View>
-      </PressableScale>
-      {copied !== null ? (
-        <Text accessibilityLiveRegion="polite" style={styles.copyLive}>
-          {copied ? 'הקישור הועתק' : 'ההעתקה נכשלה'}
+      <Button
+        title={ACTION.copyLink}
+        variant="secondary"
+        block
+        onPress={() => {
+          void copyText(tutorShareUrl(origin, publicBase(), tutorId)).then((ok) => setResult(ok ? 'copied' : 'failed'));
+        }}
+      />
+      {result === 'copied' ? (
+        <Text role="status" accessibilityLiveRegion="polite" style={ui.success}>
+          הקישור הועתק
+        </Text>
+      ) : null}
+      {result === 'failed' ? (
+        <Text role="alert" accessibilityLiveRegion="polite" style={ui.error}>
+          ההעתקה נכשלה. נסו שוב.
         </Text>
       ) : null}
     </View>
@@ -936,9 +905,7 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
             <Animated.View style={[styles.loadedBody, loadedFade]} pointerEvents={loading ? 'none' : 'auto'}>
               {data.tutor.bio ? (
                 <View style={styles.about}>
-                  <Text role="heading" aria-level={2} style={styles.sectionHeading}>
-                    אודות
-                  </Text>
+                  <SectionHeader>אודות</SectionHeader>
                   <Text style={styles.bioText}>{data.tutor.bio}</Text>
                 </View>
               ) : null}
@@ -1119,7 +1086,6 @@ const styles = StyleSheet.create({
     minHeight: 480,
   },
   about: { gap: space.sm },
-  sectionHeading: { ...type.label, color: colors.muted },
   bioText: { ...type.body, color: colors.text },
   detailsCard: { ...ui.card, gap: 0, paddingVertical: space.md },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginHorizontal: space.lg },
@@ -1184,27 +1150,6 @@ const styles = StyleSheet.create({
   skeletonCtaPrice: { width: 56, height: 36, borderRadius: radius.md },
   contactGroup: { gap: space.sm, width: '100%' },
   copy: { gap: space.xs, width: '100%' },
-  copyButton: {
-    alignSelf: 'stretch',
-    minHeight: 44,
-    paddingHorizontal: space.xl - 4,
-    paddingVertical: 12,
-    borderRadius: radius.md,
-    backgroundColor: colors.primaryTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  copyButtonHover: { backgroundColor: colors.primaryTintHover },
-  copyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.sm,
-    alignSelf: 'stretch',
-  },
-  copyLabel: { ...type.body, color: colors.primary, fontWeight: fonts.bold },
-  copyLabelError: { color: colors.danger },
-  copyLive: { position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' },
   topBar: { position: 'absolute', top: 0, left: 0, right: 0 },
   barRow: {
     flex: 1,

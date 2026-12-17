@@ -1,6 +1,9 @@
 // Labels for family members and invites. Uses only names the viewer can
 // already see (member names, visible student profiles, the invite's inviter
-// name); never falls back to emails. Import-free so `node --test` can load it.
+// name); never falls back to emails. Import-free aside from domain, so
+// `node --test` can load it.
+
+import { ANONYMOUS_STUDENT_NAME } from './domain.ts';
 
 type Member = { name: string; role: 'parent' | 'child'; student_profile_id: string | null };
 type Profile = { id: string; name: string };
@@ -8,8 +11,8 @@ type Profile = { id: string; name: string };
 const PARENT = 'הורה';
 const STUDENT = 'תלמיד';
 
-// 'תלמיד/ה' is the stored placeholder for an unnamed student profile.
-const shown = (name: string) => (['תלמיד/ה', 'ללא שם'].includes(name.trim()) ? 'ללא שם' : name);
+// ANONYMOUS_STUDENT_NAME is the stored placeholder for an unnamed student profile.
+const shown = (name: string) => ([ANONYMOUS_STUDENT_NAME, 'ללא שם'].includes(name.trim()) ? 'ללא שם' : name);
 
 // The member's display name and the muted role line under it. An unnamed
 // member is shown by role (or a child by its student profile name), and the
