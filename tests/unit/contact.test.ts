@@ -194,8 +194,10 @@ describe('rateLimitKey', () => {
     assert.equal(rateLimitKey(h({ 'x-forwarded-for': '198.51.100.1' }), user), `user:${user}`);
   });
 
-  it('leaves signed-out callers without a trusted IP in the shared bucket', () => {
-    assert.equal(rateLimitKey(h({}), null), 'unknown');
+  it('refuses a signed-out caller with no trusted IP instead of a shared bucket', () => {
+    assert.equal(rateLimitKey(h({}), null), null);
+    assert.equal(rateLimitKey(h({ 'x-forwarded-for': '198.51.100.1' }), null), null);
+    assert.equal(rateLimitKey(h({ 'cf-connecting-ip': '   ' }), null), null);
   });
 });
 
