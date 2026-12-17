@@ -11,6 +11,7 @@ import { Enter } from '@/components/Enter';
 import { ContactBlock } from '@/components/ContactBlock';
 import { ContentActions } from '@/components/ContentActions';
 import { Field } from '@/components/Field';
+import { Icon } from '@/components/Icon';
 import { MoveLessonSheet } from '@/components/MoveLessonSheet';
 import { PressableScale } from '@/components/PressableScale';
 import { ScreenShell } from '@/components/ScreenShell';
@@ -273,7 +274,7 @@ function NextLesson({ next, onPress }: { next: Booking | undefined; onPress: () 
           </Text>
         ) : null}
       </View>
-      <Text style={styles.nextChevron}>‹</Text>
+      <Icon name="chevron-back" size={18} color={colors.onBrandMuted} />
     </PressableScale>
   );
 }
@@ -691,7 +692,6 @@ const styles = StyleSheet.create({
     color: colors.onPrimary,
     alignSelf: 'stretch',
   },
-  nextChevron: { ...type.heading, color: colors.onBrandMuted },
   skeletonNextLabel: { width: 80, height: 12 },
   skeletonNextWhen: { width: 200, height: 18, marginTop: space.xs },
   list: { gap: space.md },

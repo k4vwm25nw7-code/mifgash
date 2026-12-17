@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { Icon } from './Icon';
 import { PressableScale } from './PressableScale';
 import { colors, fonts, radius, shadow, space, type } from './theme';
 
@@ -11,9 +12,7 @@ export function LinkCard({ title, hint, onPress }: { title: string; hint: string
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.hint}>{hint}</Text>
       </View>
-      <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.chevron}>
-        ‹
-      </Text>
+      <Icon name="chevron-back" size={18} color={colors.muted} />
     </PressableScale>
   );
 }
@@ -35,5 +34,4 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 2, alignItems: 'flex-start' },
   title: { ...type.label, fontWeight: fonts.bold, color: colors.text },
   hint: { ...type.small, color: colors.muted },
-  chevron: { ...type.heading, color: colors.muted },
 });

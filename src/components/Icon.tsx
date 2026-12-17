@@ -57,3 +57,9 @@ export type IconProps = ComponentProps<typeof MifgashIcon>;
 export function Icon(props: IconProps) {
   return <MifgashIcon aria-hidden accessible={false} importantForAccessibility="no" {...props} />;
 }
+
+// The back control's chevron: the same glyph as the row chevrons, mirrored to
+// point at the RTL start edge (the font has no forward chevron).
+export function BackChevron({ color }: { color: string }) {
+  return <Icon name="chevron-back" size={22} color={color} style={{ transform: [{ scaleX: -1 }] }} />;
+}
