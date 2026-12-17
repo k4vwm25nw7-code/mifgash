@@ -27,6 +27,9 @@ test('a. signed-out browse shows the hero and loads tutors', async ({ page }) =>
   await expect(page.getByText('רואים מועדים פנויים וקובעים שיעור בכמה הקשות.')).toHaveCount(0);
   await expect(cards(page).first()).toBeVisible();
   await expect(page.getByText(/^נמצאו \d+ מורים$/)).toBeVisible();
+  // Ratings stay on the full profile. Preview cards show none, even when the tutor has reviews.
+  await expect(cards(page).filter({ hasText: '★' })).toHaveCount(0);
+  await expect(cards(page).getByText('פנוי השבוע', { exact: true })).toHaveCount(0);
 });
 
 test('b. filters: academic then music; the sheet count matches the list', async ({ page }) => {

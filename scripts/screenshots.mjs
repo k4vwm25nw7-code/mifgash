@@ -964,7 +964,7 @@ try {
       file: '01-browse',
       opts: {
         path: '',
-        waitFor: [`נמצאו ${demos.length} מורים`, '★ 4.8 (12)', 'כל המקצועות', 'מתי שנוח', demos[0].display_name],
+        waitFor: [`נמצאו ${demos.length} מורים`, 'כל המקצועות', 'מתי שנוח', demos[0].display_name],
       },
     },
     {

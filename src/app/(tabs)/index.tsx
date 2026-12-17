@@ -769,13 +769,7 @@ export default function Browse() {
                 </View>
               ) : null}
               {sorted?.map(({ tutor, match }, i) => (
-                <TutorCard
-                  key={tutor.id}
-                  tutor={tutor}
-                  index={i}
-                  match={match}
-                  stats={statsMap?.get(tutor.id)}
-                />
+                <TutorCard key={tutor.id} tutor={tutor} index={i} match={match} />
               ))}
             </View>
           </View>
