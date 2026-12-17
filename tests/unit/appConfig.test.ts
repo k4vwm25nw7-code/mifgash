@@ -149,6 +149,7 @@ describe('web icons', () => {
     assert.equal(pngSize(expo.web.favicon), '48x48');
     assert.match(html, /rel="icon" href=\{`\$\{BASE\}\/favicon\.ico\?v=3`\}/);
     assert.match(html, /rel="manifest" href=\{`\$\{BASE\}\/manifest\.webmanifest\?v=3`\}/);
-    assert.match(html, /og-image\.png\?v=3/);
+    assert.match(html, /content=\{OG_IMAGE\}/);
+    assert.equal(pngSize('public/og-leenk.png'), '1200x630');
   });
 });

@@ -3,15 +3,16 @@ import type { PropsWithChildren } from 'react';
 
 import { colors } from '@/components/theme';
 import { SUPABASE_URL } from '@/lib/config';
+import {
+  DEFAULT_OG_DESCRIPTION as DESCRIPTION,
+  DEFAULT_OG_IMAGE as OG_IMAGE,
+  DEFAULT_OG_IMAGE_ALT as OG_IMAGE_ALT,
+  DEFAULT_OG_TITLE as TITLE,
+  SITE_URL,
+} from '@/lib/ogTags';
 
 // Web-only root document for every statically rendered page. Runs in Node.
 const BASE = process.env.EXPO_BASE_URL ?? '';
-
-const DESCRIPTION =
-  'Leenk (לינק) מחברת תלמידים והורים למורים פרטיים בכל הארץ: מחפשים לפי מקצוע, יישוב ומחיר, ושולחים בקשה לשיעור בכמה הקשות.';
-const SITE_URL = 'https://mifgash-il.pages.dev/';
-const OG_IMAGE = `${SITE_URL}og-image.png?v=3`;
-const OG_IMAGE_ALT = 'Leenk – מורים פרטיים בישראל';
 
 export default function Root({ children }: PropsWithChildren) {
   const { bodyAttributes, bodyNodes, htmlAttributes, headNodes } = useServerDocumentContext();
@@ -28,7 +29,7 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="description" content={DESCRIPTION} />
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content="Leenk" />
-        <meta property="og:title" content="Leenk – לינק למורים פרטיים" />
+        <meta property="og:title" content={TITLE} />
         <meta property="og:description" content={DESCRIPTION} />
         <meta property="og:url" content={SITE_URL} />
         <meta property="og:image" content={OG_IMAGE} />
@@ -37,14 +38,15 @@ export default function Root({ children }: PropsWithChildren) {
         <meta property="og:image:alt" content={OG_IMAGE_ALT} />
         <meta property="og:locale" content="he_IL" />
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="Leenk – לינק למורים פרטיים" />
+        <meta name="twitter:title" content={TITLE} />
         <meta name="twitter:description" content={DESCRIPTION} />
         <meta name="twitter:image" content={OG_IMAGE} />
+        <meta name="twitter:image:alt" content={OG_IMAGE_ALT} />
         <link rel="preconnect" href={SUPABASE_URL} crossOrigin="" />
         <link rel="icon" href={`${BASE}/favicon.ico?v=3`} />
         <link rel="manifest" href={`${BASE}/manifest.webmanifest?v=3`} />
         <link rel="apple-touch-icon" sizes="180x180" href={`${BASE}/apple-touch-icon.png?v=3`} />
-        <title>Leenk – לינק למורים פרטיים</title>
+        <title>{TITLE}</title>
         <ScrollViewStyleReset />
         {/* Web crossfade for book, login and contact. The API is only started
             when the browser has it and motion is allowed; this keeps the
