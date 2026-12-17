@@ -50,6 +50,7 @@ describe('lessonEvent', () => {
     assert.equal(e.description.includes('דנה'), false);
   });
   it('locations: online only, in person only, unknown tutor; no lesson type', () => {
+    assert.equal(lessonEvent(input).location, 'אונליין או פרונטלי (מרכז), בתיאום עם בעל המקצוע');
     assert.equal(lessonEvent({ ...input, tutor: { ...tutor, in_person: false } }).location, 'אונליין');
     assert.equal(lessonEvent({ ...input, tutor: { ...tutor, online: false } }).location, 'פרונטלי (מרכז)');
     assert.equal(
@@ -62,8 +63,8 @@ describe('lessonEvent', () => {
     );
     const bare = lessonEvent({ ...input, tutor: null, lessonType: null, note: ' ' });
     assert.equal(bare.location, '');
-    assert.equal(bare.title, 'שיעור עם המורה · שיעור');
-    assert.deepEqual(bare.description.split('\n'), ['שיעור עם המורה', input.link]);
+    assert.equal(bare.title, 'שיעור עם בעל המקצוע · שיעור');
+    assert.deepEqual(bare.description.split('\n'), ['שיעור עם בעל המקצוע', input.link]);
   });
 });
 

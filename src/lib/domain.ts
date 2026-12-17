@@ -379,6 +379,13 @@ export function domainTerms(domain: Domain | undefined): DomainTerms {
   return domain ? CATEGORY_TEMPLATES[domain].terms : DEFAULT_TERMS;
 }
 
+// People in search. No category yet stays profession-neutral; a chosen category keeps its own word.
+export function browseRole(domain: Domain | null | undefined): { pro: string; pros: string } {
+  if (!domain) return { pro: 'בעל מקצוע', pros: 'בעלי מקצוע' };
+  const { pro, pros } = domainTerms(domain);
+  return { pro, pros };
+}
+
 // The add/edit label for a service. Sport says אימון; every other category says שיעור.
 export function serviceFormTitle(domain: Domain | null | undefined, editing: boolean): string {
   const noun = domain === 'fitness' ? 'סוג אימון' : 'סוג שיעור';
@@ -800,10 +807,11 @@ export function toggleTeachingMode(
   return next.length > 0 ? next : undefined;
 }
 
-// "אצל המאמן" for fitness, "אצל המורה" otherwise.
+// "אצל המאמן" for fitness, "אצל המורה" for a tutoring category, "אצל בעל המקצוע" when none is chosen.
 export function teachingModeLabel(mode: TeachingMode, domain?: Domain): string {
   if (mode === 'online') return 'אונליין';
   if (mode === 'in_person') return 'פרונטלי';
+  if (!domain) return 'אצל בעל המקצוע';
   return `אצל ה${domainTerms(domain).pro}`;
 }
 
@@ -1491,7 +1499,7 @@ export function cancelBeforeLessonPhrase(hours: number, opts?: { reschedule?: bo
 
 /** My lessons: shown once the student can no longer cancel or move a lesson. */
 export function closedChangeNotice(hours: number): string {
-  return `${cancelBeforeLessonPhrase(hours, { reschedule: true })}. לשינוי יש לפנות למורה.`;
+  return `${cancelBeforeLessonPhrase(hours, { reschedule: true })}. לשינוי יש לפנות לבעל המקצוע.`;
 }
 
 /** Book screen "מה קורה אחרי" copy: how late a lesson may be cancelled or moved. */
@@ -2372,7 +2380,7 @@ export function tutorMonthStats(input: MonthStatsInput, month: string, now: Date
   };
 }
 
-export const DELETED_TUTOR_LABEL = 'החשבון של המורה נמחק';
+export const DELETED_TUTOR_LABEL = 'החשבון של בעל המקצוע נמחק';
 // Stored by the database for unnamed or anonymized students; shown as 'ללא שם'.
 export const ANONYMOUS_STUDENT_NAME = 'תלמיד/ה';
 export const ANONYMOUS_STUDENT_LABEL = 'ללא שם';

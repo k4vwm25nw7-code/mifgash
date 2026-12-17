@@ -42,9 +42,9 @@ test.afterAll(async () => {
 
 test('signed-out: filtered search shows the alert CTA and opens login', async ({ page }) => {
   await page.goto('');
-  await expect(page.getByText(/^נמצאו \d+ מורים$/)).toBeVisible();
+  await expect(page.getByText(/^נמצאו \d+ בעלי מקצוע$/)).toBeVisible();
   await applyMathFilter(page);
-  const saveAlert = page.getByRole('button', { name: 'התראה על מורים חדשים', exact: true });
+  const saveAlert = page.getByRole('button', { name: 'התראה על בעלי מקצוע חדשים', exact: true });
   await expect(saveAlert).toBeVisible();
   await saveAlert.click();
   await expect(page).toHaveURL(/\/login/);
@@ -58,9 +58,9 @@ test('signed-in: save alert shows success banner', async ({ browser }) => {
     const loaded = roleLoaded(page);
     await page.goto('');
     await loaded;
-    await expect(page.getByText(/^נמצאו \d+ מורים$/)).toBeVisible();
+    await expect(page.getByText(/^נמצאו \d+ בעלי מקצוע$/)).toBeVisible();
     await applyMathFilter(page);
-    await page.getByRole('button', { name: 'התראה על מורים חדשים', exact: true }).click();
+    await page.getByRole('button', { name: 'התראה על בעלי מקצוע חדשים', exact: true }).click();
     await expect(page.getByText(ALERT_SAVED_MESSAGE)).toBeVisible();
   } finally {
     await context.close();

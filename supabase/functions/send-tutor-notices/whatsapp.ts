@@ -134,7 +134,7 @@ function forWhom(studentName: string | undefined): string {
 }
 
 function tutorLabel(name: string | undefined): string {
-  return namedPerson(name) || 'המורה';
+  return namedPerson(name) || 'בעל המקצוע';
 }
 
 function israelDate(iso: string | undefined): string {
@@ -206,7 +206,7 @@ export function whatsappVariables(key: WhatsAppTemplateKey, facts: NoticeFacts):
     case 'new_tutor_alert': {
       const name = namedPerson(facts.tutorName);
       const subjects = (facts.subjects ?? []).map((s) => s.trim()).filter(Boolean).join(', ');
-      const who = name && subjects ? `${name}, ${subjects}` : name || subjects || 'מורה חדש';
+      const who = name && subjects ? `${name}, ${subjects}` : name || subjects || 'בעל מקצוע חדש';
       const price =
         typeof facts.priceIls === 'number' && facts.priceIls > 0
           ? `החל מ-${facts.priceIls} שקלים לשיעור.`

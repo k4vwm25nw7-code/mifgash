@@ -15,7 +15,7 @@ import { useFamily } from '@/lib/family';
 import { ANONYMOUS_STUDENT_LABEL, studentDisplayName } from '@/lib/domain';
 import { inviteTitle } from '@/lib/familyLabels';
 
-const browseAction = { title: 'מציאת מורה', onPress: () => router.push('/') };
+const browseAction = { title: 'מציאת בעל מקצוע', onPress: () => router.push('/') };
 
 // Server error text -> Hebrew.
 function joinError(message: string): string {

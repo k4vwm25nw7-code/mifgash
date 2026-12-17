@@ -94,7 +94,7 @@ describe('alertSummary', () => {
     assert.equal(alertSummary({ id: 'a', mode: 'online' }), 'אונליין בלבד');
     assert.equal(
       alertSummary({ id: 'a', mode: 'in_person', modes: ['online', 'at_home'] }),
-      'אונליין, אצל המורה',
+      'אונליין, אצל בעל המקצוע',
     );
   });
 

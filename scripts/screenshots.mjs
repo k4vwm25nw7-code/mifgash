@@ -964,7 +964,7 @@ try {
       file: '01-browse',
       opts: {
         path: '',
-        waitFor: [`נמצאו ${demos.length} מורים`, 'כל המקצועות', 'מתי שנוח', demos[0].display_name],
+        waitFor: [`נמצאו ${demos.length} בעלי מקצוע`, 'כל המקצועות', 'מתי שנוח', demos[0].display_name],
       },
     },
     {
@@ -1019,10 +1019,10 @@ try {
       }
     }
   } else {
-  await shoot(cdp, '1-browse', { path: '', waitFor: [`נמצאו ${demos.length} מורים`, 'כל המקצועות', 'מתי שנוח', ...demos.map((row) => row.display_name)] });
+  await shoot(cdp, '1-browse', { path: '', waitFor: [`נמצאו ${demos.length} בעלי מקצוע`, 'כל המקצועות', 'מתי שנוח', ...demos.map((row) => row.display_name)] });
   await shoot(cdp, 'v4-browse-music', {
     path: '',
-    waitFor: ['כל המקצועות', `נמצאו ${demos.length} מורים`],
+    waitFor: ['כל המקצועות', `נמצאו ${demos.length} בעלי מקצוע`],
     before: async () => {
       await tap(cdp, 'כל המקצועות');
       await sleep(800, undefined, { signal });
@@ -1071,7 +1071,7 @@ try {
   // The filter sheet with its day strip open and the live count on the button.
   await shoot(cdp, 'v2-search-date', {
     path: '',
-    waitFor: [`נמצאו ${demos.length} מורים`, 'כל המקצועות'],
+    waitFor: [`נמצאו ${demos.length} בעלי מקצוע`, 'כל המקצועות'],
     before: async () => {
       await tap(cdp, 'כל המקצועות');
       await waitForText(cdp, ['אופן הלימוד', 'מחיר לשיעור', `הצגת ${demos.length} מורים`]);
@@ -1106,7 +1106,7 @@ try {
   await shoot(cdp, 'v6-tabs-student', {
     path: '',
     session: student.session,
-    waitFor: [`נמצאו ${demos.length} מורים`, 'חיפוש', 'מועדפים', 'השיעורים שלי', 'פרופיל'],
+    waitFor: [`נמצאו ${demos.length} בעלי מקצוע`, 'חיפוש', 'מועדפים', 'השיעורים שלי', 'פרופיל'],
   });
   await shoot(cdp, 'v6-tabs-tutor', {
     path: 'dashboard',
@@ -1121,17 +1121,17 @@ try {
   await shoot(cdp, 'v7-favorites-empty', {
     path: 'favorites',
     session: learner.session,
-    waitFor: ['מועדפים', 'עוד לא שמרת מורים.', 'חיפוש מורים'],
+    waitFor: ['מועדפים', 'עוד לא שמרת בעלי מקצוע.', 'חיפוש בעלי מקצוע'],
   });
   await shoot(cdp, 'v7-favorites', {
     path: 'favorites',
     session: student.session,
-    waitFor: ['המורים ששמרת', ...fx.favorites.map((f) => f.tutors.display_name)],
+    waitFor: ['בעלי המקצוע ששמרת', ...fx.favorites.map((f) => f.tutors.display_name)],
   });
   await shoot(cdp, 'v9-tutor-alert-cta', {
     path: '',
     session: student.session,
-    waitFor: [`נמצאו ${demos.length} מורים`],
+    waitFor: [`נמצאו ${demos.length} בעלי מקצוע`],
     before: async () => {
       await tapAria(cdp, 'סינון');
       await sleep(600, undefined, { signal });
@@ -1150,7 +1150,7 @@ try {
   await shoot(cdp, 'v8-sort-sheet', {
     path: '',
     session: student.session,
-    waitFor: ['מיון: מומלצים', `נמצאו ${demos.length} מורים`],
+    waitFor: ['מיון: מומלצים', `נמצאו ${demos.length} בעלי מקצוע`],
     images: false,
     before: async () => {
       await tapAria(cdp, 'מיון');
@@ -1191,7 +1191,7 @@ try {
   await shoot(cdp, 'v7-favorites-search', {
     path: '',
     session: student.session,
-    waitFor: [`נמצאו ${demos.length} מורים`, 'מועדפים'],
+    waitFor: [`נמצאו ${demos.length} בעלי מקצוע`, 'מועדפים'],
     before: async () => {
       const deadline = Date.now() + 20000;
       while (!(await cdp.eval(`document.querySelectorAll('[aria-pressed="true"][aria-label="הסרה ממועדפים"]').length === ${fx.favorites.length}`))) {
@@ -1204,7 +1204,7 @@ try {
   await shoot(cdp, 'states-empty', {
     path: 'my-bookings',
     session: student.session,
-    waitFor: ['השיעורים שלי', 'אין שיעורים קרובים.', 'מציאת מורה'],
+    waitFor: ['השיעורים שלי', 'אין שיעורים קרובים.', 'מציאת בעל מקצוע'],
   });
   await shoot(cdp, 'v6-family', {
     path: 'family',

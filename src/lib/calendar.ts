@@ -57,7 +57,7 @@ function lessonLocation(tutor: LessonEventInput['tutor']): string {
     ? `${tutor.base_locality.name_he} והסביבה`
     : tutor.regions.filter((r) => r !== 'אונליין').join(', ');
   const inPerson = place ? `פרונטלי (${place})` : 'פרונטלי';
-  if (tutor.online && tutor.in_person) return `אונליין או ${inPerson}, בתיאום עם המורה`;
+  if (tutor.online && tutor.in_person) return `אונליין או ${inPerson}, בתיאום עם בעל המקצוע`;
   if (tutor.in_person) return inPerson;
   return tutor.online ? 'אונליין' : '';
 }
@@ -66,7 +66,7 @@ export function lessonEvent(input: LessonEventInput): CalendarEvent {
   const { tutor, viewer } = input;
   const what = input.lessonType ?? 'שיעור';
   // The tutor sees no student identity: the lesson type alone.
-  const withWhom = viewer === 'student' ? (tutor?.display_name ?? 'המורה') : null;
+  const withWhom = viewer === 'student' ? (tutor?.display_name ?? 'בעל המקצוע') : null;
   const lines = [withWhom ? `${what} עם ${withWhom}` : what];
   if (viewer === 'student' && tutor) {
     if (tutor.phone) lines.push(`טלפון: ${tutor.phone}`);
