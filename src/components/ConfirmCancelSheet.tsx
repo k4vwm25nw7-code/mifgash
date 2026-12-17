@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { BottomSheet } from '@/components/LazySheet';
+import { haptic } from '@/components/PressableScale';
 import { Banner } from '@/components/Section';
 import { colors, fonts, space, type, ui } from '@/components/theme';
 import { setBookingStatus, type Booking } from '@/lib/api';
@@ -33,9 +34,11 @@ export function ConfirmCancelSheet({ open, onClose, booking, partyName, onCancel
     setError(null);
     try {
       await setBookingStatus(booking.id, 'cancelled');
+      haptic('success');
       onCancelled();
       onClose();
     } catch {
+      haptic('error');
       setError('הביטול נכשל. ייתכן שעבר מועד הביטול.');
     } finally {
       setBusy(false);

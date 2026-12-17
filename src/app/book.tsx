@@ -6,6 +6,7 @@ import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { Enter } from '@/components/Enter';
 import { Field } from '@/components/Field';
+import { haptic } from '@/components/PressableScale';
 import { backTo, ScreenShell } from '@/components/ScreenShell';
 import { Banner, Section } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
@@ -221,15 +222,18 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
       try {
         relation = await blockRelation(tutor.id);
       } catch {
+        haptic('error');
         setError('לא הצלחנו לבדוק אם אפשר לקבוע. נסו שוב.');
         return;
       }
       if (forbidsContact(relation)) {
+        haptic('error');
         setError(CONTACT_FORBIDDEN_MESSAGE);
         return;
       }
       setResult(await bookSlot(lessonType.id, start, note, family.selectedId ?? undefined));
     } catch (e) {
+      haptic('error');
       setError(mapBookingError(e instanceof Error ? e.message : '', false));
     } finally {
       setBusy(false);

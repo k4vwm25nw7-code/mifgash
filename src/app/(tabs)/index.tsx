@@ -56,6 +56,7 @@ import {
   formatModeParam,
   GENDER_LABELS,
   localityMatch,
+  applyRememberedFilters,
   parseDomain,
   parseModeParam,
   pickSummary,
@@ -71,6 +72,7 @@ import {
 } from '@/lib/domain';
 import { heroArtFrame, heroChromeHeight } from '@/lib/heroArt';
 import { pullRefreshesSearch, searchResultOnFailure } from '@/lib/searchRefresh';
+import { loadSearchFilters, saveSearchFilters } from '@/lib/searchMemory';
 import { loadStudentLocality, saveStudentLocality } from '@/lib/studentLocality';
 import { useToday } from '@/lib/useToday';
 
@@ -326,7 +328,8 @@ export default function Browse() {
   useEffect(() => {
     let active = true;
     (async () => {
-      let id = await loadStudentLocality();
+      const [storedId, remembered] = await Promise.all([loadStudentLocality(), loadSearchFilters()]);
+      let id = storedId;
       if (id !== null) {
         // A remembered id that is no longer in the list is forgotten.
         const all = await fetchLocalities().catch(() => null);
@@ -337,13 +340,22 @@ export default function Browse() {
         if (all && active) setLocalities(all);
       }
       if (!active) return;
-      if (id !== null) setQuery((q) => (q.locality === undefined ? { ...q, locality: id } : q));
+      setQuery((q) => {
+        const withLocality = id !== null && q.locality === undefined ? { ...q, locality: id } : q;
+        // A category or location from the link (?c=, ?mode=) wins over the same remembered field.
+        return applyRememberedFilters(withLocality, remembered);
+      });
       setReady(true);
     })();
     return () => {
       active = false;
     };
-  }, []);
+  }, [setQuery]);
+
+  // The filters are remembered for the next visit, once the remembered ones are applied.
+  useEffect(() => {
+    if (ready) void saveSearchFilters(query);
+  }, [ready, query]);
 
   // Names and coordinates for the chosen locality and the cards' distances.
   const wantLocalities = query.locality !== undefined && localities === null;

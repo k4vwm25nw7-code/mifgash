@@ -964,6 +964,83 @@ export function parseStoredLocality(raw: string | null | undefined): number | nu
   return Number(raw);
 }
 
+// Device storage key for the last search filters (searchMemory.ts).
+export const SEARCH_FILTERS_KEY = 'mifgash.searchFilters';
+
+// The search price caps ("עד ₪100" ...); a remembered cap must be one of them.
+export const SEARCH_PRICE_CAPS = [100, 150, 200] as const;
+
+// The filters search remembers on the device: the category and its picks.
+// The locality is remembered on its own (STUDENT_LOCALITY_KEY) and a chosen
+// day is not kept, since it goes stale.
+export type RememberedFilters = Omit<TutorFilters, 'locality'>;
+
+const stringsOf = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+
+// Only known values survive, so an old or tampered entry never reaches the query.
+export function rememberedFilters(input: unknown): RememberedFilters {
+  if (!input || typeof input !== 'object') return {};
+  const o = input as Record<string, unknown>;
+  const domain = typeof o.domain === 'string' ? parseDomain(o.domain) : undefined;
+  const subjectGroup = domain ? subjectsOf(domain) : DOMAIN_KEYS.flatMap(subjectsOf);
+  const levelGroup = domain ? levelsOf(domain) : DOMAIN_KEYS.flatMap(levelsOf);
+  const subjects = keepFilter(stringsOf(o.subjects), subjectGroup);
+  const levels = keepFilter(stringsOf(o.levels), levelGroup);
+  const out: RememberedFilters = {};
+  if (domain) out.domain = domain;
+  if (subjects) out.subjects = subjects;
+  if (levels) out.levels = levels;
+  const units = pruneBagrutUnits(stringsOf(o.units), subjects ?? [], levels ?? []);
+  if (units) out.units = units;
+  const mode = selectedModes(typeof o.mode === 'string' ? [o.mode] : stringsOf(o.mode));
+  if (mode) out.mode = mode;
+  if (SEARCH_PRICE_CAPS.some((c) => c === o.maxPrice)) out.maxPrice = o.maxPrice as number;
+  if (o.week === true) out.week = true;
+  if (hasGenderFilter(domain) && TUTOR_GENDERS.some((g) => g === o.gender)) out.gender = o.gender as TutorGender;
+  return out;
+}
+
+// The stored text for the filters, or null when nothing is worth keeping.
+export function serializeRememberedFilters(q: TutorFilters): string | null {
+  const kept = rememberedFilters(q);
+  return Object.keys(kept).length > 0 ? JSON.stringify(kept) : null;
+}
+
+export function parseRememberedFilters(raw: string | null | undefined): RememberedFilters {
+  if (!raw) return {};
+  try {
+    return rememberedFilters(JSON.parse(raw));
+  } catch {
+    return {};
+  }
+}
+
+// Puts the remembered filters under the query. Fields already set (a `?c=` or
+// `?mode=` link) stay, and a linked category drops picks from another one.
+// The locality and a chosen day are left as they are.
+export function applyRememberedFilters<T extends TutorFilters>(current: T, remembered: RememberedFilters): T {
+  const stored = rememberedFilters(remembered);
+  if (Object.keys(stored).length === 0) return current;
+  const link = rememberedFilters(current);
+  const next: TutorFilters = { ...stored, ...link };
+  if (link.domain) {
+    const subjects = keepFilter(next.subjects, subjectsOf(link.domain));
+    const levels = keepFilter(next.levels, levelsOf(link.domain));
+    const units = pruneBagrutUnits(next.units, subjects ?? [], levels ?? []);
+    next.domain = link.domain;
+    if (subjects) next.subjects = subjects;
+    else delete next.subjects;
+    if (levels) next.levels = levels;
+    else delete next.levels;
+    if (units) next.units = units;
+    else delete next.units;
+    if (!hasGenderFilter(link.domain)) delete next.gender;
+  }
+  if (current.locality !== undefined) next.locality = current.locality;
+  return { ...current, ...next };
+}
+
 // Adds the value when absent, removes it when present; no picks left is no filter.
 export function toggleFilter(picks: readonly string[] | undefined, value: string): string[] | undefined {
   const next = picks?.includes(value) ? picks.filter((v) => v !== value) : [...(picks ?? []), value];
