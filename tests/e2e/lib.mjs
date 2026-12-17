@@ -12,8 +12,9 @@ export { adminClient };
 
 const STORAGE_KEY = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
 export const AVATAR_PATH = (id) => `${id}/avatar.jpg`;
-// e2e070 and e2e210 are lane prefixes so a parallel suite's cleanup regex does not match them.
-const E2E_EMAIL = /^test-(e2e210|e2e070|e2e|student|tutor|admin|sms015)-[0-9a-f-]+@example\.com$/;
+// Lane prefixes stay out of the hourly cron. This suite still deletes its own
+// leftovers, including e2e260 from the convenience lane.
+const E2E_EMAIL = /^test-(e2e260|e2e210|e2e070|e2e|student|tutor|admin|sms015)-[0-9a-f-]+@example\.com$/;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -42,7 +43,7 @@ export function writeState(file, state) {
 // `kind` is the email prefix after `test-` (default `e2e`). `e2e070`, `e2e210`
 // and `sms015` stay out of the shared cleanup regex so a parallel suite does not
 // delete those users.
-export async function createUser(admin, state, file, kind = 'e2e') {
+export async function createUser(admin, state, file, kind = process.env.E2E_USER_KIND || 'e2e') {
   const email = `test-${kind}-${randomUUID()}@example.com`;
   const { data, error } = await withBackoff(async () => {
     const result = await admin.auth.admin.createUser({ email, email_confirm: true });
@@ -76,6 +77,13 @@ function assertOk({ error }, what) {
 // A localhost Origin still sees the row, which is how these specs read it.
 export async function hideFromPublicSearch(admin, tutorId) {
   assertOk(await admin.from('tutors').update({ is_test: true }).eq('id', tutorId), 'hide test tutor');
+}
+
+// A prefix outside is_throwaway_test_email is listable and queues an admin mail
+// on insert. Hide it and seal that notice before approval.
+export async function shieldTestTutor(admin, tutorId) {
+  await hideFromPublicSearch(admin, tutorId);
+  await readAndSealOutbox(admin, 'admin_tutor_notice_emails', { tutor_id: tutorId });
 }
 
 // Deletes everything the users own, then the users. Demo tutors are never

@@ -1,5 +1,7 @@
 // Student books the throwaway tutor, the tutor approves on the dashboard, the
 // student sees it approved and cancels it. One booking, flows in order.
+import { readFile } from 'node:fs/promises';
+
 import { expect, test } from '@playwright/test';
 
 import { adminClient, clickFirstSlotButton, failRequests, readState, signedInContext } from './lib.mjs';
@@ -60,6 +62,12 @@ test('d. a student requests a lesson from the booking sheet', async () => {
   await expect(page).toHaveURL(/\/book\?/);
   await page.getByRole('button', { name: 'הזמנת השיעור' }).click();
   await expect(page.getByText('ההזמנה נשלחה וממתינה לאישור המורה.')).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'הוספה ליומן' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('mifgash.ics');
+  expect(await readFile(await download.path(), 'utf8')).toContain('BEGIN:VCALENDAR');
   expect(await bookingStatus()).toEqual(['pending']);
 });
 

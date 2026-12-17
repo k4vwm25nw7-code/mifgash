@@ -49,6 +49,7 @@ import {
   reschedulePendingCopy,
   REVIEW_MAX,
   reviewTargets,
+  sameSlotNextWeek,
   upcomingReminder,
   type MyReview,
   type PaymentLines,
@@ -541,10 +542,24 @@ function StudentBookings() {
     );
   };
 
+  const bookAgain = (b: Booking) => {
+    if (!b.tutor_id || !b.lesson_type_id) return;
+    const slot = sameSlotNextWeek(b.starts_at, new Date());
+    router.push({
+      pathname: '/tutor',
+      params: {
+        id: b.tutor_id,
+        type: b.lesson_type_id,
+        ...(slot ? { slot: slot.toISOString() } : {}),
+      },
+    });
+  };
+
   // Confirmed lessons keep payment and contact details after they end.
   const renderPast = (b: Booking) => {
     const target = targets.get(b.id);
-    const details = b.status === 'confirmed' || !!target;
+    const again = !!(b.tutor_id && b.lesson_type_id && b.tutors);
+    const details = b.status === 'confirmed' || !!target || again;
     return (
       <BookingCard
         booking={b}
@@ -568,6 +583,7 @@ function StudentBookings() {
             onSaved={markReviewed}
           />
         ) : null}
+        {again ? <Button title="לקבוע שוב" variant="secondary" onPress={() => bookAgain(b)} /> : null}
       </BookingCard>
     );
   };

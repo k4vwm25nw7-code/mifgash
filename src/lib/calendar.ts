@@ -1,5 +1,8 @@
-// "Add to calendar": a Google Calendar template link for one lesson. Pure and
-// import-free so `node --test` can load it.
+// "Add to calendar": one lesson as an .ics file. Pure and import-free so
+// `node --test` can load it. The screen downloads it on the web and shares
+// the file on iOS and Android.
+
+export const CALENDAR_FILENAME = 'mifgash.ics';
 
 export type CalendarEvent = {
   start: Date;
@@ -14,17 +17,57 @@ export function calendarUtc(instant: Date): string {
   return instant.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 }
 
-export function googleCalendarUrl(event: CalendarEvent): string {
-  const params: [string, string][] = [
-    ['action', 'TEMPLATE'],
-    ['text', event.title],
-    ['dates', `${calendarUtc(event.start)}/${calendarUtc(event.end)}`],
-    ['details', event.description],
-    ['location', event.location],
+function icsText(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/\r\n|\n|\r/g, '\\n').replace(/;/g, '\\;').replace(/,/g, '\\,');
+}
+
+function utf8Size(char: string): number {
+  const code = char.codePointAt(0) ?? 0;
+  if (code < 0x80) return 1;
+  if (code < 0x800) return 2;
+  if (code < 0x10000) return 3;
+  return 4;
+}
+
+// RFC 5545: fold at 75 octets. A continuation line starts with one space.
+function foldLine(line: string): string {
+  let out = '';
+  let buf = '';
+  let octets = 0;
+  for (const ch of line) {
+    const size = utf8Size(ch);
+    if (octets + size > 75) {
+      out += `${buf}\r\n`;
+      buf = ` ${ch}`;
+      octets = 1 + size;
+    } else {
+      buf += ch;
+      octets += size;
+    }
+  }
+  return out + buf;
+}
+
+// A single VEVENT. `uid` is the booking id; `stamp` is when the file is built.
+export function calendarIcs(event: CalendarEvent, opts: { uid: string; stamp: Date }): string {
+  const uid = opts.uid.replace(/[\r\n]/g, '') || 'lesson';
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Mifgash//HE',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:${uid}@mifgash`,
+    `DTSTAMP:${calendarUtc(opts.stamp)}`,
+    `DTSTART:${calendarUtc(event.start)}`,
+    `DTEND:${calendarUtc(event.end)}`,
+    `SUMMARY:${icsText(event.title)}`,
+    `DESCRIPTION:${icsText(event.description)}`,
   ];
-  return `https://calendar.google.com/calendar/render?${params
-    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
-    .join('&')}`;
+  if (event.location) lines.push(`LOCATION:${icsText(event.location)}`);
+  lines.push('END:VEVENT', 'END:VCALENDAR');
+  return `${lines.map(foldLine).join('\r\n')}\r\n`;
 }
 
 export type LessonEventInput = {

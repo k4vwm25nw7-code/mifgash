@@ -9,7 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { crossfade, quick } from '@/components/motion';
-import { scheduleAutoHide } from '@/lib/autoHide';
+import { NOTICE_AUTO_HIDE_MS, scheduleAutoHide } from '@/lib/autoHide';
 
 type NoticeKey = string | number | boolean | null | undefined;
 
@@ -19,6 +19,8 @@ type NoticeKey = string | number | boolean | null | undefined;
 export function AutoHideNotice(props: {
   noticeKey?: NoticeKey;
   onHide: () => void;
+  // Defaults to the 10s confirmation. Undos pass UNDO_MS (5s).
+  ms?: number;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
@@ -28,11 +30,13 @@ export function AutoHideNotice(props: {
 
 function NoticeBody({
   onHide,
+  ms = NOTICE_AUTO_HIDE_MS,
   style,
   children,
 }: {
   noticeKey?: NoticeKey;
   onHide: () => void;
+  ms?: number;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
@@ -45,7 +49,7 @@ function NoticeBody({
   const height = useSharedValue<number | null>(null);
   const progress = useSharedValue(1);
 
-  useEffect(() => scheduleAutoHide(() => setLeaving(true)), []);
+  useEffect(() => scheduleAutoHide(() => setLeaving(true), ms), [ms]);
 
   useEffect(() => {
     if (!leaving) return;

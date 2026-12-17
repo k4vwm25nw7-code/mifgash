@@ -5,7 +5,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { adminClient, createUser, deleteUsers, sessionFor, staleUserIds, writeState } from './lib.mjs';
+import { adminClient, createUser, deleteUsers, sessionFor, shieldTestTutor, staleUserIds, writeState } from './lib.mjs';
 
 const STALE_MS = 2 * 60 * 60 * 1000;
 // Every day 06:00-24:00 Israel time, so a slot is always open.
@@ -53,6 +53,7 @@ export default async function globalSetup() {
       auto_confirm: false,
     };
     assertOk(await admin.from('tutors').insert(tutorRow), 'tutor');
+    await shieldTestTutor(admin, tutor.id);
     assertOk(
       await admin.from('tutor_private').insert({ tutor_id: tutor.id, payment_url: 'https://payboxapp.com/e2e' }),
       'tutor_private',
@@ -84,6 +85,7 @@ export default async function globalSetup() {
       }),
       'musician',
     );
+    await shieldTestTutor(admin, musician.id);
     assertOk(
       await admin.from('tutor_private').insert({ tutor_id: musician.id, payment_url: 'https://payboxapp.com/e2e' }),
       'musician private',

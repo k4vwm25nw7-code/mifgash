@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { calendarUtc, googleCalendarUrl, lessonEvent, type LessonEventInput } from '../../src/lib/calendar.ts';
+import { calendarIcs, calendarUtc, lessonEvent, type LessonEventInput } from '../../src/lib/calendar.ts';
 
 const tutor = {
   display_name: 'דנה כהן',
@@ -68,15 +68,33 @@ describe('lessonEvent', () => {
   });
 });
 
-describe('googleCalendarUrl', () => {
-  it('builds a TEMPLATE link with encoded text, UTC dates, details and location', () => {
-    const e = lessonEvent(input);
-    const url = new URL(googleCalendarUrl(e));
-    assert.equal(url.origin + url.pathname, 'https://calendar.google.com/calendar/render');
-    assert.equal(url.searchParams.get('action'), 'TEMPLATE');
-    assert.equal(url.searchParams.get('text'), e.title);
-    assert.equal(url.searchParams.get('dates'), '20261214T140000Z/20261214T150000Z');
-    assert.equal(url.searchParams.get('details'), e.description);
-    assert.equal(url.searchParams.get('location'), e.location);
+describe('calendarIcs', () => {
+  it('builds one VEVENT with UTC times, an escaped note and a folded long line', () => {
+    const e = lessonEvent({ ...input, note: 'פרק 3, משוואות' });
+    const ics = calendarIcs(e, { uid: 'booking-1', stamp: new Date('2026-12-14T12:00:00.000Z') });
+    const text = ics.replace(/\r\n /g, '');
+    assert.equal(ics.endsWith('\r\n'), true);
+    assert.equal(text.replace(/\r\n/g, '').includes('\n'), false);
+    assert.match(text, /BEGIN:VCALENDAR/);
+    assert.match(text, /UID:booking-1@mifgash/);
+    assert.match(text, /DTSTART:20261214T140000Z/);
+    assert.match(text, /DTEND:20261214T150000Z/);
+    assert.match(text, /SUMMARY:שיעור עם דנה כהן · שיעור מתמטיקה/);
+    assert.match(text, /הערה: פרק 3\\, משוואות/);
+    assert.match(text, /LOCATION:אונליין או פרונטלי \(מרכז\)\\, בתיאום עם בעל המקצוע/);
+    assert.equal(text.includes('calendar.google.com'), false);
+    const long = calendarIcs(
+      { ...e, description: 'א'.repeat(80) },
+      { uid: 'booking-1', stamp: new Date('2026-12-14T12:00:00.000Z') },
+    );
+    const description = long.split('\r\n').filter((line) => line.startsWith('DESCRIPTION:') || line.startsWith(' '));
+    for (const line of description) {
+      let octets = 0;
+      for (const ch of line) {
+        const code = ch.codePointAt(0) ?? 0;
+        octets += code < 0x80 ? 1 : code < 0x800 ? 2 : 3;
+      }
+      assert.ok(octets <= 75, line);
+    }
   });
 });

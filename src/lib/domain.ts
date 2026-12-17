@@ -1034,8 +1034,11 @@ export function rememberedFilters(input: unknown): RememberedFilters {
 }
 
 // The stored text for the filters, or null when nothing is worth keeping.
-export function serializeRememberedFilters(q: TutorFilters): string | null {
-  const kept = rememberedFilters(q);
+// A non-default sort is kept with them. "הכי קרוב" is kept only while a
+// locality is selected (the locality itself lives in its own key).
+export function serializeRememberedFilters(q: TutorFilters, sort?: TutorSort): string | null {
+  const kept: RememberedFilters & { sort?: TutorSort } = { ...rememberedFilters(q) };
+  if (sort && sort !== 'recommended' && !(sort === 'nearest' && q.locality === undefined)) kept.sort = sort;
   return Object.keys(kept).length > 0 ? JSON.stringify(kept) : null;
 }
 
@@ -1046,6 +1049,39 @@ export function parseRememberedFilters(raw: string | null | undefined): Remember
   } catch {
     return {};
   }
+}
+
+const TUTOR_SORTS: readonly TutorSort[] = [
+  'recommended',
+  'price_asc',
+  'price_desc',
+  'rating',
+  'popular',
+  'nearest',
+  'earliest',
+];
+
+function isTutorSort(value: unknown): value is TutorSort {
+  return typeof value === 'string' && (TUTOR_SORTS as readonly string[]).includes(value);
+}
+
+// The sort stored beside the filters, or null when the entry has none.
+// "הכי קרוב" is kept here; the caller drops it when no locality is selected.
+export function parseRememberedSort(raw: string | null | undefined): TutorSort | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { sort?: unknown };
+    return isTutorSort(parsed?.sort) ? parsed.sort : null;
+  } catch {
+    return null;
+  }
+}
+
+// The sort to show. "הכי קרוב" needs a locality; anything else unknown is "מומלצים".
+export function sortToApply(sort: TutorSort | null, hasLocality: boolean): TutorSort {
+  if (!sort || !isTutorSort(sort)) return 'recommended';
+  if (sort === 'nearest' && !hasLocality) return 'recommended';
+  return sort;
 }
 
 // Puts the remembered filters under the query. Fields already set (a `?c=` or
@@ -1450,6 +1486,24 @@ export function zonedToUtc(day: string, minutes: number): Date {
   const asUtc = Date.UTC(y, m - 1, d, 0, minutes);
   const first = asUtc - offsetAt(asUtc) * 60_000;
   return new Date(asUtc - offsetAt(first) * 60_000);
+}
+
+// The same Israel weekday and time of day, in the week after the one `now`
+// falls in (weeks start on Sunday). Null when either instant is invalid.
+// The slot picker preselects it only when that instant is still free.
+export function sameSlotNextWeek(startsAt: string, now: Date): Date | null {
+  const start = new Date(startsAt);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(now.getTime())) return null;
+  const src = jerusalemParts(start);
+  const today = jerusalemDay(now);
+  const nextWeekStart = addDays(today, 7 - weekdayOf(today));
+  let day = addDays(nextWeekStart, src.weekday);
+  let instant = zonedToUtc(day, src.hour * 60 + src.minute);
+  if (instant.getTime() <= now.getTime()) {
+    day = addDays(day, 7);
+    instant = zonedToUtc(day, src.hour * 60 + src.minute);
+  }
+  return instant;
 }
 
 // "HH:MM" on the 15-minute grid between 06:00 and 24:00, as minutes; else null.

@@ -7,8 +7,10 @@ import {
   bagrutUnitToken,
   FITNESS_SUBJECTS,
   parseRememberedFilters,
+  parseRememberedSort,
   rememberedFilters,
   serializeRememberedFilters,
+  sortToApply,
 } from '../../src/lib/domain.ts';
 
 describe('remembered search filters', () => {
@@ -109,5 +111,29 @@ describe('applyRememberedFilters', () => {
   it('leaves the query untouched when nothing was stored', () => {
     const current = { domain: 'music' as const };
     assert.equal(applyRememberedFilters(current, {}), current);
+  });
+});
+
+describe('remembered sort', () => {
+  it('keeps a sort with the filters and drops the default', () => {
+    const raw = serializeRememberedFilters({ domain: 'music' }, 'price_asc');
+    assert.equal(parseRememberedSort(raw), 'price_asc');
+    assert.deepEqual(parseRememberedFilters(raw), { domain: 'music' });
+    assert.equal(serializeRememberedFilters({ domain: 'music' }, 'recommended'), JSON.stringify({ domain: 'music' }));
+  });
+
+  it('remembers nearest only while a locality is selected', () => {
+    assert.equal(serializeRememberedFilters({ locality: 5000 }, 'nearest'), JSON.stringify({ sort: 'nearest' }));
+    assert.equal(serializeRememberedFilters({}, 'nearest'), null);
+    assert.equal(sortToApply('nearest', true), 'nearest');
+    assert.equal(sortToApply('nearest', false), 'recommended');
+    assert.equal(sortToApply(null, true), 'recommended');
+    assert.equal(sortToApply(parseRememberedSort('{"sort":"sideways"}'), true), 'recommended');
+  });
+
+  it('keeps only the sort when no filter is set', () => {
+    const raw = serializeRememberedFilters({}, 'rating');
+    assert.equal(raw, JSON.stringify({ sort: 'rating' }));
+    assert.deepEqual(parseRememberedFilters(raw), {});
   });
 });

@@ -1,9 +1,9 @@
-import * as Linking from 'expo-linking';
-import { createElement } from 'react';
-import { Platform, StyleSheet, Text, View, type TextStyle } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
 import type { Booking } from '@/lib/api';
-import { googleCalendarUrl, lessonEvent } from '@/lib/calendar';
+import { CALENDAR_FILENAME, calendarIcs, lessonEvent, type LessonEventInput } from '@/lib/calendar';
+import { saveCalendarFile } from '@/lib/calendarFile';
 import {
   addDays,
   formatIls,
@@ -29,25 +29,6 @@ import { PressableScale } from './PressableScale';
 import { colors, fonts, radius, space, type, ui } from './theme';
 
 type Viewer = 'student' | 'tutor';
-
-// Opens a link in a new tab on web and in the browser on native.
-function ExternalLink({ href, style, children }: { href: string; style: TextStyle; children: string }) {
-  if (Platform.OS !== 'web') {
-    return (
-      <PressableScale accessibilityRole="button" onPress={() => void Linking.openURL(href).catch(() => undefined)}>
-        <Text style={style}>{children}</Text>
-      </PressableScale>
-    );
-  }
-  // A raw <a> reads a numeric lineHeight as a multiplier, not pixels.
-  const flat = StyleSheet.flatten(style) ?? {};
-  const lineHeight = typeof flat.lineHeight === 'number' ? `${flat.lineHeight}px` : flat.lineHeight;
-  return createElement(
-    'a',
-    { href, role: 'link', target: '_blank', rel: 'noopener noreferrer', style: { ...flat, lineHeight } },
-    children,
-  );
-}
 
 // "היום" / "מחר" / "יום שני 14/12" for an instant, relative to now (Israel time).
 function relativeDay(instant: string, now: Date): string {
@@ -142,10 +123,15 @@ export function PaymentToggle({
   );
 }
 
-// A Google Calendar link for a confirmed lesson. Rendered only after the
-// client has loaded the booking, so window is available.
-export function AddToCalendar({ booking, viewer }: { booking: Booking; viewer: Viewer }) {
+type CalendarBooking = Pick<Booking, 'id' | 'starts_at' | 'ends_at' | 'note' | 'lesson_types' | 'tutor_id'> & {
+  tutors: LessonEventInput['tutor'];
+};
+
+// An .ics file for a lesson: a download on the web, the share sheet on native.
+// Rendered only after the client has loaded, so the public origin is known.
+export function AddToCalendar({ booking, viewer }: { booking: CalendarBooking; viewer: Viewer }) {
   const origin = usePublicOrigin();
+  const [failed, setFailed] = useState(false);
   if (!origin) return null;
   const event = lessonEvent({
     starts_at: booking.starts_at,
@@ -159,12 +145,23 @@ export function AddToCalendar({ booking, viewer }: { booking: Booking; viewer: V
         ? tutorShareUrl(origin, publicBase(), booking.tutor_id)
         : `${origin}${publicBase()}/dashboard`,
   });
+
+  async function save() {
+    const body = calendarIcs(event, { uid: booking.id, stamp: new Date() });
+    const result = await saveCalendarFile(CALENDAR_FILENAME, body);
+    setFailed(result === 'failed');
+  }
+
   return (
     <View style={styles.calendar}>
-      <Text style={ui.muted}>הוספה ליומן</Text>
-      <ExternalLink href={googleCalendarUrl(event)} style={styles.calendarLink}>
-        Google Calendar
-      </ExternalLink>
+      <PressableScale accessibilityRole="button" accessibilityLabel="הוספה ליומן" onPress={() => void save()} style={styles.calendarLink}>
+        <Text style={styles.calendarLinkText}>הוספה ליומן</Text>
+      </PressableScale>
+      {failed ? (
+        <Text role="alert" accessibilityLiveRegion="polite" style={ui.error}>
+          לא הצלחנו להוסיף ליומן. נסו שוב.
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -308,15 +305,12 @@ const styles = StyleSheet.create({
   busy: { opacity: 0.6 },
   calendar: { gap: space.xs, alignItems: 'flex-start' },
   calendarLink: {
-    ...type.label,
-    fontWeight: fonts.bold,
-    color: colors.primary,
     backgroundColor: colors.primaryTint,
     borderRadius: radius.md,
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
-    overflow: 'hidden',
   },
+  calendarLinkText: { ...type.label, fontWeight: fonts.bold, color: colors.primary },
   month: { gap: space.md },
   monthTitle: { ...type.heading, color: colors.text, textAlign: 'center' },
   monthNav: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm },
