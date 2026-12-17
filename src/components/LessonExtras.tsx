@@ -105,7 +105,7 @@ export function PaymentToggle({
   const options = lessonMarkChoices(ended);
   return (
     <View style={styles.payment}>
-      <Text style={ui.muted}>{ended ? 'סימון' : 'תשלום'}</Text>
+      <Text style={ui.muted}>סטטוס תשלום</Text>
       <View style={busy ? styles.busy : undefined}>
         <ChoiceRow label={label ?? (ended ? 'סימון השיעור' : 'סטטוס תשלום')}>
           {options.map((option) => (
