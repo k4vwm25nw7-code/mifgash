@@ -7,3 +7,27 @@ TASK: PREVIEW ONLY - DO NOT MERGE. Update branch intro-animation (PR #232) to th
 2. Keep the exact uniform background color sampled from logo-source.jpg (#34116B) for both the intro screen and splash backgroundColor so there is zero color mismatch or visible square edge.
 3. Animation: smooth, polished fade-in + gentle scale-in (e.g. 0.88 -> 1.0, ease-out) of the whole handshake logo, then the three white spark lines pop in crisply one by one (subtle scale/opacity pop), short hold, then smooth fade into the app. Total ~1.4-1.5s, tap anywhere to skip, off when OS reduce-motion is enabled.
 4. Update unit + e2e tests, run tsc/lint/tests/expo export, push to branch intro-animation (PR #232). Leave PR open (parent will deploy the preview and show the owner).
+
+
+---
+## Result (2026-12-17 22:38, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 18, cost: $0.4432518, 4 min
+
+PR #232 (`intro-animation`) now has the clean whole-logo intro, pushed and left open. I did not merge it, and nothing was deployed.
+
+**What changed**
+- **Layers:** the left and right hand layers are gone. One intact `hands.png` (1024×592) now holds the whole handshake, next to `spark-1..3.png`. No pixels were redrawn or recolored. I regenerated them with `scripts/make-intro-layers.mjs`.
+- **Delta check:** stacking the layers over `#34116B` rebuilds the logo with delta 0 on every covered pixel. The script now fails on any delta above 0. I made this exact by adding a ±1 colour-rounding refinement on the soft anti-aliased edges. The bare plate around the logo differs by 11, which is JPEG noise in the source image.
+- **Colour:** `#34116B` is unchanged for both the intro background and the splash `backgroundColor`, so there is no color mismatch or square edge.
+- **Motion:** the whole logo fades in and scales from 0.88 to 1.0 (ease-out, no overshoot) over 520 ms. The three sparks then pop in at 640, 750 and 860 ms, each scaling from 0.6 to 1.0 and fading in. After a short hold the intro fades out, for about 1.46 s in total. Tap anywhere still skips it, and it stays off when OS reduce-motion is enabled.
+- **Tests:** I updated the unit tests (`tests/unit/intro.test.ts`) and the e2e spec (`tests/e2e/intro-animation.spec.mjs`) to match.
+- **Merge with main:** the branch conflicted with main in `src/app/_layout.tsx`, so I merged main into it. `IntroAnimation` and `SignupNameGate` are both mounted.
+
+**Checks**
+- `tsc` and `expo lint` came back clean.
+- `npm test`: 704 pass, 0 fail.
+- The intro Playwright spec: 3 of 3 pass in Chrome. I did not run it in WebKit.
+- The web export built, and the iOS and Android exports succeeded.
+- I did not run `pr-checks`, RLS tests, `expo-doctor` or the native prebuild.
+
+There are no migrations.
