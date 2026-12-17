@@ -145,9 +145,17 @@ async function fetchData(tutorId: string): Promise<Data> {
 
 const toProfile = () => router.push('/become-tutor');
 
-function Shell({ subtitle, children }: { subtitle?: string; children: ReactNode }) {
+function Shell({
+  subtitle,
+  onRefresh,
+  children,
+}: {
+  subtitle?: string;
+  onRefresh?: () => Promise<void>;
+  children: ReactNode;
+}) {
   return (
-    <ScreenShell title="לוח ניהול" subtitle={subtitle} back={null}>
+    <ScreenShell title="לוח ניהול" subtitle={subtitle} back={null} onRefresh={onRefresh}>
       {children}
     </ScreenShell>
   );
@@ -666,7 +674,7 @@ function TutorDashboard({ userId }: { userId: string }) {
   const setupTitle = availabilitySetupTitle(readiness);
 
   return (
-    <Shell subtitle={hidden ? HIDDEN_SUBTITLE : STATUS_COPY[tutor.status]}>
+    <Shell subtitle={hidden ? HIDDEN_SUBTITLE : STATUS_COPY[tutor.status]} onRefresh={silentReload}>
       {tutor.status === 'rejected' && rejectionReason ? (
         <Banner tone="danger" message={`סיבת הדחייה: ${rejectionReason}`} />
       ) : null}
