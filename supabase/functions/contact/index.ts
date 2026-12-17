@@ -86,6 +86,8 @@ Deno.serve(async (req) => {
   }
 
   const ip = rateLimitKey(req.headers, userId);
+  // No trusted IP and no verified user: do not save, and do not share a bucket.
+  if (!ip) return reply(429, { error: 'rate_limited' });
   const salt = Deno.env.get('IP_HASH_SALT') || (await sha256hex(`contact-ip:${serviceKey}`));
   const ipHash = await sha256hex(salt + ip);
 

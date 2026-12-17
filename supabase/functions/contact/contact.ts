@@ -22,12 +22,17 @@ export function rateLimitIp(headers: { get(name: string): string | null }): stri
   return headers.get('cf-connecting-ip')?.trim() || 'unknown';
 }
 
-// The trusted IP; without one, a verified user id gets its own bucket, and
-// only signed-out callers share 'unknown'. userId must come from a verified token.
-export function rateLimitKey(headers: { get(name: string): string | null }, userId: string | null): string {
+// The trusted IP. Without one, a verified user id gets its own bucket.
+// A signed-out caller with no trusted IP has no bucket (null): those requests
+// are refused, so they never share one counter. userId must come from a verified token.
+export function rateLimitKey(
+  headers: { get(name: string): string | null },
+  userId: string | null,
+): string | null {
   const ip = rateLimitIp(headers);
-  if (ip !== 'unknown' || !userId) return ip;
-  return `user:${userId}`;
+  if (ip !== 'unknown') return ip;
+  if (userId) return `user:${userId}`;
+  return null;
 }
 
 export type ContactValidationError = 'message_short' | 'message_long' | 'category' | 'email';
