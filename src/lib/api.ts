@@ -28,6 +28,7 @@ import {
 } from './domain';
 import { invitePeekFromRpc, type InvitePeekRow } from './invitePeek';
 import {
+  blockedUserIds,
   isReportReason,
   isReportTargetType,
   validateReportDetails,
@@ -1079,7 +1080,8 @@ export type ContentReport = {
 };
 
 export type UserBlock = {
-  blocked_id: string;
+  id: string;
+  blocked_id: string | null;
   label: string;
   created_at: string;
 };
@@ -1147,19 +1149,13 @@ export async function markReportHandled(id: string): Promise<void> {
   if (rows.length === 0) throw new Error('not updated');
 }
 
+// Own blocks with an opaque id. blocked_id is set only for a tutor the caller can see.
 export async function listBlockedUsers(): Promise<UserBlock[]> {
-  return check(
-    await getSupabase()
-      .from('user_blocks')
-      .select('blocked_id, label, created_at')
-      .order('created_at', { ascending: false })
-      .returns<UserBlock[]>(),
-  );
+  return check<UserBlock[]>(await getSupabase().rpc('my_blocks'));
 }
 
 export async function listBlockedIds(): Promise<string[]> {
-  const rows = await listBlockedUsers();
-  return rows.map((row) => row.blocked_id);
+  return blockedUserIds(await listBlockedUsers());
 }
 
 export async function listBlockerIds(): Promise<string[]> {
@@ -1184,9 +1180,14 @@ export async function blockUser(userId: string, label: string): Promise<void> {
   if (error && error.code !== '23505') throw new Error(error.message);
 }
 
+export async function removeBlock(blockId: string): Promise<void> {
+  check(await getSupabase().from('user_blocks').delete().eq('id', blockId));
+}
+
 export async function unblockUser(userId: string): Promise<void> {
-  const blockerId = await requireUserId();
-  check(await getSupabase().from('user_blocks').delete().eq('blocker_id', blockerId).eq('blocked_id', userId));
+  const row = (await listBlockedUsers()).find((block) => block.blocked_id === userId);
+  if (!row) throw new Error('block not found');
+  await removeBlock(row.id);
 }
 
 export async function blockReviewAuthor(reviewId: string): Promise<void> {

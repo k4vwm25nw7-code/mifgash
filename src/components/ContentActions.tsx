@@ -11,7 +11,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import {
   mapBlockError,
-  REPORT_FAILED_MESSAGE,
+  mapReportError,
   REPORT_REASONS,
   REPORT_SENT_MESSAGE,
   reportTargetLabel,
@@ -74,8 +74,8 @@ export function ContentActions({
     try {
       await submitReport({ ...report, reason, details });
       setSent(true);
-    } catch {
-      setError(REPORT_FAILED_MESSAGE);
+    } catch (e) {
+      setError(mapReportError(e instanceof Error ? e.message : ''));
     } finally {
       setBusy(false);
     }

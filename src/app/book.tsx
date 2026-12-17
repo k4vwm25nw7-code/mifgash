@@ -37,7 +37,7 @@ import {
   type Tutor,
 } from '@/lib/domain';
 import { formatDate, formatTimeRange } from '@/lib/format';
-import { CONTACT_FORBIDDEN_MESSAGE, forbidsContact, type BlockRelation } from '@/lib/moderation';
+import { blockedBookingMessage, CONTACT_FORBIDDEN_MESSAGE, forbidsContact, type BlockRelation } from '@/lib/moderation';
 
 const browseAction = { title: 'לחיפוש מורים', onPress: () => router.push('/') };
 
@@ -234,7 +234,8 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
       setResult(await bookSlot(lessonType.id, start, note, family.selectedId ?? undefined));
     } catch (e) {
       haptic('error');
-      setError(mapBookingError(e instanceof Error ? e.message : '', false));
+      const message = e instanceof Error ? e.message : '';
+      setError(blockedBookingMessage(message) ?? mapBookingError(message, false));
     } finally {
       setBusy(false);
     }
