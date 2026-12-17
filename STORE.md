@@ -12,7 +12,7 @@
 | גרסה | `1.0.0`, buildNumber `1`, versionCode `1` (`eas.json`: `appVersionSource: remote`, production עם `autoIncrement`) |
 | EAS project | `ce242c91-7a54-4481-bc0c-87e3011272bc`, owner `giladaloni` |
 | פרופילים | development (dev client, APK), development-simulator, preview (APK פנימי), production |
-| אייקון / adaptive / splash | `assets/images/icon.png` 1024×1024 בלי alpha; adaptive עם foreground/background/monochrome על `#4D1D9B`; splash `splash-icon.png` על `#4D1D9B` (`npm run check:store-assets`) |
+| אייקון / adaptive / splash | `assets/images/icon.png` 1024×1024 בלי alpha; adaptive עם foreground/background/monochrome על `#35136A`; splash `splash-icon.png` על `#35136A` (`npm run check:store-assets`) |
 | RTL | `expo-localization` עם `supportsRTL: true`, `forcesRTL: true`; Android `supportsRtl="true"` |
 | שפה | `CFBundleAllowMixedLocalizations`, ו-`CFBundleDevelopmentRegion: he` (נוסף) |
 | הצפנה | `usesNonExemptEncryption: false` |

@@ -83,8 +83,8 @@ describe('app.json', () => {
 
   it('uses the icon plate colour for the splash screen and the adaptive icon', () => {
     const splash = plugin('expo-splash-screen');
-    assert.equal(expo.android.adaptiveIcon.backgroundColor, '#4D1D9B');
-    assert.equal(splash.backgroundColor, '#4D1D9B');
+    assert.equal(expo.android.adaptiveIcon.backgroundColor, '#35136A');
+    assert.equal(splash.backgroundColor, '#35136A');
   });
 
   it('configures expo-notifications with an existing Android icon and the icon colour', () => {
@@ -121,5 +121,27 @@ describe('eas.json', () => {
     const raw = JSON.stringify(eas);
     assert.equal(raw.includes('PRIVATE KEY'), false);
     assert.equal(raw.includes('BEGIN '), false);
+  });
+});
+
+describe('web icons', () => {
+  const pngSize = (rel: string) => {
+    const png = readFileSync(new URL(rel, root));
+    assert.equal(png.toString('ascii', 12, 16), 'IHDR', rel);
+    return `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`;
+  };
+
+  it('lists manifest icons that exist at their stated size', () => {
+    const manifest = JSON.parse(readFileSync(new URL('public/manifest.webmanifest', root), 'utf8'));
+    assert.ok(manifest.icons.some((i: { purpose?: string }) => i.purpose === 'maskable'));
+    for (const icon of manifest.icons) assert.equal(pngSize(`public/${icon.src}`), icon.sizes, icon.src);
+  });
+
+  it('links an existing 180x180 home-screen icon', () => {
+    const html = readFileSync(new URL('src/app/+html.tsx', root), 'utf8');
+    const href = /rel="apple-touch-icon" sizes="180x180" href=\{`\$\{BASE\}\/([^?`]+)/.exec(html);
+    assert.ok(href, 'apple-touch-icon link missing');
+    assert.equal(pngSize(`public/${href[1]}`), '180x180');
+    assert.equal(pngSize(expo.web.favicon), '48x48');
   });
 });

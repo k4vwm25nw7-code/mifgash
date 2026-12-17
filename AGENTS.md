@@ -59,6 +59,7 @@ node scripts/screenshots.mjs --url http://localhost:3000/ --store [--out DIR]   
 npm run check:store-assets   # icon 1024 RGB, adaptive layers 1024, splash present
 node scripts/build-icon-font.mjs   # subset MifgashIcons.ttf + glyph map in Icon.tsx (needs fonttools/pyftsubset)
 node scripts/make-bg-tile.mjs      # regenerate assets/images/bg/w1.webp, the contour tile behind the home list (needs Google Chrome)
+node scripts/make-brand-assets.mjs  # regenerate app/store/web icons, splash, favicon, logo.webp and the og-image tile from assets/brand/logo-source.jpg (resize/crop/pad only; needs Google Chrome)
 ```
 
 Run lint and typecheck before declaring any task done.
