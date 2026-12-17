@@ -3,7 +3,7 @@ import { memo, useRef, type ComponentRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { cardPlaceLabel, formatTutorRating, FREE_PRICE_LABEL, tutorSubjectsDisplayLine, type LocalityMatch, type Tutor, type TutorStats } from '@/lib/domain';
+import { cardPlaceLabel, FREE_PRICE_LABEL, tutorSubjectsDisplayLine, type LocalityMatch, type Tutor } from '@/lib/domain';
 
 import { Avatar } from './Avatar';
 import { Badge } from './Badge';
@@ -11,7 +11,7 @@ import { FavoriteButton } from './FavoriteButton';
 import { rectOf, setExpandOrigin } from './expand';
 import { PressableScale } from './PressableScale';
 import { Skeleton, useShimmer } from './Skeleton';
-import { colors, fonts, radius, shadow, space, type } from './theme';
+import { colors, radius, shadow, space, type } from './theme';
 import { useEnter } from './useEnter';
 
 const CARD_AVATAR = 60;
@@ -21,7 +21,6 @@ type CardProps = {
   index?: number;
   match?: LocalityMatch | null;
   favorite?: boolean;
-  stats?: TutorStats;
 };
 
 // Memoized: the search list re-renders on hero collapse and sheet changes.
@@ -30,7 +29,6 @@ export const TutorCard = memo(function TutorCard({
   index = 0,
   match,
   favorite = true,
-  stats,
 }: CardProps) {
   const avatarRef = useRef<ComponentRef<typeof View>>(null);
   const nameRef = useRef<ComponentRef<typeof Text>>(null);
@@ -45,16 +43,13 @@ export const TutorCard = memo(function TutorCard({
     if (avatar && name) setExpandOrigin({ tutor, avatar, name });
   }
 
-  const ratingLine = formatTutorRating(stats);
-  const ratingSpoken = ratingLine?.replace(/[\u2066\u2069]/g, '');
-
   return (
     <Animated.View style={entering}>
       <View style={styles.card}>
         <Link href={{ pathname: '/tutor', params: { id: tutor.id } }} prefetch asChild>
           <PressableScale
             accessibilityRole="link"
-            accessibilityLabel={[tutor.display_name, tutorSubjectsDisplayLine(tutor), ratingSpoken, place].filter(Boolean).join(', ')}
+            accessibilityLabel={[tutor.display_name, tutorSubjectsDisplayLine(tutor), place].filter(Boolean).join(', ')}
             onPressIn={captureOrigin}
             style={styles.cardLink}>
             <View ref={avatarRef}>
@@ -67,7 +62,6 @@ export const TutorCard = memo(function TutorCard({
               <Text style={styles.subjects} numberOfLines={1}>
                 {tutorSubjectsDisplayLine(tutor)}
               </Text>
-              {ratingLine ? <Text style={styles.rating}>{ratingLine}</Text> : null}
               {place ? (
                 <View style={styles.badges}>
                   <Badge label={place} clip={false} />
@@ -127,7 +121,6 @@ const styles = StyleSheet.create({
   body: { flex: 1, gap: 3, alignItems: 'flex-start' },
   name: { ...type.heading, color: colors.text },
   subjects: { ...type.small, color: colors.muted, alignSelf: 'stretch' },
-  rating: { ...type.small, fontWeight: fonts.medium, color: colors.text, alignSelf: 'flex-start' },
   badges: { flexDirection: 'row', flexWrap: 'nowrap', gap: 6, marginTop: space.xs, alignSelf: 'flex-start', maxWidth: '100%' },
   // Heart on top, price below when present; same column on every card.
   sideCol: { alignItems: 'center', minWidth: 64, alignSelf: 'flex-end', gap: 2 },

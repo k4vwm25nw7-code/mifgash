@@ -10,7 +10,6 @@ import {
   bagrutSubjectsWithUnitChoice,
   bagrutUnitToken,
   formatBagrutUnitsRange,
-  formatTutorRating,
   formatTutorSubjectLine,
   pruneBagrutUnits,
   busyWindow,
@@ -796,21 +795,6 @@ describe('averageRating', () => {
     assert.equal(averageRating([5]), 5);
     assert.equal(averageRating([5, 4, 4]), 4.3);
     assert.equal(averageRating([1, 2]), 1.5);
-  });
-});
-
-describe('formatTutorRating', () => {
-  it('shows a star, one decimal and the count only when the tutor has ratings', () => {
-    assert.equal(formatTutorRating(undefined), null);
-    assert.equal(formatTutorRating(null), null);
-    assert.equal(formatTutorRating({ review_count: 0, rating_avg: null }), null);
-    assert.equal(formatTutorRating({ review_count: 0, rating_avg: 5 }), null);
-    assert.equal(formatTutorRating({ review_count: 3, rating_avg: null }), null);
-    assert.equal(formatTutorRating({ review_count: 12, rating_avg: 4.76 }), '\u2066★ 4.8 (12)\u2069');
-    assert.equal(formatTutorRating({ review_count: 1, rating_avg: 5 }), '\u2066★ 5.0 (1)\u2069');
-    assert.equal(formatTutorRating({ review_count: 2, rating_avg: 4.24 }), '\u2066★ 4.2 (2)\u2069');
-    // PostgREST numeric columns arrive as strings.
-    assert.equal(formatTutorRating({ review_count: 12, rating_avg: '4.80' as unknown as number }), '\u2066★ 4.8 (12)\u2069');
   });
 });
 

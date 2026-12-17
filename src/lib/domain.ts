@@ -1995,18 +1995,6 @@ export function averageRating(ratings: readonly number[]): number | null {
   return Math.round((ratings.reduce((sum, r) => sum + r, 0) / ratings.length) * 10) / 10;
 }
 
-// Preview-card rating: "★ 4.8 (12)" only when the tutor already has ratings.
-// The line is an LTR isolate so the star, average and count keep that order in RTL.
-// Null (no reviews, or an average that has not been computed) means show nothing.
-export function formatTutorRating(
-  stats: Pick<TutorStats, 'review_count' | 'rating_avg'> | null | undefined,
-): string | null {
-  if (!stats || stats.review_count < 1 || stats.rating_avg == null) return null;
-  const avg = Math.round(Number(stats.rating_avg) * 10) / 10;
-  if (!Number.isFinite(avg)) return null;
-  return `\u2066★ ${avg.toFixed(1)} (${stats.review_count})\u2069`;
-}
-
 // A Hebrew count: `one` for exactly one, otherwise `many` with '#' replaced by n
 // ("ביקורת אחת", "3 ביקורות").
 export function countLabel(n: number, one: string, many: string): string {
