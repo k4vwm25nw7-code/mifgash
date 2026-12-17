@@ -88,7 +88,7 @@ export function LoginForm() {
   }
 
   return (
-    <Section title="כניסה עם מספר טלפון" hint="נשלח קוד התחברות ב-SMS לנייד. אין צורך בסיסמה.">
+    <Section title="כניסה עם מספר טלפון">
       <Field
         label="נייד"
         value={phone}

@@ -28,6 +28,10 @@ for (const width of WIDTHS) {
       await expect(pill).toBeVisible();
       await expect(sort).toBeVisible();
       await expect(page.getByRole('button', { name: 'חיפוש וסינון', exact: true })).toHaveCount(0);
+      await expect(page.getByText('בעל מקצוע? הצטרפו')).toHaveCount(0);
+      const join = page.getByRole('link', { name: 'הצטרפות כבעל מקצוע' });
+      await expect(join).toBeVisible();
+      await expect(join).toHaveText('בעלי מקצוע?');
 
       await expect(async () => {
         const heroBox = await hero.boundingBox();
@@ -56,6 +60,18 @@ for (const width of WIDTHS) {
         expect(sortBox.x + sortBox.width).toBeLessThan(width - 8);
         // Wide web keeps the controls in the centered column, not stretched edge to edge.
         if (width > 700) expect(pillBox.x).toBeGreaterThan((width - 640) / 2);
+
+        const joinBox = await join.boundingBox();
+        const brandBox = await page.getByText('Leenk', { exact: true }).boundingBox();
+        expect(joinBox).toBeTruthy();
+        expect(brandBox).toBeTruthy();
+        // Left of the wordmark, one line, vertically aligned with it.
+        expect(joinBox.x + joinBox.width).toBeLessThan(brandBox.x - 8);
+        expect(joinBox.height).toBeLessThan(40);
+        expect(Math.abs(joinBox.y + joinBox.height / 2 - (brandBox.y + brandBox.height / 2))).toBeLessThan(8);
+        const columnLeft = width > 700 ? (width - 640) / 2 : 0;
+        expect(joinBox.x).toBeGreaterThan(columnLeft + 8);
+        expect(joinBox.x).toBeLessThan(columnLeft + 48);
       }).toPass();
 
       await expect(page.getByText(/^נמצאו \d+ בעלי מקצוע$/)).toBeVisible();
@@ -72,6 +88,17 @@ for (const width of WIDTHS) {
       });
       const compact = page.getByRole('button', { name: 'חיפוש וסינון', exact: true });
       await expect(compact).toBeVisible();
+      await expect(async () => {
+        const joinBox = await join.boundingBox();
+        const brandBox = await page.getByText('Leenk', { exact: true }).boundingBox();
+        const compactBox = await compact.boundingBox();
+        const sortBox = await page.getByRole('button', { name: 'מיון', exact: true }).boundingBox();
+        const buttonsLeft = Math.min(compactBox.x, sortBox.x);
+        expect(joinBox.x + joinBox.width).toBeLessThan(brandBox.x - 8);
+        expect(joinBox.x + joinBox.width).toBeLessThanOrEqual(buttonsLeft + 1);
+        expect(Math.max(compactBox.x + compactBox.width, sortBox.x + sortBox.width)).toBeLessThan(brandBox.x - 4);
+        expect(joinBox.height).toBeLessThan(40);
+      }).toPass();
       // Collapsed, the pill is hidden from the accessibility tree. includeHidden still finds it.
       const faded = await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/, includeHidden: true }).evaluate((node) => {
         let n = node;

@@ -661,15 +661,6 @@ export default function Browse() {
         <View testID="home-sheet" style={styles.body}>
           <AmbientBackground />
           <View style={styles.column}>
-            {role === 'tutor' ? null : (
-              <Pressable
-                accessibilityRole="link"
-                accessibilityLabel="בעל מקצוע? הצטרפו"
-                onPress={() => router.push('/become-pro')}
-                style={styles.joinLink}>
-                <Text style={styles.joinLinkText}>בעל מקצוע? הצטרפו</Text>
-              </Pressable>
-            )}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -815,6 +806,19 @@ export default function Browse() {
               <SearchButton count={activeCount} onPress={openSheet} hidden={!collapsed} />
               <SortButton onPress={openSort} onBrand hidden={!collapsed} />
             </Animated.View>
+            {role === 'tutor' ? null : (
+              <PressableScale
+                accessibilityRole="link"
+                accessibilityLabel="הצטרפות כבעל מקצוע"
+                onPress={() => router.push('/become-pro')}
+                hitSlop={slop(6)}
+                style={styles.joinPill}>
+                <Text style={styles.joinPillText} numberOfLines={1}>
+                  בעלי מקצוע?
+                </Text>
+                <TouchSlop v={6} />
+              </PressableScale>
+            )}
           </View>
         </View>
       </View>
@@ -864,8 +868,18 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   pillRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  joinLink: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
-  joinLinkText: { ...type.label, color: colors.primary },
+  joinPill: {
+    minHeight: 32,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.onBrandFill,
+    borderWidth: 1,
+    borderColor: colors.onBrandBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  joinPillText: { ...type.label, fontSize: 13, lineHeight: 18, color: colors.onPrimary },
   pill: {
     flex: 1,
     minHeight: 60,
@@ -929,7 +943,7 @@ const styles = StyleSheet.create({
   countText: { ...type.caption, fontSize: 11, lineHeight: 14, fontWeight: fonts.bold, color: colors.onPrimary },
   body: {
     marginTop: -radius.xl,
-    paddingTop: space.lg + 4,
+    paddingTop: space.md,
     paddingBottom: space.xxl,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
@@ -991,7 +1005,7 @@ const styles = StyleSheet.create({
   appliedPressed: { opacity: 0.7 },
   appliedLabel: { ...type.caption, fontSize: 13, lineHeight: 18, fontWeight: fonts.medium, color: colors.primary },
   appliedX: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.primary },
-  clearAll: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space.xs },
+  clearAll: { minHeight: 32, justifyContent: 'center', paddingHorizontal: space.xs },
   clearAllLabel: {
     ...type.caption,
     fontSize: 13,
@@ -1000,7 +1014,7 @@ const styles = StyleSheet.create({
     color: colors.muted,
     textDecorationLine: 'underline',
   },
-  results: { paddingHorizontal: space.lg, gap: space.md, marginTop: space.xs },
+  results: { paddingHorizontal: space.lg, gap: space.md },
   resultsMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   sortChip: { ...type.caption, fontSize: 13, fontWeight: fonts.medium, color: colors.primary },
   barCompact: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
