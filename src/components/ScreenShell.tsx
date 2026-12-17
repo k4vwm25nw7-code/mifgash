@@ -110,9 +110,9 @@ export function ScreenShell({ title, subtitle, summary, back = backToBrowse, foo
             </View>
           </View>
           <View style={styles.body}>
-            <WhatsappConsentPrompt />
             <InAppNotices />
             {children}
+            <WhatsappConsentPrompt />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

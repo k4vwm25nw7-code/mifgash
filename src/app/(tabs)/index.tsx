@@ -50,7 +50,6 @@ import {
 } from '@/lib/tutorAlerts';
 import { nextCountSnapshot, type CountSnapshot } from '@/lib/countMotion';
 import {
-  activeFilterCount,
   bagrutUnitFilterChipLabel,
   browseRole,
   countLabel,
@@ -63,6 +62,8 @@ import {
   sortToApply,
   parseModeParam,
   pickSummary,
+  selectedModes,
+  teachingModesSummary,
   pruneBagrutUnits,
   SORT_LABELS,
   sortTutors,
@@ -314,7 +315,7 @@ export default function Browse() {
   // run once without it.
   const [ready, setReady] = useState(false);
   const [localities, setLocalities] = useState<Locality[] | null>(null);
-  const { session, loading: authLoading } = useAuth();
+  const { session, loading: authLoading, role } = useAuth();
   // ids is null when the blocked list failed to load: the list then shows an error, not unfiltered rows.
   const [blockState, setBlockState] = useState<{ userId: string; ids: ReadonlySet<string> | null } | null>(null);
   const [blockAttempt, setBlockAttempt] = useState(0);
@@ -448,7 +449,6 @@ export default function Browse() {
   };
   const pickLocality = (l: Locality) => setLocality(l.id);
   const clearLocality = () => setLocality(undefined);
-  const activeCount = activeFilterCount(query);
   const clearAll = () => setQuery(clearedQuery(query));
   const terms = browseRole(query.domain);
   const incomingCount: CountSnapshot | null =
@@ -515,6 +515,19 @@ export default function Browse() {
   }, [tutors, sort, statsMap, studentLocality, byId]);
 
   const activeChips: { key: string; label: string; clear: () => void }[] = [];
+  if (query.domain) {
+    activeChips.push({ key: 'domain', label: DOMAINS[query.domain], clear: () => set('domain', undefined) });
+  }
+  if (selectedModes(query.mode)) {
+    activeChips.push({
+      key: 'mode',
+      label: teachingModesSummary(query.mode, query.domain),
+      clear: () => set('mode', undefined),
+    });
+  }
+  if (query.week) {
+    activeChips.push({ key: 'week', label: WEEK_LABEL, clear: () => set('week', undefined) });
+  }
   if (query.locality !== undefined) {
     activeChips.push({
       key: 'locality',
@@ -541,6 +554,7 @@ export default function Browse() {
   if (query.maxPrice !== undefined) {
     activeChips.push({ key: 'price', label: priceLabel(query.maxPrice), clear: () => set('maxPrice', undefined) });
   }
+  const activeCount = activeChips.length;
 
   // Hero collapse: scroll-linked, on the UI thread. React state only flips
   // once, when the compact bar's filter button becomes tappable.
@@ -647,13 +661,33 @@ export default function Browse() {
         <View testID="home-sheet" style={styles.body}>
           <AmbientBackground />
           <View style={styles.column}>
-            {activeChips.length > 0 ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.chipScroll}
-                contentContainerStyle={styles.chipRow}
-                directionalLockEnabled>
+            {role === 'tutor' ? null : (
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel="בעל מקצוע? הצטרפו"
+                onPress={() => router.push('/become-pro')}
+                style={styles.joinLink}>
+                <Text style={styles.joinLinkText}>בעל מקצוע? הצטרפו</Text>
+              </Pressable>
+            )}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.chipScroll}
+              contentContainerStyle={styles.chipRow}
+              directionalLockEnabled>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={activeChips.length > 0 ? `סינון, ${activeChips.length} פעילים` : 'סינון'}
+                onPress={openSheet}
+                hitSlop={slop(6)}
+                style={styles.clearAll}>
+                <Text style={styles.sortChip}>
+                  סינון{activeCount > 0 ? ` (${activeCount})` : ''}
+                </Text>
+                <TouchSlop v={6} />
+              </Pressable>
+              {activeChips.length > 0 ? (
                 <Pressable
                   accessibilityRole="button"
                   onPress={clearEverything}
@@ -662,11 +696,11 @@ export default function Browse() {
                   <Text style={styles.clearAllLabel}>ניקוי הכול</Text>
                   <TouchSlop v={6} />
                 </Pressable>
-                {activeChips.map((a) => (
-                  <AppliedChip key={a.key} label={a.label} onRemove={a.clear} />
-                ))}
-              </ScrollView>
-            ) : null}
+              ) : null}
+              {activeChips.map((a) => (
+                <AppliedChip key={a.key} label={a.label} onRemove={a.clear} />
+              ))}
+            </ScrollView>
             {storableAlert || alertBanner ? (
               <View style={styles.alertArea}>
                 {storableAlert ? (
@@ -830,6 +864,8 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   pillRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  joinLink: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  joinLinkText: { ...type.label, color: colors.primary },
   pill: {
     flex: 1,
     minHeight: 60,

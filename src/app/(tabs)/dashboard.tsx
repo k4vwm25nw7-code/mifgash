@@ -53,6 +53,7 @@ import {
   addDays,
   availabilitySetupTitle,
   bookingStudentName,
+  canApproveStudent,
   canTransition,
   expandSeries,
   hiddenFromSearch,
@@ -407,6 +408,11 @@ function TutorDashboard({ userId }: { userId: string }) {
   const releaseBusy = (id: string) => setBusyId((current) => (current === id ? null : current));
 
   async function respond(id: string, status: BookingStatus) {
+    const booking = bookings.find((row) => row.id === id);
+    if (status === 'confirmed' && booking && !canApproveStudent(booking.student_name)) {
+      setError('אי אפשר לאשר בלי שם. ממתינים לשם.');
+      return;
+    }
     setBusyId(id);
     setError(null);
     try {
@@ -601,7 +607,7 @@ function TutorDashboard({ userId }: { userId: string }) {
     return (
       <>
         <View style={ui.row}>
-          {canTransition(b.status, 'confirmed') ? (
+          {canTransition(b.status, 'confirmed') && canApproveStudent(b.student_name) ? (
             <Button title="אישור" onPress={() => respond(b.id, 'confirmed')} busy={busyId === b.id} />
           ) : null}
           {canTransition(b.status, 'declined') ? (

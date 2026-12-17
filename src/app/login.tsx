@@ -7,6 +7,7 @@ import { ScreenShell } from '@/components/ScreenShell';
 import { Banner } from '@/components/Section';
 import { FindProButton } from '@/components/FindProButton';
 import { EmptyState, LoadingState } from '@/components/States';
+import { useSignupNameHold } from '@/components/SignupNameGate';
 import { useAuth } from '@/lib/auth';
 import { accountLabel } from '@/lib/domain';
 import { internalPath } from '@/lib/nav';
@@ -24,9 +25,11 @@ export default function Login() {
   const subtitle = loginSubtitle();
 
   const target = internalPath(next);
+  const nameHold = useSignupNameHold(session?.user.id ?? null);
   useEffect(() => {
-    if (session && target) router.replace(target);
-  }, [session, target]);
+    // null: storage not read yet. true: the name gate is still in front.
+    if (session && target && nameHold === false) router.replace(target);
+  }, [session, target, nameHold]);
 
   if (loading) {
     return (

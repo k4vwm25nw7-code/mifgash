@@ -4,6 +4,7 @@ import { addFavorite, listFavoriteIds, removeFavorite } from './api';
 import { useAuth } from './auth';
 import { useFamily } from './family';
 import { toggleFavorite } from './favorites';
+import { clearPendingFavorite, readPendingFavorite } from './pendingFavorite';
 
 type FavoritesState = {
   ids: ReadonlySet<string>;
@@ -58,6 +59,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   // and the number of the newest toggle (only that one may roll back).
   const chains = useRef(new Map<string, Promise<void>>());
   const seqs = useRef(new Map<string, number>());
+  const savingFavorite = useRef<string | null>(null);
   const current = key && loaded?.key === key ? loaded : null;
 
   const commit = useCallback((next: Loaded) => {
@@ -130,6 +132,27 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     },
     [commit],
   );
+
+  // A heart tapped while signed out is saved once this profile's ids are loaded.
+  useEffect(() => {
+    if (role === 'tutor') {
+      clearPendingFavorite();
+      return;
+    }
+    if (!enabled || !key || loaded?.key !== key || !loaded.ids) return;
+    const id = readPendingFavorite();
+    if (!id) return;
+    if (id === userId || loaded.ids.has(id)) {
+      clearPendingFavorite();
+      return;
+    }
+    if (savingFavorite.current === id) return;
+    savingFavorite.current = id;
+    void toggle(id).finally(() => {
+      savingFavorite.current = null;
+      clearPendingFavorite();
+    });
+  }, [role, enabled, key, loaded, userId, toggle]);
 
   const dismissFavoriteUndo = useCallback(() => setUndo(null), []);
   const undoFavorite = useCallback(async () => {

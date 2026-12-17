@@ -5,6 +5,7 @@ import Animated from 'react-native-reanimated';
 import type { Booking } from '@/lib/api';
 import {
   ANONYMOUS_STUDENT_LABEL,
+  PENDING_NAME_LABEL,
   bookingStudentName,
   DELETED_TUTOR_LABEL,
   showDeletedTutorLabel,
@@ -116,6 +117,7 @@ export function BookingCard({ booking, movedTo, showTutor = true, hint, expanded
   const tutor = showTutor ? booking.tutors : null;
   const deletedTutor = showTutor && showDeletedTutorLabel(booking.tutor_id);
   const studentName = bookingStudentName(booking.student_name);
+  const unnamed = !showTutor && booking.status === 'pending' ? PENDING_NAME_LABEL : ANONYMOUS_STUDENT_LABEL;
   const summary = (
     <>
       <View style={styles.top}>
@@ -131,7 +133,7 @@ export function BookingCard({ booking, movedTo, showTutor = true, hint, expanded
           ) : null}
           {!showTutor ? (
             <Text style={styles.student} numberOfLines={1}>
-              {studentName ? `שיעור עם ${studentName}` : ANONYMOUS_STUDENT_LABEL}
+              {studentName ? `שיעור עם ${studentName}` : unnamed}
               {booking.booked_by_name ? ` · דרך ${booking.booked_by_name}` : ''}
             </Text>
           ) : null}

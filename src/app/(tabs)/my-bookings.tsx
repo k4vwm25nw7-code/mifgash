@@ -511,7 +511,33 @@ function StudentBookings() {
         movedTo={movedTo(b)}
         expanded={expandedId === b.id}
         onToggle={() => toggle(b.id)}
-        persistent={b.status === 'confirmed' ? <AddToCalendar booking={b} viewer="student" /> : null}>
+        persistent={
+          <>
+            {b.status === 'confirmed' ? <AddToCalendar booking={b} viewer="student" /> : null}
+            <View style={ui.row}>
+              {b.lesson_type_id ? (
+                <Button
+                  title="העברה"
+                  accessibilityLabel="העברה למועד אחר"
+                  variant="secondary"
+                  onPress={() => openMove(b)}
+                  disabled={!changeable}
+                />
+              ) : null}
+              <Button
+                title="ביטול"
+                accessibilityLabel="ביטול השיעור"
+                variant="destructive"
+                onPress={() => {
+                  setSuccessBanner(null);
+                  setCancel({ booking: b, open: true, session: ++sheetSession.current });
+                }}
+                disabled={!changeable}
+              />
+            </View>
+            {changeable ? null : <Text style={ui.muted}>{closedChangeNotice(b.cancel_window_hours)}</Text>}
+          </>
+        }>
         {b.status === 'confirmed' && b.tutor_id ? (
           <Contact booking={b} payment={payments[b.tutor_id]} quiet={quietTutorIds.has(b.tutor_id)} />
         ) : null}
@@ -520,28 +546,6 @@ function StudentBookings() {
           block={b.tutor_id ? { kind: 'booking', bookingId: b.id } : null}
           returnTo="/my-bookings"
         />
-        <View style={ui.row}>
-          {b.lesson_type_id ? (
-            <Button
-              title="העברה למועד אחר"
-              variant="secondary"
-              onPress={() => openMove(b)}
-              disabled={!changeable}
-            />
-          ) : null}
-          <Button
-            title="ביטול השיעור"
-            variant="destructive"
-            onPress={() => {
-              setSuccessBanner(null);
-              setCancel({ booking: b, open: true, session: ++sheetSession.current });
-            }}
-            disabled={!changeable}
-          />
-        </View>
-        {changeable ? null : (
-          <Text style={ui.muted}>{closedChangeNotice(b.cancel_window_hours)}</Text>
-        )}
       </BookingCard>
     );
   };

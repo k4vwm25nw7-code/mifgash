@@ -903,6 +903,11 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
           {loading || (relation === 'loading' && !!sessionId) ? <ProfileBodySkeleton shimmer={shimmer} /> : null}
           {data && !(relation === 'loading' && sessionId) ? (
             <Animated.View style={[styles.loadedBody, loadedFade]} pointerEvents={loading ? 'none' : 'auto'}>
+              {showContact ? (
+                <View style={styles.contactGroup}>
+                  <ContactBlock contact={data.tutor} />
+                </View>
+              ) : null}
               {data.tutor.bio ? (
                 <View style={styles.about}>
                   <SectionHeader>אודות</SectionHeader>
@@ -921,7 +926,6 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
               ) : null}
               <ProfileDetails tutor={data.tutor} listedThisWeek={listedThisWeek} />
               <View style={styles.contactGroup}>
-                {showContact ? <ContactBlock contact={data.tutor} /> : null}
                 {relation === 'unknown' ? (
                   <ErrorState message={BLOCK_CHECK_FAILED_MESSAGE} onRetry={() => setRelationAttempt((n) => n + 1)} />
                 ) : contactForbidden ? (

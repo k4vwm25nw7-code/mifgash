@@ -70,6 +70,9 @@ test('w1. SMS code: invalid number, wrong code, then signs in and returns to nex
 
   await code.fill('222222');
   await page.getByRole('button', { name: 'התחברות', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'איך קוראים לך?' })).toBeVisible();
+  await page.getByLabel('שם', { exact: true }).fill('נועה בדיקה');
+  await page.getByRole('button', { name: 'המשך' }).click();
   await expect(page).toHaveURL(/\/family$/);
   expect(verified.at(-1)).toMatchObject({ phone: '+972501234567', token: '222222', type: 'sms' });
 });

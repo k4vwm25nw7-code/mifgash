@@ -33,7 +33,7 @@ function bullets(s: Situation): { deleted: string[]; kept: string[] } {
       return {
         deleted: [
           'הפרופיל המקצועי, התמונה, סוגי השיעורים, היומן והקישור לתשלום.',
-          'החשבון וההתחברות (מייל).',
+          'החשבון וההתחברות (הטלפון).',
           future('התלמידים יראו'),
         ],
         kept: ['שיעורים שהתקיימו נשארים ברשומות התלמידים, בלי שמכם.'],
@@ -49,7 +49,7 @@ function bullets(s: Situation): { deleted: string[]; kept: string[] } {
       };
     case 'shared_family':
       return {
-        deleted: ['ההתחברות שלכם בלבד (מייל).', 'השם שלכם יוסר מהשיעורים שהזמנתם.'],
+        deleted: ['ההתחברות שלכם בלבד (הטלפון).', 'השם שלכם יוסר מהשיעורים שהזמנתם.'],
         kept: [
           FAMILY_STAYS,
           'פרופילי התלמידים, השיעורים העתידיים והמועדפים של המשפחה — נשארים לשאר ההתחברויות.',
@@ -57,7 +57,7 @@ function bullets(s: Situation): { deleted: string[]; kept: string[] } {
       };
     case 'child':
       return {
-        deleted: ['ההתחברות שלכם (מייל).'],
+        deleted: ['ההתחברות שלכם (הטלפון).'],
         kept: [
           FAMILY_STAYS,
           'פרופיל התלמיד, השיעורים והמועדפים — נשארים להורים ולשאר המשפחה.',
@@ -70,7 +70,7 @@ function bullets(s: Situation): { deleted: string[]; kept: string[] } {
 // Shown to signed-out visitors: the public account-deletion page the stores link to.
 const SIGNED_OUT = {
   steps: [
-    'מתחברים לאפליקציה או לאתר עם המייל של החשבון.',
+    'מתחברים לאפליקציה או לאתר עם הטלפון של החשבון.',
     'בפרופיל בוחרים «מחיקת חשבון», מקלידים «מחק» ומאשרים. המחיקה מיידית.',
   ],
   deleted: [
