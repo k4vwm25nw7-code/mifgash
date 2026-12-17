@@ -2479,6 +2479,18 @@ function isPaidMark(mark: LessonMark | null): boolean {
 // Students are app profiles and regular students counted apart (they are not
 // linked). A lesson with no price is a lesson, and it does not enter the sum.
 export function tutorMonthStats(input: MonthStatsInput, month: string, now: Date): TutorMonthStats {
+  return periodStats(input, (instant) => inIsraelMonth(instant, month), now);
+}
+
+// The same rules over Israel days `from` through `to` (inclusive), e.g. a week.
+export function tutorPeriodStats(input: MonthStatsInput, from: string, to: string, now: Date): TutorMonthStats {
+  return periodStats(input, (instant) => {
+    const day = jerusalemDay(new Date(instant));
+    return from <= day && day <= to;
+  }, now);
+}
+
+function periodStats(input: MonthStatsInput, inPeriod: (instant: string) => boolean, now: Date): TutorMonthStats {
   const students = new Set<string>();
   const unmarked: UnmarkedMonthLesson[] = [];
   let lessons = 0;
@@ -2521,7 +2533,7 @@ export function tutorMonthStats(input: MonthStatsInput, month: string, now: Date
   };
 
   for (const b of input.bookings) {
-    if (!inIsraelMonth(b.starts_at, month)) continue;
+    if (!inPeriod(b.starts_at)) continue;
     if (b.status === 'pending' || b.status === 'declined') continue;
     const mark = shownLessonMark(b.paid_via, input.bookingMarks.get(b.id) ?? null);
     const price = lessonPrice(b.lesson_type_id, input.prices);
@@ -2547,7 +2559,7 @@ export function tutorMonthStats(input: MonthStatsInput, month: string, now: Date
   }
 
   for (const o of input.occurrences) {
-    if (!inIsraelMonth(o.start, month)) continue;
+    if (!inPeriod(o.start)) continue;
     const mark = input.lessonMarks.get(`${o.seriesId}|${o.day}`) ?? null;
     const price = lessonPrice(o.lessonTypeId, input.prices);
     const name = o.studentName.trim();

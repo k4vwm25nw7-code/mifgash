@@ -3,17 +3,22 @@
 // (send-tutor-notices/proAutomations.ts) counts lessons the same way:
 // confirmed bookings plus the regular lessons of active students, cancelled
 // ones left out; waiting requests are listed apart and not counted.
+// weekTotals adds the money: the 7 days before today and the 7 days from
+// today, counted like the dashboard month summary (tutorPeriodStats).
 import {
   addDays,
   bookingStudentLabel,
   expandSeries,
+  jerusalemDay,
   jerusalemParts,
   SLOT_STEP_MIN,
+  tutorPeriodStats,
   weekdayOf,
   type AvailabilityRule,
   type BookingStatus,
   type LessonEntry,
   type LessonSeries,
+  type MonthStatsInput,
   type TimeOff,
   type TutorStudent,
 } from './domain.ts';
@@ -168,4 +173,63 @@ export function weeklySummaryHint(summary: Pick<WeeklySummary, 'lessonCount' | '
           ? 'שעה פנויה'
           : `${hours} שעות פנויות`;
   return `7 הימים הקרובים: ${lessons}${requests}, ${open}`;
+}
+
+export type WeekTotals = {
+  // Lessons held, income from their prices, and cancellations.
+  past: { from: string; to: string; lessons: number; incomeIls: number; unpriced: number; cancellations: number };
+  // Lessons on the calendar and their expected income.
+  upcoming: { from: string; to: string; lessons: number; expectedIls: number; unpriced: number };
+};
+
+export type WeekTotalsInput = Omit<MonthStatsInput, 'occurrences'> & {
+  now: Date;
+  timeOff: SummaryInput['timeOff'];
+  students: readonly Pick<TutorStudent, 'id' | 'active'>[];
+  series: readonly LessonSeries[];
+  entries: readonly LessonEntry[];
+};
+
+// Past: the 7 Israel days before today. Upcoming: today and the 6 days after,
+// like weeklySummary. A regular lesson of a former student still counts once
+// it has ended, as in the month summary.
+export function weekTotals(input: WeekTotalsInput): WeekTotals {
+  const today = jerusalemDay(input.now);
+  const pastFrom = addDays(today, -WEEKLY_SUMMARY_DAYS);
+  const pastTo = addDays(today, -1);
+  const upTo = addDays(today, WEEKLY_SUMMARY_DAYS - 1);
+  const active = new Set(input.students.filter((s) => s.active).map((s) => s.id));
+  const typeOf = new Map(input.series.map((s) => [s.id, s.lesson_type_id]));
+  const occurrences = expandSeries(input.series, input.entries, input.timeOff, pastFrom, upTo)
+    .filter((o) => active.has(o.studentId) || Date.parse(o.end) <= input.now.getTime())
+    .map((o) => ({
+      seriesId: o.seriesId,
+      studentId: o.studentId,
+      studentName: '',
+      day: o.day,
+      start: o.start,
+      end: o.end,
+      cancelled: o.cancelled,
+      lessonTypeId: typeOf.get(o.seriesId) ?? null,
+    }));
+  const stats = { ...input, occurrences };
+  const past = tutorPeriodStats(stats, pastFrom, pastTo, input.now);
+  const upcoming = tutorPeriodStats(stats, today, upTo, input.now);
+  return {
+    past: {
+      from: pastFrom,
+      to: pastTo,
+      lessons: past.lessons,
+      incomeIls: past.expectedIls,
+      unpriced: past.unpriced,
+      cancellations: past.cancellations,
+    },
+    upcoming: {
+      from: today,
+      to: upTo,
+      lessons: upcoming.lessons,
+      expectedIls: upcoming.expectedIls,
+      unpriced: upcoming.unpriced,
+    },
+  };
 }

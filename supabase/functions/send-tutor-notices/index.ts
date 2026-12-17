@@ -43,17 +43,24 @@ import {
   addDays,
   buildPendingNudgeEmail,
   buildWeeklyDigestEmail,
+  digestPastPhrase,
+  digestRange,
+  digestStatsOccurrences,
+  digestTotals,
+  digestUpcomingPhrase,
   zonedToUtc,
   type DigestBooking,
   type DigestEntry,
   type DigestRule,
   type DigestSeries,
+  type DigestStatsBooking,
+  type DigestStatsSeries,
   type DigestTimeOff,
   weeklyDigestCandidate,
 } from './proAutomations.ts';
 import { STALE_OUTBOX_TABLES, staleClaimCutoffIso } from './staleClaims.ts';
 import { inAppNoticeFields, whatsappVariables, type WhatsAppTemplateKey, type NoticeFacts } from './whatsapp.ts';
-import { deliverNotice, twilioConfigFrom, type NoticeRecipient } from './whatsappSend.ts';
+import { deliverNotice, twilioConfigFrom, whatsAppTemplateApproved, type NoticeRecipient } from './whatsappSend.ts';
 import catalog from '../../whatsapp-templates.json' with { type: 'json' };
 
 const UNSUBSCRIBE_BASE =
@@ -1263,6 +1270,13 @@ Deno.serve(async (req) => {
     .lt('attempts', MAX_ATTEMPTS)
     .select('tutor_id, week_start, attempts');
   const digestRows = applyClaimResult(digestClaimError, digestClaimed, failedQueues, 'tutor_weekly_digest_emails');
+  // The past-and-upcoming template replaces the older one only once Meta
+  // approved it; until then the older template still goes out.
+  const digestV2Sid = templateSids.get('tutor_weekly_digest_v2');
+  const digestTemplate: WhatsAppTemplateKey =
+    digestRows.length > 0 && waFlag && twilio && digestV2Sid && (await whatsAppTemplateApproved(twilio, digestV2Sid))
+      ? 'tutor_weekly_digest_v2'
+      : 'tutor_weekly_digest';
 
   for (const row of digestRows) {
     const weekStart = String(row.week_start).slice(0, 10);
@@ -1309,20 +1323,22 @@ Deno.serve(async (req) => {
       await releaseClaim();
       continue;
     }
+    const range = digestRange(weekStart);
     const [rulesRes, offRes, bookingsRes, studentsRes, seriesRes, entriesRes] = await Promise.all([
       db.from('availability_rules').select('weekday, start_min, end_min').eq('tutor_id', row.tutor_id),
       db.from('time_off').select('first_day, last_day').eq('tutor_id', row.tutor_id),
+      // The past week and the coming one: lessons, cancellations and requests.
       db
         .from('bookings')
-        .select('starts_at, ends_at, status, student_name, lesson_types(name)')
+        .select('id, starts_at, ends_at, status, cancel_reason, paid_via, student_name, lesson_types(name, price_ils)')
         .eq('tutor_id', row.tutor_id)
-        .in('status', ['pending', 'confirmed'])
-        .gte('starts_at', zonedToUtc(weekStart, 0).toISOString())
-        .lt('starts_at', zonedToUtc(addDays(weekStart, 7), 0).toISOString()),
-      db.from('tutor_students').select('id, name, active').eq('tutor_id', row.tutor_id).eq('active', true),
+        .in('status', ['pending', 'confirmed', 'cancelled'])
+        .gte('starts_at', zonedToUtc(range.pastFrom, 0).toISOString())
+        .lt('starts_at', zonedToUtc(addDays(range.upTo, 1), 0).toISOString()),
+      db.from('tutor_students').select('id, name, active').eq('tutor_id', row.tutor_id),
       db
         .from('tutor_lesson_series')
-        .select('id, tutor_student_id, weekday, start_min, minutes, first_day, last_day')
+        .select('id, tutor_student_id, weekday, start_min, minutes, first_day, last_day, lesson_types(price_ils)')
         .eq('tutor_id', row.tutor_id),
       db.from('tutor_lesson_entries').select('series_id, occurrence_day, cancelled, moved_to').eq('tutor_id', row.tutor_id),
     ]);
@@ -1330,7 +1346,11 @@ Deno.serve(async (req) => {
       await releaseClaim();
       continue;
     }
-    const students = new Map((studentsRes.data ?? []).map((student) => [student.id as string, student.name as string]));
+    const studentRows = studentsRes.data ?? [];
+    const students = new Map(
+      studentRows.filter((student) => student.active).map((student) => [student.id as string, student.name as string]),
+    );
+    const activeById = new Map(studentRows.map((student) => [student.id as string, student.active === true]));
     const rules: DigestRule[] = (rulesRes.data ?? []).map((rule) => ({
       weekday: rule.weekday,
       startMin: rule.start_min,
@@ -1340,6 +1360,31 @@ Deno.serve(async (req) => {
       firstDay: span.first_day,
       lastDay: span.last_day,
     }));
+    const priceOf = (joined: unknown): number | null => {
+      // deno-lint-ignore no-explicit-any
+      const price = (joined as any)?.price_ils;
+      return typeof price === 'number' ? price : null;
+    };
+    const statsBookings: DigestStatsBooking[] = (bookingsRes.data ?? []).map((booking) => ({
+      id: booking.id,
+      startsAt: booking.starts_at,
+      status: booking.status,
+      cancelReason: booking.cancel_reason ?? null,
+      paidVia: booking.paid_via ?? null,
+      priceIls: priceOf(booking.lesson_types),
+    }));
+    const statsSeries: DigestStatsSeries[] = (seriesRes.data ?? [])
+      .filter((item) => activeById.has(item.tutor_student_id))
+      .map((item) => ({
+        id: item.id,
+        weekday: item.weekday,
+        startMin: item.start_min,
+        minutes: item.minutes,
+        firstDay: item.first_day,
+        lastDay: item.last_day,
+        active: activeById.get(item.tutor_student_id) === true,
+        priceIls: priceOf(item.lesson_types),
+      }));
     const bookings: DigestBooking[] = (bookingsRes.data ?? []).map((booking) => ({
       startsAt: booking.starts_at,
       endsAt: booking.ends_at,
@@ -1366,6 +1411,35 @@ Deno.serve(async (req) => {
       cancelled: entry.cancelled,
       movedTo: entry.moved_to,
     }));
+    const occurrences = digestStatsOccurrences(statsSeries, entries, timeOff, range.pastFrom, range.upTo);
+    const bookingIds = statsBookings.map((booking) => booking.id);
+    const occurrenceDays = [...new Set(occurrences.map((item) => item.day))];
+    const [bookingMarksRes, lessonMarksRes] = await Promise.all([
+      bookingIds.length > 0
+        ? db.from('booking_lesson_marks').select('booking_id, mark').eq('tutor_id', row.tutor_id).in('booking_id', bookingIds)
+        : Promise.resolve({ data: [], error: null }),
+      occurrenceDays.length > 0
+        ? db
+            .from('tutor_lesson_marks')
+            .select('series_id, occurrence_day, mark')
+            .eq('tutor_id', row.tutor_id)
+            .in('occurrence_day', occurrenceDays)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (bookingMarksRes.error || lessonMarksRes.error) {
+      await releaseClaim();
+      continue;
+    }
+    const totals = digestTotals({
+      weekStart,
+      now: new Date(),
+      bookings: statsBookings,
+      occurrences,
+      bookingMarks: new Map((bookingMarksRes.data ?? []).map((mark) => [mark.booking_id as string, mark.mark as string])),
+      lessonMarks: new Map(
+        (lessonMarksRes.data ?? []).map((mark) => [`${mark.series_id}|${String(mark.occurrence_day).slice(0, 10)}`, mark.mark as string]),
+      ),
+    });
     const mail = buildWeeklyDigestEmail({
       tutorName: tutor.display_name ?? '',
       weekStart,
@@ -1374,11 +1448,14 @@ Deno.serve(async (req) => {
       bookings,
       series,
       entries,
+      totals,
     });
     const person = asRecipient(tutorUser?.user);
-    const outcome = await deliverTo(person, mail, 'tutor_weekly_digest', {
+    const outcome = await deliverTo(person, mail, digestTemplate, {
       tutorName: tutor.display_name ?? '',
       lessonCount: mail.lessonCount,
+      digestPast: digestPastPhrase(totals.past),
+      digestUpcoming: digestUpcomingPhrase(totals.upcoming),
     });
     await settle(outcome, markSent, releaseClaim);
   }

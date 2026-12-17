@@ -1,4 +1,4 @@
-// Pending-request nudge and the opt-in weekly digest. Import-free so node --test
+// Pending-request nudge and the opt-in weekly digest (past and upcoming week). Import-free so node --test
 // and the Deno function both load it. Selection here mirrors the SQL in
 // 0071_pro_automations.sql.
 
@@ -255,6 +255,189 @@ export function digestSeriesLessons(
   return out.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 }
 
+// Past-week and upcoming-week totals for the digest, counted like the
+// dashboard month summary (tutorMonthStats / tutorPeriodStats in
+// src/lib/domain.ts): a lesson is a confirmed booking or a regular occurrence
+// that was not cancelled and not marked as a no-show; its income is the
+// lesson-type price (no type: counted as a lesson, left out of the sum). The
+// old row of a rescheduled booking is neither a lesson nor a cancellation.
+// A regular lesson of a former student counts only once it has ended.
+export type DigestStatsBooking = {
+  id: string;
+  startsAt: string;
+  status: string;
+  cancelReason: string | null;
+  paidVia: string | null;
+  priceIls: number | null;
+};
+export type DigestStatsSeries = {
+  id: string;
+  weekday: number;
+  startMin: number;
+  minutes: number;
+  firstDay: string;
+  lastDay: string | null;
+  active: boolean;
+  priceIls: number | null;
+};
+export type DigestStatsOccurrence = {
+  seriesId: string;
+  // The series day the occurrence belongs to (the key of its mark).
+  day: string;
+  startsAt: string;
+  endsAt: string;
+  cancelled: boolean;
+  active: boolean;
+  priceIls: number | null;
+};
+export type DigestWeekStats = { lessons: number; cancellations: number; incomeIls: number; unpriced: number };
+export type DigestTotals = {
+  past: DigestWeekStats & { from: string; to: string };
+  upcoming: DigestWeekStats & { from: string; to: string; pending: number };
+};
+
+/** Past week: the 7 days before weekStart. Upcoming: weekStart and the 6 days after. */
+export function digestRange(weekStart: string): { pastFrom: string; pastTo: string; upFrom: string; upTo: string } {
+  return { pastFrom: addDays(weekStart, -7), pastTo: addDays(weekStart, -1), upFrom: weekStart, upTo: addDays(weekStart, 6) };
+}
+
+/** Series occurrences whose actual Israel day is in [from, to], cancelled ones included. Mirrors expandSeries. */
+export function digestStatsOccurrences(
+  series: readonly DigestStatsSeries[],
+  entries: readonly DigestEntry[],
+  timeOff: readonly DigestTimeOff[],
+  from: string,
+  to: string,
+): DigestStatsOccurrence[] {
+  const out: DigestStatsOccurrence[] = [];
+  const at = (item: DigestStatsSeries, day: string, start: Date, cancelled: boolean) => ({
+    seriesId: item.id,
+    day,
+    startsAt: start.toISOString(),
+    endsAt: new Date(start.getTime() + item.minutes * 60_000).toISOString(),
+    cancelled,
+    active: item.active,
+    priceIls: item.priceIls,
+  });
+  for (const item of series) {
+    const first = item.firstDay > from ? item.firstDay : from;
+    const last = item.lastDay !== null && item.lastDay < to ? item.lastDay : to;
+    for (let day = first; day <= last; day = addDays(day, 1)) {
+      if (weekdayOf(day) !== item.weekday || isOff(day, timeOff)) continue;
+      const entry = entries.find((row) => row.seriesId === item.id && row.occurrenceDay === day);
+      if (entry?.movedTo) continue;
+      out.push(at(item, day, zonedToUtc(day, item.startMin), entry?.cancelled ?? false));
+    }
+    for (const entry of entries) {
+      if (entry.seriesId !== item.id || !entry.movedTo) continue;
+      const day = entry.occurrenceDay;
+      if (day < item.firstDay || (item.lastDay !== null && day > item.lastDay) || weekdayOf(day) !== item.weekday) continue;
+      const moved = new Date(entry.movedTo);
+      const movedDay = israelDay(moved);
+      if (movedDay < from || movedDay > to) continue;
+      out.push(at(item, day, moved, entry.cancelled));
+    }
+  }
+  return out;
+}
+
+function weekStats(
+  input: {
+    bookings: readonly DigestStatsBooking[];
+    occurrences: readonly DigestStatsOccurrence[];
+    bookingMarks: ReadonlyMap<string, string>;
+    lessonMarks: ReadonlyMap<string, string>;
+  },
+  from: string,
+  to: string,
+  now: Date,
+): DigestWeekStats {
+  const stats: DigestWeekStats = { lessons: 0, cancellations: 0, incomeIls: 0, unpriced: 0 };
+  const inRange = (iso: string) => {
+    const day = israelDay(new Date(iso));
+    return from <= day && day <= to;
+  };
+  const take = (cancelled: boolean, mark: string | null, price: number | null) => {
+    if (cancelled) {
+      stats.cancellations += 1;
+      return;
+    }
+    if (mark === 'no_show') return;
+    stats.lessons += 1;
+    if (price === null) stats.unpriced += 1;
+    else stats.incomeIls += price;
+  };
+  for (const booking of input.bookings) {
+    if (!inRange(booking.startsAt)) continue;
+    if (booking.status !== 'confirmed' && booking.status !== 'cancelled') continue;
+    if (booking.status === 'cancelled' && booking.cancelReason === 'rescheduled') continue;
+    take(booking.status === 'cancelled', input.bookingMarks.get(booking.id) ?? booking.paidVia, booking.priceIls);
+  }
+  for (const item of input.occurrences) {
+    if (!inRange(item.startsAt)) continue;
+    if (!item.active && Date.parse(item.endsAt) > now.getTime()) continue;
+    take(item.cancelled, input.lessonMarks.get(`${item.seriesId}|${item.day}`) ?? null, item.priceIls);
+  }
+  return stats;
+}
+
+export function digestTotals(input: {
+  weekStart: string;
+  now: Date;
+  bookings: readonly DigestStatsBooking[];
+  occurrences: readonly DigestStatsOccurrence[];
+  bookingMarks: ReadonlyMap<string, string>;
+  lessonMarks: ReadonlyMap<string, string>;
+}): DigestTotals {
+  const range = digestRange(input.weekStart);
+  const pending = input.bookings.filter((booking) => {
+    if (booking.status !== 'pending') return false;
+    const day = israelDay(new Date(booking.startsAt));
+    return range.upFrom <= day && day <= range.upTo;
+  }).length;
+  return {
+    past: { from: range.pastFrom, to: range.pastTo, ...weekStats(input, range.pastFrom, range.pastTo, input.now) },
+    upcoming: {
+      from: range.upFrom,
+      to: range.upTo,
+      pending,
+      ...weekStats(input, range.upFrom, range.upTo, input.now),
+    },
+  };
+}
+
+export function formatShekels(n: number): string {
+  return `₪${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
+}
+
+function countWord(n: number, one: string, many: string): string {
+  return n === 1 ? one : `${n} ${many}`;
+}
+
+/** "4 שיעורים, הכנסה של ₪600, ביטול אחד". Also a WhatsApp variable, so one line. */
+export function digestPastPhrase(past: DigestWeekStats): string {
+  const parts = [
+    past.lessons === 0
+      ? 'לא היו שיעורים'
+      : `${countWord(past.lessons, 'שיעור אחד', 'שיעורים')}, הכנסה של ${formatShekels(past.incomeIls)}`,
+  ];
+  if (past.cancellations > 0) parts.push(countWord(past.cancellations, 'ביטול אחד', 'ביטולים'));
+  return parts.join(', ');
+}
+
+/** "3 שיעורים, הכנסה צפויה של ₪450, בקשה אחת מחכה לאישור". */
+export function digestUpcomingPhrase(upcoming: DigestWeekStats & { pending: number }): string {
+  const parts = [
+    upcoming.lessons === 0
+      ? 'אין שיעורים מתוכננים'
+      : `${countWord(upcoming.lessons, 'שיעור אחד', 'שיעורים')}, הכנסה צפויה של ${formatShekels(upcoming.incomeIls)}`,
+  ];
+  if (upcoming.pending > 0) {
+    parts.push(upcoming.pending === 1 ? 'בקשה אחת מחכה לאישור' : `${upcoming.pending} בקשות מחכות לאישור`);
+  }
+  return parts.join(', ');
+}
+
 function line(day: string, range: { plain: string; html: string }, who: string, detail: string): { plain: string; html: string } {
   const when = dayLabel(day);
   const person = who ? ` · ${who}` : '';
@@ -400,20 +583,23 @@ export function buildWeeklyDigestEmail(input: {
   bookings: readonly DigestBooking[];
   series: readonly DigestSeries[];
   entries: readonly DigestEntry[];
+  totals: DigestTotals;
 }): { subject: string; text: string; html: string; lessonCount: number } {
   const subject = 'הסיכום השבועי שלך ב־Leenk';
   const content = weeklyDigestContent(input);
   const tutor = named(input.tutorName);
   const greeting = tutor ? `שלום ${tutor},` : 'שלום,';
   const greetingHtml = tutor ? `שלום ${escapeHtml(tutor)},` : 'שלום,';
-  const intro = `זה הסיכום לשבוע שמתחיל ב${dayLabel(input.weekStart)}.`;
-  const introHtml = `זה הסיכום לשבוע שמתחיל ב${escapeHtml(dayLabel(input.weekStart))}.`;
+  const intro = `זה הסיכום של השבוע שעבר ושל השבוע שמתחיל ב${dayLabel(input.weekStart)}.`;
+  const introHtml = `זה הסיכום של השבוע שעבר ושל השבוע שמתחיל ב${escapeHtml(dayLabel(input.weekStart))}.`;
+  const past = digestPastPhrase(input.totals.past);
+  const upcoming = digestUpcomingPhrase(input.totals.upcoming);
   const lessons = content.lessonLines.length > 0 ? content.lessonLines : ['אין שיעורים בשבוע הקרוב.'];
   const lessonsHtml = content.lessonHtml.length > 0 ? content.lessonHtml : ['אין שיעורים בשבוע הקרוב.'];
   const open = content.openLines.length > 0 ? content.openLines : ['אין שעות פנויות בשבוע הקרוב.'];
   const openHtml = content.openHtml.length > 0 ? content.openHtml : ['אין שעות פנויות בשבוע הקרוב.'];
   const url = WEEKLY_SUMMARY_URL;
-  const plainParts = [greeting, '', intro, '', 'שיעורים', ...lessons];
+  const plainParts = [greeting, '', intro, '', 'השבוע שעבר', past, '', 'השבוע הקרוב', upcoming, '', 'שיעורים', ...lessons];
   if (content.requestLines.length > 0) plainParts.push('', 'בקשות שמחכות', ...content.requestLines);
   plainParts.push(
     '',
@@ -426,7 +612,16 @@ export function buildWeeklyDigestEmail(input: {
     '',
     'Leenk',
   );
-  const htmlParts = [pRtl(greetingHtml), pRtl(introHtml), pRtl('שיעורים'), ...lessonsHtml.map((item) => pRtl(item))];
+  const htmlParts = [
+    pRtl(greetingHtml),
+    pRtl(introHtml),
+    pRtl('השבוע שעבר'),
+    pRtl(escapeHtml(past)),
+    pRtl('השבוע הקרוב'),
+    pRtl(escapeHtml(upcoming)),
+    pRtl('שיעורים'),
+    ...lessonsHtml.map((item) => pRtl(item)),
+  ];
   if (content.requestLines.length > 0) {
     htmlParts.push(pRtl('בקשות שמחכות'), ...content.requestHtml.map((item) => pRtl(item)));
   }

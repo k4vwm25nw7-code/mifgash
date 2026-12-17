@@ -92,3 +92,45 @@ test('a student does not see the weekly digest toggle', async ({ browser }) => {
     await context.close();
   }
 });
+
+// The Israel date `n` days from now, as YYYY-MM-DD, and its weekday (0 = Sunday).
+function israelDay(n) {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date(Date.now() + n * 86_400_000));
+  const [y, m, d] = day.split('-').map(Number);
+  return { day, weekday: new Date(Date.UTC(y, m - 1, d)).getUTCDay() };
+}
+
+test('the weekly summary shows the past week and the expected income of the coming one', async ({ browser }) => {
+  await withPro(browser, async ({ admin, user, page }) => {
+    const type = await admin
+      .from('lesson_types')
+      .insert({ tutor_id: user.id, name: 'שיעור', minutes: 60, price_ils: 1250 })
+      .select('id')
+      .single();
+    assertOk(type, 'lesson type');
+    const { client } = await signInAsWithBackoff(admin, user.email);
+    const student = await client.from('tutor_students').insert({ tutor_id: user.id, name: 'נועה' }).select('id').single();
+    assertOk(student, 'student');
+    // One regular lesson in 2 days at 16:00, so it is inside the coming 7 days and has not started.
+    const { day, weekday } = israelDay(2);
+    assertOk(
+      await client.rpc('save_lesson_series', {
+        p_id: null,
+        p_student: student.data.id,
+        p_weekday: weekday,
+        p_start_min: 16 * 60,
+        p_minutes: 60,
+        p_lesson_type: type.data.id,
+        p_first_day: day,
+      }),
+      'series',
+    );
+    await page.goto('weekly-summary');
+    await expect(page.getByRole('heading', { name: 'השבוע שעבר', exact: true })).toBeVisible();
+    await expect(page.getByText('שיעורים שהתקיימו: אין', { exact: true })).toBeVisible();
+    await expect(page.getByText('הכנסה: \u2066₪0\u2069', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'השבוע הקרוב', exact: true })).toBeVisible();
+    await expect(page.getByText('שיעורים מתוכננים: שיעור אחד', { exact: true })).toBeVisible();
+    await expect(page.getByText('הכנסה צפויה: \u2066₪1,250\u2069', { exact: true })).toBeVisible();
+  });
+});

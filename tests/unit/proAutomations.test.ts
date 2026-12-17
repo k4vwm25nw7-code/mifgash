@@ -158,8 +158,14 @@ describe('pro automation mail', () => {
       bookings: [],
       series: [],
       entries: [],
+      totals: {
+        past: { from: '2026-12-13', to: '2026-12-19', lessons: 0, cancellations: 0, incomeIls: 0, unpriced: 0 },
+        upcoming: { from: WEEK, to: '2026-12-26', lessons: 0, cancellations: 0, incomeIls: 0, unpriced: 0, pending: 0 },
+      },
     });
     assert.equal(mail.subject, 'הסיכום השבועי שלך ב־Leenk');
+    assert.match(mail.text, /לא היו שיעורים/);
+    assert.match(mail.text, /אין שיעורים מתוכננים/);
     assert.match(mail.text, /שיעורים/);
     assert.match(mail.text, /אין שיעורים בשבוע הקרוב/);
     assert.match(mail.text, /08:00–10:00/);

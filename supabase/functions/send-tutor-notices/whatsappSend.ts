@@ -73,6 +73,26 @@ export async function sendWhatsAppTemplate(
   return { ok: false, limit: isWhatsAppLimitError(res.status, text), status: res.status };
 }
 
+// True only when Meta approved the Content template for WhatsApp. Any error,
+// a pending review or a rejection is false, so the caller keeps the older
+// template.
+export async function whatsAppTemplateApproved(
+  config: TwilioConfig,
+  contentSid: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<boolean> {
+  try {
+    const res = await fetchImpl(`https://content.twilio.com/v1/Content/${encodeURIComponent(contentSid)}/ApprovalRequests`, {
+      headers: { Authorization: basicAuthHeader(config.apiKeySid, config.apiKeySecret) },
+    });
+    if (!res.ok) return false;
+    const json = (await res.json()) as { whatsapp?: { status?: string } };
+    return json.whatsapp?.status === 'approved';
+  } catch {
+    return false;
+  }
+}
+
 export async function deliverNotice(args: {
   flagOn: boolean;
   twilio: TwilioConfig | null;

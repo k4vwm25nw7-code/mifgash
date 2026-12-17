@@ -38,6 +38,7 @@ export const WHATSAPP_TEMPLATE_KEYS = [
   'new_tutor_alert',
   'tutor_pending_nudge',
   'tutor_weekly_digest',
+  'tutor_weekly_digest_v2',
   'admin_new_tutor',
   'admin_content_report',
 ] as const;
@@ -69,6 +70,8 @@ export type NoticeFacts = {
   now?: Date;
   locationLine?: string;
   lessonCount?: number;
+  digestPast?: string;
+  digestUpcoming?: string;
   reportTarget?: string;
   reportReason?: string;
 };
@@ -239,6 +242,14 @@ export function whatsappVariables(key: WhatsAppTemplateKey, facts: NoticeFacts):
       return numbered([
         namedPerson(facts.tutorName).split(' ')[0] || 'וברכה',
         String(Math.max(0, Math.trunc(facts.lessonCount ?? 0))),
+        WEEKLY_SUMMARY_URL,
+      ]);
+    case 'tutor_weekly_digest_v2':
+      // First name and the two week totals (counts and shekels) only.
+      return numbered([
+        namedPerson(facts.tutorName).split(' ')[0] || 'וברכה',
+        facts.digestPast || 'לא היו שיעורים',
+        facts.digestUpcoming || 'אין שיעורים מתוכננים',
         WEEKLY_SUMMARY_URL,
       ]);
     case 'admin_new_tutor': {
