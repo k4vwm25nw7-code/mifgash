@@ -6,6 +6,7 @@ import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { Enter } from '@/components/Enter';
 import { Field } from '@/components/Field';
+import { haptic } from '@/components/PressableScale';
 import { backTo, ScreenShell } from '@/components/ScreenShell';
 import { Banner, Section } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
@@ -230,6 +231,7 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
       }
       setResult(await bookSlot(lessonType.id, start, note, family.selectedId ?? undefined));
     } catch (e) {
+      haptic('error');
       setError(mapBookingError(e instanceof Error ? e.message : '', false));
     } finally {
       setBusy(false);
