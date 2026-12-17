@@ -82,7 +82,7 @@ export function validateContact(
 }
 
 export function contactSubject(category: ContactCategory): string {
-  return `פנייה חדשה במפגש: ${category}`;
+  return `פנייה חדשה ב־Leenk: ${category}`;
 }
 
 function rlmPlainText(text: string): string {

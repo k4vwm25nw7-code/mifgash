@@ -319,7 +319,7 @@ function Invites({ family, me }: { family: Family; me: FamilyMember }) {
     try {
       const token = await createInvite(input);
       const url = `${origin}${publicBase()}/join?token=${encodeURIComponent(token)}`;
-      setCreated({ url, result: await shareLink('הזמנה למשפחה במפגש', url) });
+      setCreated({ url, result: await shareLink('הזמנה למשפחה ב־Leenk', url) });
       setChoosingChild(false);
       setNewName('');
     } catch {

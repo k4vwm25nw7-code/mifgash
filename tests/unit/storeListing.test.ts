@@ -14,13 +14,13 @@ const blocks = fences();
 describe('store listing paste blocks', () => {
   it('has the store name, subtitle, descriptions, keywords and review notes', () => {
     assert.equal(blocks.length, 6);
-    assert.equal(blocks[0], 'מפגש – מורים פרטיים');
+    assert.equal(blocks[0], 'Leenk – מורים פרטיים');
     assert.ok(blocks[0].length <= 30);
     assert.ok(blocks[1].length <= 30);
     assert.ok(blocks[2].length <= 80);
     assert.ok(blocks[3].length <= 4000);
     assert.ok(blocks[4].length <= 100);
-    assert.equal(blocks[4].includes(' '), false);
+    assert.equal(/,\s|\s,/.test(blocks[4]), false);
     assert.match(blocks[5], /docs\/store-review-login\.md/);
   });
 

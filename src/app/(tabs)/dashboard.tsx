@@ -948,7 +948,7 @@ function ShareProfile({ url, hint }: { url: string; hint: string }) {
   }
   async function share() {
     setResult(null);
-    setResult(await shareLink('הפרופיל שלי במפגש', url));
+    setResult(await shareLink('הפרופיל שלי ב־Leenk', url));
   }
 
   return (

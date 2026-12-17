@@ -177,7 +177,7 @@ export default function RootLayout() {
                 screenOptions={{
                   headerShown: false,
                   contentStyle: { backgroundColor: colors.background },
-                  title: 'מפגש',
+                  title: 'Leenk',
                 }}>
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="tutor" />

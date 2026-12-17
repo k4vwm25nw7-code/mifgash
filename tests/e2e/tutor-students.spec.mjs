@@ -148,7 +148,7 @@ test('regular student: weekly lesson in the calendar, cancel one, move one, note
   await page.getByRole('button', { name: 'שליחת קישור' }).click();
   await expect(page.getByText('הקישור שותף')).toBeVisible();
   const shared = await page.evaluate(() => window.__shared);
-  expect(shared.title).toBe('הדף שלי במפגש');
+  expect(shared.title).toBe('הדף שלי ב־Leenk');
   expect(shared.text).toBe('שלום! אפשר לראות את הדף שלי ולקבוע מפגש');
   expect(shared.url).toContain('/t?id=');
   expect(shared.url).not.toContain(tutor.id);

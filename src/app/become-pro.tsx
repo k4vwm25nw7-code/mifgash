@@ -775,7 +775,7 @@ function Done({ userId, domain, photoFailed }: { userId: string; domain: Domain;
               onPress={async () => setResult((await copyText(url)) ? 'copied' : 'failed')}
             />
             {canShare ? (
-              <Button title="שיתוף" variant="secondary" onPress={async () => setResult(await shareLink('הדף שלי במפגש', url))} />
+              <Button title="שיתוף" variant="secondary" onPress={async () => setResult(await shareLink('הדף שלי ב־Leenk', url))} />
             ) : null}
             <Button title="שליחה בוואטסאפ" onPress={() => void Linking.openURL(whatsappShareLink(message))} />
           </View>

@@ -629,7 +629,7 @@ export default function Browse() {
         <AutoHideNotice
           onHide={() => setShowDeletedBanner(false)}
           style={[styles.deletedBanner, { paddingTop: top + BAR_HEIGHT + space.sm }]}>
-          <Banner tone="success" message="החשבון נמחק. תודה שהשתמשת במפגש" />
+          <Banner tone="success" message="החשבון נמחק. תודה שהשתמשת ב־Leenk" />
         </AutoHideNotice>
       ) : null}
       <Animated.ScrollView
@@ -808,7 +808,7 @@ export default function Browse() {
               accessible={false}
               importantForAccessibility="no"
             />
-            <Text style={styles.wordmark}>מפגש</Text>
+            <Text style={styles.wordmark}>Leenk</Text>
           </View>
           <View style={styles.barActions}>
             <Animated.View

@@ -94,7 +94,7 @@ describe('validateContact: reply email', () => {
 
 describe('mail text', () => {
   it('subject names the category', () => {
-    assert.equal(contactSubject('בעיה טכנית'), 'פנייה חדשה במפגש: בעיה טכנית');
+    assert.equal(contactSubject('בעיה טכנית'), 'פנייה חדשה ב־Leenk: בעיה טכנית');
   });
 
   it('body is plain text with the category, reply address, sign-in flag and the message as is', () => {

@@ -8,10 +8,10 @@ import { SUPABASE_URL } from '@/lib/config';
 const BASE = process.env.EXPO_BASE_URL ?? '';
 
 const DESCRIPTION =
-  'מפגש מחברת תלמידים והורים למורים פרטיים בכל הארץ: מחפשים לפי מקצוע, יישוב ומחיר, ושולחים בקשה לשיעור בכמה הקשות.';
+  'Leenk (לינק) מחברת תלמידים והורים למורים פרטיים בכל הארץ: מחפשים לפי מקצוע, יישוב ומחיר, ושולחים בקשה לשיעור בכמה הקשות.';
 const SITE_URL = 'https://mifgash-il.pages.dev/';
 const OG_IMAGE = `${SITE_URL}og-image.png`;
-const OG_IMAGE_ALT = 'מפגש – מורים פרטיים בישראל';
+const OG_IMAGE_ALT = 'Leenk – מורים פרטיים בישראל';
 
 export default function Root({ children }: PropsWithChildren) {
   const { bodyAttributes, bodyNodes, htmlAttributes, headNodes } = useServerDocumentContext();
@@ -24,11 +24,11 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="theme-color" content={colors.brandDeep} />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-title" content="מפגש" />
+        <meta name="apple-mobile-web-app-title" content="Leenk" />
         <meta name="description" content={DESCRIPTION} />
         <meta property="og:type" content="website" />
-        <meta property="og:site_name" content="מפגש" />
-        <meta property="og:title" content="מפגש – מורים פרטיים" />
+        <meta property="og:site_name" content="Leenk" />
+        <meta property="og:title" content="Leenk – לינק למורים פרטיים" />
         <meta property="og:description" content={DESCRIPTION} />
         <meta property="og:url" content={SITE_URL} />
         <meta property="og:image" content={OG_IMAGE} />
@@ -37,13 +37,13 @@ export default function Root({ children }: PropsWithChildren) {
         <meta property="og:image:alt" content={OG_IMAGE_ALT} />
         <meta property="og:locale" content="he_IL" />
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="מפגש – מורים פרטיים" />
+        <meta name="twitter:title" content="Leenk – לינק למורים פרטיים" />
         <meta name="twitter:description" content={DESCRIPTION} />
         <meta name="twitter:image" content={OG_IMAGE} />
         <link rel="preconnect" href={SUPABASE_URL} crossOrigin="" />
         <link rel="manifest" href={`${BASE}/manifest.webmanifest`} />
         <link rel="apple-touch-icon" sizes="180x180" href={`${BASE}/apple-touch-icon.png?v=2`} />
-        <title>מפגש – מורים פרטיים</title>
+        <title>Leenk – לינק למורים פרטיים</title>
         <ScrollViewStyleReset />
         {/* Web crossfade for book, login and contact. The API is only started
             when the browser has it and motion is allowed; this keeps the
