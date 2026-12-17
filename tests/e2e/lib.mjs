@@ -12,7 +12,8 @@ export { adminClient };
 
 const STORAGE_KEY = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
 export const AVATAR_PATH = (id) => `${id}/avatar.jpg`;
-const E2E_EMAIL = /^test-(e2e|student|tutor|admin|sms015)-[0-9a-f-]+@example\.com$/;
+// e2e070 is this lane's prefix so a parallel suite's cleanup regex does not match it.
+const E2E_EMAIL = /^test-(e2e070|e2e|student|tutor|admin|sms015)-[0-9a-f-]+@example\.com$/;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -38,8 +39,9 @@ export function writeState(file, state) {
 }
 
 // Creates a confirmed throwaway user (no email is sent) and records its id.
-// `kind` is the email prefix after `test-` (default `e2e`). The SMS sign-in
-// spec uses `sms015` so a parallel suite's cleanup does not delete its users.
+// `kind` is the email prefix after `test-` (default `e2e`). `e2e070` and
+// `sms015` stay out of the shared cleanup regex so a parallel suite does not
+// delete those users.
 export async function createUser(admin, state, file, kind = 'e2e') {
   const email = `test-${kind}-${randomUUID()}@example.com`;
   const { data, error } = await withBackoff(async () => {
@@ -148,4 +150,23 @@ export async function clickFirstSlotButton(scope) {
     if ((await header.getAttribute('aria-expanded')) === 'false') await header.click();
   }
   await slots.first().click();
+}
+
+// Reads outbox rows, then claims and marks them sent so send-tutor-notices
+// will not deliver them (the claim filter is claimed_at is null). Filters must
+// name this run's rows only.
+export async function readAndSealOutbox(admin, table, filters) {
+  let read = admin.from(table).select('*');
+  for (const [key, value] of Object.entries(filters)) read = read.eq(key, value);
+  const { data, error } = await read;
+  if (error) throw new Error(`${table}: ${error.message}`);
+  const rows = data ?? [];
+  let seal = admin.from(table).update({
+    claimed_at: new Date().toISOString(),
+    sent_at: new Date().toISOString(),
+  });
+  for (const [key, value] of Object.entries(filters)) seal = seal.eq(key, value);
+  const sealed = await seal;
+  if (sealed.error) throw new Error(`seal ${table}: ${sealed.error.message}`);
+  return rows;
 }
