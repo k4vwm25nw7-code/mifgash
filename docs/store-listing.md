@@ -215,7 +215,7 @@ App Store בלבד. עד 100 תווים, מופרדות בפסיק בלי רוו
 | Other actions | כן | לא | לא | בחירה (מועדפים) | App functionality | `supabase/migrations/0018_favorites.sql`, `src/lib/favorites.ts` |
 | Device or other IDs | כן | לא | לא | בחירה (אסימון התראות אחרי אישור) | App functionality | `src/lib/push.native.ts`, `supabase/migrations/0015_push_tokens.sql` |
 
-מספר מאומת משמש גם למשלוח עדכוני מפגש רק אחרי אישור (`profiles.whatsapp_opt_in`, ברירת מחדל כבויה) ורק כשדגל השליחה בשרת דולק. בלי אישור העדכון נשמר באפליקציה, או נשלח למייל אם יש מייל. לא נקראות הודעות מהמכשיר, ולכן לא מסמנים SMS or MMS. ראיה: `supabase/migrations/0071_phone_first_auth.sql`, `supabase/functions/send-tutor-notices/whatsapp.ts` (`chooseNoticeChannel`), `src/components/WhatsappConsentPrompt.tsx`, `src/app/(tabs)/profile.tsx`.
+מספר מאומת משמש גם למשלוח עדכוני מפגש רק אחרי אישור (`profiles.whatsapp_opt_in`, ברירת מחדל כבויה) ורק כשדגל השליחה בשרת דולק. בלי אישור העדכון נשמר באפליקציה, או נשלח למייל אם יש מייל. לא נקראות הודעות מהמכשיר, ולכן לא מסמנים SMS or MMS. ראיה: `supabase/migrations/0072_phone_first_auth.sql`, `supabase/functions/send-tutor-notices/whatsapp.ts` (`chooseNoticeChannel`), `src/components/WhatsappConsentPrompt.tsx`, `src/app/(tabs)/profile.tsx`.
 
 גיבוב כתובת הרשת נשמר עם פניית יצירת קשר בלבד, למגבלת קצב, ולא משמש לגזירת מיקום. אין לו סוג נפרד בטופס; הוא כלול בשורת התוכן שנוצר ובמטרת מניעת הונאה. ראיה: `supabase/functions/contact/index.ts`, `supabase/migrations/0027_contact_messages.sql`.
 
