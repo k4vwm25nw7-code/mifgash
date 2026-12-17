@@ -1,11 +1,11 @@
 {
   "attempts": 1,
-  "status": "running",
+  "status": "failed",
   "dispatched_at": 1797499008.0123975,
   "next_engine": "cursor",
   "dispatches": 1,
-  "updated": "2026-12-17T09:18:21Z",
+  "updated": "2026-12-17T10:58:24Z",
   "engine": "cursor",
   "run_id": "50018750275",
-  "reason": ""
+  "reason": "timeout after 100 min"
 }
