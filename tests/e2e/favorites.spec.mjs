@@ -26,7 +26,7 @@ let tutorId;
 test.beforeAll(async () => {
   admin = adminClient();
   stateFile = process.env.E2E_STATE_FILE;
-  student = await createUser(admin, readState(), stateFile);
+  student = await createUser(admin, readState(), stateFile, 'e2e410');
   student.session = await sessionFor(admin, student.email);
   const runState = readState();
   tutorId = runState.users.tutor.id;
@@ -61,6 +61,25 @@ test('hearts a tutor, lists them in מועדפים, unhearts to empty', async ({
     await expect(page.getByRole('link', { name: tutorName }).and(page.locator(':not([inert] *)'))).toBeVisible();
     await page.getByRole('button', { name: 'הסרה ממועדפים', exact: true }).and(page.locator(':not([inert] *)')).click();
     await expect(page.getByText('עוד לא שמרת בעלי מקצוע.')).toBeVisible();
+    const findPro = page.getByRole('button', { name: 'חיפוש בעלי מקצוע', exact: true }).and(page.locator(':not([inert] *)'));
+    await expect(findPro).toBeVisible();
+    await expect(findPro).toHaveCSS('background-color', 'rgb(237, 233, 254)');
+    await expect(findPro).toHaveCSS('border-radius', '12px');
+    await expect(findPro).toHaveCSS('padding-left', '20px');
+    await expect(findPro).toHaveCSS('padding-right', '20px');
+    await expect(findPro).toHaveCSS('min-height', '48px');
+    await expect(findPro.locator('div', { hasText: /^חיפוש בעלי מקצוע$/ })).toHaveCSS('color', 'rgb(109, 40, 217)');
+
+    await tab(page, 'השיעורים שלי').click();
+    await expect(page.getByText('אין שיעורים קרובים.')).toBeVisible();
+    const lessons = page.getByRole('button', { name: 'חיפוש בעלי מקצוע', exact: true }).and(page.locator(':not([inert] *)'));
+    await expect(lessons).toHaveCSS('background-color', 'rgb(237, 233, 254)');
+    await expect(lessons.locator('div', { hasText: /^חיפוש בעלי מקצוע$/ })).toHaveCSS('color', 'rgb(109, 40, 217)');
+    await page.getByRole('radio', { name: 'עברו', exact: true }).and(page.locator(':not([inert] *)')).click();
+    await expect(page.getByText('אין עדיין שיעורים קודמים.')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'חיפוש בעלי מקצוע', exact: true }).and(page.locator(':not([inert] *)')),
+    ).toHaveCSS('background-color', 'rgb(237, 233, 254)');
   } finally {
     await context.close();
   }

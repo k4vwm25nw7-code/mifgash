@@ -12,6 +12,7 @@ import { backTo, ScreenShell } from '@/components/ScreenShell';
 import { Banner, Section } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
+import { FindProButton } from '@/components/FindProButton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { StudentSwitcher } from '@/components/StudentSwitcher';
 import { LessonReminderOffer } from '@/components/LessonReminderOffer';
@@ -39,8 +40,6 @@ import {
 } from '@/lib/domain';
 import { formatDate, formatTimeRange } from '@/lib/format';
 import { blockedBookingMessage, CONTACT_FORBIDDEN_MESSAGE, forbidsContact, type BlockRelation } from '@/lib/moderation';
-
-const browseAction = { title: 'לחיפוש בעלי מקצוע', onPress: () => router.push('/') };
 
 // Same footprint as the summary card.
 function SummarySkeleton() {
@@ -102,14 +101,14 @@ export default function BookScreen() {
   if (role !== 'student') {
     return (
       <Shell>
-        <EmptyState title="רק תלמידים יכולים להזמין שיעורים." action={browseAction} />
+        <EmptyState title="רק תלמידים יכולים להזמין שיעורים." action={<FindProButton />} />
       </Shell>
     );
   }
   if (!type || !start || Number.isNaN(Date.parse(start))) {
     return (
       <Shell>
-        <EmptyState title="המועד לא נמצא." action={browseAction} />
+        <EmptyState title="המועד לא נמצא." action={<FindProButton />} />
       </Shell>
     );
   }
@@ -185,7 +184,7 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
     return (
       <Shell>
         <ErrorState message="לא הצלחנו לטעון את פרטי השיעור. נסו שוב מאוחר יותר." />
-        <Button title={browseAction.title} variant="secondary" onPress={browseAction.onPress} />
+        <FindProButton />
       </Shell>
     );
   }
@@ -199,7 +198,7 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
   if (data === null) {
     return (
       <Shell>
-        <EmptyState title="סוג השיעור לא נמצא." action={browseAction} />
+        <EmptyState title="סוג השיעור לא נמצא." action={<FindProButton />} />
       </Shell>
     );
   }
@@ -207,21 +206,21 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
   if (tutor.status !== 'approved') {
     return (
       <Shell>
-        <EmptyState title={bookingAwaitingApproval(tutor.subjects)} action={browseAction} />
+        <EmptyState title={bookingAwaitingApproval(tutor.subjects)} action={<FindProButton />} />
       </Shell>
     );
   }
   if (tutor.is_demo) {
     return (
       <Shell>
-        <EmptyState title={DEMO_TUTOR_LABEL} hint={DEMO_TUTOR_NOTE} action={browseAction} />
+        <EmptyState title={DEMO_TUTOR_LABEL} hint={DEMO_TUTOR_NOTE} action={<FindProButton />} />
       </Shell>
     );
   }
   if (forbidsContact(data.relation)) {
     return (
       <Shell>
-        <EmptyState title={CONTACT_FORBIDDEN_MESSAGE} action={browseAction} />
+        <EmptyState title={CONTACT_FORBIDDEN_MESSAGE} action={<FindProButton />} />
       </Shell>
     );
   }

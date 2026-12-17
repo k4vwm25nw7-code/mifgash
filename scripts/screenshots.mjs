@@ -1206,7 +1206,7 @@ try {
   await shoot(cdp, 'states-empty', {
     path: 'my-bookings',
     session: student.session,
-    waitFor: ['השיעורים שלי', 'אין שיעורים קרובים.', 'מציאת בעל מקצוע'],
+    waitFor: ['השיעורים שלי', 'אין שיעורים קרובים.', 'חיפוש בעלי מקצוע'],
   });
   await shoot(cdp, 'v6-family', {
     path: 'family',

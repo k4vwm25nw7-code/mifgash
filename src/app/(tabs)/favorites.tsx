@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -6,6 +6,7 @@ import { ListItem } from '@/components/ListItem';
 import { ScreenShell } from '@/components/ScreenShell';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { StudentSwitcher } from '@/components/StudentSwitcher';
+import { FindProButton } from '@/components/FindProButton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
 import { space } from '@/components/theme';
@@ -61,8 +62,6 @@ export default function Favorites() {
   // Keyed by user and profile so account or student switch drops the previous list.
   return <SavedTutors key={`${session.user.id}:${family.selectedId ?? ''}`} />;
 }
-
-const browseAction = { title: 'חיפוש בעלי מקצוע', onPress: () => router.push('/'), primary: true };
 
 function SavedTutors() {
   const family = useFamily();
@@ -135,7 +134,7 @@ function SavedTutors() {
         <EmptyState
           title="עוד לא שמרת בעלי מקצוע."
           hint="לוחצים על הלב בכרטיס של בעל מקצוע, והוא יחכה לך כאן."
-          action={browseAction}
+          action={<FindProButton />}
         />
       ) : null}
       {/* Stays mounted when the last card leaves, so that card can fade out. */}

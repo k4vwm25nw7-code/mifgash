@@ -5,6 +5,7 @@ import { LegalLinks } from '@/components/LegalPage';
 import { LoginForm } from '@/components/LoginForm';
 import { ScreenShell } from '@/components/ScreenShell';
 import { Banner } from '@/components/Section';
+import { FindProButton } from '@/components/FindProButton';
 import { EmptyState, LoadingState } from '@/components/States';
 import { useAuth } from '@/lib/auth';
 import { accountLabel } from '@/lib/domain';
@@ -40,7 +41,7 @@ export default function Login() {
       <ScreenShell title="התחברות" subtitle="כבר התחברת">
         <EmptyState
           title={`התחברת עם ${accountLabel(session.user)}`}
-          action={{ title: 'מציאת בעל מקצוע', onPress: () => router.push('/') }}
+          action={<FindProButton />}
         />
       </ScreenShell>
     );
