@@ -6172,6 +6172,21 @@ describe('child rows of is_test tutors hidden (0079)', () => {
     ['reviews', 'tutor_id'],
     ['profiles', 'id'],
   ];
+  // Inserts reports and closes their admin-mail outbox rows in one transaction,
+  // so send-tutor-notices never mails them. Rows are [reporter, type, target].
+  async function quietReports(rows) {
+    const ids = rows.map(() => randomUUID());
+    const values = rows
+      .map(([reporter, type, target], i) => `('${ids[i]}', '${reporter}', '${type}', '${target}', 'other')`)
+      .join(', ');
+    await managementQuery(`begin;
+      insert into public.content_reports (id, reporter_id, target_type, target_id, reason) values ${values};
+      update public.content_report_emails set claimed_at = now(), sent_at = now()
+        where report_id in (${ids.map((id) => `'${id}'`).join(', ')});
+      commit;`);
+    return ids;
+  }
+
   const rowsOf = async (client, table, column) => {
     const { data, error } = await client.from(table).select(column).eq(column, tutor.id);
     assert.ifError(error);
@@ -6212,23 +6227,13 @@ describe('child rows of is_test tutors hidden (0079)', () => {
     assert.ifError(review.error);
     reviewId = review.data.id;
 
-    // One report per way a report belongs to the tutor. The outbox rows are
-    // closed at once so no admin mail goes out for them.
-    const reports = await admin
-      .from('content_reports')
-      .insert([
-        { reporter_id: student.id, target_type: 'tutor', target_id: tutor.id, reason: 'other' },
-        { reporter_id: student.id, target_type: 'review', target_id: reviewId, reason: 'other' },
-        { reporter_id: student.id, target_type: 'booking', target_id: bookingId, reason: 'other' },
-        { reporter_id: tutor.id, target_type: 'tutor', target_id: randomUUID(), reason: 'other' },
-      ])
-      .select('id');
-    assert.ifError(reports.error);
-    reportIds = reports.data.map((r) => r.id);
-    const now = new Date().toISOString();
-    assert.ifError(
-      (await admin.from('content_report_emails').update({ claimed_at: now, sent_at: now }).in('report_id', reportIds)).error,
-    );
+    // One report per way a report belongs to the tutor.
+    reportIds = await quietReports([
+      [student.id, 'tutor', tutor.id],
+      [student.id, 'review', reviewId],
+      [student.id, 'booking', bookingId],
+      [tutor.id, 'tutor', randomUUID()],
+    ]);
   });
 
   after(async () => {
@@ -6264,18 +6269,11 @@ describe('child rows of is_test tutors hidden (0079)', () => {
     const profiles = await adm.live.from('profiles').select('id').in('id', [adm.id, student.id, PROTECTED]);
     assert.ifError(profiles.error);
     assert.equal(profiles.data.length, 3);
-    const other = await admin
-      .from('content_reports')
-      .insert({ reporter_id: student.id, target_type: 'tutor', target_id: randomUUID(), reason: 'other' })
-      .select('id')
-      .single();
-    assert.ifError(other.error);
-    const now = new Date().toISOString();
-    assert.ifError((await admin.from('content_report_emails').update({ claimed_at: now, sent_at: now }).eq('report_id', other.data.id)).error);
-    const seen = await adm.live.from('content_reports').select('id').eq('id', other.data.id);
+    const [other] = await quietReports([[student.id, 'tutor', randomUUID()]]);
+    const seen = await adm.live.from('content_reports').select('id').eq('id', other);
     assert.ifError(seen.error);
     assert.equal(seen.data.length, 1);
-    assert.ifError((await admin.from('content_reports').delete().eq('id', other.data.id)).error);
+    assert.ifError((await admin.from('content_reports').delete().eq('id', other)).error);
   });
 
   it('a real student with a confirmed lesson reads no payment details, favorite or review of the test tutor', async () => {
