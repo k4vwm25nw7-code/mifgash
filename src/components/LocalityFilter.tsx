@@ -43,7 +43,7 @@ export function LocalityFilter({ selectedId, locality, onPick, onClear }: Props)
         <PressableScale
           accessibilityRole="button"
           accessibilityLabel={chosen ? `${label}. החלפה` : label}
-          accessibilityHint={chosen ? undefined : 'מורים שמגיעים אליך ומורים אונליין'}
+          accessibilityHint={chosen ? undefined : 'בעלי מקצוע שמגיעים אליך ובעלי מקצוע אונליין'}
           onPress={open}
           disabled={state === 'loading'}
           style={styles.main}>
@@ -63,7 +63,7 @@ export function LocalityFilter({ selectedId, locality, onPick, onClear }: Props)
               <>
                 <Text style={[styles.title, styles.name]}>בחירת יישוב</Text>
                 <Text style={styles.hint} numberOfLines={1}>
-                  מורים שמגיעים אליך, וגם אונליין
+                  בעלי מקצוע שמגיעים אליך, וגם אונליין
                 </Text>
               </>
             )}

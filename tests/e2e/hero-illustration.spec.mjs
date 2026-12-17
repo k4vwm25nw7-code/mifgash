@@ -31,7 +31,7 @@ for (const width of WIDTHS) {
       await page.evaluate(() => document.fonts.ready);
       const heading = page.getByRole('heading', { name: 'קל לקבוע', exact: true });
       const art = page.getByTestId('hero-illustration');
-      const pill = page.getByRole('button', { name: /^חיפוש מורים:/ });
+      const pill = page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ });
       await expect(heading).toBeVisible();
       await expect(art).toBeVisible();
       await expect(pill).toBeVisible();

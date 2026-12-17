@@ -367,7 +367,7 @@ export default function Browse() {
   const blocksReady = !authLoading && (sessionId === null || blockState?.userId === sessionId);
   const blockedIds = sessionId && blockState?.userId === sessionId ? blockState.ids : NO_BLOCKS;
   const blocksFailed = blocksReady && blockedIds === null;
-  const error = (current && !loadedTutors) || blocksFailed ? 'לא הצלחנו לטעון את רשימת המורים' : null;
+  const error = (current && !loadedTutors) || blocksFailed ? 'לא הצלחנו לטעון את רשימת בעלי המקצוע' : null;
   const tutors = useMemo(
     () => (loadedTutors === null || !blocksReady || blockedIds === null ? null : excludeBlocked(loadedTutors, blockedIds)),
     [loadedTutors, blocksReady, blockedIds],
@@ -735,7 +735,7 @@ export default function Browse() {
             <View style={styles.results}>
               {error ? <ErrorState message={error} onRetry={retry} /> : null}
               {!tutors && !error ? (
-                <BusyRegion label="טוענים מורים">
+                <BusyRegion label="טוענים בעלי מקצוע">
                   <View style={{ gap: space.md }}>
                     {Array.from({ length: SKELETON_CARDS }, (_, i) => (
                       <TutorCardSkeleton key={i} />

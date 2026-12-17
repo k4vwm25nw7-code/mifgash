@@ -30,10 +30,10 @@ export function buildAdminNewTutorEmail({
   const price = newTutorPriceCopy(priceIls);
   const genderLine = genderNoticeLine(gender);
   const adminUrl = `${PUBLIC_APP_BASE}/admin`;
-  const subject = name ? `פרופיל מורה חדש במפגש: ${name}` : 'פרופיל מורה חדש במפגש';
+  const subject = name ? `פרופיל בעל מקצוע חדש במפגש: ${name}` : 'פרופיל בעל מקצוע חדש במפגש';
   const intro = name
-    ? `פרופיל מורה חדש ממתין לאישור: ${name} (${subjectLine}).`
-    : `פרופיל מורה חדש ממתין לאישור (${subjectLine}).`;
+    ? `פרופיל בעל מקצוע חדש ממתין לאישור: ${name} (${subjectLine}).`
+    : `פרופיל בעל מקצוע חדש ממתין לאישור (${subjectLine}).`;
   const plain = [
     'שלום,',
     '',
@@ -49,8 +49,8 @@ export function buildAdminNewTutorEmail({
     'display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;' +
     'text-decoration:none;border-radius:6px;font-weight:bold;';
   const introHtml = name
-    ? `פרופיל מורה חדש ממתין לאישור: <strong>${escapeHtml(name)}</strong> (${escapeHtml(subjectLine)}).`
-    : `פרופיל מורה חדש ממתין לאישור (${escapeHtml(subjectLine)}).`;
+    ? `פרופיל בעל מקצוע חדש ממתין לאישור: <strong>${escapeHtml(name)}</strong> (${escapeHtml(subjectLine)}).`
+    : `פרופיל בעל מקצוע חדש ממתין לאישור (${escapeHtml(subjectLine)}).`;
   const inner = [
     pRtl('שלום,'),
     pRtl(introHtml),

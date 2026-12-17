@@ -244,17 +244,17 @@ export function buildNewTutorAlertEmail({
   const price = newTutorPriceCopy(priceIls);
   const genderLine = genderNoticeLine(gender);
   const profileUrl = `${PUBLIC_APP_BASE}/tutor?id=${encodeURIComponent(tutorId)}`;
-  const subject = name ? `פרופיל מורה חדש במפגש: ${name}` : 'פרופיל מורה חדש במפגש';
+  const subject = name ? `פרופיל בעל מקצוע חדש במפגש: ${name}` : 'פרופיל בעל מקצוע חדש במפגש';
   const plain = [
     'שלום,',
     '',
     name
-      ? `פרופיל מורה חדש שמתאים לסינון ששמרת: ${name} (${subjectLine}).`
-      : `פרופיל מורה חדש שמתאים לסינון ששמרת (${subjectLine}).`,
+      ? `פרופיל בעל מקצוע חדש שמתאים לסינון ששמרת: ${name} (${subjectLine}).`
+      : `פרופיל בעל מקצוע חדש שמתאים לסינון ששמרת (${subjectLine}).`,
     price.plain,
     ...(genderLine ? [genderLine] : []),
     '',
-    `פרופיל המורה: ${profileUrl}`,
+    `פרופיל בעל המקצוע: ${profileUrl}`,
     '',
     `לביטול התראה זו: ${unsubscribeUrl}`,
     '',
@@ -267,12 +267,12 @@ export function buildNewTutorAlertEmail({
     pRtl('שלום,'),
     pRtl(
       name
-        ? `פרופיל מורה חדש שמתאים לסינון ששמרת: <strong>${escapeHtml(name)}</strong> (${escapeHtml(subjectLine)}).`
-        : `פרופיל מורה חדש שמתאים לסינון ששמרת (${escapeHtml(subjectLine)}).`,
+        ? `פרופיל בעל מקצוע חדש שמתאים לסינון ששמרת: <strong>${escapeHtml(name)}</strong> (${escapeHtml(subjectLine)}).`
+        : `פרופיל בעל מקצוע חדש שמתאים לסינון ששמרת (${escapeHtml(subjectLine)}).`,
     ),
     pRtl(price.html),
     ...(genderLine ? [pRtl(escapeHtml(genderLine))] : []),
-    pCenter(`<a href="${escapeHtml(profileUrl)}" style="${btn}">לפרופיל המורה</a>`),
+    pCenter(`<a href="${escapeHtml(profileUrl)}" style="${btn}">לפרופיל בעל המקצוע</a>`),
     pRtl(`<a href="${escapeHtml(unsubscribeUrl)}" style="font-size:14px;color:#555">ביטול התראה זו</a>`),
     pRtl('מפגש'),
   ].join('\n');
@@ -391,8 +391,8 @@ export function buildFamilyBookingEmail({
 }): { subject: string; text: string; html: string } {
   const tutor = tutorName.trim();
   const student = studentName.trim();
-  const tutorLabel = tutor || 'המורה';
-  const tutorLabelHtml = tutor ? escapeHtml(tutor) : 'המורה';
+  const tutorLabel = tutor || 'בעל המקצוע';
+  const tutorLabelHtml = tutor ? escapeHtml(tutor) : 'בעל המקצוע';
   const { when, whenHtml } = lessonWhenParts(lessonName, startsAt);
   const forStudent = student ? ` עבור ${student}` : '';
   const forStudentHtml = student ? ` עבור ${escapeHtml(student)}` : '';
@@ -427,17 +427,17 @@ export function buildFamilyBookingEmail({
       pRtl(`המועד החדש: ${newSlot.html}`),
     ];
   } else if (kind === 'tutor_account_deleted') {
-    summary = `השיעור עם ${tutorLabel}${forStudent} בוטל, כי החשבון של המורה נמחק ממפגש.`;
-    summaryHtml = `השיעור עם ${tutorLabelHtml}${forStudentHtml} בוטל, כי החשבון של המורה נמחק ממפגש.`;
+    summary = `השיעור עם ${tutorLabel}${forStudent} בוטל, כי החשבון של בעל המקצוע נמחק ממפגש.`;
+    summaryHtml = `השיעור עם ${tutorLabelHtml}${forStudentHtml} בוטל, כי החשבון של בעל המקצוע נמחק ממפגש.`;
   } else {
     summary = `השיעור${tutorPart}${forStudent} בוטל.`;
     summaryHtml = `השיעור${tutorPartHtml}${forStudentHtml} בוטל.`;
   }
 
   const RETRY_ANOTHER_TIME = 'אפשר לנסות לקבוע שיעור במועד אחר.';
-  const RETRY_FIND_TUTOR = 'אפשר לחפש במפגש מורה אחר ולקבוע שיעור חדש.';
+  const RETRY_FIND_TUTOR = 'אפשר לחפש במפגש בעל מקצוע אחר ולקבוע שיעור חדש.';
   const RETRY_ANOTHER_TIME_OR_TUTOR =
-    'אפשר לקבוע שיעור במועד אחר או לחפש מורה אחר במפגש.';
+    'אפשר לקבוע שיעור במועד אחר או לחפש בעל מקצוע אחר במפגש.';
   const retryLine =
     kind === 'declined' || kind === 'tutor_cancelled'
       ? RETRY_ANOTHER_TIME
@@ -521,7 +521,7 @@ export function formatLessonLocationForEmail({
     ? `${baseLocalityName} והסביבה`
     : regions.filter((r) => r !== 'אונליין').join(', ');
   const inPerson = place ? `פרונטלי (${place})` : 'פרונטלי';
-  if (online && in_person) return `אונליין או ${inPerson}, בתיאום עם המורה`;
+  if (online && in_person) return `אונליין או ${inPerson}, בתיאום עם בעל המקצוע`;
   if (in_person) return inPerson;
   return online ? 'אונליין' : '';
 }

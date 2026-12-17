@@ -105,7 +105,7 @@ test('the profile rows and tabs show placeholders, not student items, until the 
     await expect(page.getByText('הצטרפות כבעלי מקצוע')).toHaveCount(0);
     release();
     await expect(page.getByText('הפרופיל המקצועי שלי')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'חיפוש מורים', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'חיפוש בעלי מקצוע', exact: true })).toBeVisible();
     await expect(page.getByText('השיעורים שלי')).toBeVisible();
     await expect(rows).toHaveCount(0);
     await expect(page.getByText('הצטרפות כבעלי מקצוע')).toHaveCount(0);
@@ -124,7 +124,7 @@ test('a failed dashboard load offers a retry', async ({ browser }) => {
     await failRequests(page, 'tutors');
     await page.goto('dashboard');
     await expect(page.getByText('לא הצלחנו לטעון את היומן')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'לפרופיל המורה' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'לפרופיל בעל המקצוע' })).toHaveCount(0);
     await page.unrouteAll();
     await page.getByRole('button', { name: 'נסו שוב' }).click();
     await expect(page.getByText('התלמידים שלי')).toBeVisible();

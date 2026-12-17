@@ -437,8 +437,8 @@ type Props = {
 
 function resultsLabel(count: number | null, failed: boolean): string {
   if (failed || count === null) return 'הצגת תוצאות';
-  if (count === 0) return 'אין מורים מתאימים';
-  return count === 1 ? 'הצגת מורה אחד' : `הצגת ${count} מורים`;
+  if (count === 0) return 'אין בעלי מקצוע מתאימים';
+  return count === 1 ? 'הצגת בעל מקצוע אחד' : `הצגת ${count} בעלי מקצוע`;
 }
 
 // Stepped filters: one section open at a time, the others show their value.
@@ -501,7 +501,7 @@ export function FilterSheet({
               disabled={alertBusy}
               style={[styles.alertCta, alertBusy && styles.alertCtaBusy]}>
               {alertBusy ? <ActivityIndicator size="small" color={colors.primary} /> : null}
-              <Text style={styles.alertCtaLabel}>התראה על מורים חדשים</Text>
+              <Text style={styles.alertCtaLabel}>התראה על בעלי מקצוע חדשים</Text>
             </PressableScale>
           ) : null}
           <View style={styles.footer}>

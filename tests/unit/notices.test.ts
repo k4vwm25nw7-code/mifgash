@@ -160,9 +160,9 @@ describe('buildNewTutorAlertEmail', () => {
       priceIls: 150,
       unsubscribeUrl: 'https://example.test/u?token=ab&c=1',
     });
-    assert.equal(subject, 'פרופיל מורה חדש במפגש: דנה <script>');
+    assert.equal(subject, 'פרופיל בעל מקצוע חדש במפגש: דנה <script>');
     assertRlmLines(text);
-    assert.ok(text.includes('פרופיל מורה חדש שמתאים לסינון ששמרת: דנה <script> (מתמטיקה, א&ב).'), text);
+    assert.ok(text.includes('פרופיל בעל מקצוע חדש שמתאים לסינון ששמרת: דנה <script> (מתמטיקה, א&ב).'), text);
     assert.ok(text.includes('החל מ-₪150 לשיעור'));
     assert.ok(html.includes('החל מ-<bdi dir="ltr">₪150</bdi> לשיעור'));
     assert.ok(text.includes('mifgash-il.pages.dev/tutor?id=t1'));
@@ -211,9 +211,9 @@ describe('buildNewTutorAlertEmail', () => {
       priceIls: 150,
       unsubscribeUrl: 'https://example.test/u',
     });
-    assert.equal(subject, 'פרופיל מורה חדש במפגש');
-    assert.ok(text.includes('פרופיל מורה חדש שמתאים לסינון ששמרת (מתמטיקה).'), text);
-    assert.ok(html.includes('פרופיל מורה חדש שמתאים לסינון ששמרת (מתמטיקה).'), html);
+    assert.equal(subject, 'פרופיל בעל מקצוע חדש במפגש');
+    assert.ok(text.includes('פרופיל בעל מקצוע חדש שמתאים לסינון ששמרת (מתמטיקה).'), text);
+    assert.ok(html.includes('פרופיל בעל מקצוע חדש שמתאים לסינון ששמרת (מתמטיקה).'), html);
   });
 
   it('adds a gender line only when gender is women or men', () => {
@@ -225,7 +225,7 @@ describe('buildNewTutorAlertEmail', () => {
       unsubscribeUrl: 'https://example.test/u',
     };
     const women = buildNewTutorAlertEmail({ ...base, gender: 'women' });
-    assert.equal(women.subject, 'פרופיל מורה חדש במפגש: דנה');
+    assert.equal(women.subject, 'פרופיל בעל מקצוע חדש במפגש: דנה');
     assertRlmLines(women.text);
     assert.ok(women.text.includes('מגדר: אישה'), women.text);
     assert.ok(women.html.includes('מגדר: אישה'), women.html);

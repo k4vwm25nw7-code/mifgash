@@ -17,7 +17,7 @@ import { useFavorites } from '@/lib/favoritesContext';
 
 function Screen({ children }: { children?: ReactNode }) {
   return (
-    <ScreenShell title="מועדפים" subtitle="המורים ששמרת, במקום אחד." back={null}>
+    <ScreenShell title="מועדפים" subtitle="בעלי המקצוע ששמרת, במקום אחד." back={null}>
       {children}
     </ScreenShell>
   );
@@ -53,7 +53,7 @@ export default function Favorites() {
   if (role === 'tutor') {
     return (
       <Screen>
-        <EmptyState title="שמירת מורים זמינה לחשבונות תלמיד בלבד." />
+        <EmptyState title="שמירת בעלי מקצוע זמינה לחשבונות תלמיד בלבד." />
       </Screen>
     );
   }
@@ -61,7 +61,7 @@ export default function Favorites() {
   return <SavedTutors key={`${session.user.id}:${family.selectedId ?? ''}`} />;
 }
 
-const browseAction = { title: 'חיפוש מורים', onPress: () => router.push('/'), primary: true };
+const browseAction = { title: 'חיפוש בעלי מקצוע', onPress: () => router.push('/'), primary: true };
 
 function SavedTutors() {
   const family = useFamily();
@@ -132,8 +132,8 @@ function SavedTutors() {
       {switcher}
       {saved.length === 0 ? (
         <EmptyState
-          title="עוד לא שמרת מורים."
-          hint="לוחצים על הלב בכרטיס של מורה, והוא יחכה לך כאן."
+          title="עוד לא שמרת בעלי מקצוע."
+          hint="לוחצים על הלב בכרטיס של בעל מקצוע, והוא יחכה לך כאן."
           action={browseAction}
         />
       ) : (

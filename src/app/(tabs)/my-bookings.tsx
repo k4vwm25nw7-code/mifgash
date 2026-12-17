@@ -278,7 +278,7 @@ function NextLesson({ next, onPress }: { next: Booking | undefined; onPress: () 
   );
 }
 
-const browseAction = { title: 'מציאת מורה', onPress: () => router.push('/') };
+const browseAction = { title: 'מציאת בעל מקצוע', onPress: () => router.push('/') };
 
 function StudentBookings() {
   const family = useFamily();
@@ -620,7 +620,7 @@ function StudentBookings() {
         tab === 'upcoming' ? (
           <EmptyState
             title="אין שיעורים קרובים."
-            hint="בוחרים מורה, רואים מועדים פנויים וקובעים שיעור בכמה הקשות."
+            hint="בוחרים בעל מקצוע, רואים מועדים פנויים וקובעים שיעור בכמה הקשות."
             action={browseAction}
           />
         ) : (

@@ -204,7 +204,7 @@ function MyName({ me, onChanged }: { me: FamilyMember; onChanged: () => Promise<
     }
   }
   return (
-    <Section title="השם שלי" hint="כך יראו אותך בני המשפחה והמורים של השיעורים שקבעת.">
+    <Section title="השם שלי" hint="כך יראו אותך בני המשפחה ובעלי המקצוע של השיעורים שקבעת.">
       <Field label="שם" value={name} onChangeText={setName} maxLength={NAME_MAX} error={error ?? undefined} />
       <Button title="שמירת השם" variant="secondary" onPress={save} busy={busy} disabled={name.trim() === me.name} />
     </Section>

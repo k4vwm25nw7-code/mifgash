@@ -10,7 +10,7 @@ import { unsubscribeTutorAlert } from '@/lib/api';
 const homeAction = { title: 'חזרה לדף הבית', onPress: () => router.push('/') };
 
 const INTRO =
-  'קיבלתם מייל על פרופיל מורה חדש שמתאים להתראה ששמרתם. אם לא רוצים עוד מיילים כאלה, אפשר לבטל את ההתראה כאן.';
+  'קיבלתם מייל על פרופיל בעל מקצוע חדש שמתאים להתראה ששמרתם. אם לא רוצים עוד מיילים כאלה, אפשר לבטל את ההתראה כאן.';
 
 const SUCCESS = 'ההתראה בוטלה. לא יישלחו עוד מיילים עבור התראה זו.';
 
@@ -21,7 +21,7 @@ export default function UnsubscribeScreen() {
 
   if (!trimmed) {
     return (
-      <ScreenShell title="ביטול התראה" subtitle="התראות על מורים חדשים">
+      <ScreenShell title="ביטול התראה" subtitle="התראות על בעלי מקצוע חדשים">
         <EmptyState
           title="אין בקישור מזהה להתראה."
           hint="אפשר לחזור לדף הבית ולנהל התראות מהפרופיל אחרי התחברות."
@@ -56,14 +56,14 @@ function UnsubscribeConfirm({ token }: { token: string }) {
 
   if (done) {
     return (
-      <ScreenShell title="ביטול התראה" subtitle="התראות על מורים חדשים">
+      <ScreenShell title="ביטול התראה" subtitle="התראות על בעלי מקצוע חדשים">
         <EmptyState title={SUCCESS} action={homeAction} />
       </ScreenShell>
     );
   }
 
   return (
-    <ScreenShell title="ביטול התראה" subtitle="התראות על מורים חדשים">
+    <ScreenShell title="ביטול התראה" subtitle="התראות על בעלי מקצוע חדשים">
       <Section>
         <Banner tone="info" message={INTRO} />
         {error ? (

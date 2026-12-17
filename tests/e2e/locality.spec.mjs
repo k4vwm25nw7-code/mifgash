@@ -37,13 +37,13 @@ test('k. a student picks their locality: in-range tutors, online tutors labelled
   // Without a locality every approved tutor is listed.
   await expect(card(page, 'שירה פרץ (דמו)')).toHaveCount(1);
 
-  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
+  await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
   let sheet = page.getByRole('dialog', { name: 'סינון' });
   await pickRamatGan(page, sheet.getByRole('button', { name: 'בחירת יישוב', exact: true }), 'היישוב שלי');
-  await sheet.getByText(/^הצגת (\d+ מורים|מורה אחד)$/).click();
+  await sheet.getByText(/^הצגת (\d+ בעלי מקצוע|בעל מקצוע אחד)$/).click();
   await expect(sheet).toBeHidden();
   await expect(page.getByRole('button', { name: 'הסרת הסינון רמת גן' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^חיפוש מורים: [^,]+, רמת גן, / })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^חיפוש בעלי מקצוע: [^,]+, רמת גן, / })).toBeVisible();
 
   // Based in רמת גן (10 km): travels here, distance under a km.
   const gal = card(page, 'גל עדן (דמו)');
@@ -69,16 +69,16 @@ test('k. a student picks their locality: in-range tutors, online tutors labelled
   await expect(card(page, 'שירה פרץ (דמו)')).toHaveCount(0);
 
   // The filter sheet shows the same locality; clearing it lists everyone again.
-  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
+  await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
   sheet = page.getByRole('dialog', { name: 'סינון' });
   await expect(sheet.getByRole('button', { name: 'היישוב שלי: רמת גן. החלפה', exact: true })).toBeVisible();
   await sheet.getByRole('button', { name: 'ניקוי היישוב' }).click();
   await expect(sheet.getByRole('button', { name: 'בחירת יישוב', exact: true })).toBeVisible();
-  await sheet.getByText(/^הצגת (\d+ מורים|מורה אחד)$/).click();
+  await sheet.getByText(/^הצגת (\d+ בעלי מקצוע|בעל מקצוע אחד)$/).click();
   await expect(sheet).toBeHidden();
   await expect(card(page, 'שירה פרץ (דמו)')).toHaveCount(1);
   await page.reload();
-  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
+  await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
   await expect(page.getByRole('dialog', { name: 'סינון' }).getByRole('button', { name: 'בחירת יישוב', exact: true })).toBeVisible();
 });
 

@@ -186,7 +186,7 @@ test('a failed block check hides contact on the profile and the list in search',
     const failBlocks = (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
     await page.route('**/rest/v1/user_blocks*', failBlocks);
     await page.goto('');
-    await expect(page.getByText('לא הצלחנו לטעון את רשימת המורים')).toBeVisible();
+    await expect(page.getByText('לא הצלחנו לטעון את רשימת בעלי המקצוע')).toBeVisible();
     await expect(page.locator(`a[href*="tutor?id=${tutor.id}"]`)).toHaveCount(0);
     await page.unroute('**/rest/v1/user_blocks*', failBlocks);
     await page.getByRole('button', { name: 'נסו שוב' }).click();
