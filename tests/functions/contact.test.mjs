@@ -104,7 +104,7 @@ describe('contact function: rejected requests', () => {
   it('honeypot: 200 ok and nothing saved', async () => {
     const res = await send({ ...valid('bot'), website: 'https://spam.example' });
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { ok: true });
+    assert.deepEqual(await res.json(), { ok: true, delivered: true });
     assert.deepEqual(await rowsOfRun(), []);
   });
 });
@@ -115,7 +115,8 @@ describe('contact function: valid messages and the rate limit', () => {
     for (let n = 1; n <= 4; n++) {
       const res = await send(valid(n));
       assert.equal(res.status, 200, `message ${n}`);
-      assert.deepEqual(await res.json(), { ok: true });
+      // delivered is false when the mail failed; the row is saved either way.
+      assert.equal((await res.json()).ok, true);
     }
     const signedIn = await send({ ...valid(5), replyEmail: 'test-reply@example.com' }, { token: student.session.access_token });
     assert.equal(signedIn.status, 200);
