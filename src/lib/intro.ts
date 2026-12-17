@@ -22,8 +22,8 @@ export const introDurationMs = introMotion.exitAtMs + introMotion.exitMs;
 // scripts/make-intro-layers.mjs checks these against the logo.
 export const INTRO_LOGO_SIZE = 1024;
 export const INTRO_LAYER_BOXES = {
-  left: { x: 0, y: 314, w: 803, h: 590 },
-  right: { x: 345, y: 312, w: 679, h: 385 },
+  left: { x: 0, y: 314, w: 803, h: 583 },
+  right: { x: 217, y: 312, w: 807, h: 592 },
   sparks: [
     { x: 319, y: 185, w: 100, h: 150 },
     { x: 494, y: 121, w: 36, h: 182 },

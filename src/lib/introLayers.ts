@@ -4,8 +4,10 @@
 // rim between a stroke and the plate keep their colour as alpha over the plate
 // (so the edge stays smooth with no purple fringe). The two hands are told apart
 // by the dark outlines inside the clasp: each hand is the light area reachable
-// from its own side of the picture without crossing an outline, and the outlines
-// go to the hand in front, so stacking the layers on the plate gives the logo.
+// from its own side of the picture without crossing an outline. A fingertip the
+// front hand wraps around the other one is cut off by that outline, so it touches
+// neither edge; it belongs to the hand in front, crease and all. The
+// outlines go to the hand in front, so stacking the layers on the plate gives the logo.
 // The picture's corner must be plate.
 
 // Distance from the plate colour within which a pixel is plate: first to find
@@ -155,13 +157,69 @@ export function splitIntroLogo(rgba: Rgba, w: number, h: number): IntroLayers {
   // an outline. The two must not meet.
   const onHands = (p: number) => comp[p] === handId;
   const light = (p: number) => onHands(p) && (rgba[p * 4] + rgba[p * 4 + 1] + rgba[p * 4 + 2]) / 3 > INTRO_DARK_MAX;
+  const dark = (p: number) => onHands(p) && !light(p);
   const column = (x: number) => Array.from({ length: h }, (_, y) => y * w + x);
   flood(column(0), w, h, labels, LEFT, light);
   flood(column(w - 1), w, h, labels, RIGHT, light);
 
+  // Fingertips and knuckles the outline cuts off from a palm. Follow that outline
+  // (4-connected, so it does not jump a corner onto the other hand). An island
+  // open to the plate is part of the hand in front. An island whose outline
+  // never meets the plate is a hole in a palm and stays with that palm.
+  const seen = new Uint8Array(n);
+  const marked = new Int32Array(n);
+  let epoch = 0;
+  for (let start = 0; start < n; start++) {
+    if (!light(start) || labels[start] !== 0 || seen[start]) continue;
+    const island: number[] = [];
+    const pending: number[] = [start];
+    seen[start] = 1;
+    epoch++;
+    const contour: number[] = [];
+    const pushContour = (r: number) => {
+      if (marked[r] === epoch) return;
+      marked[r] = epoch;
+      contour.push(r);
+    };
+    while (pending.length) {
+      const q = pending.pop() as number;
+      island.push(q);
+      const x = q % w;
+      const y = (q / w) | 0;
+      for (const r of [x > 0 ? q - 1 : -1, x < w - 1 ? q + 1 : -1, y > 0 ? q - w : -1, y < h - 1 ? q + w : -1]) {
+        if (r < 0) continue;
+        if (light(r) && labels[r] === 0 && !seen[r]) {
+          seen[r] = 1;
+          pending.push(r);
+        } else if (dark(r)) pushContour(r);
+      }
+    }
+    let onPlate = false;
+    for (let i = 0; i < contour.length; i++) {
+      const q = contour[i];
+      const x = q % w;
+      const y = (q / w) | 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+          const r = ny * w + nx;
+          if (labels[r] === OUTSIDE) onPlate = true;
+          else if ((dx === 0 || dy === 0) && dark(r)) pushContour(r);
+        }
+      }
+    }
+    // Open to the plate: a fingertip of the hand in front, whether the outline
+    // meets the back palm, this hand's own palm, or only the plate.
+    if (onPlate) {
+      for (const q of island) labels[q] = RIGHT;
+    }
+  }
+
   // Outlines touching the right hand (the one in front) are its own. The rest
   // of the hands (other outlines, light islands) go to the nearest hand.
-  const dark = (p: number) => onHands(p) && !light(p);
   const touching = (label: number) => {
     const seeds: number[] = [];
     for (let p = 0; p < n; p++) {

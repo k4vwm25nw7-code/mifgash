@@ -181,4 +181,38 @@ describe('intro layers', () => {
     fill(rgba, w, 38, 60, 41, 70, WHITE);
     assert.throws(() => splitIntroLogo(rgba, w, h), /regions 1 and 2 touch/);
   });
+
+  it('gives a wrapped fingertip to the hand it does not lie against', () => {
+    const { rgba, w, h } = logo();
+    // Outline from the left palm out to a tip, with plate outside the outline.
+    fill(rgba, w, 8, 79, 30, 97, OUTLINE);
+    fill(rgba, w, 12, 83, 26, 93, WHITE);
+    const layers = splitIntroLogo(rgba, w, h);
+    const alpha = (layer: { box: { x: number; y: number; w: number; h: number }; data: Uint8Array }, x: number, y: number) => {
+      const { box, data } = layer;
+      if (x < box.x || y < box.y || x >= box.x + box.w || y >= box.y + box.h) return 0;
+      return data[((y - box.y) * box.w + (x - box.x)) * 4 + 3];
+    };
+    // The tip and its outline travel with the right hand. The left palm stays put.
+    assert.equal(alpha(layers.right, 18, 88), 255);
+    assert.equal(alpha(layers.right, 10, 88), 255);
+    assert.equal(alpha(layers.left, 18, 88), 0);
+    assert.equal(alpha(layers.left, 5, 60), 255);
+    // A hole inside the left palm, not open to the plate, stays with that palm.
+    fill(rgba, w, 4, 60, 12, 70, OUTLINE);
+    fill(rgba, w, 6, 62, 10, 68, WHITE);
+    const holed = splitIntroLogo(rgba, w, h);
+    assert.equal(alpha(holed.left, 7, 64), 255);
+    assert.equal(alpha(holed.right, 7, 64), 0);
+    assert.equal(introCompositeDelta(rgba, compositeIntroLogo(holed, w, h), holed, w).strokes, 0);
+
+    // A tip split from the front hand by its own outline stays with that hand.
+    const again = logo();
+    fill(again.rgba, again.w, 70, 72, 92, 96, OUTLINE);
+    fill(again.rgba, again.w, 74, 76, 88, 92, WHITE);
+    const own = splitIntroLogo(again.rgba, again.w, again.h);
+    assert.equal(alpha(own.right, 80, 84), 255);
+    assert.equal(alpha(own.left, 80, 84), 0);
+    assert.equal(introCompositeDelta(again.rgba, compositeIntroLogo(own, again.w, again.h), own, again.w).strokes, 0);
+  });
 });

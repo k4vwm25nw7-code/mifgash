@@ -1,6 +1,7 @@
 // Mask assets/brand/logo-source.jpg into the intro layers (original pixels only):
 // hand-left.png and hand-right.png are the two hands with their arms, spark-N.png
-// the sparks. Stacked on the logo's plate colour they must give the logo back.
+// the sparks. Fingertips the front hand wraps around the clasp stay with that
+// hand. Stacked on the logo's plate colour they must give the logo back.
 // Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/make-intro-layers.mjs
 // Needs the dev dependency @playwright/test and Google Chrome, same as make-brand-assets.
 import { chromium } from '@playwright/test';

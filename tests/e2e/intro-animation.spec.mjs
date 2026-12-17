@@ -18,8 +18,8 @@ test('intro plays over the home screen, skips on tap, and replays on reload', as
   // The hands come from opposite sides and meet: the left one moves right, the right one left.
   const leftX = () => page.getByTestId('intro-left').evaluate((el) => el.getBoundingClientRect().x);
   const rightX = () => page.getByTestId('intro-right').evaluate((el) => el.getBoundingClientRect().x);
-  // The mark spans the 390 px viewport; in the logo the right hand starts at 345 of 1024.
-  const rightHome = (345 / 1024) * 390;
+  // The mark spans the 390 px viewport; in the logo the right hand starts at 217 of 1024.
+  const rightHome = (217 / 1024) * 390;
   // Early on the left hand is still well left of its place and the right one right of it.
   await expect.poll(leftX, { intervals: [10] }).toBeLessThan(-100);
   expect(await rightX()).toBeGreaterThan(rightHome + 50);
