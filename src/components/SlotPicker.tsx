@@ -23,6 +23,8 @@ type Props = {
   // When rescheduling: the booking being moved does not block its own slots,
   // and its current start is not offered (moving there would change nothing).
   excludeStart?: string;
+  // "לקבוע שוב": the same weekday and time next week, highlighted when free.
+  preferStart?: string;
   onSelect: (startsAt: string) => void;
 };
 
@@ -58,7 +60,7 @@ export function SlotsSkeleton() {
 // are computed locally with the same rules as the server (free_slots_at),
 // against a clock that keeps ticking while the screen is open. Only slots
 // inside the loaded window are shown.
-export function SlotPicker({ tutorId, settings, lessonType, rules, timeOff, excludeStart, onSelect }: Props) {
+export function SlotPicker({ tutorId, settings, lessonType, rules, timeOff, excludeStart, preferStart, onSelect }: Props) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [chosenDay, setChosenDay] = useState<string | null>(null);
@@ -111,12 +113,18 @@ export function SlotPicker({ tutorId, settings, lessonType, rules, timeOff, excl
   }, [loaded, now, excludeStart, lessonType.minutes, rules, timeOff, settings]);
 
   const firstOpenDay = useMemo(() => days.find((d) => d.slots.length > 0)?.day ?? null, [days]);
+  const preferredMs = preferStart ? Date.parse(preferStart) : NaN;
+  const preferredDay = useMemo(() => {
+    if (Number.isNaN(preferredMs)) return null;
+    return days.find((d) => d.slots.some((slot) => slot.getTime() === preferredMs))?.day ?? null;
+  }, [days, preferredMs]);
   const day = useMemo(() => {
     if (!firstOpenDay) return null;
+    const want = chosenDay ?? preferredDay;
     return (
-      days.find((d) => d.day === chosenDay && d.slots.length > 0) ?? days.find((d) => d.day === firstOpenDay) ?? null
+      days.find((d) => d.day === want && d.slots.length > 0) ?? days.find((d) => d.day === firstOpenDay) ?? null
     );
-  }, [days, chosenDay, firstOpenDay]);
+  }, [days, chosenDay, firstOpenDay, preferredDay]);
   const slotGroups = useMemo(() => (day ? groupSlotsByPeriod(day.slots) : []), [day]);
   const [expandedByDay, setExpandedByDay] = useState<Partial<Record<string, Set<SlotPeriod>>>>({});
 
@@ -176,7 +184,10 @@ export function SlotPicker({ tutorId, settings, lessonType, rules, timeOff, excl
           </ScrollView>
           {Platform.OS === 'web' ? <View pointerEvents="none" style={styles.stripFade} /> : null}
         </View>
-        <Text style={ui.muted}>{formatDayLabel(day.day)} · שעון ישראל</Text>
+        <Text style={ui.muted}>
+          {formatDayLabel(day.day)} · שעון ישראל
+          {preferredDay === day.day ? ' · אותה שעה בשבוע הבא' : ''}
+        </Text>
         <View style={styles.groupList}>
           {slotGroups.map(({ period, slots }) => {
             const open = expanded.has(period);
@@ -194,18 +205,22 @@ export function SlotPicker({ tutorId, settings, lessonType, rules, timeOff, excl
                 </PressableScale>
                 {open ? (
                   <View style={styles.grid}>
-                    {slots.map((slot) => (
-                      <PressableScale
-                        key={slot.toISOString()}
-                        accessibilityRole="button"
-                        accessibilityLabel={formatTime(slot)}
-                        onPress={() => onSelect(slot.toISOString())}
-                        hitSlop={slop(2)}
-                        style={styles.slot}>
-                        <Text style={styles.slotText}>{formatTime(slot)}</Text>
-                        <TouchSlop v={2} />
-                      </PressableScale>
-                    ))}
+                    {slots.map((slot) => {
+                      const preferred = slot.getTime() === preferredMs;
+                      return (
+                        <PressableScale
+                          key={slot.toISOString()}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: preferred }}
+                          accessibilityLabel={preferred ? `${formatTime(slot)}, אותה שעה בשבוע הבא` : formatTime(slot)}
+                          onPress={() => onSelect(slot.toISOString())}
+                          hitSlop={slop(2)}
+                          style={[styles.slot, preferred && styles.slotPreferred]}>
+                          <Text style={[styles.slotText, preferred && styles.slotPreferredText]}>{formatTime(slot)}</Text>
+                          <TouchSlop v={2} />
+                        </PressableScale>
+                      );
+                    })}
                   </View>
                 ) : null}
               </View>
@@ -269,6 +284,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   slotText: { ...type.body, fontSize: 15, fontWeight: fonts.bold, color: colors.primary, fontVariant: ['tabular-nums'] },
+  slotPreferred: { backgroundColor: colors.primary, boxShadow: shadow.raised },
+  slotPreferredText: { color: colors.onPrimary },
   skeletonDay: { width: 58, height: 60, borderRadius: radius.lg },
   skeletonCaption: { width: 160, height: 12 },
   skeletonSlot: { width: 76, height: 44, borderRadius: radius.pill },

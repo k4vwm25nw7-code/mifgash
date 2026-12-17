@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, View } from 'react-native';
 
+import { FavoriteUndoBanner } from '@/components/FavoriteUndoBanner';
 import { ErrorState } from '@/components/States';
 import { colors, space } from '@/components/theme';
 import { AuthProvider, useAuth } from '@/lib/auth';
@@ -144,28 +145,31 @@ export default function RootLayout() {
             <TutorLanding />
             {/* Every screen draws its own hero. The main pages are
               tabs; profiles, booking and the rest open above the tab bar. */}
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: colors.background },
-                title: 'מפגש',
-              }}>
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="tutor" />
-              <Stack.Screen name="t" />
-              <Stack.Screen name="book" />
-              <Stack.Screen name="login" />
-              <Stack.Screen name="family" />
-              <Stack.Screen name="join" />
-              <Stack.Screen name="become-tutor" />
-              <Stack.Screen name="become-pro" />
-              <Stack.Screen name="delete-account" />
-              <Stack.Screen name="contact" />
-              <Stack.Screen name="unsubscribe" />
-              <Stack.Screen name="admin" />
-              <Stack.Screen name="tutor-students" />
-              <Stack.Screen name="tutor-student" />
-            </Stack>
+            <View style={{ flex: 1 }}>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.background },
+                  title: 'מפגש',
+                }}>
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="tutor" />
+                <Stack.Screen name="t" />
+                <Stack.Screen name="book" />
+                <Stack.Screen name="login" />
+                <Stack.Screen name="family" />
+                <Stack.Screen name="join" />
+                <Stack.Screen name="become-tutor" />
+                <Stack.Screen name="become-pro" />
+                <Stack.Screen name="delete-account" />
+                <Stack.Screen name="contact" />
+                <Stack.Screen name="unsubscribe" />
+                <Stack.Screen name="admin" />
+                <Stack.Screen name="tutor-students" />
+                <Stack.Screen name="tutor-student" />
+              </Stack>
+              <FavoriteUndoBanner />
+            </View>
           </FavoritesProvider>
         </FamilyProvider>
       </AuthProvider>

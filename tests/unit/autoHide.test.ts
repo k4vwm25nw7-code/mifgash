@@ -2,7 +2,14 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 
-import { NOTICE_AUTO_HIDE_MS, scheduleAutoHide } from '../../src/lib/autoHide.ts';
+import { NOTICE_AUTO_HIDE_MS, UNDO_MS, scheduleAutoHide } from '../../src/lib/autoHide.ts';
+
+describe('undo window', () => {
+  it('is five seconds, shorter than a confirmation notice', () => {
+    assert.equal(UNDO_MS, 5_000);
+    assert.ok(UNDO_MS < NOTICE_AUTO_HIDE_MS);
+  });
+});
 
 describe('scheduleAutoHide', () => {
   it('hides a one-shot notice after 10 seconds, not before', () => {

@@ -1,11 +1,13 @@
 // Lesson extras: reminders, payment status, add-to-calendar, tutor share/stats,
 // history and the short profile link. Uses its own throwaway tutor and student.
 
+import { readFile } from 'node:fs/promises';
+
 import { expect, test } from '@playwright/test';
 
 import { addDays, jerusalemDay, shortTutorId, weekdayOf } from '../../src/lib/domain.ts';
 
-import { adminClient, createUser, readState, signedInContext, writeState , signInAsWithBackoff } from './lib.mjs';
+import { adminClient, createUser, readState, shieldTestTutor, signedInContext, writeState , signInAsWithBackoff } from './lib.mjs';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -76,6 +78,7 @@ test.beforeAll(async ({ browser }) => {
     }),
     'tutor row',
   );
+  await shieldTestTutor(admin, tutor.id);
   assertOk(
     await admin.from('tutor_private').insert({ tutor_id: tutor.id, payment_url: 'https://payboxapp.com/e2e-lessons' }),
     'tutor private',
@@ -199,19 +202,43 @@ test('tutor marks paid and the student sees it', async () => {
   await expect(studentPage.getByText('שולם ב-Bit', { exact: true }).first()).toBeVisible();
 });
 
-test('add-to-calendar links include lesson details', async () => {
+test('add-to-calendar file includes lesson details', async () => {
   const page = await studentContext.newPage();
   await page.goto('my-bookings');
-  const google = page.getByRole('link', { name: 'Google Calendar' }).first();
-  await expect(google).toBeVisible();
-  await expect(page.getByText('הוספה ליומן').first()).toBeVisible();
-  await expect(page.getByText(/קובץ יומן|\.ics/)).toHaveCount(0);
-  expect((await google.boundingBox()).height).toBeLessThan(60);
+  const button = page.getByRole('button', { name: 'הוספה ליומן' }).first();
+  await expect(button).toBeVisible();
+  expect((await button.boundingBox()).height).toBeLessThan(60);
 
-  const googleHref = await google.getAttribute('href');
-  expect(googleHref).toMatch(/^https:\/\/calendar\.google\.com\//);
-  expect(googleHref).not.toMatch(/^\/(?!\/)/);
-  expect(decodeURIComponent(googleHref)).toContain(lessons.tutorName);
+  const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
+  expect(download.suggestedFilename()).toBe('mifgash.ics');
+  const text = await readFile(await download.path(), 'utf8');
+  expect(text).toContain('BEGIN:VCALENDAR');
+  expect(text).toContain(lessons.tutorName);
+  expect(text).not.toContain('calendar.google.com');
+});
+
+test('book again opens next week at the same hour when it is free', async () => {
+  const page = await studentContext.newPage();
+  await page.goto('my-bookings');
+  await page.getByRole('radio', { name: /עברו/ }).click();
+  await page.getByRole('button', { name: /בוטל/ }).click();
+  await page.getByRole('button', { name: 'לקבוע שוב' }).click();
+  await expect(page.getByRole('heading', { name: lessons.tutorName })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('dialog', { name: 'בחירת מועד' })).toBeVisible();
+  await expect(page.getByText('אותה שעה בשבוע הבא')).toBeVisible();
+});
+
+test('hiding a weekly hour can be undone', async () => {
+  const page = await tutorContext.newPage();
+  await page.goto('availability');
+  await page.getByRole('button', { name: /^שעות פעילות שבועיות, / }).click();
+  const remove = page.getByRole('button', { name: 'מחיקת טווח' });
+  const before = await remove.count();
+  await remove.first().click();
+  await expect(page.getByRole('button', { name: 'ביטול', exact: true })).toBeVisible();
+  await expect(remove).toHaveCount(before - 1);
+  await page.getByRole('button', { name: 'ביטול', exact: true }).click();
+  await expect(remove).toHaveCount(before);
 });
 
 test('tutor reaches add-to-calendar from the week view', async () => {
@@ -230,14 +257,12 @@ test('tutor reaches add-to-calendar from the week view', async () => {
   }).format(new Date(lessons.startsAt));
   await page.getByRole('button', { name: `${time} שיעור בדיקת שיעורים` }).click();
 
-  // The week grid has no calendar links: seeing them means the day view opened.
-  const google = page.getByRole('link', { name: 'Google Calendar' }).first();
-  await expect(google).toBeVisible();
-  await expect(page.getByText(/קובץ יומן|\.ics/)).toHaveCount(0);
+  // The week grid has no calendar button: seeing it means the day view opened.
+  const button = page.getByRole('button', { name: 'הוספה ליומן' }).first();
+  await expect(button).toBeVisible();
 
-  const googleHref = await google.getAttribute('href');
-  expect(googleHref).toMatch(/^https:\/\/calendar\.google\.com\//);
-  const details = decodeURIComponent(googleHref);
+  const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
+  const details = await readFile(await download.path(), 'utf8');
   expect(details).toContain('שיעור בדיקת שיעורים');
   expect(details).not.toContain('ללא שם');
   // The tutor cannot read the student's profile: no student contact in the event.

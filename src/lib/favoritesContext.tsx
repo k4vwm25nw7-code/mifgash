@@ -14,6 +14,10 @@ type FavoritesState = {
   isFavorite: (tutorId: string) => boolean;
   // Saves or unsaves at once; resolves false when the change failed and was rolled back.
   toggle: (tutorId: string) => Promise<boolean>;
+  // Set after a favorite was removed, until the 5s undo expires or is used.
+  undoTutorId: string | null;
+  undoFavorite: () => Promise<void>;
+  dismissFavoriteUndo: () => void;
   // Whether the viewer gets a heart for this tutor. Signed out it does (the
   // tap leads to sign-in); tutors, their own profile and an unknown role do not.
   canFavorite: (tutorId: string) => boolean;
@@ -39,10 +43,12 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   // switch or profile switch drops stale ids and in-flight responses.
   const key = enabled ? `${userId}:${sessionVersion}:${selectedId}` : null;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [undo, setUndo] = useState<{ tutorId: string; key: string } | null>(null);
   const prevKey = useRef(key);
   if (prevKey.current !== key) {
     prevKey.current = key;
     setLoaded(null);
+    setUndo(null);
   }
   // The latest state, read synchronously by toggles fired in quick succession.
   const latest = useRef<Loaded | null>(null);
@@ -110,13 +116,31 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
       if (seqs.current.get(tutorId) === seq) chains.current.delete(tutorId);
       // Only the newest toggle of this tutor decides; an older failure is
       // superseded by the write queued after it.
-      if (ok || seqs.current.get(tutorId) !== seq) return true;
-      const now = latest.current;
-      if (now?.ids && now.key === forKey) commit({ key: forKey, ids: toggleFavorite(now.ids, tutorId, !on) });
-      return false;
+      if (!ok || seqs.current.get(tutorId) !== seq) {
+        if (!ok && seqs.current.get(tutorId) === seq) {
+          const now = latest.current;
+          if (now?.ids && now.key === forKey) commit({ key: forKey, ids: toggleFavorite(now.ids, tutorId, !on) });
+          if (!on) setUndo((current) => (current?.tutorId === tutorId ? null : current));
+        }
+        return ok || seqs.current.get(tutorId) !== seq;
+      }
+      if (on) setUndo((current) => (current?.tutorId === tutorId ? null : current));
+      else setUndo({ tutorId, key: forKey });
+      return true;
     },
     [commit],
   );
+
+  const dismissFavoriteUndo = useCallback(() => setUndo(null), []);
+  const undoFavorite = useCallback(async () => {
+    const pending = undo;
+    if (!pending || pending.key !== currentKey.current) {
+      setUndo(null);
+      return;
+    }
+    setUndo(null);
+    await toggle(pending.tutorId);
+  }, [toggle, undo]);
 
   const ids = current?.ids ?? NONE;
   const idsLoadFailed = !!current && current.ids === null;
@@ -127,6 +151,9 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
       idsLoadFailed,
       isFavorite: (tutorId) => ids.has(tutorId),
       toggle,
+      undoTutorId: undo && undo.key === key ? undo.tutorId : null,
+      undoFavorite,
+      dismissFavoriteUndo,
       canFavorite: (tutorId) => {
         if (loading) return false;
         if (!userId) return true;
@@ -136,7 +163,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
       signedIn: !!userId,
       reload,
     }),
-    [ids, current, idsLoadFailed, toggle, loading, userId, roleLoading, role, familyReady, reload],
+    [ids, current, idsLoadFailed, toggle, undo, key, undoFavorite, dismissFavoriteUndo, loading, userId, roleLoading, role, familyReady, reload],
   );
 
   return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>;

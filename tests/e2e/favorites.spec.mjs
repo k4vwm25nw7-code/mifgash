@@ -57,6 +57,10 @@ test('hearts a tutor, lists them in מועדפים, unhearts to empty', async ({
     // The search tab stays mounted but inert, so its heart must not match.
     await page.getByRole('button', { name: 'הסרה ממועדפים', exact: true }).and(page.locator(':not([inert] *)')).click();
     await expect(page.getByText('עוד לא שמרת בעלי מקצוע.')).toBeVisible();
+    await page.getByRole('button', { name: 'ביטול', exact: true }).click();
+    await expect(page.getByRole('link', { name: tutorName }).and(page.locator(':not([inert] *)'))).toBeVisible();
+    await page.getByRole('button', { name: 'הסרה ממועדפים', exact: true }).and(page.locator(':not([inert] *)')).click();
+    await expect(page.getByText('עוד לא שמרת בעלי מקצוע.')).toBeVisible();
   } finally {
     await context.close();
   }

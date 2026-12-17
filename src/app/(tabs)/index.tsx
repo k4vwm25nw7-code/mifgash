@@ -58,6 +58,7 @@ import {
   localityMatch,
   applyRememberedFilters,
   parseDomain,
+  sortToApply,
   parseModeParam,
   pickSummary,
   pruneBagrutUnits,
@@ -327,7 +328,7 @@ export default function Browse() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const [storedId, remembered] = await Promise.all([loadStudentLocality(), loadSearchFilters()]);
+      const [storedId, stored] = await Promise.all([loadStudentLocality(), loadSearchFilters()]);
       let id = storedId;
       if (id !== null) {
         // A remembered id that is no longer in the list is forgotten.
@@ -342,8 +343,9 @@ export default function Browse() {
       setQuery((q) => {
         const withLocality = id !== null && q.locality === undefined ? { ...q, locality: id } : q;
         // A category or location from the link (?c=, ?mode=) wins over the same remembered field.
-        return applyRememberedFilters(withLocality, remembered);
+        return applyRememberedFilters(withLocality, stored.filters);
       });
+      setSort(sortToApply(stored.sort, id !== null));
       setReady(true);
     })();
     return () => {
@@ -353,8 +355,8 @@ export default function Browse() {
 
   // The filters are remembered for the next visit, once the remembered ones are applied.
   useEffect(() => {
-    if (ready) void saveSearchFilters(query);
-  }, [ready, query]);
+    if (ready) void saveSearchFilters(query, sort);
+  }, [ready, query, sort]);
 
   // Names and coordinates for the chosen locality and the cards' distances.
   const wantLocalities = query.locality !== undefined && localities === null;
@@ -457,7 +459,7 @@ export default function Browse() {
   const clearEverything = () => {
     if (query.locality !== undefined) void saveStudentLocality(null);
     setQuery({});
-    setSort((s) => (s === 'nearest' ? 'recommended' : s));
+    setSort('recommended');
   };
   const retry = () => {
     setResult(null);

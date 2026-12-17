@@ -411,11 +411,23 @@ function CtaSkeleton({ shimmer, bottomInset }: { shimmer: SharedValue<number>; b
   );
 }
 
+function oneParam(value: string | string[] | undefined): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
+}
+
 export default function TutorProfileScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const params = useLocalSearchParams<{ id?: string; type?: string; slot?: string }>();
+  const id = oneParam(params.id);
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
-  return <TutorProfile key={`${userId ?? ''}:${id ?? ''}`} id={id} />;
+  return (
+    <TutorProfile
+      key={`${userId ?? ''}:${id ?? ''}`}
+      id={id}
+      repeatType={oneParam(params.type)}
+      repeatSlot={oneParam(params.slot)}
+    />
+  );
 }
 
 function BookingHint() {
@@ -491,12 +503,13 @@ function CopyLink({ tutorId }: { tutorId: string }) {
 
 type Loaded = { tutor: Tutor; calendar: Calendar; reviews: Review[] };
 
-function TutorProfile({ id }: { id?: string }) {
+function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?: string; repeatSlot?: string }) {
   const [data, setData] = useState<Loaded | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [typeId, setTypeId] = useState<string | null>(null);
+  const [repeatApplied, setRepeatApplied] = useState<string | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [ctaHovered, ctaHoverHandlers] = useWebHover();
   const { session, role, loading: authLoading } = useAuth();
@@ -616,6 +629,22 @@ function TutorProfile({ id }: { id?: string }) {
   }, [sessionId, id, reviewHideAttempt]);
 
   const listedThisWeek = useListedThisWeek(data?.tutor.status === 'approved' ? data.tutor.id : undefined);
+
+  // "לקבוע שוב" opens the slot sheet once the profile and the block check are in.
+  // Adjusted during render so a later close stays closed.
+  if (repeatType && data && repeatApplied !== repeatType && relation !== 'loading' && !authLoading) {
+    setRepeatApplied(repeatType);
+    if (
+      !data.tutor.is_demo &&
+      data.tutor.status === 'approved' &&
+      relation !== 'unknown' &&
+      !forbidsContact(relation) &&
+      data.calendar.lessonTypes.some((t) => t.id === repeatType)
+    ) {
+      setTypeId(repeatType);
+      setBookingOpen(true);
+    }
+  }
 
   function retryLoad() {
     setFailed(false);
@@ -1044,6 +1073,7 @@ function TutorProfile({ id }: { id?: string }) {
                 lessonType={lessonType}
                 rules={data.calendar.rules}
                 timeOff={data.calendar.timeOff}
+                preferStart={repeatSlot}
                 onSelect={(start) => {
                   setBookingOpen(false);
                   router.push({ pathname: '/book', params: { type: lessonType.id, start } });

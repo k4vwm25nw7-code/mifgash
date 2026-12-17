@@ -27,6 +27,9 @@ export const E2E070_LANE_TEST_EMAIL = /^test-e2e070-[0-9a-f-]{36}@example\.com$/
 // Tutor-card e2e users. Not the shared throwaway pattern, so the cron skips
 // them; this script still removes a killed run.
 export const E2E210_LANE_TEST_EMAIL = /^test-e2e210-[0-9a-f-]{36}@example\.com$/;
+// UX convenience e2e users. Not the shared throwaway pattern, so the cron skips
+// them; this script still removes a killed run.
+export const E2E260_LANE_TEST_EMAIL = /^test-e2e260-[0-9a-f-]{36}@example\.com$/;
 
 const OTP_MAP = /^([0-9]{1,15}=[0-9]+,?)*$/;
 
@@ -56,7 +59,8 @@ export function isStaleTestUser(user, cutoffMs) {
     !SCAN160_LANE_TEST_EMAIL.test(email) &&
     !WA_LANE_TEST_EMAIL.test(email) &&
     !E2E070_LANE_TEST_EMAIL.test(email) &&
-    !E2E210_LANE_TEST_EMAIL.test(email)
+    !E2E210_LANE_TEST_EMAIL.test(email) &&
+    !E2E260_LANE_TEST_EMAIL.test(email)
   ) {
     return false;
   }

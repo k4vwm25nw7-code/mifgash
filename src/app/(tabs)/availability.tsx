@@ -43,6 +43,7 @@ import {
   type AvailabilitySection,
 } from '@/lib/availabilitySummary';
 import { isoToDisplay } from '@/lib/dateInput';
+import { UNDO_MS } from '@/lib/autoHide';
 import {
   formatTimeOfDay,
   jerusalemDay,
@@ -308,6 +309,7 @@ function WeeklyHours({ userId, calendar, run, busy, open, onToggle }: SectionPro
   const [to, setTo] = useState('20:00');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [invalid, setInvalid] = useState<string | null>(null);
+  const [undo, setUndo] = useState<AvailabilityRule | null>(null);
 
   function edit(r: AvailabilityRule) {
     setEditingId(r.id);
@@ -334,8 +336,20 @@ function WeeklyHours({ userId, calendar, run, busy, open, onToggle }: SectionPro
     if (saved) setEditingId(null);
   }
 
-  async function remove(id: string) {
-    if ((await run(() => deleteRule(id))) && editingId === id) setEditingId(null);
+  async function remove(rule: AvailabilityRule) {
+    const ok = await run(() => deleteRule(rule.id));
+    if (!ok) return;
+    if (editingId === rule.id) setEditingId(null);
+    setUndo(rule);
+  }
+
+  async function undoRemove() {
+    const rule = undo;
+    if (!rule) return;
+    const ok = await run(() =>
+      addRule({ tutor_id: userId, weekday: rule.weekday, start_min: rule.start_min, end_min: rule.end_min }),
+    );
+    if (ok) setUndo(null);
   }
 
   return (
@@ -359,7 +373,7 @@ function WeeklyHours({ userId, calendar, run, busy, open, onToggle }: SectionPro
                       {formatTimeOfDay(r.start_min)}–{formatTimeOfDay(r.end_min)}
                     </Text>
                     <EditButton label="טווח" onPress={() => edit(r)} />
-                    <RemoveButton label="טווח" onPress={() => remove(r.id)} />
+                    <RemoveButton label="טווח" onPress={() => void remove(r)} />
                   </View>
                 ))}
               </View>
@@ -367,6 +381,19 @@ function WeeklyHours({ userId, calendar, run, busy, open, onToggle }: SectionPro
           );
         })}
       </View>
+      {undo ? (
+        <AutoHideNotice
+          noticeKey={undo.id}
+          ms={UNDO_MS}
+          onHide={() => setUndo((current) => (current?.id === undo.id ? null : current))}>
+          <View style={styles.undoRow}>
+            <Text style={styles.undoText}>
+              {`שעות ${WEEKDAYS[undo.weekday]} \u2066${formatTimeOfDay(undo.start_min)}–${formatTimeOfDay(undo.end_min)}\u2069 הוסרו`}
+            </Text>
+            <Button title="ביטול" variant="ghost" onPress={() => void undoRemove()} disabled={busy} />
+          </View>
+        </AutoHideNotice>
+      ) : null}
       <FormPanel title={editingId ? 'עריכת טווח' : 'הוספת טווח'}>
         <ChoiceRow label="יום בשבוע">
           {WEEKDAYS.map((name, day) => (
@@ -666,6 +693,16 @@ const styles = StyleSheet.create({
   closed: { ...type.small, color: colors.muted },
   flex: { flex: 1 },
   pair: { flexDirection: 'row', gap: space.sm },
+  undoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+    paddingHorizontal: space.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+  },
+  undoText: { ...type.small, color: colors.text, flex: 1 },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',

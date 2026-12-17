@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 
 import { anonClient } from '../../scripts/lib/supabase-admin.mjs';
 
-import { adminClient, createUser, readState } from './lib.mjs';
+import { adminClient, createUser, readState, shieldTestTutor } from './lib.mjs';
 
 function assertOk({ error }, what) {
   if (error) throw new Error(`${what}: ${error.message}`);
@@ -115,6 +115,7 @@ async function approvedTutor(admin, state, displayName, subjects, levels, flags 
     }),
     'tutor row',
   );
+  await shieldTestTutor(admin, tutor.id);
   assertOk(
     await admin.from('tutor_private').insert({ tutor_id: tutor.id, payment_url: 'https://payboxapp.com/e2e-filter' }),
     'tutor private',
@@ -324,6 +325,7 @@ test('f. sort sheet: default chip, price order and nearest only with a locality'
       }),
       'tutor row',
     );
+    await shieldTestTutor(admin, tutor.id);
     assertOk(
       await admin.from('tutor_private').insert({ tutor_id: tutor.id, payment_url: 'https://payboxapp.com/e2e-sort' }),
       'tutor private',
@@ -356,6 +358,9 @@ test('f. sort sheet: default chip, price order and nearest only with a locality'
     prices,
     [...prices].sort((a, b) => (a ?? 0) - (b ?? 0)),
   );
+
+  await page.reload();
+  await expect(page.getByText('מיון: מחיר: זול ליקר')).toBeVisible();
 });
 
 test('e. a tutor profile links to phone, mail and WhatsApp', async ({ page }) => {
