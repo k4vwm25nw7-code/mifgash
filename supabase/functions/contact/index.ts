@@ -7,7 +7,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6';
 
-import { contactBody, contactBodyHtml, contactSubject, MIN_FILL_MS, validateContact } from './contact.ts';
+import { contactBody, contactBodyHtml, contactSubject, MIN_FILL_MS, rateLimitIp, validateContact } from './contact.ts';
 
 const MAX_BODY_BYTES = 8 * 1024;
 const RATE_LIMIT = 5;
@@ -72,10 +72,7 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
   const db = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey, { auth: { persistSession: false } });
 
-  // cf-connecting-ip is set by the edge proxy and cannot be forged by the client; the first
-  // x-forwarded-for hop can, so it is only a fallback.
-  const ip =
-    req.headers.get('cf-connecting-ip')?.trim() || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  const ip = rateLimitIp(req.headers);
   const salt = Deno.env.get('IP_HASH_SALT') || (await sha256hex(`contact-ip:${serviceKey}`));
   const ipHash = await sha256hex(salt + ip);
 
