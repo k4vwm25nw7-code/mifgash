@@ -4,3 +4,20 @@ ENGINE: claude
 AFTER: 160-scan-p2-p3-fixes, 220-remove-rating-from-card
 
 TASK: Gilad approved PR #208 (server-side booking/report limits, my_blocks, user_blocks grants, retired redirect host) on Dec 17 09:18. Rebase on main, renumber the migration if needed, make pr-checks.yml green, merge. Then apply the migration to live (it must land together with the client that calls my_blocks; deploy follows merge), record it in schema_migrations, run scripts/auth-redirect-allowlist.mjs, and run npm run test:rls against live; all must pass. If anything fails, fix forward in a follow-up PR (no data deletion). Final message: merge commit, migration name, test:rls result. No exploit details in PR text.
+
+
+---
+## Result (2026-12-17 10:41, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 75 min
+
+it, check whether the migration is additive, and only merge if the independent checks pass.PR #208 is still open and its own text says not to merge because the migration changes grants. I'll read the SQL and Gilad's approval before deciding whether it can land.The migration replaces booking functions and narrows `user_blocks` grants. Gilad approved that, so I’ll rebase it onto current main and check whether `0070` is still free.The migration is the approved `0070` change, and `0070` is still free on main. I’ll rebase the PR branch and run the independent checks.PR checks passed and the squash merge is on main. Next I’ll apply migration `0070` and start the deploy so the client that calls `my_blocks` lands with it.The live suite had one failure: deleting a block and asking PostgREST to return the row needs table-level `SELECT`, which this migration intentionally does not grant. Plain deletes succeed, so I’ll fix the test to check `my_blocks` instead of widening grants.**Merge commit:** `b06e7a0ba7f82476c1483ee23d9f939498a7ab49` (PR [#208](https://github.com/k4vwm25nw7-code/mifgash/pull/208)). Follow-up test fix: `24f7e05e03469950192f9beeefe292b5ca844de5` ([#213](https://github.com/k4vwm25nw7-code/mifgash/pull/213)).
+
+**Migration:** `0070_moderation_access_fixes` applied and recorded in `schema_migrations` (a second `db:apply` applied nothing). The auth redirect allow-list script ran and dropped the retired host.
+
+**test:rls:** 226 passed, 0 failed. The first live run was 225 passed / 1 failed; the failing test asked the API to return the deleted block row, which these grants do not allow. The follow-up checks the delete through `my_blocks` instead.
+
+Student bookings and reschedules now follow the same block rule as the screens, report inserts are capped, and the app lists and removes its own blocks through `my_blocks`. `0070` was still the next free number, so it was not renumbered. `pr-checks.yml` passed on both branches before merge.
+
+Unit tests: 625 passed, 0 failed. Deploy to Cloudflare Pages on main succeeded for both merges. Public search shows the 13 demo tutors plus "בדיקה בדיקה". Cleanup removed 0 stale test users. Nothing left open.The live checks finished successfully. `test:rls` passed 226 tests with 0 failures, and Deploy to Cloudflare Pages on main succeeded.
+
+The merge commit is `b06e7a0ba7f82476c1483ee23d9f939498a7ab49`. Migration `0070_moderation_access_fixes` is applied. The follow-up test fix is `24f7e05e03469950192f9beeefe292b5ca844de5`.
