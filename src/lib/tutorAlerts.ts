@@ -62,7 +62,7 @@ export function newTutorAlertCopy(input: { bookable: number; demos: number; pro:
 
 const MODE_LABELS: Record<TeachingMode, string> = {
   online: 'אונליין בלבד',
-  in_person: 'פרונטלי בלבד',
+  in_person: 'אצלי בלבד',
   at_home: 'בבית בעל המקצוע',
 };
 

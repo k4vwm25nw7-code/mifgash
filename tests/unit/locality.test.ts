@@ -314,7 +314,7 @@ describe('modeLabel', () => {
   it('names the lesson mode shown on the profile', () => {
     assert.equal(modeLabel({ online: true, in_person: true }), 'היברידי');
     assert.equal(modeLabel({ online: true, in_person: false }), 'אונליין');
-    assert.equal(modeLabel({ online: false, in_person: true }), 'פרונטלי');
+    assert.equal(modeLabel({ online: false, in_person: true }), 'אצלי');
   });
 });
 
