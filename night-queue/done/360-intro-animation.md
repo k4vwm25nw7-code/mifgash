@@ -6,3 +6,24 @@ TASK: PREVIEW ONLY - build a first version of an app opening (intro) animation f
 Design: after the static native splash hides, show a short intro (max ~1.5s total) on the deep purple background of the logo: the two hands of the logo slide in from left and right and meet in the handshake, at the moment they meet the three white spark lines pop in (scale/opacity with a small spring), hold briefly, then the whole mark fades/scales into the home screen. Use react-native-reanimated (already a dependency); no new dependencies. Play once per cold start, skip when the OS "reduce motion" setting is on, never block the app longer than the animation, tap to skip.
 Layers: assets/brand/logo-source.jpg is the owner's logo and must not be recolored, redrawn or stylized. Produce three transparent PNG layers (left hand+arm, right hand+arm, spark lines) by masking/cutting the original pixels only (e.g. a script with sharp or Python PIL already available; commit the script under scripts/ and the layers under assets/brand/intro/). Where the hands overlap, keep the original pixels on the hand that is in front; when both layers are composited at the final position the result must be pixel-identical (or visually identical) to the original image - verify that and include the check in the PR body.
 Ship as a PR from branch intro-animation, and deploy a Cloudflare Pages preview of that branch (same way as previous previews, e.g. the ux-preview branch alias) so it can be opened on a phone browser. Report: preview URL, PR URL, and how to replay the intro (e.g. reload).
+
+
+---
+## Result (2026-12-17 16:25, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 36 min
+
+I'll build a preview-only intro animation and leave the PR open. First I'm reading the splash flow, the logo asset, and how earlier branch previews were deployed.The logo is a flat handshake on purple. I'll sample its pixels and split the original art into three layers without redrawing it.The handshake separates cleanly into two hands plus the spark lines. I'll cut those layers from the original pixels and check that stacking them matches the logo.The branch is off the latest main. Next I’ll cut the logo into layers and wire a short, skippable intro that plays once per load.The intro’s first paint didn’t match the static HTML, which caused a hydration error. I’ll keep the opening frame static and start the motion only after the page has mounted.The opening animation is up for review and the pull request is left open.
+
+**What changed.** After the splash, a roughly 1.3s intro plays on the logo purple `#33106A`. The two hands slide in from the sides, the three spark lines pop when they meet, then the mark fades and scales away to reveal the home screen, which is already mounted underneath. Tap anywhere to skip. It runs once per cold start and stays off when reduce motion is on. The layers in `assets/brand/intro/` are cut from `assets/brand/logo-source.jpg` only. Stacked on that purple, every hand and spark pixel matches the logo (foreground delta 0). JPEG noise in the flat background is the only difference (max channel delta 13).
+
+**PR.** https://github.com/k4vwm25nw7-code/mifgash/pull/232
+
+**Merged.** No. This brief is preview only, pending owner approval.
+
+**Migration.** No.
+
+**Tests.** `tsc` and `expo lint` passed. `npm test`: 679 passed, 0 failed. Intro Playwright spec: 2 passed in Chrome and 2 passed in WebKit. No database change, so the RLS suite was not run.
+
+**Preview.** Not deployed. This job has no Cloudflare API token, and the Actions token cannot add a workflow file that would use the repo secret. After a build, someone with the token can publish it with `npx wrangler@4.173.1 pages deploy dist --project-name mifgash-il --branch intro-animation`. The branch alias would be `https://intro-animation.mifgash-il.pages.dev`.
+
+**Replay.** Reload the page. A tap skips the current play. Reduce motion skips it entirely.The web export finished successfully and was the build used for the intro checks. The preview pull request is still open at https://github.com/k4vwm25nw7-code/mifgash/pull/232. Reload the page to play the intro again.
