@@ -8,3 +8,24 @@ TASK: Prepare the iOS/Android native app (Expo) for release, WITHOUT running any
 3. Native-only review: go over screens for things that work on web but not native (safe areas, keyboard covering inputs, back gesture, external links, file/photo pickers, date pickers in RTL). Fix what you find; list anything needing a device test in STORE.md under "Device test checklist".
 4. Update STORE.md with what remains blocked on Apple approval (Team ID, APNs key, AASA, TestFlight).
 No new dependency beyond expo-notifications/expo-device unless justified. Changes to existing RLS/auth stay unmerged as a separate PR. Final message: PR links and the STORE.md blocked list.
+
+
+---
+## Result (2026-12-17 11:11, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 21 min
+
+I'll start by reading the project rules and the phase 2 notes, then map the current native app, notifications, and store docs before planning the release prep.Push tokens and a native client already exist. I'll compare that against the brief so the plan only covers what's still missing.Push tokens, the permission prompt, and Hebrew photo copy are already in place. The gaps are the off switch for sending, universal-link config, keyboard and status-bar behavior on native, and the Apple block list. I'll plan that, then ship it in small pull requests.The status-bar strip would sit on a gradient and can show a seam, so I’m leaving that for a device check and keeping the keyboard fix.Both pull requests are on main. No store build was run, and no migration was added.
+
+- https://github.com/k4vwm25nw7-code/mifgash/pull/214 — merged. Lesson-reminder push sends only when `NOTIFY_PUSH_ENABLED` is `true`. The secret is unset. The function already running was not redeployed, so it still reads `PUSH_SENDER_ENABLED`. Token save and remove stay on the existing `push_tokens` table.
+- https://github.com/k4vwm25nw7-code/mifgash/pull/215 — merged. Hebrew photo permission, forced RTL, `applinks:mifgash-il.pages.dev`, and the Android https intent filter. Sheets and the sticky footer move with the keyboard. Android full screens still resize once.
+
+**Merged:** yes. **Migration:** no. **Tests:** `npm test` 632 passed, 0 failed. `pr-checks.yml` passed on both branches (and again on the links branch after rebase). **Deploy:** success, https://github.com/k4vwm25nw7-code/mifgash/actions/runs/50017353928. **Public search:** 13 demo tutors plus "בדיקה בדיקה". **Cleanup:** 0 stale test users. The landscape sheet Playwright spec did not open the sheet: the control is labeled "חיפוש מורים" and the spec looks for "חיפוש בעלי מקצוע".
+
+**Blocked until Apple approves the account** (`STORE.md`):
+
+- Team ID
+- APNs key (`.p8`). Do not redeploy `send-lesson-reminders` until that key is in EAS
+- `apple-app-site-association` at `https://mifgash-il.pages.dev/.well-known/apple-app-site-association` with `appID` `TEAMID.com.mifgash.app` (not in the repo)
+- `assetlinks.json` needs the Play signing SHA-256 before Android App Links verify
+- TestFlight, certificates, and provisioning profiles
+- A device pass of the checklist in `STORE.md` (permission timing, keyboard, back gesture, external links, photo crop, the LTR date field, and status-bar contrast after a `ScreenShell` hero scrolls away)
