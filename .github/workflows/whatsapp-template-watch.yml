@@ -18,7 +18,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          body=$(curl -fsS -u "$SID:$KEY" https://content.twilio.com/v1/Content/HX9be933bbaf67d58054ab05a7e3ca5f3f/ApprovalRequests)
+          body=$(curl -fsS -u "$SID:$KEY" https://content.twilio.com/v1/Content/HX95e856a920d120601d118f6258f38ae9/ApprovalRequests)
           status=$(echo "$body" | jq -r '.whatsapp.status')
           reason=$(echo "$body" | jq -r '.whatsapp.rejection_reason // ""')
           echo "status=$status"
