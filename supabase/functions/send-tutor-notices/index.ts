@@ -32,6 +32,7 @@ import {
   type CancelReason,
   type FamilyBookingKind,
   deliverable,
+  deliverToEach,
   familyRecipientIds,
   PUBLIC_APP_BASE,
 } from './notices.ts';
@@ -693,7 +694,7 @@ Deno.serve(async (req) => {
     .is('claimed_at', null)
     .eq('channel', channel)
     .lt('attempts', MAX_ATTEMPTS)
-    .select('booking_id, kind, attempts');
+    .select('booking_id, kind, attempts, delivered_to');
   const familyRows = applyClaimResult(familyClaimError, familyClaimed, failedQueues, 'family_booking_emails');
 
   const myLessonsUrl = `${PUBLIC_APP_BASE}/my-bookings`;
@@ -716,10 +717,10 @@ Deno.serve(async (req) => {
         .eq('kind', kind)
         .eq('channel', channel);
     };
-    const releaseClaim = async () => {
+    const releaseClaim = async (deliveredTo?: string[]) => {
       await db
         .from('family_booking_emails')
-        .update({ claimed_at: null, attempts: row.attempts + 1 })
+        .update({ claimed_at: null, attempts: row.attempts + 1, ...(deliveredTo ? { delivered_to: deliveredTo } : {}) })
         .eq('booking_id', row.booking_id)
         .eq('kind', kind)
         .eq('channel', channel);
@@ -854,25 +855,19 @@ Deno.serve(async (req) => {
     }
 
     const familyKey = `family_${kind}` as WhatsAppTemplateKey;
-    let sendFailed = false;
-    let anySent = false;
-    for (const person of recipients) {
-      const outcome = await deliverTo(person, { subject, text, html }, familyKey, {
+    const delivery = await deliverToEach(recipients, row.delivered_to ?? [], (person) =>
+      deliverTo(person, { subject, text, html }, familyKey, {
         // deno-lint-ignore no-explicit-any
         tutorName: (booking.tutors as any)?.display_name ?? '',
         studentName: booking.student_name ?? '',
         startsAt: booking.starts_at,
         endsAt: booking.ends_at,
         newStartsAt,
-      });
-      if (outcome === 'fail') {
-        sendFailed = true;
-        break;
-      }
-      if (outcome === 'sent') anySent = true;
-    }
-    if (sendFailed) {
-      await releaseClaim();
+      }));
+    const anySent = delivery.anySent;
+    if (delivery.failed) {
+      if (anySent) sent++;
+      await releaseClaim(delivery.done);
       continue;
     }
     if (anySent) sent++;
@@ -885,7 +880,7 @@ Deno.serve(async (req) => {
     .is('claimed_at', null)
     .eq('channel', channel)
     .lt('attempts', MAX_ATTEMPTS)
-    .select('booking_id, attempts');
+    .select('booking_id, attempts, delivered_to');
   const reminderRows = applyClaimResult(reminderClaimError, reminderClaimed, failedQueues, 'lesson_reminder_emails');
 
   for (const row of reminderRows) {
@@ -904,10 +899,10 @@ Deno.serve(async (req) => {
         .eq('booking_id', row.booking_id)
         .eq('channel', channel);
     };
-    const releaseClaim = async () => {
+    const releaseClaim = async (deliveredTo?: string[]) => {
       await db
         .from('lesson_reminder_emails')
-        .update({ claimed_at: null, attempts: row.attempts + 1 })
+        .update({ claimed_at: null, attempts: row.attempts + 1, ...(deliveredTo ? { delivered_to: deliveredTo } : {}) })
         .eq('booking_id', row.booking_id)
         .eq('channel', channel);
     };
@@ -999,24 +994,18 @@ Deno.serve(async (req) => {
       continue;
     }
 
-    let sendFailed = false;
-    let anySent = false;
-    for (const person of recipients) {
-      const outcome = await deliverTo(person, { subject, text, html }, 'lesson_reminder', {
+    const delivery = await deliverToEach(recipients, row.delivered_to ?? [], (person) =>
+      deliverTo(person, { subject, text, html }, 'lesson_reminder', {
         tutorName: tutor?.display_name ?? '',
         studentName: booking.student_name ?? '',
         startsAt: booking.starts_at,
         endsAt: booking.ends_at,
         locationLine,
-      });
-      if (outcome === 'fail') {
-        sendFailed = true;
-        break;
-      }
-      if (outcome === 'sent') anySent = true;
-    }
-    if (sendFailed) {
-      await releaseClaim();
+      }));
+    const anySent = delivery.anySent;
+    if (delivery.failed) {
+      if (anySent) sent++;
+      await releaseClaim(delivery.done);
       continue;
     }
     if (anySent) sent++;

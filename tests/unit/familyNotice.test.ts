@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 
 import {
   buildFamilyBookingEmail,
+  deliverToEach,
   escapeHtml,
   familyRecipientIds,
   PUBLIC_APP_BASE,
@@ -164,5 +165,35 @@ describe('familyRecipientIds', () => {
   it('omits children linked to a different profile', () => {
     assert.deepEqual(familyRecipientIds(members, 'sp-b').sort(), ['c2', 'p1', 'p2']);
     assert.deepEqual(familyRecipientIds(members, 'sp-missing').sort(), ['p1', 'p2']);
+  });
+});
+describe('deliverToEach', () => {
+  const people = [{ id: 'p1' }, { id: 'p2' }, { id: 'c1' }];
+
+  it('keeps going after a failure and records who already got the notice', async () => {
+    const calls: string[] = [];
+    const result = await deliverToEach(people, [], async (person) => {
+      calls.push(person.id);
+      return person.id === 'p2' ? 'fail' : 'sent';
+    });
+    assert.deepEqual(calls, ['p1', 'p2', 'c1']);
+    assert.deepEqual(result, { done: ['p1', 'c1'], failed: true, anySent: true });
+  });
+
+  it('does not send again to recipients done on an earlier run', async () => {
+    const calls: string[] = [];
+    const result = await deliverToEach(people, ['p1', 'c1'], async (person) => {
+      calls.push(person.id);
+      return 'sent';
+    });
+    assert.deepEqual(calls, ['p2']);
+    assert.deepEqual(result, { done: ['p1', 'c1', 'p2'], failed: false, anySent: true });
+  });
+
+  it('counts a skipped recipient as done, without a send', async () => {
+    const result = await deliverToEach(people, [], async (person) => (person.id === 'c1' ? 'skip' : 'sent'));
+    assert.deepEqual(result, { done: ['p1', 'p2', 'c1'], failed: false, anySent: true });
+    const none = await deliverToEach([{ id: 'x' }], [], async () => 'skip');
+    assert.deepEqual(none, { done: ['x'], failed: false, anySent: false });
   });
 });

@@ -333,6 +333,30 @@ export function familyRecipientIds(
   return [...ids];
 }
 
+// Sends one notice to each recipient not already in `done` (ids delivered or
+// skipped on an earlier run), and keeps going after a failure. The caller
+// stores `done` with the released claim, so a retry reaches only the rest.
+export async function deliverToEach<T extends { id: string }>(
+  recipients: readonly T[],
+  done: readonly string[],
+  deliver: (person: T) => Promise<'sent' | 'skip' | 'fail'>,
+): Promise<{ done: string[]; failed: boolean; anySent: boolean }> {
+  const next = [...done];
+  let failed = false;
+  let anySent = false;
+  for (const person of recipients) {
+    if (next.includes(person.id)) continue;
+    const outcome = await deliver(person);
+    if (outcome === 'fail') {
+      failed = true;
+      continue;
+    }
+    if (outcome === 'sent') anySent = true;
+    next.push(person.id);
+  }
+  return { done: next, failed, anySent };
+}
+
 function lessonWhenParts(lessonName: string, startsAt: string) {
   const date = dateFormat.format(new Date(startsAt));
   const timeRaw = timeFormat.format(new Date(startsAt));
