@@ -223,6 +223,22 @@
       "content_sid": "HX599da19484cf65e3e00eed1c109debda"
     },
     {
+      "key": "tutor_weekly_digest_v2",
+      "name": "leenk_tutor_weekly_digest_v2",
+      "language": "he",
+      "category": "UTILITY",
+      "body": "שלום {{1}}, הסיכום השבועי שלך ב־Leenk. שבוע שעבר: {{2}}, הכנסה {{3}} שקלים. שבוע קרוב: {{4}}, צפי {{5}} שקלים. {{6}} לסיכום המלא: {{7}} אפשר לכבות את הסיכום השבועי בפרופיל.",
+      "samples": {
+        "1": "דנה",
+        "2": "4 שיעורים שהתקיימו",
+        "3": "350",
+        "4": "3 שיעורים",
+        "5": "480",
+        "6": "בהצלחה.",
+        "7": "https://mifgash-il.pages.dev/weekly-summary"
+      }
+    },
+    {
       "key": "admin_new_tutor",
       "name": "leenk_admin_new_tutor",
       "language": "he",

@@ -23,6 +23,7 @@ export const SCAN160_LANE_TEST_EMAIL = /^test-scan160-[0-9a-f-]{36}@example\.com
 export const PRO270_LANE_TEST_EMAIL = /^test-pro270-[0-9a-f-]{36}@example\.com$/;
 // Weekly digest channels (brief 275). Kept off the cron pattern so a parallel cleanup does not delete them.
 export const PRO275_LANE_TEST_EMAIL = /^test-pro275-[0-9a-f-]{36}@example\.com$/;
+export const W640_LANE_TEST_EMAIL = /^test-w640-[0-9a-f-]{36}@example\.com$/;
 // Tutor with the admin flag (brief 310). Kept off the cron pattern so a parallel cleanup does not delete it.
 export const ADM310_LANE_TEST_EMAIL = /^test-adm310-[0-9a-f-]{36}@example\.com$/;
 // WhatsApp notice RLS users. Kept off the cron pattern so a parallel cleanup does not delete them.
@@ -79,6 +80,7 @@ export function isStaleTestUser(user, cutoffMs) {
     !SCAN160_LANE_TEST_EMAIL.test(email) &&
     !PRO270_LANE_TEST_EMAIL.test(email) &&
     !PRO275_LANE_TEST_EMAIL.test(email) &&
+    !W640_LANE_TEST_EMAIL.test(email) &&
     !ADM310_LANE_TEST_EMAIL.test(email) &&
     !WA_LANE_TEST_EMAIL.test(email) &&
     !E2E070_LANE_TEST_EMAIL.test(email) &&

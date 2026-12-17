@@ -46,13 +46,14 @@ import {
   zonedToUtc,
   type DigestBooking,
   type DigestEntry,
+  type DigestMark,
   type DigestRule,
   type DigestSeries,
   type DigestTimeOff,
   weeklyDigestCandidate,
 } from './proAutomations.ts';
 import { STALE_OUTBOX_TABLES, staleClaimCutoffIso } from './staleClaims.ts';
-import { inAppNoticeFields, whatsappVariables, type WhatsAppTemplateKey, type NoticeFacts } from './whatsapp.ts';
+import { digestWhatsAppKey, inAppNoticeFields, whatsappVariables, type WhatsAppTemplateKey, type NoticeFacts } from './whatsapp.ts';
 import { deliverNotice, twilioConfigFrom, type NoticeRecipient } from './whatsappSend.ts';
 import catalog from '../../whatsapp-templates.json' with { type: 'json' };
 
@@ -1309,28 +1310,106 @@ Deno.serve(async (req) => {
       await releaseClaim();
       continue;
     }
-    const [rulesRes, offRes, bookingsRes, studentsRes, seriesRes, entriesRes] = await Promise.all([
+    const pastStart = addDays(weekStart, -7);
+    const [rulesRes, offRes, bookingsRes, studentsRes, seriesRes, entriesRes, typesRes] = await Promise.all([
       db.from('availability_rules').select('weekday, start_min, end_min').eq('tutor_id', row.tutor_id),
       db.from('time_off').select('first_day, last_day').eq('tutor_id', row.tutor_id),
       db
         .from('bookings')
-        .select('starts_at, ends_at, status, student_name, lesson_types(name)')
+        .select('id, starts_at, ends_at, status, student_name, lesson_type_id, paid_via, cancel_reason, lesson_types(name)')
         .eq('tutor_id', row.tutor_id)
-        .in('status', ['pending', 'confirmed'])
-        .gte('starts_at', zonedToUtc(weekStart, 0).toISOString())
+        .in('status', ['pending', 'confirmed', 'cancelled'])
+        .gte('starts_at', zonedToUtc(pastStart, 0).toISOString())
         .lt('starts_at', zonedToUtc(addDays(weekStart, 7), 0).toISOString()),
-      db.from('tutor_students').select('id, name, active').eq('tutor_id', row.tutor_id).eq('active', true),
+      db.from('tutor_students').select('id, name, active').eq('tutor_id', row.tutor_id),
       db
         .from('tutor_lesson_series')
-        .select('id, tutor_student_id, weekday, start_min, minutes, first_day, last_day')
+        .select('id, tutor_student_id, weekday, start_min, minutes, first_day, last_day, lesson_type_id')
         .eq('tutor_id', row.tutor_id),
       db.from('tutor_lesson_entries').select('series_id, occurrence_day, cancelled, moved_to').eq('tutor_id', row.tutor_id),
+      db.from('lesson_types').select('id, price_ils').eq('tutor_id', row.tutor_id),
     ]);
-    if (rulesRes.error || offRes.error || bookingsRes.error || studentsRes.error || seriesRes.error || entriesRes.error) {
+    if (
+      rulesRes.error ||
+      offRes.error ||
+      bookingsRes.error ||
+      studentsRes.error ||
+      seriesRes.error ||
+      entriesRes.error ||
+      typesRes.error
+    ) {
       await releaseClaim();
       continue;
     }
-    const students = new Map((studentsRes.data ?? []).map((student) => [student.id as string, student.name as string]));
+    // Marks are paged: a single response stops at 1000 rows and would drop
+    // paid lessons out of the shekel total. Booking marks are only for the
+    // rows already loaded (the two weeks). Series marks follow the series,
+    // including a lesson moved in from an earlier day.
+    const pageRows = async <T>(
+      run: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+    ): Promise<{ data: T[]; error: { message: string } | null }> => {
+      const page = 1000;
+      const rows: T[] = [];
+      for (let from = 0; ; from += page) {
+        const { data, error } = await run(from, from + page - 1);
+        if (error) return { data: rows, error };
+        const batch = data ?? [];
+        rows.push(...batch);
+        if (batch.length < page) return { data: rows, error: null };
+      }
+    };
+    const bookingIds = (bookingsRes.data ?? []).map((item) => item.id as string);
+    const seriesIds = (seriesRes.data ?? []).map((item) => item.id as string);
+    const [bookingMarksRes, lessonMarksRes] = await Promise.all([
+      bookingIds.length === 0
+        ? Promise.resolve({ data: [] as { booking_id: string; mark: string }[], error: null })
+        : pageRows((from, to) =>
+            db
+              .from('booking_lesson_marks')
+              .select('booking_id, mark')
+              .in('booking_id', bookingIds)
+              .order('booking_id', { ascending: true })
+              .range(from, to),
+          ),
+      seriesIds.length === 0
+        ? Promise.resolve({ data: [] as { series_id: string; occurrence_day: string; mark: string }[], error: null })
+        : pageRows((from, to) =>
+            db
+              .from('tutor_lesson_marks')
+              .select('series_id, occurrence_day, mark')
+              .in('series_id', seriesIds)
+              .order('series_id', { ascending: true })
+              .order('occurrence_day', { ascending: true })
+              .range(from, to),
+          ),
+    ]);
+    if (bookingMarksRes.error || lessonMarksRes.error) {
+      await releaseClaim();
+      continue;
+    }
+    const asMark = (value: unknown): DigestMark | null =>
+      value === 'cash' || value === 'bit' || value === 'paybox' || value === 'no_show' ? value : null;
+    const prices = new Map(
+      (typesRes.data ?? []).map((row) => [row.id as string, row.price_ils as number]),
+    );
+    const bookingMarks = new Map(
+      (bookingMarksRes.data ?? []).map((row) => [row.booking_id as string, asMark(row.mark)]),
+    );
+    const lessonMarks = new Map<string, DigestMark>();
+    for (const markRow of lessonMarksRes.data ?? []) {
+      const mark = asMark(markRow.mark);
+      if (mark) lessonMarks.set(`${markRow.series_id}|${markRow.occurrence_day}`, mark);
+    }
+    const priceOf = (typeId: string | null): number | null => {
+      if (typeId === null || !prices.has(typeId)) return null;
+      return prices.get(typeId) ?? null;
+    };
+    const students = new Map(
+      (studentsRes.data ?? []).map((student) => [
+        student.id as string,
+        { name: student.name as string, active: student.active === true },
+      ]),
+    );
     const rules: DigestRule[] = (rulesRes.data ?? []).map((rule) => ({
       weekday: rule.weekday,
       startMin: rule.start_min,
@@ -1347,18 +1426,23 @@ Deno.serve(async (req) => {
       studentName: booking.student_name ?? '',
       // deno-lint-ignore no-explicit-any
       lessonName: ((booking.lesson_types as any)?.name ?? '') as string,
+      cancelReason: typeof booking.cancel_reason === 'string' ? booking.cancel_reason : null,
+      paidVia: booking.paid_via === 'bit' || booking.paid_via === 'paybox' ? booking.paid_via : null,
+      mark: bookingMarks.get(booking.id) ?? null,
+      priceIls: priceOf(typeof booking.lesson_type_id === 'string' ? booking.lesson_type_id : null),
     }));
     const series: DigestSeries[] = (seriesRes.data ?? [])
       .filter((item) => students.has(item.tutor_student_id))
       .map((item) => ({
         id: item.id,
-        studentName: students.get(item.tutor_student_id) ?? '',
+        studentName: students.get(item.tutor_student_id)?.name ?? '',
         weekday: item.weekday,
         startMin: item.start_min,
         minutes: item.minutes,
         firstDay: item.first_day,
         lastDay: item.last_day,
-        active: true,
+        active: students.get(item.tutor_student_id)?.active === true,
+        lessonTypeId: typeof item.lesson_type_id === 'string' ? item.lesson_type_id : null,
       }));
     const entries: DigestEntry[] = (entriesRes.data ?? []).map((entry) => ({
       seriesId: entry.series_id,
@@ -1369,16 +1453,25 @@ Deno.serve(async (req) => {
     const mail = buildWeeklyDigestEmail({
       tutorName: tutor.display_name ?? '',
       weekStart,
+      now: new Date(),
       rules,
       timeOff,
       bookings,
       series,
       entries,
+      prices,
+      lessonMarks,
     });
     const person = asRecipient(tutorUser?.user);
-    const outcome = await deliverTo(person, mail, 'tutor_weekly_digest', {
+    const outcome = await deliverTo(person, mail, digestWhatsAppKey(templateSids.has('tutor_weekly_digest_v2')), {
       tutorName: tutor.display_name ?? '',
       lessonCount: mail.lessonCount,
+      pastLessonCount: mail.money.past.lessons,
+      pastPaidIls: mail.money.past.paidIls,
+      upcomingLessonCount: mail.money.upcoming.lessons,
+      upcomingExpectedIls: mail.money.upcoming.expectedIls,
+      pastCancellations: mail.money.past.cancellations,
+      upcomingPending: mail.money.pending,
     });
     await settle(outcome, markSent, releaseClaim);
   }
