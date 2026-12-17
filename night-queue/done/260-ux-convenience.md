@@ -4,3 +4,19 @@ ENGINE: claude
 
 TASK: Gilad approved UX items 6, 7, 10, 12. The full spec for each item is in docs/ux-motion-proposals.md on the closed PR #199 branch (git fetch origin pull/199/head:pr199; git show pr199:docs/ux-motion-proposals.md); use the same numbering.
 6 "לקבוע שוב" on a past lesson (preselect same weekday/time next week when free). 7 Add to calendar (.ics, no new dependency) on booking success and lesson card. 10 Undo instead of confirm ONLY for low-stakes actions that send no email (remove favorite, pro hides a weekly hour), 5-second "ביטול". 12 Remember the sort with the filters (not "nearest" without locality). Profession-neutral copy, no slash gender forms. Tests for the pure helpers. One PR per item or one combined PR; merge when pr-checks.yml is green. Final message: PR links.
+
+
+---
+## Result (2026-12-17 11:56, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 39 min
+
+I'll start from the UX spec on the closed PR and the phase 2 notes, then implement items 6, 7, 10, and 12 as one focused change.The four items are client-side: book the same hour again, an `.ics` file, a 5-second undo for favorites and weekly hours, and remembering the sort. I’ll add those on top of the current search and booking flow.Undo restored the tutor; the assertion matched the still-mounted search tab as well. I'll scope it to the visible favorites screen.Favorites undo passed. I'll review the full diff for blocking issues before shipping.Past lessons can be booked again at the same hour next week, lessons save as an `.ics` file, removing a favorite or a weekly hour can be undone for 5 seconds, and the search sort is remembered with the filters.
+
+PR: https://github.com/k4vwm25nw7-code/mifgash/pull/218
+
+- Merged: yes (squash)
+- Migration: no
+- Tests: unit 639 passed / 0 failed; Playwright booking, browse, favorites, and lessons 32 passed / 0 failed; `pr-checks.yml` passed
+- Deploy: "Deploy to Cloudflare Pages" on main succeeded
+- Live public search: 13 demo tutors plus "בדיקה בדיקה" (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`) and nothing else, including after `npm run cleanup:test-users` (28 stale test users removed)
+- Open: nothingThe first Playwright run failed: the browse filter button never matched, and the favorites empty-state text did not match the assertion. Those were fixed, and the same specs later passed 32/32. That work is already on main in https://github.com/k4vwm25nw7-code/mifgash/pull/218, and the Cloudflare Pages deploy succeeded.
