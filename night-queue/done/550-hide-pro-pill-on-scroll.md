@@ -4,3 +4,18 @@ ENGINE: claude
 MODEL: sonnet
 AFTER: 530-ux-rerun-student-fixes
 TASK: Small UI tweak on the home screen top header: hide the "בעלי מקצוע?" (pro join) pill button in the top purple header as soon as the user scrolls down (collapsed/scrolled header state). It should only be visible when scrolled to the top (expanded header state), so when scrolled down the left side of the compact header shows only the sort and search icon buttons without crowding. Smooth fade/collapse with the existing header scroll animation. Keep shared components/theme rules, update/add a test for the scroll visibility, pass pr-checks.yml, merge, confirm Pages deploy.
+
+
+---
+## Result (2026-12-17 22:48, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 14, cost: $0.24677169999999998, 7 min
+
+The "בעלי מקצוע?" pill now fades out as you scroll down the home screen. In the scrolled header the left side shows only the search and sort buttons. PR #244 is merged and the Pages deploy succeeded.
+
+- **Change:** The pill sits in an animated wrapper in `src/app/(tabs)/index.tsx`. It fades with the existing scroll value, fully gone by 40% of the collapse distance. That is before the compact buttons finish fading in. Once collapsed it ignores taps and is hidden from screen readers. Tutors still never see it.
+- **Test:** I changed the case in `tests/e2e/hero-illustration.spec.mjs` for the pill/collapse behaviour. It used to expect the pill next to the compact buttons. It now expects the pill to be fully faded and absent from the accessibility tree once scrolled, and checks that the compact buttons stay clear of the wordmark. The new check passed at 375, 430 and 1280 px widths.
+- **Local checks:** `tsc` and lint passed. Unit tests passed (703 pass, 0 fail). I only ran the hero-illustration e2e spec, not the full e2e suite.
+- **pr-checks.yml:** It passed on the branch. A first dispatch got cancelled and I reran it.
+- **Migration:** None.
+- **Deploy:** "Deploy to Cloudflare Pages" succeeded on main. I did not check the live public search for the 13 demo tutors plus the one real profile.
+- **Cleanup:** `npm run cleanup:test-users` deleted 0 users.
