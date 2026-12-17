@@ -4,7 +4,7 @@
 // teardown; demo tutors are never written.
 import { expect, test } from '@playwright/test';
 
-import { adminClient, createUser, readState, sessionFor, signedInContext } from './lib.mjs';
+import { adminClient, createUser, hideFromPublicSearch, readState, sessionFor, signedInContext } from './lib.mjs';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -13,6 +13,7 @@ function assertOk({ error }, what) {
 }
 
 const ALL_WEEK = Array.from({ length: 7 }, (_, weekday) => ({ weekday, start_min: 6 * 60, end_min: 24 * 60 }));
+const LANE = 'e2e210';
 const cards = (page) => page.locator('a[href*="tutor?id="]');
 
 let state;
@@ -25,7 +26,7 @@ test.beforeAll(() => {
 
 test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services book per service', async ({ page }) => {
   const name = `מאמנת כושר ${state.run}-FIT`;
-  const trainer = await createUser(admin, state, process.env.E2E_STATE_FILE);
+  const trainer = await createUser(admin, state, process.env.E2E_STATE_FILE, LANE);
   assertOk(
     await admin.from('tutors').insert({
       id: trainer.id,
@@ -50,6 +51,7 @@ test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services b
     'lesson types',
   );
   assertOk(await admin.from('availability_rules').insert(ALL_WEEK.map((r) => ({ tutor_id: trainer.id, ...r }))), 'hours');
+  await hideFromPublicSearch(admin, trainer.id);
   assertOk(await admin.from('tutors').update({ status: 'approved' }).eq('id', trainer.id), 'approve');
   const priced = await admin.from('tutors').select('price_ils').eq('id', trainer.id).single();
   assertOk(priced, 'starting price');
@@ -61,7 +63,8 @@ test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services b
   await expect(search).toBeVisible();
   const card = cards(page).filter({ hasText: name });
   await expect(card).toBeVisible();
-  await expect(card.getByText('פנוי השבוע', { exact: true })).toBeVisible();
+  await expect(card.getByText('פנוי השבוע', { exact: true })).toHaveCount(0);
+  await expect(card.getByText('היברידי', { exact: true })).toHaveCount(0);
   await expect(page.getByText(/^(נמצא מאמן אחד|נמצאו \d+ מאמנים)$/)).toBeVisible();
 
   await search.click();
@@ -110,7 +113,7 @@ test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services b
   await filters.getByRole('button', { name: /^(הצגת |אין מורים)/ }).click();
   await expect(filters).toBeHidden();
   await expect(card).toHaveCount(0);
-  await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
+  await page.getByRole('button', { name: /^חיפוש מורים:/ }).click();
   await expect(filters).toBeVisible();
   await filters.getByRole('button', { name: 'תחום: מוזיקה', exact: true }).click();
   await filters.getByRole('radio', { name: 'ספורט', exact: true }).click();
@@ -118,6 +121,8 @@ test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services b
   await expect(filters).toBeHidden();
   await card.click();
 
+  await expect(page.getByText('פנוי השבוע', { exact: true })).toBeVisible();
+  await expect(page.getByText('היברידי', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'שירותים' })).toBeVisible();
   await expect(page.getByText(/כרטיסייה של 10 ב-/)).toBeVisible();
   await expect(page.getByText('₪1,600')).toBeVisible();
@@ -131,7 +136,7 @@ test('a. /?c=fitness lists a trainer; week and at-home chips keep it; services b
 });
 
 test('b. become-pro: four steps from the fitness template create the profile, services and hours', async ({ browser }) => {
-  const user = await createUser(admin, state, process.env.E2E_STATE_FILE);
+  const user = await createUser(admin, state, process.env.E2E_STATE_FILE, LANE);
   const context = await signedInContext(browser, await sessionFor(admin, user.email));
   try {
     const page = await context.newPage();
@@ -272,7 +277,7 @@ test('b. become-pro: four steps from the fitness template create the profile, se
 
 test('c. the gender filter in fitness keeps or drops a trainer by gender, and leaves with the category', async ({ page }) => {
   const name = `מאמנת מגדר ${state.run}-GEN`;
-  const trainer = await createUser(admin, state, process.env.E2E_STATE_FILE);
+  const trainer = await createUser(admin, state, process.env.E2E_STATE_FILE, LANE);
   assertOk(
     await admin.from('tutors').insert({
       id: trainer.id,
@@ -293,6 +298,7 @@ test('c. the gender filter in fitness keeps or drops a trainer by gender, and le
     'lesson type',
   );
   assertOk(await admin.from('availability_rules').insert(ALL_WEEK.map((r) => ({ tutor_id: trainer.id, ...r }))), 'hours');
+  await hideFromPublicSearch(admin, trainer.id);
   assertOk(await admin.from('tutors').update({ status: 'approved' }).eq('id', trainer.id), 'approve');
 
   await page.goto('?c=fitness');

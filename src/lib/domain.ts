@@ -955,6 +955,30 @@ export function distanceLabel(km: number): string {
   return km < 1 ? 'פחות מ-1 ק״מ ממך' : `~${Math.ceil(km)} ק״מ ממך`;
 }
 
+// Lesson mode on the full profile ("אופן לימוד"). The preview card does not repeat it.
+export function modeLabel(t: Pick<Tutor, 'online' | 'in_person'>): string {
+  if (t.online && t.in_person) return 'היברידי';
+  return t.online ? 'אונליין' : 'פרונטלי';
+}
+
+export const WEEK_OPEN_LABEL = 'פנוי השבוע';
+
+// Location chip on a preview card. With a student locality: the distance when
+// the tutor travels there, and nothing when the tutor is listed only because
+// they teach online. Without one: a region, except a region that only repeats
+// the lesson mode (that mode stays on the profile).
+export function cardPlaceLabel(
+  tutor: Pick<Tutor, 'online' | 'in_person' | 'regions'>,
+  match: LocalityMatch | null | undefined,
+): string | null {
+  if (match?.kind === 'online') return null;
+  if (match?.kind === 'covers') return match.km === null ? null : distanceLabel(match.km);
+  const mode = modeLabel(tutor);
+  const regions = tutor.regions.filter((r) => r !== mode);
+  if (regions.length === 0) return null;
+  return regions.length === 1 ? regions[0] : `${regions[0]} \u2066+${regions.length - 1}\u2069`;
+}
+
 // Device storage key for the student's locality (studentLocality.ts).
 export const STUDENT_LOCALITY_KEY = 'mifgash.studentLocality';
 

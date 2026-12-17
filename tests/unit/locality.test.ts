@@ -8,7 +8,9 @@ import {
   coverageSummary,
   coveredLocalities,
   distanceKm,
+  cardPlaceLabel,
   distanceLabel,
+  modeLabel,
   districtLabel,
   excludeLocality,
   extraLocalityCount,
@@ -305,6 +307,32 @@ describe('distanceLabel', () => {
   it('says less than a km below one', () => {
     assert.equal(distanceLabel(0), 'פחות מ-1 ק״מ ממך');
     assert.equal(distanceLabel(0.99), 'פחות מ-1 ק״מ ממך');
+  });
+});
+
+describe('modeLabel', () => {
+  it('names the lesson mode shown on the profile', () => {
+    assert.equal(modeLabel({ online: true, in_person: true }), 'היברידי');
+    assert.equal(modeLabel({ online: true, in_person: false }), 'אונליין');
+    assert.equal(modeLabel({ online: false, in_person: true }), 'פרונטלי');
+  });
+});
+
+describe('cardPlaceLabel', () => {
+  it('keeps a distance and leaves the lesson mode off the card', () => {
+    const tutor = { online: true, in_person: true, regions: ['חיפה'] };
+    assert.equal(cardPlaceLabel(tutor, { kind: 'covers', km: 3.2 }), '~4 ק״מ ממך');
+    assert.equal(cardPlaceLabel(tutor, { kind: 'online' }), null);
+    assert.equal(cardPlaceLabel(tutor, { kind: 'covers', km: null }), null);
+  });
+
+  it('keeps a region and hides one that only repeats the mode', () => {
+    assert.equal(
+      cardPlaceLabel({ online: false, in_person: true, regions: ['מרכז', 'שרון'] }, null),
+      'מרכז \u2066+1\u2069',
+    );
+    assert.equal(cardPlaceLabel({ online: true, in_person: false, regions: ['אונליין'] }, undefined), null);
+    assert.equal(cardPlaceLabel({ online: false, in_person: true, regions: ['מרכז'] }, undefined), 'מרכז');
   });
 });
 

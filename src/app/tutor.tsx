@@ -51,9 +51,9 @@ import { ReviewList } from '@/components/ReviewList';
 import { SlotPicker } from '@/components/SlotPicker';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { BusyRegion, EmptyState, ErrorState } from '@/components/States';
-import { modeLabel } from '@/components/TutorCard';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
 import {
+  availableThisWeek,
   blockRelation,
   deleteReview,
   fetchLocalities,
@@ -79,6 +79,8 @@ import {
 import {
   cancelAllowedPhrase,
   coverageDetail,
+  modeLabel,
+  WEEK_OPEN_LABEL,
   DEMO_TUTOR_LABEL,
   formatPrice,
   PACKAGE_PAYMENT_NOTE,
@@ -267,7 +269,30 @@ function useExtraCount(tutor: Tutor, base: Locality | null | undefined): number 
   return extraLocalityCount(base, radiusKm, extras, all);
 }
 
-function ProfileDetails({ tutor }: { tutor: Tutor }) {
+// True when tutors_available_week includes this tutor. A failed load hides the chip.
+function useListedThisWeek(tutorId: string | undefined): boolean {
+  const [listed, setListed] = useState(false);
+  useEffect(() => {
+    if (!tutorId) return;
+    let active = true;
+    const controller = new AbortController();
+    availableThisWeek(controller.signal).then(
+      (ids) => {
+        if (active) setListed(Array.isArray(ids) && ids.includes(tutorId));
+      },
+      () => {
+        if (active) setListed(false);
+      },
+    );
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [tutorId]);
+  return listed;
+}
+
+function ProfileDetails({ tutor, listedThisWeek }: { tutor: Tutor; listedThisWeek: boolean }) {
   const base = useBaseLocality(tutor.base_locality_id);
   const extraCount = useExtraCount(tutor, base);
   const mode = modeLabel(tutor);
@@ -284,7 +309,7 @@ function ProfileDetails({ tutor }: { tutor: Tutor }) {
     ...(showArea ? [area] : []),
     { label: 'אופן לימוד', value: mode },
   ].filter((r) => r.value);
-  const badges = tutor.at_home ? ['אצלי בבית'] : [];
+  const badges = [...(tutor.at_home ? ['אצלי בבית'] : []), ...(listedThisWeek ? [WEEK_OPEN_LABEL] : [])];
   if (rows.length === 0 && badges.length === 0) return null;
   return (
     <View style={styles.detailsCard}>
@@ -589,6 +614,8 @@ function TutorProfile({ id }: { id?: string }) {
       active = false;
     };
   }, [sessionId, id, reviewHideAttempt]);
+
+  const listedThisWeek = useListedThisWeek(data?.tutor.status === 'approved' ? data.tutor.id : undefined);
 
   function retryLoad() {
     setFailed(false);
@@ -896,7 +923,7 @@ function TutorProfile({ id }: { id?: string }) {
                   }}
                 />
               ) : null}
-              <ProfileDetails tutor={data.tutor} />
+              <ProfileDetails tutor={data.tutor} listedThisWeek={listedThisWeek} />
               <View style={styles.contactGroup}>
                 {showContact ? <ContactBlock contact={data.tutor} /> : null}
                 {relation === 'unknown' ? (
