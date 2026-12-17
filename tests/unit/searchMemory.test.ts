@@ -47,7 +47,7 @@ describe('remembered search filters', () => {
         subjects: ['מתמטיקה', 'גיטרה', 7],
         levels: ['nope'],
         mode: ['online', 'teleport'],
-        maxPrice: 120,
+        maxPrice: 0,
         week: 'yes',
         gender: 'women',
       }),
