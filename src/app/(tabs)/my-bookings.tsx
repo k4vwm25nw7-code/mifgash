@@ -156,12 +156,12 @@ function Contact({
   const tutor = booking.tutors;
   const info = payment ? paymentLines(payment) : null;
   const showPayment = info?.showPanel ?? false;
-  const hasContact = tutor && (tutor.phone || tutor.email || tutor.whatsapp);
+  const hasContact = tutor && !tutor.is_demo && (tutor.phone || tutor.email || tutor.whatsapp);
   if (!showPayment && !hasContact) return null;
   return (
     <View style={styles.panel}>
       {info && showPayment ? <PaymentBlock info={info} subjects={tutor?.subjects} /> : null}
-      {tutor ? <ContactBlock contact={tutor} /> : null}
+      {tutor && !tutor.is_demo ? <ContactBlock contact={tutor} /> : null}
     </View>
   );
 }

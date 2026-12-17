@@ -251,7 +251,7 @@ describe('migration 0053', () => {
   }
 
   // The levels as 0053 left them (0055 renamed ממשיכים and מתקדמים).
-  const allLevels = [...LEVELS, 'מתחילים', 'ממשיכים', 'מתקדמים', 'גיל הזהב', 'אחרי לידה'];
+  const allLevels = [...LEVELS.filter((l) => l !== 'תיכון'), 'מתחילים', 'ממשיכים', 'מתקדמים', 'גיל הזהב', 'אחרי לידה'];
   const fitness0053 = ['אימון כוח', 'אימון פונקציונלי', 'ירידה במשקל', 'ריצה', 'פילאטיס', 'יוגה', 'שיקום אחרי פציעה'];
   const allSubjects = [...SUBJECTS, ...MUSIC_SUBJECTS, ...fitness0053];
 

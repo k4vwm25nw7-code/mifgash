@@ -18,7 +18,8 @@ import { colors, fonts, radius, space, type, ui } from '@/components/theme';
 import { deleteTutorAlert, fetchLocalities, getWeeklyDigestOptIn, getWhatsappOptIn, listBlockedUsers, listTutorAlerts, removeBlock, setWeeklyDigestOptIn, setWhatsappOptIn, subscribeWhatsappConsent, type TutorAlert, type UserBlock } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { isEmail, isSixDigitCode, otpErrorMessage, RESEND_SECONDS } from '@/lib/authFlow';
-import { accountLabel, formatIsraeliPhone, normalizeIsraeliPhone, type Locality } from '@/lib/domain';
+import { accountDisplayName, accountLabel, formatIsraeliPhone, normalizeIsraeliPhone, type Locality } from '@/lib/domain';
+import { useFamily } from '@/lib/family';
 import { addContact, verifyAddContact, type Channel } from '@/lib/otp';
 import { navItems, type NavLink } from '@/lib/nav';
 import { alertSummary } from '@/lib/tutorAlerts';
@@ -469,6 +470,8 @@ function BlockedUsersSection() {
 
 export default function Profile() {
   const { session, loading, role, isAdmin, roleLoading, signOut } = useAuth();
+  const family = useFamily();
+  const displayName = accountDisplayName(family.family);
 
   if (loading) {
     return (
@@ -500,13 +503,14 @@ export default function Profile() {
   const showAddPhone = !session.user.phone_confirmed_at;
   const showAddEmail = !session.user.email;
   return (
-    <ScreenShell title="פרופיל" back={null}>
+    <ScreenShell title={displayName ?? 'פרופיל'} back={null}>
       <Section>
         <View style={styles.account}>
           <View style={styles.accountIcon}>
             <Icon name="person" size={22} color={colors.primary} />
           </View>
           <View style={styles.accountText}>
+            {displayName ? <Text style={styles.accountName}>{displayName}</Text> : null}
             <Text style={ui.muted}>התחברת עם</Text>
             <Text style={[styles.email, styles.emailBreak]}>{accountLabel(session.user)}</Text>
           </View>
@@ -550,6 +554,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   accountText: { flex: 1, alignItems: 'flex-start' },
+  accountName: { ...type.heading, color: colors.text },
   // Addresses are Latin: keep them left-to-right inside the RTL card.
   email: { ...type.body, fontWeight: fonts.medium, color: colors.text, writingDirection: 'ltr' },
   emailBreak: (Platform.OS === 'web' ? { wordBreak: 'break-all' } : {}) as TextStyle,

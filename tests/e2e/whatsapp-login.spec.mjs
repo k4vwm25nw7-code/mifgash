@@ -210,6 +210,7 @@ test('w5. whatsapp consent starts off and not-now dismisses the prompt', async (
   await expect(page.getByRole('heading', { name: 'עדכונים בווטסאפ' })).toBeVisible();
   await page.getByRole('button', { name: 'לא עכשיו' }).click();
   await expect(page.getByRole('heading', { name: 'עדכונים בווטסאפ' })).toHaveCount(0);
+  await expect.poll(() => answers.length).toBe(1);
   expect(answers[0].whatsapp_opt_in).toBe(false);
   expect(typeof answers[0].whatsapp_prompted_at).toBe('string');
   await context.close();

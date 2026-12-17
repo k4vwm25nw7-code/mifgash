@@ -1,7 +1,7 @@
 // Saved new-tutor alert filters and Hebrew summaries. Import-free for unit tests.
 
 import type { Domain, TeachingMode, TutorFilters } from './domain.ts';
-import { DOMAINS, pickSummary, selectedModes, teachingModesSummary } from './domain.ts';
+import { bidiPlaceName, DOMAINS, pickSummary, selectedModes, teachingModesSummary } from './domain.ts';
 
 export type TutorAlertRow = {
   id: string;
@@ -52,6 +52,14 @@ export function hasStorableAlertPayload(q: TutorFilters & { day?: string }): boo
   return Object.keys(browseQueryToAlertPayload(q)).length > 0;
 }
 
+// When every match is a demo profile, say so. Do not talk as if someone can be booked.
+export function newTutorAlertCopy(input: { bookable: number; demos: number; pro: string }): string {
+  if (input.bookable === 0 && input.demos > 0) {
+    return `כרגע רק פרופילים לדוגמה. לעדכן כשמצטרף ${input.pro} שאפשר לקבוע אצלו?`;
+  }
+  return `לעדכן כשמצטרף ${input.pro} שמתאים לחיפוש?`;
+}
+
 const MODE_LABELS: Record<TeachingMode, string> = {
   online: 'אונליין בלבד',
   in_person: 'פרונטלי בלבד',
@@ -68,7 +76,7 @@ export function alertSummary(alert: TutorAlertRow, localityName?: string | null)
   if (alert.subjects?.length) parts.push(pickSummary(alert.subjects));
   if (alert.levels?.length) parts.push(pickSummary(alert.levels));
   if (alert.locality != null) {
-    parts.push(localityName ? `ב${localityName}` : 'ביישוב שנבחר');
+    parts.push(localityName ? `ב${bidiPlaceName(localityName)}` : 'ביישוב שנבחר');
   }
   const modes = alertModes(alert);
   if (modes?.length === 1) parts.push(MODE_LABELS[modes[0]]);

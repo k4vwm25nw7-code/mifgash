@@ -91,6 +91,7 @@ export type Booking = {
   tutors:
     | ({ display_name: string; photo_url: string | null; online: boolean; in_person: boolean; regions: string[];
         subjects: string[];
+        is_demo?: boolean;
         base_locality: { name_he: string } | null } & TutorContact)
     | null;
   lesson_types: { name: string } | null;
@@ -114,7 +115,7 @@ const TUTOR_COLUMNS =
   'base_locality_id, radius_km, extra_locality_ids, excluded_locality_ids, coverage_locality_ids, at_home, gender';
 const BOOKING_COLUMNS =
   'id, student_profile_id, student_name, booked_by_name, tutor_id, lesson_type_id, starts_at, ends_at, note, status, created_at, cancel_window_hours, paid_via, cancel_reason, rescheduled_to, ' +
-  'tutors(display_name, photo_url, phone, email, whatsapp, online, in_person, regions, subjects, base_locality:localities(name_he)), ' +
+  'tutors(display_name, photo_url, phone, email, whatsapp, online, in_person, regions, subjects, is_demo, base_locality:localities(name_he)), ' +
   'lesson_types(name)';
 
 function check<T>({ data, error }: { data: T | null; error: { message: string } | null }): T {
@@ -169,8 +170,15 @@ async function writeWhatsappChoice(optedIn: boolean, prompted: boolean): Promise
   if (userError || !data.user) throw new Error('not signed in');
   const patch: { whatsapp_opt_in: boolean; whatsapp_prompted_at?: string } = { whatsapp_opt_in: optedIn };
   if (prompted) patch.whatsapp_prompted_at = new Date().toISOString();
-  const { error } = await getSupabase().from('profiles').update(patch).eq('id', data.user.id);
+  const { data: saved, error } = await getSupabase()
+    .from('profiles')
+    .update(patch)
+    .eq('id', data.user.id)
+    .select('whatsapp_prompted_at');
   if (error) throw new Error(error.message);
+  // PostgREST returns an array. A client mock may return the row object itself.
+  const rows = (Array.isArray(saved) ? saved : saved ? [saved] : []) as { whatsapp_prompted_at?: string | null }[];
+  if (prompted && !rows.some((row) => row?.whatsapp_prompted_at)) throw new Error('not saved');
   notifyWhatsappConsent();
 }
 

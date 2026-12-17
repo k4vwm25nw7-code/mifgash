@@ -3,7 +3,16 @@ import { memo, useRef, type ComponentRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { cardPlaceLabel, FREE_PRICE_LABEL, tutorSubjectsDisplayLine, type LocalityMatch, type Tutor } from '@/lib/domain';
+import {
+  bidiPlaceName,
+  cardPlaceLabel,
+  DEMO_TUTOR_LABEL,
+  FREE_PRICE_LABEL,
+  fromPriceLabel,
+  tutorSubjectsDisplayLine,
+  type LocalityMatch,
+  type Tutor,
+} from '@/lib/domain';
 
 import { Avatar } from './Avatar';
 import { Badge } from './Badge';
@@ -21,6 +30,8 @@ type CardProps = {
   index?: number;
   match?: LocalityMatch | null;
   favorite?: boolean;
+  // Subjects the search is filtered to; those lead the subject line.
+  preferredSubjects?: readonly string[];
 };
 
 // Memoized: the search list re-renders on hero collapse and sheet changes.
@@ -29,11 +40,13 @@ export const TutorCard = memo(function TutorCard({
   index = 0,
   match,
   favorite = true,
+  preferredSubjects,
 }: CardProps) {
   const avatarRef = useRef<ComponentRef<typeof View>>(null);
   const nameRef = useRef<ComponentRef<typeof Text>>(null);
   const entering = useEnter(index);
   const place = cardPlaceLabel(tutor, match);
+  const subjects = tutorSubjectsDisplayLine(tutor, preferredSubjects);
 
   // Measured on press-in, before the link navigates, so the profile can grow
   // its avatar and name out of this card.
@@ -49,7 +62,7 @@ export const TutorCard = memo(function TutorCard({
         <Link href={{ pathname: '/tutor', params: { id: tutor.id } }} prefetch asChild>
           <PressableScale
             accessibilityRole="link"
-            accessibilityLabel={[tutor.display_name, tutorSubjectsDisplayLine(tutor), place].filter(Boolean).join(', ')}
+            accessibilityLabel={[tutor.display_name, subjects, place].filter(Boolean).join(', ')}
             onPressIn={captureOrigin}
             style={styles.cardLink}>
             <View ref={avatarRef}>
@@ -60,11 +73,12 @@ export const TutorCard = memo(function TutorCard({
                 {tutor.display_name}
               </Text>
               <Text style={styles.subjects} numberOfLines={1}>
-                {tutorSubjectsDisplayLine(tutor)}
+                {subjects}
               </Text>
-              {place ? (
+              {tutor.is_demo || place ? (
                 <View style={styles.badges}>
-                  <Badge label={place} clip={false} />
+                  {tutor.is_demo ? <Badge label={DEMO_TUTOR_LABEL} tone="notice" clip={false} /> : null}
+                  {place ? <Badge label={bidiPlaceName(place)} clip={false} /> : null}
                 </View>
               ) : null}
             </View>
@@ -76,11 +90,9 @@ export const TutorCard = memo(function TutorCard({
           {tutor.price_ils === 0 ? (
             <Text style={styles.price}>{FREE_PRICE_LABEL}</Text>
           ) : tutor.price_ils !== null ? (
-            <>
-              <Text style={styles.priceCaption}>החל מ-</Text>
-              <Text style={styles.price}>₪{tutor.price_ils}</Text>
-              <Text style={styles.priceCaption}>לשיעור</Text>
-            </>
+            <Text style={styles.price} numberOfLines={1}>
+              {fromPriceLabel(tutor.price_ils)}
+            </Text>
           ) : null}
         </View>
       </View>
@@ -121,11 +133,10 @@ const styles = StyleSheet.create({
   body: { flex: 1, gap: 3, alignItems: 'flex-start' },
   name: { ...type.heading, color: colors.text },
   subjects: { ...type.small, color: colors.muted, alignSelf: 'stretch' },
-  badges: { flexDirection: 'row', flexWrap: 'nowrap', gap: 6, marginTop: space.xs, alignSelf: 'flex-start', maxWidth: '100%' },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: space.xs, alignSelf: 'flex-start', maxWidth: '100%' },
   // Heart on top, price below when present; same column on every card.
-  sideCol: { alignItems: 'center', minWidth: 64, alignSelf: 'flex-end', gap: 2 },
-  priceCaption: { ...type.caption, color: colors.muted },
-  price: { ...type.price, color: colors.text },
+  sideCol: { alignItems: 'flex-end', flexShrink: 0, alignSelf: 'flex-end', gap: 2 },
+  price: { ...type.price, color: colors.text, flexShrink: 0 },
   skeletonCard: { boxShadow: 'none' },
   skeletonAvatar: { width: CARD_AVATAR, height: CARD_AVATAR, borderRadius: CARD_AVATAR / 2 },
   skeletonName: { width: '55%', height: 18, marginVertical: 4 },

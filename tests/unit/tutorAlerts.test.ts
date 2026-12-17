@@ -6,6 +6,7 @@ import {
   browseQueryToAlertPayload,
   alertSummary,
   hasStorableAlertPayload,
+  newTutorAlertCopy,
   priceSummary,
 } from '../../src/lib/tutorAlerts.ts';
 
@@ -44,6 +45,23 @@ describe('browseQueryToAlertPayload', () => {
       modes: ['online', 'at_home'],
     });
     assert.equal(hasStorableAlertPayload({ mode: ['online', 'in_person'] }), true);
+  });
+});
+
+describe('newTutorAlertCopy', () => {
+  it('says when the matches are only examples', () => {
+    assert.equal(
+      newTutorAlertCopy({ bookable: 0, demos: 3, pro: 'מורה' }),
+      'כרגע רק פרופילים לדוגמה. לעדכן כשמצטרף מורה שאפשר לקבוע אצלו?',
+    );
+    assert.equal(
+      newTutorAlertCopy({ bookable: 1, demos: 3, pro: 'מאמן' }),
+      'לעדכן כשמצטרף מאמן שמתאים לחיפוש?',
+    );
+    assert.equal(
+      newTutorAlertCopy({ bookable: 0, demos: 0, pro: 'בעל מקצוע' }),
+      'לעדכן כשמצטרף בעל מקצוע שמתאים לחיפוש?',
+    );
   });
 });
 

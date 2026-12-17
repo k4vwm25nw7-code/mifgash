@@ -1,6 +1,5 @@
-import { Link } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Chip, ChoiceRow } from '@/components/Chip';
@@ -28,6 +27,7 @@ import {
   ANONYMOUS_STUDENT_LABEL,
   canLeaveFamily,
   canRemoveMember,
+  isPlaceholderName,
   isSoloSelfFamily,
   studentDisplayName,
 } from '@/lib/domain';
@@ -102,7 +102,7 @@ function FamilyDetails({ family, me, onChanged }: { family: Family; me: FamilyMe
   if (role === 'tutor' && family.members.length <= 1) {
     return (
       <ScreenShell title="חשבון אישי" subtitle="השם שרואים בשיעורים">
-        <MyName me={me} onChanged={onChanged} />
+        <MyName me={me} profile={null} onChanged={onChanged} />
       </ScreenShell>
     );
   }
@@ -111,18 +111,20 @@ function FamilyDetails({ family, me, onChanged }: { family: Family; me: FamilyMe
       <ScreenShell
         title="השיעור בשבילי"
         subtitle="אפשר לקבוע לעצמך. הוספת ילד או הורה היא רשות.">
-        <MyName me={me} onChanged={onChanged} />
-        {family.profiles[0] ? <ProfileRow profile={family.profiles[0]} onChanged={onChanged} /> : null}
-        <Button title="הוספת בני משפחה" variant="secondary" onPress={() => setMore(true)} />
-        <Link href="/delete-account" style={ui.link}>
-          אפשר למחוק את החשבון
-        </Link>
+        <MyName me={me} profile={family.profiles[0] ?? null} onChanged={onChanged} />
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="הוספת בני משפחה"
+          onPress={() => setMore(true)}
+          style={styles.familyLink}>
+          <Text style={ui.link}>הוספת בני משפחה</Text>
+        </Pressable>
       </ScreenShell>
     );
   }
   return (
     <Screen>
-      <MyName me={me} onChanged={onChanged} />
+      <MyName me={me} profile={null} onChanged={onChanged} />
       <Section title={isParent ? 'התלמידים במשפחה' : 'פרופיל התלמיד'}>
         {family.profiles.map((p) =>
           isParent ? (
@@ -195,13 +197,7 @@ function LeaveFamily({ family, onChanged }: { family: Family; onChanged: () => P
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!canLeaveFamily(family.members)) {
-    return (
-      <Section title="יציאה מהמשפחה" hint="זה החשבון היחיד במשפחה, ולכן אי אפשר לצאת ממנה.">
-        <Link href="/delete-account" style={ui.link}>
-          אפשר למחוק את החשבון
-        </Link>
-      </Section>
-    );
+    return <Text style={ui.muted}>זה החשבון היחיד במשפחה, ולכן אי אפשר לצאת ממנה. מחיקת החשבון נמצאת בפרופיל.</Text>;
   }
   async function leave() {
     if (!(await finalConfirm('לצאת מהמשפחה?', MOVE_EXPLAINED))) return;
@@ -224,15 +220,36 @@ function LeaveFamily({ family, onChanged }: { family: Family; onChanged: () => P
   );
 }
 
-function MyName({ me, onChanged }: { me: FamilyMember; onChanged: () => Promise<void> }) {
-  const [name, setName] = useState(me.name);
+function MyName({
+  me,
+  profile,
+  onChanged,
+}: {
+  me: FamilyMember;
+  // When set, this is the only student profile and the same person. One name updates both.
+  profile: StudentProfile | null;
+  onChanged: () => Promise<void>;
+}) {
+  const saved = !isPlaceholderName(me.name)
+    ? me.name
+    : profile && !isPlaceholderName(profile.name)
+      ? profile.name
+      : me.name;
+  const [name, setName] = useState(saved);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const unchanged = name.trim() === saved.trim();
   async function save() {
+    if (!name.trim()) {
+      setError('יש להזין שם');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      await setMyName(me.user_id, name);
+      const trimmed = name.trim();
+      await setMyName(me.user_id, trimmed);
+      if (profile && profile.name.trim() !== trimmed) await renameStudent(profile.id, trimmed);
       await onChanged();
     } catch {
       setError('השמירה נכשלה. נסו שוב.');
@@ -241,9 +258,9 @@ function MyName({ me, onChanged }: { me: FamilyMember; onChanged: () => Promise<
     }
   }
   return (
-    <Section title="השם שלי" hint="כך יראו אותך בני המשפחה ובעלי המקצוע של השיעורים שקבעת.">
+    <Section title="השם שלי" hint="כך יופיע השם בשיעורים ובפנייה לבעל המקצוע.">
       <Field label="שם" value={name} onChangeText={setName} maxLength={NAME_MAX} error={error ?? undefined} />
-      <Button title="שמירת השם" variant="secondary" onPress={save} busy={busy} disabled={name.trim() === me.name} />
+      <Button title="שמירת השם" onPress={() => void save()} busy={busy} disabled={unchanged} />
     </Section>
   );
 }
@@ -464,4 +481,5 @@ const styles = StyleSheet.create({
   pickerLabel: { ...type.label, color: colors.text },
   created: { gap: space.sm, alignItems: 'flex-start' },
   url: { ...type.small, color: colors.text, textAlign: 'left', alignSelf: 'stretch' },
+  familyLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
 });

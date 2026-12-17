@@ -166,7 +166,7 @@ function Section({
         <Text style={styles.sectionTitle}>{title}</Text>
         <View style={styles.sectionValueWrap}>
           {open ? null : (
-            <Text style={[styles.sectionValue, active && styles.sectionValueActive]} numberOfLines={1}>
+            <Text style={[styles.sectionValue, active && styles.sectionValueActive]} numberOfLines={2}>
               {value}
             </Text>
           )}

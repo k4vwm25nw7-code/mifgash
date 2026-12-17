@@ -102,10 +102,10 @@ test('profile: a failed alert delete shows an inline error and keeps the alert',
     await roleLoaded(page);
     await alertsLoaded;
     await expect(page.getByText('מתמטיקה', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'מחיקת התראה', exact: true }).click();
+    await page.getByRole('button', { name: 'מחיקת התראה: מתמטיקה', exact: true }).click();
     await expect(page.getByText('לא ניתן למחוק את ההתראה. נסו שוב.')).toBeVisible();
     await expect(page.getByText('מתמטיקה', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'מחיקת התראה', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'מחיקת התראה: מתמטיקה', exact: true })).toBeEnabled();
   } finally {
     await context.close();
   }
@@ -122,7 +122,7 @@ test('profile lists the alert, delete shows empty state', async ({ browser }) =>
     await expect(page).toHaveURL(/\/profile$/);
     await expect(page.getByRole('heading', { name: 'ההתראות שלי', exact: true })).toBeVisible();
     await expect(page.getByText('מתמטיקה', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'מחיקת התראה', exact: true }).click();
+    await page.getByRole('button', { name: 'מחיקת התראה: מתמטיקה', exact: true }).click();
     await expect(page.getByText('אין התראות שמורות.')).toBeVisible();
   } finally {
     await context.close();

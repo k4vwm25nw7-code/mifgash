@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useSegments } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -51,8 +51,13 @@ function TitleSkeleton() {
 
 // Every screen without its own hero: a compact gradient hero with back, the
 // menu, the title and a short subtitle, then the content on a white sheet.
+// The custom tab bar floats over the scene. This clears it so the last card
+// (including WhatsApp consent) can scroll fully above the bar.
+const TAB_BAR_CLEAR = 76;
+
 export function ScreenShell({ title, subtitle, summary, back = backToBrowse, footer, onRefresh, children }: Props) {
   const { top, bottom } = useSafeAreaInsets();
+  const inTabs = useSegments()[0] === '(tabs)';
   const lift = keyboardLift(keyboardPlatform(Platform.OS), 'screen', useKeyboardInset());
   const [refreshing, setRefreshing] = useState(false);
   const pull = () => {
@@ -60,12 +65,16 @@ export function ScreenShell({ title, subtitle, summary, back = backToBrowse, foo
     setRefreshing(true);
     onRefresh().finally(() => setRefreshing(false));
   };
+  const tabPad = inTabs ? bottom + TAB_BAR_CLEAR : 0;
+  const footerPad = footer ? bottom + FOOTER_SPACE : 0;
+  const webLift = Platform.OS === 'web' ? lift : 0;
+  const contentPad = Math.max(footerPad, 0) + webLift;
   return (
     <View style={styles.page}>
       <PageTitle title={title} />
       <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
-          style={styles.page}
+          style={[styles.page, tabPad > 0 && { marginBottom: tabPad }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           refreshControl={
@@ -78,11 +87,7 @@ export function ScreenShell({ title, subtitle, summary, back = backToBrowse, foo
               />
             ) : undefined
           }
-          contentContainerStyle={
-            footer || (Platform.OS === 'web' && lift > 0)
-              ? { paddingBottom: (footer ? bottom + FOOTER_SPACE : 0) + (Platform.OS === 'web' ? lift : 0) }
-              : undefined
-          }>
+          contentContainerStyle={contentPad > 0 ? { paddingBottom: contentPad } : undefined}>
           <View style={[styles.hero, { paddingTop: top }]}>
             <View style={styles.heroColumn}>
               <View style={styles.barRow}>

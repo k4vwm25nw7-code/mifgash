@@ -12,7 +12,7 @@ export const REGIONS = [
   'אונליין',
 ] as const;
 
-export const LEVELS = ['יסודי', 'חטיבת ביניים', 'בגרויות', 'פסיכומטרי', 'השכלה גבוהה'] as const;
+export const LEVELS = ['יסודי', 'חטיבת ביניים', 'תיכון', 'בגרויות', 'פסיכומטרי', 'השכלה גבוהה'] as const;
 
 export const SUBJECTS = [
   'מתמטיקה',
@@ -193,8 +193,54 @@ export function formatTutorSubjectLine(subject: string, units: readonly string[]
   return `${subject} · ${formatBagrutUnitsRange(nums)}`;
 }
 
-export function tutorSubjectsDisplayLine(tutor: Pick<Tutor, 'subjects' | 'bagrut_units'>): string {
-  return tutor.subjects.map((s) => formatTutorSubjectLine(s, tutor.bagrut_units)).join(' · ');
+// Filtered subjects lead the line; the rest keep their stored order.
+export function preferSubjects(subjects: readonly string[], preferred: readonly string[] | undefined): string[] {
+  if (!preferred?.length) return [...subjects];
+  const rank = new Map(preferred.map((s, i) => [s, i]));
+  return subjects
+    .map((s, i) => ({ s, i, p: rank.has(s) ? (rank.get(s) as number) : preferred.length + i }))
+    .sort((a, b) => a.p - b.p || a.i - b.i)
+    .map((row) => row.s);
+}
+
+export function tutorSubjectsDisplayLine(
+  tutor: Pick<Tutor, 'subjects' | 'bagrut_units'>,
+  preferred?: readonly string[],
+): string {
+  return preferSubjects(tutor.subjects, preferred)
+    .map((s) => formatTutorSubjectLine(s, tutor.bagrut_units))
+    .join(' · ');
+}
+
+// A hyphenated Hebrew place ("תל אביב - יפו") stays in order. The ASCII hyphen
+// is a European separator, so bidi can swap the two sides; an RTL isolate and
+// an en dash keep the written order.
+export function bidiPlaceName(name: string): string {
+  if (!/[-–—]/.test(name)) return name;
+  const glued = name.replace(/\s*-\s*/g, '\u00A0\u2013\u00A0');
+  return `\u2067${glued}\u2069`;
+}
+
+// Lines the pro never filled in ("מאמנים כבר ___ שנים") stay off the public profile.
+export function publicBio(bio: string | null | undefined): string {
+  if (!bio) return '';
+  return bio
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !/_{2,}/.test(line))
+    .join('\n');
+}
+
+// Two services stored under one name stay distinct on screen. The stored name is unchanged.
+export function serviceDisplayName(
+  type: { name: string; minutes: number; price_ils: number },
+  siblings: readonly { name: string; minutes: number; price_ils: number }[],
+): string {
+  const sameName = siblings.filter((t) => t.name.trim() === type.name.trim());
+  if (sameName.length < 2) return type.name;
+  const sameSpan = sameName.filter((t) => t.minutes === type.minutes);
+  if (sameSpan.length < 2) return `${type.name} · ${type.minutes} דק׳`;
+  return `${type.name} · ${formatPrice(type.price_ils)}`;
 }
 
 export function bagrutUnitFilterChipLabel(token: string): string | null {
@@ -1825,6 +1871,16 @@ export function formatPrice(ils: number): string {
   return ils === 0 ? FREE_PRICE_LABEL : `₪${ils}`;
 }
 
+// "החל מ-" stays on the same line as the amount. The price is an LTR isolate.
+export function fromPriceLabel(ils: number): string {
+  return `החל מ-\u2066${formatPrice(ils)}\u2069`;
+}
+
+// Profession-neutral: a coach is not "מורה".
+export function bookingApprovalLine(autoConfirm: boolean): string {
+  return autoConfirm ? 'השיעור נקבע מיד עם ההזמנה.' : 'כל הזמנה נשלחת לבעל המקצוע לאישור.';
+}
+
 // A sum of shekels, including 0. A free lesson is a real price (formatPrice);
 // this is for totals, where "חינם" would hide an empty month.
 export function formatIls(n: number): string {
@@ -2507,6 +2563,20 @@ export function accountNameError(name: string): string | null {
 }
 
 // A parent alone, with one student profile: booking for themselves.
+// The name the person entered, for the profile screen. A placeholder is not a name.
+export function accountDisplayName(
+  family: { me: { name: string } | null; profiles: readonly { name: string }[] } | null | undefined,
+): string | null {
+  if (!family) return null;
+  const mine = family.me?.name.trim() ?? '';
+  if (!isPlaceholderName(mine)) return mine;
+  if (family.profiles.length === 1) {
+    const student = family.profiles[0].name.trim();
+    if (!isPlaceholderName(student)) return student;
+  }
+  return null;
+}
+
 export function isSoloSelfFamily(family: {
   members: readonly { role: string }[];
   profiles: readonly unknown[];

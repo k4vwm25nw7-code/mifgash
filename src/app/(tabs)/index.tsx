@@ -47,10 +47,12 @@ import {
   ALERT_SAVED_MESSAGE,
   browseQueryToAlertPayload,
   hasStorableAlertPayload,
+  newTutorAlertCopy,
 } from '@/lib/tutorAlerts';
 import { nextCountSnapshot, type CountSnapshot } from '@/lib/countMotion';
 import {
   bagrutUnitFilterChipLabel,
+  bidiPlaceName,
   browseRole,
   countLabel,
   DOMAINS,
@@ -201,7 +203,7 @@ function SummaryPill({
           {what}
         </Text>
         <Text style={styles.pillRest} numberOfLines={1}>
-          {where} · {when}
+          {bidiPlaceName(where)} · {when}
         </Text>
       </View>
     </PressableScale>
@@ -468,6 +470,13 @@ export default function Browse() {
     setCountSnapshot(shownCount);
   }
   const storableAlert = hasStorableAlertPayload(query);
+  const alertCopy = tutors
+    ? newTutorAlertCopy({
+        bookable: tutors.filter((t) => !t.is_demo).length,
+        demos: tutors.filter((t) => t.is_demo).length,
+        pro: terms.pro,
+      })
+    : `לעדכן כשמצטרף ${terms.pro} שמתאים לחיפוש?`;
   const clearEverything = () => {
     if (query.locality !== undefined) void saveStudentLocality(null);
     setQuery({});
@@ -531,7 +540,7 @@ export default function Browse() {
   if (query.locality !== undefined) {
     activeChips.push({
       key: 'locality',
-      label: studentLocality?.name_he ?? 'היישוב שלי',
+      label: bidiPlaceName(studentLocality?.name_he ?? 'היישוב שלי'),
       clear: clearLocality,
     });
   }
@@ -699,7 +708,7 @@ export default function Browse() {
                     <View style={styles.alertIcon}>
                       <Icon name="notifications-outline" size={20} color={colors.primary} />
                     </View>
-                    <Text style={styles.alertText}>לעדכן כשמצטרף {terms.pro} שמתאים לחיפוש?</Text>
+                    <Text style={styles.alertText}>{alertCopy}</Text>
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={`התראה על ${terms.pros} חדשים`}
@@ -742,7 +751,7 @@ export default function Browse() {
                 <EmptyState
                   title={
                     studentLocality
-                      ? `לא נמצאו ${terms.pros} שמגיעים ל${studentLocality.name_he} או עובדים אונליין.`
+                      ? `לא נמצאו ${terms.pros} שמגיעים ל${bidiPlaceName(studentLocality.name_he)} או עובדים אונליין.`
                       : `לא נמצאו ${terms.pros} ביישוב שלך.`
                   }
                   hint={
@@ -774,7 +783,13 @@ export default function Browse() {
                 </View>
               ) : null}
               {sorted?.map(({ tutor, match }, i) => (
-                <TutorCard key={tutor.id} tutor={tutor} index={i} match={match} />
+                <TutorCard
+                  key={tutor.id}
+                  tutor={tutor}
+                  index={i}
+                  match={match}
+                  preferredSubjects={query.subjects}
+                />
               ))}
             </View>
           </View>
@@ -1000,6 +1015,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primaryTint,
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: 6,
   },
   appliedPressed: { opacity: 0.7 },

@@ -120,7 +120,7 @@ test('a. a parent adds נועה, invites a child login, and the child joins', as
   await saveName.click();
   // Disabled again once the saved name is loaded back.
   await expect(saveName).toBeDisabled();
-  await parentPage.getByRole('button', { name: 'הוספת בני משפחה' }).click();
+  await parentPage.getByRole('link', { name: 'הוספת בני משפחה' }).click();
   await parentPage.getByLabel('הוספת תלמיד').fill('נועה');
   await parentPage.getByRole('button', { name: 'הוספה' }).click();
   await expect(parentPage.getByLabel('שם התלמיד')).toHaveCount(2);
@@ -181,7 +181,7 @@ test('b. a student with a lesson invites its parent as the student; the parent s
 
   const kidPage = await (await contextFor(browser, kid)).newPage();
   await kidPage.goto('family');
-  await kidPage.getByRole('button', { name: 'הוספת בני משפחה' }).click();
+  await kidPage.getByRole('link', { name: 'הוספת בני משפחה' }).click();
   const url = await inviteLink(kidPage, 'הזמנת ההורים שלי');
 
   const parentPage = await (await contextFor(browser, kidParent)).newPage();
@@ -207,7 +207,8 @@ test('d. a child leaves and takes נועה and her lesson along', async ({ brows
   await expect(childPage.getByRole('button', { name: 'הסרה' })).toHaveCount(0);
   childPage.once('dialog', (dialog) => dialog.accept());
   await childPage.getByRole('button', { name: 'יציאה מהמשפחה' }).click();
-  await expect(childPage.getByText('אפשר למחוק את החשבון')).toBeVisible();
+  await expect(childPage.getByRole('heading', { name: 'השיעור בשבילי' })).toBeVisible();
+  await expect(childPage.getByText('אפשר למחוק את החשבון')).toHaveCount(0);
   await expect(childPage.getByRole('button', { name: 'יציאה מהמשפחה' })).toHaveCount(0);
 
   const after = await memberOf(child.id);
