@@ -4,3 +4,21 @@ ENGINE: claude
 MODEL: sonnet
 AFTER: 600-filter-price-manual-input
 TASK: Fix bug in src/components/FilterSheet.tsx (and src/app/(tabs)/index.tsx if the modal state lives there): when the user taps "התראה על בעלי מקצוע חדשים" inside the FilterSheet, it navigates to the relevant screen (e.g. login when signed out, or alerts/saved-search flow when signed in) WITHOUT closing the FilterSheet modal, leaving the filter sheet covering the destination screen. Ensure that tapping "התראה על בעלי מקצוע חדשים" always closes the FilterSheet automatically before/as it navigates (and also check if any other navigation action inside FilterSheet leaves the modal open). Add/update a Playwright e2e test verifying that tapping "התראה על בעלי מקצוע חדשים" closes the filter sheet and reveals the target screen cleanly. Pass tsc, lint, unit tests, relevant e2e specs, and pr-checks.yml, squash-merge to main, and confirm Cloudflare Pages deploy succeeds.
+
+
+---
+## Result (2026-12-18 00:56, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 21, cost: $0.27629030000000004, 7 min
+
+The filter sheet now closes when you tap "התראה על בעלי מקצוע חדשים". PR #254 is squash-merged to main and the deploy succeeded.
+
+- **Fix:** the sheet's `onSaveAlert` in `src/app/(tabs)/index.tsx` now calls `setSheetOpen(false)` before `saveAlert()`. When signed out, you land on `/login` with nothing covering it. When signed in, the success or error banner shows on the page instead of behind the sheet.
+- **Other actions in the sheet:** nothing else in `FilterSheet` navigates. Locality and clear only change filter state, and "הצגת N" already closes it.
+- **Test:** I added a case to `tests/e2e/tutor-alerts.spec.mjs`. It taps the alert button inside the open sheet and checks the URL is `/login`, the sheet is hidden and the login button is visible.
+- **Test results:** `tsc` and lint pass, and unit tests are 717 pass, 0 fail. `tutor-alerts.spec.mjs` is 6 of 6 passing.
+- **Checks and deploy:** I ran `pr-checks.yml` on the branch and it passed. I merged main-rebased code, then ran `deploy.yml` on main and it succeeded.
+- **Cleanup:** `cleanup:test-users` deleted 0 users.
+- **Live search:** I did not check that live public search shows the 13 demo tutors plus the real approved profile.
+- **Migration:** none.
+
+The first commit attempt failed because git had no identity set. I committed with the identity passed on the command line and continued the rebase. The branch has one commit.
