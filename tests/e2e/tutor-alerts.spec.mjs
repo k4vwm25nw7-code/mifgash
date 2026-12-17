@@ -40,6 +40,19 @@ test.afterAll(async () => {
   await deleteUsers(admin, [student.id]);
 });
 
+test('signed-out: the sheet alert button closes the sheet and reveals login', async ({ page }) => {
+  await page.goto('');
+  await expect(page.getByText(/^נמצאו \d+ בעלי מקצוע$/)).toBeVisible();
+  await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'סינון' });
+  await sheet.getByRole('button', { name: 'מקצוע או תחום: הכול' }).click();
+  await sheet.getByRole('checkbox', { name: 'מתמטיקה', exact: true }).click();
+  await sheet.getByRole('button', { name: 'התראה על בעלי מקצוע חדשים', exact: true }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole('button', { name: 'שליחת קוד התחברות' })).toBeVisible();
+});
+
 test('signed-out: filtered search shows the alert CTA and opens login', async ({ page }) => {
   await page.goto('');
   await expect(page.getByText(/^נמצאו \d+ בעלי מקצוע$/)).toBeVisible();

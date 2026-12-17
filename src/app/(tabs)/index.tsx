@@ -866,7 +866,10 @@ export default function Browse() {
         onPickLocality={pickLocality}
         onClearLocality={clearLocality}
         onClearAll={clearEverything}
-        onSaveAlert={saveAlert}
+        onSaveAlert={() => {
+          setSheetOpen(false);
+          void saveAlert();
+        }}
         alertBusy={alertBusy}
       />
     </View>
