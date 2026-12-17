@@ -363,7 +363,7 @@ function WeeklyDigestSection({ userId }: { userId: string }) {
   return (
     <Section
       title="סיכום שבועי"
-      hint="מייל אחד ביום ראשון בבוקר עם השיעורים והשעות הפנויות של השבוע הקרוב. ההגדרה כבויה עד שמפעילים אותה.">
+      hint="הודעה אחת ביום ראשון בבוקר עם מספר השיעורים בשבוע הקרוב וקישור לסיכום באפליקציה. ההודעה מגיעה בוואטסאפ כשהעדכונים בוואטסאפ פעילים, ואחרת במייל. ההגדרה כבויה עד שמפעילים אותה.">
       {value === null && !error ? (
         <LoadingState label="טוענים את ההגדרה">
           <SkeletonRows count={1} />
@@ -371,13 +371,13 @@ function WeeklyDigestSection({ userId }: { userId: string }) {
       ) : value === null ? null : (
         <Pressable
           accessibilityRole="switch"
-          accessibilityLabel="סיכום שבועי במייל"
+          accessibilityLabel="סיכום שבועי"
           accessibilityState={{ checked: value, disabled: busy }}
           aria-checked={value}
           disabled={busy}
           onPress={() => void toggle()}
           style={({ pressed }) => [styles.alertRow, styles.flush, pressed && styles.rowPressed]}>
-          <Text style={styles.label}>סיכום שבועי במייל</Text>
+          <Text style={styles.label}>סיכום שבועי</Text>
           <Text style={styles.label}>{value ? 'פעיל' : 'כבוי'}</Text>
         </Pressable>
       )}

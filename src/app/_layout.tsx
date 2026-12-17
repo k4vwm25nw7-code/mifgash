@@ -194,6 +194,7 @@ export default function RootLayout() {
                 <Stack.Screen name="admin" />
                 <Stack.Screen name="tutor-students" />
                 <Stack.Screen name="tutor-student" />
+                <Stack.Screen name="weekly-summary" />
               </Stack>
               <FavoriteUndoBanner />
             </View>

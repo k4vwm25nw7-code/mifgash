@@ -6,7 +6,6 @@ import { describe, it } from 'node:test';
 import {
   buildPendingNudgeEmail,
   buildWeeklyDigestEmail,
-  digestWhatsappLine,
   shouldEnqueuePendingNudge,
   weeklyDigestCandidate,
   weeklyDigestContent,
@@ -64,13 +63,6 @@ describe('weekly digest selection', () => {
     assert.equal(weeklyDigestCandidate(false, false), false);
     assert.equal(weeklyDigestCandidate(true, true), false);
     assert.equal(weeklyDigestCandidate(true, false), true);
-  });
-
-  it('counts lessons without a slash form', () => {
-    assert.equal(digestWhatsappLine(0), 'השבוע אין שיעורים.');
-    assert.equal(digestWhatsappLine(1), 'השבוע שיעור אחד.');
-    assert.equal(digestWhatsappLine(3), 'השבוע 3 שיעורים.');
-    assert.equal(digestWhatsappLine(3).includes('/'), false);
   });
 });
 

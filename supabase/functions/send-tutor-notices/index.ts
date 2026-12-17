@@ -41,13 +41,13 @@ import {
   addDays,
   buildPendingNudgeEmail,
   buildWeeklyDigestEmail,
-  digestWhatsappLine,
   zonedToUtc,
   type DigestBooking,
   type DigestEntry,
   type DigestRule,
   type DigestSeries,
   type DigestTimeOff,
+  weeklyDigestCandidate,
 } from './proAutomations.ts';
 import { STALE_OUTBOX_TABLES, staleClaimCutoffIso } from './staleClaims.ts';
 import { inAppNoticeFields, whatsappVariables, type WhatsAppTemplateKey, type NoticeFacts } from './whatsapp.ts';
@@ -1255,7 +1255,7 @@ Deno.serve(async (req) => {
       await releaseClaim();
       continue;
     }
-    if (!tutor || tutor.weekly_digest_opt_in !== true || tutor.is_demo) {
+    if (!tutor || !weeklyDigestCandidate(tutor.weekly_digest_opt_in, tutor.is_demo)) {
       await markSent();
       continue;
     }
@@ -1333,7 +1333,7 @@ Deno.serve(async (req) => {
     const person = asRecipient(tutorUser?.user);
     const outcome = await deliverTo(person, mail, 'tutor_weekly_digest', {
       tutorName: tutor.display_name ?? '',
-      digestLine: digestWhatsappLine(mail.lessonCount),
+      lessonCount: mail.lessonCount,
     });
     await settle(outcome, markSent, releaseClaim);
   }

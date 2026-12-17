@@ -193,6 +193,9 @@ export function deliverable(email: string | null | undefined): boolean {
 
 export const PUBLIC_APP_BASE = 'https://mifgash-il.pages.dev';
 
+/** The in-app weekly summary (src/app/weekly-summary.tsx). */
+export const WEEKLY_SUMMARY_URL = `${PUBLIC_APP_BASE}/weekly-summary`;
+
 export function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
