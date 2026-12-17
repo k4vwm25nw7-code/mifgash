@@ -38,6 +38,7 @@ import {
 } from './moderation';
 import { hasAdminAccess } from './nav';
 import { getSupabase } from './supabase';
+import { hideTestTutorsFromViewer } from './testTutors';
 import { fetchAll } from './paging';
 
 export type Role = 'student' | 'tutor' | 'admin';
@@ -236,11 +237,25 @@ export async function getMyRole(userId: string): Promise<{ role: Role; isAdmin: 
   return { role: row.role, isAdmin: hasAdminAccess(row.role, row.is_admin) };
 }
 
+// Real accounts (the live site, the native app) must not see is_test profiles.
+// Localhost and a 0036 throwaway login still do. is_admin() can read every
+// tutor row, so the filter has to be in the query, not only in RLS.
+async function viewerHidesTestTutors(): Promise<boolean> {
+  const origin = typeof window === 'undefined' ? null : window.location.origin;
+  const { data } = await getSupabase().auth.getSession();
+  return hideTestTutorsFromViewer({ origin, email: data.session?.user.email ?? null });
+}
+
 export async function getTutor(id: string): Promise<Tutor | null> {
   if (!isUuid(id)) return null;
-  return check(
-    await getSupabase().from('tutors').select(TUTOR_COLUMNS).eq('id', id).maybeSingle<Tutor>(),
-  );
+  let query = getSupabase().from('tutors').select(TUTOR_COLUMNS).eq('id', id);
+  // A real admin can read every row (is_admin() in the tutors policy). Hide
+  // is_test profiles from that account; the profile's own login still reads it.
+  if (await viewerHidesTestTutors()) {
+    const { data } = await getSupabase().auth.getSession();
+    if (data.session?.user.id !== id) query = query.eq('is_test', false);
+  }
+  return check(await query.maybeSingle<Tutor>());
 }
 
 export async function getTutorPrivate(tutorId: string): Promise<TutorPrivate | null> {
@@ -401,12 +416,14 @@ export async function listApprovedTutors(
 ): Promise<Tutor[]> {
   if (ids?.length === 0) return [];
   const clauses = tutorQueryFilters(filters);
+  const hideTest = await viewerHidesTestTutors();
   return fetchAll<Tutor>(async (offset, wantCount) => {
     signal.throwIfAborted();
     let query = getSupabase()
       .from('tutors')
       .select(TUTOR_COLUMNS, wantCount ? { count: 'exact' } : undefined)
       .eq('status', 'approved');
+    if (hideTest) query = query.eq('is_test', false);
     for (const f of clauses) query = 'or' in f ? query.or(f.or) : query.filter(f.column, f.operator, f.value);
     if (ids) query = query.in('id', ids);
     const res = await query
@@ -693,12 +710,14 @@ export async function listFavoriteIds(studentProfileId: string): Promise<string[
 // Saved tutors for one profile, newest first. The inner join with the status filter drops
 // tutors that are no longer approved.
 export async function listFavoriteTutors(studentProfileId: string): Promise<Tutor[]> {
+  let query = getSupabase()
+    .from('favorites')
+    .select(`created_at, tutors!inner(${TUTOR_COLUMNS})`)
+    .eq('student_profile_id', studentProfileId)
+    .eq('tutors.status', 'approved');
+  if (await viewerHidesTestTutors()) query = query.eq('tutors.is_test', false);
   const rows = check(
-    await getSupabase()
-      .from('favorites')
-      .select(`created_at, tutors!inner(${TUTOR_COLUMNS})`)
-      .eq('student_profile_id', studentProfileId)
-      .eq('tutors.status', 'approved')
+    await query
       .order('created_at', { ascending: false })
       .returns<{ created_at: string; tutors: Tutor }[]>(),
   );
@@ -778,21 +797,19 @@ export async function listPendingTutors(): Promise<Tutor[]> {
 
 export async function listTutorsByStatus(statuses: TutorStatus[]): Promise<Tutor[]> {
   if (statuses.length === 0) return [];
+  let query = getSupabase().from('tutors').select(TUTOR_COLUMNS).in('status', statuses);
+  if (await viewerHidesTestTutors()) query = query.eq('is_test', false);
   return check(
-    await getSupabase()
-      .from('tutors')
-      .select(TUTOR_COLUMNS)
-      .in('status', statuses)
-      .order('created_at', { ascending: true })
-      .returns<Tutor[]>(),
+    await query.order('created_at', { ascending: true }).returns<Tutor[]>(),
   );
 }
 
 const ADMIN_UPCOMING_BOOKINGS_LIMIT = 50;
 
 // Upcoming pending/confirmed lessons, newest first; admin RLS sees every row.
+// Lessons with an is_test tutor are left out for a real admin.
 export async function listAdminUpcomingBookings(): Promise<Booking[]> {
-  return check(
+  const rows = check(
     await getSupabase()
       .from('bookings')
       .select(BOOKING_COLUMNS)
@@ -803,6 +820,15 @@ export async function listAdminUpcomingBookings(): Promise<Booking[]> {
       .limit(ADMIN_UPCOMING_BOOKINGS_LIMIT)
       .returns<Booking[]>(),
   );
+  if (!(await viewerHidesTestTutors())) return rows;
+  const tutorIds = [...new Set(rows.map((row) => row.tutor_id).filter((id): id is string => id != null))];
+  if (tutorIds.length === 0) return rows;
+  const hidden = new Set(
+    check(
+      await getSupabase().from('tutors').select('id').in('id', tutorIds).eq('is_test', true).returns<{ id: string }[]>(),
+    ).map((tutor) => tutor.id),
+  );
+  return rows.filter((row) => row.tutor_id == null || !hidden.has(row.tutor_id));
 }
 
 export async function listTutorReadiness(

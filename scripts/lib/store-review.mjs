@@ -40,6 +40,8 @@ export const E2E260_LANE_TEST_EMAIL = /^test-e2e260-[0-9a-f-]{36}@example\.com$/
 export const E2E370_LANE_TEST_EMAIL = /^test-e2e370-[0-9a-f-]{36}@example\.com$/;
 // Find-a-pro button e2e (brief 410). Kept off the cron pattern so a parallel cleanup does not delete them.
 export const E2E410_LANE_TEST_EMAIL = /^test-e2e410-[0-9a-f-]{36}@example\.com$/;
+// Admin-visibility lane (brief 390). Kept off the cron pattern so a parallel cleanup does not delete them.
+export const E2E390_LANE_TEST_EMAIL = /^test-e2e390-[0-9a-f-]{36}@example\.com$/;
 // Phone-first auth lane. Kept off the cron pattern so a parallel cleanup does not delete them.
 export const P290_LANE_TEST_EMAIL = /^test-p290-[0-9a-f-]{36}@example\.com$/;
 // Phone-required lane. Kept off the cron pattern so a parallel cleanup does not delete them.
@@ -80,6 +82,7 @@ export function isStaleTestUser(user, cutoffMs) {
     !E2E260_LANE_TEST_EMAIL.test(email) &&
     !E2E370_LANE_TEST_EMAIL.test(email) &&
     !E2E410_LANE_TEST_EMAIL.test(email) &&
+    !E2E390_LANE_TEST_EMAIL.test(email) &&
     !P290_LANE_TEST_EMAIL.test(email) &&
     !P295_LANE_TEST_EMAIL.test(email)
   ) {
