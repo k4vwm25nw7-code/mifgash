@@ -11,7 +11,7 @@ This is a report only. Commit the report if checks pass; otherwise leave it on t
 
 
 ---
-## Result (2026-12-18 22:02, lane, cursor, attempt 1)
+## Result (2026-12-18 22:03, lane, cursor, attempt 1)
 Status: success, engine: cursor, turns: n/a, cost: n/a, 10 min
 
 I'll list every WhatsApp template that still uses Leenk, Mifgash, or מפגש, and write that as a report only — no template edits in Meta, Twilio, or the database. First I'm locating the template bodies in the repo.Current template text is in `supabase/whatsapp-templates.json`. Fourteen bodies still say Leenk; the repo has no live Meta approval status. I’ll write that into the report and leave the templates themselves unchanged.Checks passed. I'll rebase onto the latest main, then merge only if the branch is still just the report.Fourteen WhatsApp template bodies still say **Leenk**. Six more templates still have **mifgash** in the Twilio name only. No current body says Mifgash or מפגש. Nothing was changed in Meta, Twilio, or the database.
