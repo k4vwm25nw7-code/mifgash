@@ -30,7 +30,7 @@ function Shell({ children }: { children: ReactNode }) {
   return (
     <ScreenShell
       title="הקבועים שלי"
-      back={backTo('/dashboard')}>
+      back={backTo('/profile')}>
       {children}
     </ScreenShell>
   );

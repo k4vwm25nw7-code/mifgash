@@ -2327,7 +2327,7 @@ export function availabilitySetupTitle(flags: TutorReadinessFlags): string | nul
   return 'עוד לא הגדרת סוגי שיעורים ושעות';
 }
 
-/** Status hint under the tutor dashboard share-profile card; none when approved and visible. */
+/** Status hint under the profile share card; none when approved and visible. */
 export function shareProfileLinkHint(status: TutorStatus, hidden: boolean): string | undefined {
   if (status === 'approved' && hidden) {
     return 'הקישור מוביל לפרופיל שלך. קביעת שיעור תתאפשר אחרי שהפרופיל יוצג בחיפוש.';

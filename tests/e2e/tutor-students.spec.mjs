@@ -66,7 +66,7 @@ test('regular student: weekly lesson in the calendar, cancel one, move one, note
   const first = addDays(today, 1);
   const weekday = weekdayOf(first);
 
-  await page.goto('dashboard');
+  await page.goto('profile');
   await page.getByRole('link', { name: /הקבועים שלי/ }).click();
   await page.getByRole('button', { name: 'הוספה לרשימת התלמידים' }).click();
   await page.getByLabel('שם', { exact: true }).fill(studentName);

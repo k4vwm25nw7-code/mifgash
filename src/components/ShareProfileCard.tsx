@@ -11,7 +11,7 @@ import { Section } from './Section';
 import { colors, space, type, ui } from './theme';
 
 // The pro's public link: copy, share, WhatsApp and a printable QR code. The
-// join wizard shows the QR right away; the dashboard keeps it behind a button.
+// join wizard shows the QR right away; the profile keeps it behind a button.
 export function ShareProfileCard({
   title,
   hint,

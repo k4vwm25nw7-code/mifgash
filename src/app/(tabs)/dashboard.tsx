@@ -10,7 +10,6 @@ import { LinkCard } from '@/components/LinkCard';
 import { PressableScale } from '@/components/PressableScale';
 import { slop, TouchSlop } from '@/components/TouchSlop';
 import { ScreenShell } from '@/components/ScreenShell';
-import { ShareProfileCard } from '@/components/ShareProfileCard';
 import { AutoHideNotice } from '@/components/AutoHideNotice';
 import { Banner, Section, SectionHeader } from '@/components/Section';
 import { Segmented } from '@/components/Segmented';
@@ -62,15 +61,12 @@ import {
   occurrenceBlocked,
   PENDING_NAME_HINT,
   reschedulePendingCopy,
-  shareMessage,
-  shareProfileLinkHint,
   israelMonth,
   jerusalemDay,
   lessonHistory,
   lowPunchCards,
   monthBounds,
   shiftMonth,
-  shortTutorUrl,
   shownLessonMark,
   tutorMonthStats,
   type UnmarkedMonthLesson,
@@ -82,12 +78,10 @@ import {
   type LessonMark,
   type LessonSeries,
   type Occurrence,
-  tutorDomains,
   type Tutor,
   type TutorStudent,
 } from '@/lib/domain';
 import { formatDayLabel, formatTime, formatTimeRange } from '@/lib/format';
-import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 import { useNow } from '@/lib/useNow';
 import { weeklyMoney, weeklySummary, weeklySummaryHint } from '@/lib/weeklySummary';
 import {
@@ -166,7 +160,7 @@ function Shell({
   );
 }
 
-// Same footprint as the students link, a pending card and the week grid.
+// Same footprint as the weekly-summary link, a pending card and the week grid.
 function DashboardSkeleton() {
   const shimmer = useShimmer();
   return (
@@ -223,7 +217,6 @@ function TutorDashboard({ userId }: { userId: string }) {
   const [moveLesson, setMoveLesson] = useState<OccurrenceMount | null>(null);
   const [noteLesson, setNoteLesson] = useState<OccurrenceMount | null>(null);
   const clock = useNow();
-  const origin = usePublicOrigin();
 
   const silentReload = useCallback(async () => {
     const request = ++latest.current;
@@ -290,7 +283,6 @@ function TutorDashboard({ userId }: { userId: string }) {
   const lessonMarks = new Map(regular.marks.map((m) => [`${m.series_id}|${m.occurrence_day}`, m.mark]));
   const today = jerusalemDay(clock);
   const selectedDay = chosenDay ?? today;
-  const shareUrl = data.tutor && origin ? shortTutorUrl(origin, publicBase(), data.tutor.id) : '';
   const reminder = upcomingReminder(bookings, clock);
   const history = lessonHistory(bookings, clock);
 
@@ -740,18 +732,6 @@ function TutorDashboard({ userId }: { userId: string }) {
         hint={weeklySummaryHint(weekSummary, weekMoney.past)}
         onPress={() => router.push('/weekly-summary')}
       />
-      <LinkCard
-        title="הקבועים שלי"
-        onPress={() => router.push('/tutor-students')}
-      />
-      {shareUrl ? (
-        <ShareProfileCard
-          title="הקישור לפרופיל שלי"
-          hint={shareProfileLinkHint(tutor.status, hidden)}
-          url={shareUrl}
-          message={shareMessage(tutorDomains(tutor.subjects)[0], shareUrl)}
-        />
-      ) : null}
       <MonthStats
         month={summaryMonth}
         stats={monthStats}
