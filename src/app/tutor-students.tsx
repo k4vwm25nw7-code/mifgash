@@ -30,7 +30,6 @@ function Shell({ children }: { children: ReactNode }) {
   return (
     <ScreenShell
       title="הקבועים שלי"
-      subtitle="לקוחות קבועים מחוץ לאפליקציה"
       back={backTo('/dashboard')}>
       {children}
     </ScreenShell>
@@ -139,7 +138,6 @@ function StudentList({ tutorId }: { tutorId: string }) {
       {data.students.length === 0 ? (
         <EmptyState
           title="עדיין אין לקוחות קבועים ברשימה."
-          hint="מוסיפים לקוחות קבועים, ואז שיעור שבועי לכל אחד מהם."
         />
       ) : null}
       {active.length > 0 ? (

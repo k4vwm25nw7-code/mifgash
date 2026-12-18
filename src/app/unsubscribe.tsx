@@ -22,10 +22,9 @@ export default function UnsubscribeScreen() {
 
   if (!trimmed) {
     return (
-      <ScreenShell title="ביטול התראה" subtitle="התראות על בעלי מקצוע חדשים">
+      <ScreenShell title="ביטול התראה">
         <EmptyState
           title="אין בקישור מזהה להתראה."
-          hint="אפשר לחזור לעמוד הבית ולנהל התראות מהפרופיל אחרי התחברות."
           action={homeAction}
         />
       </ScreenShell>
@@ -57,14 +56,14 @@ function UnsubscribeConfirm({ token }: { token: string }) {
 
   if (done) {
     return (
-      <ScreenShell title="ביטול התראה" subtitle="התראות על בעלי מקצוע חדשים">
+      <ScreenShell title="ביטול התראה">
         <EmptyState title={SUCCESS} action={homeAction} />
       </ScreenShell>
     );
   }
 
   return (
-    <ScreenShell title="ביטול התראה" subtitle="התראות על בעלי מקצוע חדשים">
+    <ScreenShell title="ביטול התראה">
       <Section>
         <Banner tone="info" message={INTRO} />
         {error ? (

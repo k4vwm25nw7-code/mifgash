@@ -32,7 +32,6 @@ import {
   hasGenderFilter,
   levelsOf,
   customServiceStarted,
-  PACKAGE_PAYMENT_NOTE,
   packageColumns,
   parseCustomService,
   parseDomain,
@@ -100,8 +99,6 @@ const EMPTY: Draft = {
 };
 
 const EMPTY_CUSTOM = { name: '', minutes: '60', price: '', packageSessions: '', packagePrice: '' };
-
-const PACKAGE_HINT = `כרטיסייה היא לתצוגה בלבד. ${PACKAGE_PAYMENT_NOTE}`;
 
 // A new category starts from its template: services and the first hours preset. The bio stays as typed.
 function withCategory(d: Draft, domain: Domain): Draft {
@@ -416,7 +413,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
       }>
       <Progress step={step} />
       {step === 0 ? (
-        <Section title="במה עוסקים?" hint="בוחרים קטגוריה, ואז תחומים וקהל יעד.">
+        <Section title="במה עוסקים?">
           <View accessibilityRole="radiogroup" accessibilityLabel="קטגוריה" style={styles.tiles}>
             {DOMAIN_KEYS.map((d) => {
               const selected = domain === d;
@@ -490,7 +487,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
         </Section>
       ) : null}
       {step === 1 ? (
-        <Section title={`איפה ה${terms.sessions}?`} hint={`${terms.clients} מוצאים אותך לפי היישוב שלהם.`}>
+        <Section title={`איפה ה${terms.sessions}?`}>
           <LocalityCoverage
             value={draft}
             onChange={patch}
@@ -501,7 +498,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
       ) : null}
       {step === 2 ? (
         <>
-          <Section title="שעות פעילות" hint="אפשר לבחור יותר מאחד, ולשנות אחר כך ביומן.">
+          <Section title="שעות פעילות">
             <View style={ui.row}>
               {(domain ? CATEGORY_TEMPLATES[domain].hours : []).map((h) => (
                 <Chip
@@ -513,9 +510,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
               ))}
             </View>
           </Section>
-          <Section
-            title="שירותים"
-            hint={`טיוטה מוכנה לפי הקטגוריה. אפשר לשנות מחיר, להסיר שירות או להוסיף שירות משלכם. ${PACKAGE_HINT}`}>
+          <Section title="שירותים">
             {draft.services.map((s, i) => (
               <View key={`${s.name}-${i}`} style={[styles.service, !s.on && styles.serviceOff]}>
                 <View style={styles.serviceHead}>
@@ -646,7 +641,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
               <GenderChoice value={draft.gender} onChange={(gender) => patch({ gender })} />
             ) : null}
           </Section>
-          <Section title="פרטי קשר (יוצגו לכולם אחרי האישור)" hint="יש להזין לפחות טלפון או מייל.">
+          <Section title="פרטי קשר (יוצגו לכולם אחרי האישור)">
             <Field
               label="טלפון נייד"
               value={draft.phone}
@@ -832,7 +827,6 @@ function Done({
       {url ? (
         <ShareProfileCard
           title="הקישור לדף שלך"
-          hint="לשיתוף עם לקוחות קבועים, בסטטוס או בקבוצות. הדף נפתח לכולם אחרי האישור."
           url={url}
           message={shareMessage(domain, url)}
           qrOpen

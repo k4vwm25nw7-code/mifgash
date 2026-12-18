@@ -128,13 +128,7 @@ function AddContactSection({ channel }: { channel: Channel }) {
   }
 
   const form = (
-    <Section
-      title={isPhone ? title : undefined}
-      hint={
-        isPhone
-          ? 'לחשבון הזה אין עדיין טלפון. מוסיפים מספר, ומכאן ההתחברות היא בקוד ב-SMS. מספר ששייך לחשבון אחר לא ימוזג.'
-          : 'המייל ליצירת קשר ולעדכונים. הוא לא חובה, וההתחברות נשארת בקוד ב-SMS.'
-      }>
+    <Section title={isPhone ? title : undefined}>
       <Field
         label={isPhone ? 'נייד' : 'מייל'}
         value={value}
@@ -309,9 +303,7 @@ function WhatsappNoticesSection({ userId }: { userId: string }) {
   };
 
   return (
-    <Section
-      title="עדכונים"
-      hint="אחרי אישור, עדכונים נשלחים בווטסאפ כשיש מספר מאומת. בלי אישור הם נשארים באפליקציה, או נשלחים למייל אם הוספתם מייל.">
+    <Section title="עדכונים">
       {value === null && !error ? (
         <LoadingState label="טוענים את ההגדרה">
           <SkeletonRows count={1} />
@@ -374,9 +366,7 @@ function WeeklyDigestSection({ userId }: { userId: string }) {
   };
 
   return (
-    <Section
-      title="סיכום שבועי"
-      hint="הודעה אחת ביום ראשון בבוקר שמסכמת את השבוע שעבר, עם השיעורים שהתקיימו וההכנסה, ואת השבוע הקרוב, עם השיעורים וצפי ההכנסה, וקישור לסיכום באפליקציה. ההודעה מגיעה בוואטסאפ כשהעדכונים בוואטסאפ פעילים, ואחרת במייל, או באפליקציה כשאין מייל. ההגדרה כבויה עד שמפעילים אותה.">
+    <Section title="סיכום שבועי">
       {value === null && !error ? (
         <LoadingState label="טוענים את ההגדרה">
           <SkeletonRows count={1} />
@@ -505,7 +495,7 @@ function GoogleCalendarSection() {
   };
 
   return (
-    <Section title={GCAL_COPY.title} hint={GCAL_COPY.hint}>
+    <Section title={GCAL_COPY.title}>
       {banner ? (
         <Text role="alert" style={[styles.alertError, banner === 'error' ? styles.danger : styles.bannerOk]}>
           {gcalBannerText(banner)}
@@ -599,7 +589,7 @@ function BlockedUsersSection({ hideWhenEmpty }: { hideWhenEmpty: boolean }) {
   if (hideWhenEmpty && !loadFailed && (blocks === null || blocks.length === 0)) return null;
 
   return (
-    <Section title="חסימות" hint="משתמש חסום לא מופיע בחיפוש וברשימות. אי אפשר לקבוע מפגש או ליצור קשר בין החשבונות.">
+    <Section title="חסימות">
       {loadFailed ? (
         <ErrorState
           message="לא ניתן לטעון את החסימות."
@@ -661,7 +651,7 @@ export default function Profile() {
 
   if (!session) {
     return (
-      <ScreenShell title="פרופיל" subtitle="התחברות בקוד ב-SMS, בלי סיסמה" back={null}>
+      <ScreenShell title="פרופיל" back={null}>
         <LoginForm />
         <BecomeTutorCard />
         <LegalLinks />
