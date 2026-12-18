@@ -331,7 +331,7 @@ test('moving a lesson queues the family reschedule email', async () => {
   await page.getByRole('button', { name: 'אישור', exact: true }).click();
   await expect.poll(async () => (await tutorBookings()).find((row) => row.id === booking.id)?.status).toBe('confirmed');
   await showDay(page, booking.starts_at);
-  await page.getByRole('button', { name: 'העברה', exact: true }).click();
+  await page.getByRole('button', { name: 'שינוי מועד', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'העברת השיעור' });
   await expect(sheet).toBeVisible();
   // The current start is excluded, so the first free slot is a different time.

@@ -110,7 +110,7 @@ test('regular student: weekly lesson in the calendar, cancel one, move one, note
   await page.getByRole('radio', { name: 'שבוע' }).click();
   await page.getByRole('button', { name: 'הבא' }).click();
   await page.getByRole('button', { name: `17:00 ${studentName}` }).click();
-  await page.getByRole('button', { name: 'העברה' }).click();
+  await page.getByRole('button', { name: 'שינוי מועד' }).click();
   await page.getByLabel('שעת התחלה').fill('18:30');
   await page.getByRole('button', { name: 'העברה למועד הזה' }).click();
   await expect(page.getByText(/השיעור הועבר/)).toBeVisible();

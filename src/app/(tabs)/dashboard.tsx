@@ -557,7 +557,7 @@ function TutorDashboard({ userId }: { userId: string }) {
         ) : null}
         {upcoming && !o.cancelled ? (
           <Button
-            title="העברה"
+            title="שינוי מועד"
             variant="secondary"
             onPress={() => setMoveLesson({ occurrence: o, open: true, session: ++sheetSession.current })}
             disabled={busy}
@@ -637,7 +637,7 @@ function TutorDashboard({ userId }: { userId: string }) {
           ) : null}
           {movable && lessonType ? (
             <Button
-              title="העברה"
+              title="שינוי מועד"
               variant="secondary"
               onPress={() => setMoving({ booking: b, open: true, session: ++sheetSession.current })}
             />

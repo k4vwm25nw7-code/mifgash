@@ -510,8 +510,8 @@ function StudentBookings() {
             <View style={ui.row}>
               {b.lesson_type_id ? (
                 <Button
-                  title="העברה"
-                  accessibilityLabel="העברה למועד אחר"
+                  title="שינוי מועד"
+                  accessibilityLabel="שינוי מועד"
                   variant="secondary"
                   onPress={() => openMove(b)}
                   disabled={!changeable}
