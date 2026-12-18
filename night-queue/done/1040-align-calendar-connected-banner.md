@@ -15,3 +15,23 @@ Cause: that Text uses styles.alertError, which sets paddingHorizontal: space.md 
 Fix: remove the horizontal inset from this connected banner only, so the sentence lines up with the title "יומן גוגל" on the right. Do not change alertError for other error messages unless they have the same mismatch and are the same banner. Do not change the copy. Do not add explanations.
 
 Done when the right edge of "היומן חובר..." lines up with the right edge of "יומן גוגל".
+
+
+---
+## Result (2026-12-18 18:50, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 12 min
+
+I'll align the connected-calendar sentence with the "יומן גוגל" title by removing only that banner's horizontal inset. First I'll read the profile section and how `alertError` is used.The connected line uses `alertError`, which adds horizontal padding the title does not have. I'll drop that inset on this banner only and check how the calendar card is tested.The calendar card no longer includes that old sentence, so the spec never reaches the alignment check. I'll assert the connect button that is on the card, then measure the banner.The success line now lines up. The error and unconfigured lines on that same banner still use the inset, so I’ll clear it there too and check their edges.The Google Calendar return line on the profile now lines up with the title "יומן גוגל".
+
+The banner was using the shared alert style, which adds horizontal padding. In Hebrew that inset pushed the sentence left of the title. That banner now uses the existing flush style, so the padding is gone. Other error messages still use the shared style. The copy is unchanged.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/296  
+**Merged:** yes (squash)  
+**Migration:** no  
+**Tests:** `tsc` pass, lint pass, unit tests 742 pass / 0 fail, Playwright `google-calendar` 2 pass / 0 fail, `pr-checks` pass  
+**Deploy:** success — [Deploy to Cloudflare Pages](https://github.com/k4vwm25nw7-code/mifgash/actions/runs/50342033819) on main  
+**Public search:** 13 demo tutors plus "בדיקה בדיקה" (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`), nothing else  
+**Cleanup:** deleted 28 stale test users  
+**Open:** nothingThe calendar banner alignment is on main. The connected line now shares the right edge of "יומן גוגל".
+
+Pull request https://github.com/k4vwm25nw7-code/mifgash/pull/296 was squash-merged. The Cloudflare Pages deploy succeeded, and public search still shows the 13 demo tutors plus "בדיקה בדיקה".
