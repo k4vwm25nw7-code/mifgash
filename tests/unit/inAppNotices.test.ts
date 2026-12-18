@@ -19,8 +19,11 @@ describe('in-app notice fallback on the profile', () => {
     assert.equal(read('src/app/join.tsx').includes('InAppNotices'), false);
 
     const component = read('src/components/InAppNotices.tsx');
-    assert.match(component, /title="הודעות"/);
+    assert.equal(component.includes('הודעות'), false);
+    assert.match(component, /compactNoticeLine\(row\.body, row\.title\)/);
+    assert.match(component, /flexDirection: 'row'/);
     assert.match(component, /הבנתי/);
+    assert.doesNotMatch(component, /\{row\.body\}/);
     assert.match(component, /listInAppNotices\(\)/);
     assert.match(component, /markInAppNoticeRead\(id\)/);
 

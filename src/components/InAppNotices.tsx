@@ -3,12 +3,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { listInAppNotices, markInAppNoticeRead, type InAppNotice } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { compactNoticeLine } from '@/lib/inAppNoticeLine';
 
-import { Section } from './Section';
-import { colors, space, type as textType } from './theme';
+import { colors, radius, space, type as textType } from './theme';
 
 // Unread notices stored when there was no WhatsApp send and no deliverable email.
-// A missing table (before the migration) hides the block instead of breaking the page.
+// Each row is one short line. A missing table hides the block instead of breaking the page.
 export function InAppNotices() {
   const { session } = useAuth();
   const userId = session?.user.id;
@@ -39,12 +39,14 @@ export function InAppNotices() {
   }
 
   return (
-    <Section title="הודעות">
-      <View style={styles.list}>
-        {rows.map((row) => (
+    <View style={styles.list}>
+      {rows.map((row) => {
+        const line = compactNoticeLine(row.body, row.title);
+        return (
           <View key={row.id} style={styles.row}>
-            <Text style={textType.body}>{row.title}</Text>
-            <Text style={styles.body}>{row.body}</Text>
+            <Text style={styles.line} numberOfLines={2}>
+              {line}
+            </Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`הבנתי: ${row.title}`}
@@ -54,16 +56,27 @@ export function InAppNotices() {
               <Text style={styles.dismissText}>{busyId === row.id ? '…' : 'הבנתי'}</Text>
             </Pressable>
           </View>
-        ))}
-      </View>
-    </Section>
+        );
+      })}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: space.md },
-  row: { gap: space.xs },
-  body: { ...textType.small, color: colors.muted },
-  dismiss: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  list: { gap: space.sm },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingStart: space.md,
+    paddingEnd: space.xs,
+    paddingVertical: space.xs,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+  },
+  line: { ...textType.small, color: colors.text, flex: 1, minWidth: 0 },
+  dismiss: { minHeight: 44, paddingHorizontal: space.sm, justifyContent: 'center', flexShrink: 0 },
   dismissText: { ...textType.small, color: colors.primary },
 });
