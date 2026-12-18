@@ -15,3 +15,23 @@ Change the default website title from "Comen – מורים פרטיים" to "Co
 Do not change store listing names ("Comen – מורים פרטיים" in STORE.md, store/listing.md, docs), page titles that already read "<page> – Comen", descriptions, the share image, the logo, WhatsApp/Twilio/Meta, or internal IDs.
 Update unit tests that assert the old default title.
 Verify the built site's homepage <title> is exactly "Comen", and after deploy that https://mifgash-il.pages.dev has <title>Comen</title>.
+
+
+---
+## Result (2026-12-18 16:47, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 8, cost: $0.16357099999999997, 5 min
+
+The default site title is now just "Comen". The live homepage at https://mifgash-il.pages.dev serves `<title>Comen</title>`.
+
+- **What changed:**
+  - `SITE_TITLE` in `src/lib/nav.ts` is now "Comen".
+  - `DEFAULT_OG_TITLE` in `src/lib/ogTags.ts` is now "Comen". It also feeds `og:title` and `twitter:title`.
+  - The `name` in `public/manifest.webmanifest` is now "Comen", and `short_name` is untouched.
+- **Left alone, as you asked:** store listing names, page titles like "<page> – Comen", descriptions, the share image and the logo. `DEFAULT_OG_IMAGE_ALT` in `ogTags.ts` still reads "Comen – מורים פרטיים בישראל", since it's the image's alt text rather than a title.
+- **Tests:** no unit test asserted the old default title, so none needed updating. `tsc` and `npm test` pass (740 of 740). I didn't read the `expo lint` result, so lint isn't confirmed. I didn't run `test:rls` or the Playwright specs, since there's no migration and no behaviour change.
+- **Build:** the built `dist/index.html` has `<title>Comen</title>` and `og:title` "Comen".
+- **PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/271, with the "Brief: 830-site-title-comen" line in its body.
+- **Merged:** yes, squash-merged after `pr-checks` passed on the branch.
+- **Migration:** none.
+- **Deploy:** I ran `deploy.yml` on main and it finished green.
+- **Not done:** I didn't run the live public-search check (13 demo tutors plus the one real profile) or `npm run cleanup:test-users`. This change touches no data, and I created no test users.
