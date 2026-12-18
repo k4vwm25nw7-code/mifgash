@@ -42,11 +42,16 @@ import {
   presetRules,
   servicePriceSummary,
   serviceFormTitle,
+  bagrutSubjectsWithUnitChoice,
+  bagrutUnitOptions,
+  bagrutUnitToken,
+  pruneBagrutUnits,
   pruneCoverageEdits,
   shareMessage,
   shortTutorUrl,
   subjectLevelError,
   subjectsOf,
+  toggleBagrutUnit,
   teachingModeError,
   type ContactErrors,
   type Domain,
@@ -65,6 +70,7 @@ type Draft = Coverage & {
   domain: Domain | null;
   subjects: string[];
   levels: string[];
+  bagrut_units: string[];
   services: Service[];
   hours: string[];
   display_name: string;
@@ -80,6 +86,7 @@ const EMPTY: Draft = {
   domain: null,
   subjects: [],
   levels: [],
+  bagrut_units: [],
   services: [],
   hours: [],
   display_name: '',
@@ -108,6 +115,7 @@ function withCategory(d: Draft, domain: Domain): Draft {
     domain,
     subjects: [],
     levels: [],
+    bagrut_units: [],
     services: t.services.map((s) => ({
       name: s.name,
       minutes: s.minutes,
@@ -125,6 +133,43 @@ function servicePrice(s: Service): number | null {
 }
 
 // Hebrew error for the step, or null when it may move on.
+
+function BagrutUnitsPicker({
+  subjects,
+  value,
+  onChange,
+}: {
+  subjects: string[];
+  value: string[];
+  onChange: (v: string[]) => void;
+}) {
+  const rows = bagrutSubjectsWithUnitChoice(subjects);
+  if (rows.length === 0) return null;
+  return (
+    <>
+      <GroupLabel>יחידות לימוד</GroupLabel>
+      {rows.map((subject) => (
+        <View key={subject} style={styles.group}>
+          <Text style={styles.bagrutSubject}>{subject}</Text>
+          <View style={ui.row}>
+            {bagrutUnitOptions(subject).map((units) => {
+              const token = bagrutUnitToken(subject, units);
+              return (
+                <Chip
+                  key={token}
+                  label={String(units)}
+                  selected={value.includes(token)}
+                  onPress={() => onChange(toggleBagrutUnit(value, token) ?? [])}
+                />
+              );
+            })}
+          </View>
+        </View>
+      ))}
+    </>
+  );
+}
+
 function stepError(step: number, d: Draft): string | null {
   if (step === 0) {
     if (!d.domain) return 'יש לבחור קטגוריה';
@@ -264,7 +309,8 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
   const domain = draft.domain;
   const terms = CATEGORY_TEMPLATES[domain ?? 'academic'].terms;
   const toggleIn = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-  const setSubjects = (subjects: string[]) => patch({ subjects });
+  const setSubjects = (subjects: string[]) =>
+    patch({ subjects, bagrut_units: pruneBagrutUnits(draft.bagrut_units, subjects, draft.levels) ?? [] });
 
   // Adds the custom-service form onto the list, or returns a Hebrew error.
   function addedCustom(services: Service[]): { services: Service[] } | { error: string } {
@@ -328,7 +374,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
           bio: draft.bio.trim(),
           subjects: draft.subjects,
           levels: draft.levels,
-          bagrut_units: [],
+          bagrut_units: pruneBagrutUnits(draft.bagrut_units, draft.subjects, draft.levels) ?? [],
           regions: [],
           online: draft.online,
           in_person: draft.in_person,
@@ -402,7 +448,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
 
   return (
     <Shell
-      subtitle={`צעד ${step + 1} מתוך ${STEPS.length}: ${STEPS[step]}`}
+      subtitle={`צעד ${step + 1} מתוך ${STEPS.length}`}
       footer={
         <View style={styles.footer}>
           {step > 0 ? <Button title="הקודם" variant="ghost" onPress={back} /> : null}
@@ -478,10 +524,20 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
                     key={l}
                     label={l}
                     selected={draft.levels.includes(l)}
-                    onPress={() => patch({ levels: toggleIn(draft.levels, l) })}
+                    onPress={() => {
+                      const levels = toggleIn(draft.levels, l);
+                      patch({ levels, bagrut_units: pruneBagrutUnits(draft.bagrut_units, draft.subjects, levels) ?? [] });
+                    }}
                   />
                 ))}
               </View>
+              {draft.levels.includes('בגרויות') ? (
+                <BagrutUnitsPicker
+                  subjects={draft.subjects}
+                  value={draft.bagrut_units}
+                  onChange={(bagrut_units) => patch({ bagrut_units })}
+                />
+              ) : null}
             </>
           ) : null}
         </Section>
@@ -544,6 +600,14 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
                       price={s.packagePrice}
                       open={!!openPackages[String(i)] || s.packageSessions.trim().length > 0 || s.packagePrice.trim().length > 0}
                       onOpen={() => setOpenPackages((current) => ({ ...current, [String(i)]: true }))}
+                      onClose={() => {
+                        setOpenPackages((current) => ({ ...current, [String(i)]: false }));
+                        patch({
+                          services: draft.services.map((x, j) =>
+                            j === i ? { ...x, packageSessions: '', packagePrice: '' } : x,
+                          ),
+                        });
+                      }}
                       onSessions={(packageSessions) =>
                         patch({ services: draft.services.map((x, j) => (j === i ? { ...x, packageSessions } : x)) })
                       }
@@ -590,6 +654,10 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
                 price={custom.packagePrice}
                 open={customPackage}
                 onOpen={() => setCustomPackage(true)}
+                onClose={() => {
+                  setCustomPackage(false);
+                  setCustom((c) => ({ ...c, packageSessions: '', packagePrice: '' }));
+                }}
                 onSessions={(packageSessions) => {
                   setCustomError(null);
                   setCustom((c) => ({ ...c, packageSessions }));
@@ -776,6 +844,7 @@ function PackageEditor({
   price,
   open,
   onOpen,
+  onClose,
   onSessions,
   onPrice,
 }: {
@@ -784,6 +853,7 @@ function PackageEditor({
   price: string;
   open: boolean;
   onOpen: () => void;
+  onClose: () => void;
   onSessions: (value: string) => void;
   onPrice: (value: string) => void;
 }) {
@@ -797,7 +867,17 @@ function PackageEditor({
       />
     );
   }
-  return <PackageFields name={name} sessions={sessions} price={price} onSessions={onSessions} onPrice={onPrice} />;
+  return (
+    <>
+      <PackageFields name={name} sessions={sessions} price={price} onSessions={onSessions} onPrice={onPrice} />
+      <Button
+        title="ביטול"
+        accessibilityLabel={name ? `ביטול כרטיסייה: ${name}` : 'ביטול כרטיסייה'}
+        variant="ghost"
+        onPress={onClose}
+      />
+    </>
+  );
 }
 
 function Done({
@@ -873,6 +953,7 @@ const styles = StyleSheet.create({
   serviceName: { ...type.label, color: colors.text, flex: 1 },
   ltr: { textAlign: 'left' },
   group: { gap: space.sm },
+  bagrutSubject: { ...type.small, color: colors.muted },
   photoRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.md },
   fieldError: { ...type.caption, fontSize: 13, color: colors.danger },
   preview: { flexDirection: 'row', alignItems: 'center', gap: space.md },
