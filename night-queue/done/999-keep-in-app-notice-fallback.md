@@ -19,3 +19,20 @@ Brief 998 removes the "הודעות" block entirely. After it finishes:
 5. Keep the "הבנתי" dismiss behavior.
 
 Finish with a PR, merge if pr-checks pass, and confirm the Cloudflare Pages deploy.
+
+
+---
+## Result (2026-12-18 19:13, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 12 min
+
+I'll restore the in-app notice block as a profile-only fallback, after checking what brief 998 changed and how notices are stored today.Brief 998 removed the notices UI. I'll recover that component and put it back only on the signed-in profile.The notices block was removed from the profile. I'll put it back there only, with the same dismiss behavior, and leave delivery and the table alone.Unit checks passed. Next I’ll build the web app and run the profile notice test in the browser.The in-app notice fallback is back on the signed-in profile only, and it is live on main.
+
+**What changed.** Unread rows in `in_app_notices` (stored only when WhatsApp was not sent and there is no deliverable email) show again as "הודעות" at the top of the signed-in profile. "הבנתי" marks a notice read. The signed-out profile, the join wizard, and other screens do not show the block. The table, stored rows, RLS, and WhatsApp/email delivery are unchanged.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/301  
+**Merged:** yes (squash `6761151`). `pr-checks.yml` on the branch passed ([run 50345806324](https://github.com/k4vwm25nw7-code/mifgash/actions/runs/50345806324)). No migration, so nothing about RLS, auth, or permissions blocked the merge.  
+**Migration applied:** no.  
+**Tests:** `tsc` and `expo lint` passed. `npm test`: 755 passed, 0 failed. Playwright `in-app-notices.spec.mjs`: 2 passed, 0 failed (notice on the profile, absent from the join wizard and my lessons, dismiss writes `read_at`). No RLS run.  
+**Deploy:** "Deploy to Cloudflare Pages" on main succeeded ([run 50346224643](https://github.com/k4vwm25nw7-code/mifgash/actions/runs/50346224643), head `41ccbcc`, which includes the merge).  
+**Live search:** 13 demo tutors plus "בדיקה בדיקה" (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`) and nothing else. `npm run cleanup:test-users` deleted 0 users.  
+**Open:** nothing.The web export, the in-app notices browser check (2 passed), and the branch checks all finished successfully. The profile-only fallback is merged in https://github.com/k4vwm25nw7-code/mifgash/pull/301, and the Cloudflare Pages deploy on main succeeded.
