@@ -14,3 +14,17 @@ Change it to exactly: "הפרופיל אושר ומוצג לכולם"
 No period at the end.
 
 Only this sentence (approved: 'הפרופיל אושר ומוצג בחיפוש.'). Do not change the dashboard strings that say the profile is not shown in search.
+
+
+---
+## Result (2026-12-18 18:52, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 8 min
+
+I'll change only the approved-profile status line on the professional profile page, then verify it against the rest of the copy so the dashboard search strings stay as they are.The approved status line is only on the professional profile page. I'll update that sentence and lock it with a unit test so the dashboard search copy stays unchanged.PR checks passed. I'll rebase onto the latest main, then merge only if the branch is still green.The approved-profile status line on the professional profile now reads **הפרופיל אושר ומוצג לכולם**, with no period. The dashboard lines about a profile that is not shown in search are unchanged.
+
+PR: https://github.com/k4vwm25nw7-code/mifgash/pull/297  
+Merged: yes (squash). No migration, and the change does not touch RLS, auth, or permissions.  
+Migration applied: no.  
+Tests: `tsc`, lint, and `npm test` passed locally (748 pass, 0 fail). `pr-checks` passed on the branch after the rebase onto latest `main`. No Playwright spec covers this sentence.  
+Deploy: [Deploy to Cloudflare Pages](https://github.com/k4vwm25nw7-code/mifgash/actions/runs/50342447643) on `main` succeeded. The live profile bundle contains the new sentence. Public search lists 14 approved tutors: 13 demos plus בדיקה בדיקה (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`).  
+`npm run cleanup:test-users` deleted 14 stale test users. Nothing left open.
