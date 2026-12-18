@@ -9,6 +9,13 @@ function assertOk(result, what) {
   if (result.error) throw new Error(`${what}: ${result.error.message}`);
 }
 
+// Right edge of the glyphs, so horizontal padding on the element is visible.
+function textRight(el) {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  return range.getBoundingClientRect().right;
+}
+
 async function withPro(browser, run) {
   const admin = adminClient();
   const state = readState();
@@ -53,13 +60,22 @@ test('a pro sees the Google Calendar card and the return banner', async ({ brows
   await withPro(browser, async (page) => {
     await page.goto('profile');
     await expect(page.getByRole('heading', { name: 'יומן גוגל' })).toBeVisible();
-    await expect(
-      page.getByText('כל שיעור שתאשר יתווסף אוטומטית ליומן גוגל שלך, וביטול יסיר אותו.'),
-    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'חיבור ליומן גוגל' })).toBeVisible();
     await page.goto('profile?gcal=connected');
-    await expect(page.getByRole('alert').filter({ hasText: 'היומן חובר' })).toBeVisible();
+    const connected = page.getByRole('alert').filter({ hasText: 'היומן חובר' });
+    await expect(connected).toBeVisible();
+    const title = page.getByRole('heading', { name: 'יומן גוגל' });
+    const [titleRight, bannerRight] = await Promise.all([
+      title.evaluate(textRight),
+      connected.evaluate(textRight),
+    ]);
+    expect(Math.abs(titleRight - bannerRight)).toBeLessThan(1);
     await page.goto('profile?gcal=error');
-    await expect(page.getByRole('alert').filter({ hasText: 'לא הצלחנו לחבר את היומן' })).toBeVisible();
+    const failed = page.getByRole('alert').filter({ hasText: 'לא הצלחנו לחבר את היומן' });
+    await expect(failed).toBeVisible();
+    const errorRight = await failed.evaluate(textRight);
+    const errorTitleRight = await page.getByRole('heading', { name: 'יומן גוגל' }).evaluate(textRight);
+    expect(Math.abs(errorTitleRight - errorRight)).toBeLessThan(1);
     await page.goto('profile?gcal=unconfigured');
     await expect(page.getByRole('alert').filter({ hasText: 'חיבור היומן עדיין לא הוגדר' })).toBeVisible();
   });
