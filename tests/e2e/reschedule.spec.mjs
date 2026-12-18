@@ -114,7 +114,7 @@ test('student reschedules in the sheet and sees the new time on my-bookings', as
   const card = page.getByRole('button', { name: /מאושר/ }).filter({ hasText: reschedule.tutorName });
   await expect(card).toBeVisible();
   await card.click();
-  await page.getByRole('button', { name: 'העברה למועד אחר' }).click();
+  await page.getByRole('button', { name: 'שינוי מועד' }).click();
   const sheet = page.getByRole('dialog', { name: 'העברת השיעור' });
   await expect(sheet).toBeVisible();
 
