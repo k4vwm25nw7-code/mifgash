@@ -25,7 +25,7 @@ function situation(role: string | null, memberCount: number): Situation {
   return memberCount > 1 ? 'linked' : 'student';
 }
 
-function bullets(s: Situation): { deleted: string[]; kept: string[] } {
+function bullets(s: Situation): { deleted: string[] } {
   switch (s) {
     case 'tutor':
       return {
@@ -34,7 +34,6 @@ function bullets(s: Situation): { deleted: string[]; kept: string[] } {
           'החשבון וההתחברות (הטלפון).',
           'שיעורים עתידיים במצב ממתין או מאושר יבוטלו; התלמידים יראו אותם כ«בוטל».',
         ],
-        kept: ['שיעורים שהתקיימו נשארים ברשומות התלמידים, בלי שמכם.'],
       };
     case 'student':
       return {
@@ -43,15 +42,10 @@ function bullets(s: Situation): { deleted: string[]; kept: string[] } {
           'הפרופיל, המועדפים וההתראות.',
           'שיעורים עתידיים במצב ממתין או מאושר יבוטלו ויופיעו ביומן בעל המקצוע כ«בוטל».',
         ],
-        kept: ['רשומות שיעורים לעבר ביומן בעל המקצוע, בלי שם (מופיעות כ«ללא שם»).'],
       };
     case 'linked':
       return {
         deleted: ['ההתחברות שלכם בלבד (הטלפון).', 'השם שלכם יוסר מהשיעורים שקבעתם.'],
-        kept: [
-          'החשבון מקושר להתחברות נוספת: השיעורים והמועדפים נשארים לה.',
-          'מחיקת החשבון לא מבטלת שיעורים עתידיים.',
-        ],
       };
   }
 }
@@ -166,14 +160,11 @@ export default function DeleteAccountScreen() {
 
   return (
     <ScreenShell title="מחיקת חשבון" subtitle="לא ניתן לשחזר" back={menuBack(role)}>
-      <Section title="מה יימחק">
+      <Section title="דברים שיתרחשו לאחר המחיקה">
         <BulletList items={copy.deleted} />
         {idsKey && upcoming?.key === idsKey && upcoming.count > 0 ? (
           <Text style={styles.item}>{upcoming.count === 1 ? 'שיעור עתידי אחד יבוטל' : `${upcoming.count} שיעורים עתידיים יבוטלו`}</Text>
         ) : null}
-      </Section>
-      <Section title="מה יישאר">
-        <BulletList items={copy.kept} />
       </Section>
       <Section hint="הקלידו את המילה «מחק» ואז אשרו את המחיקה.">
         <Field
