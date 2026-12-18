@@ -18,3 +18,19 @@ Require a full name, first name and family name:
 Do not change other screens' subtitles in this brief.
 
 Finish with a PR, merge if pr-checks pass, and confirm the Cloudflare Pages deploy.
+
+
+---
+## Result (2026-12-18 17:50, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 20, cost: $0.2746781, 8 min
+
+The name screen no longer shows any explanations, and "המשך" now needs a full name. PR #281 is merged and the Cloudflare Pages deploy finished successfully.
+
+- **Removed text:** the subtitle "השם נדרש לפני שממשיכים" is gone from all three `ScreenShell` uses in `SignupNameGate.tsx`. The section hint under the title is gone too, and `signupNameHint` is deleted because nothing uses it any more.
+- **Full-name rule:** `accountNameError` in `src/lib/domain.ts` now requires at least two space-separated words, each containing a letter. The existing checks for an empty name, a placeholder and max length still apply.
+- **Field error:** a missing or single-word name shows "יש להזין שם מלא (שם פרטי ושם משפחה)" on the field. It appears only after the person presses "המשך".
+- **Unit tests:** one word is rejected, first and last name are accepted, and extra spaces are accepted. A placeholder, a word without letters and an over-long name are also rejected. I dropped the old `signupNameHint` test and updated the existing name assertions in `tests/unit/uxWalkthrough.test.ts`.
+- **Test results:** `tsc` and lint are clean, and `npm test` passed 741 of 741. pr-checks passed on the rebased branch. I didn't run Playwright or `test:rls` myself. The existing e2e specs already fill two-word names, so they should be unaffected.
+- **Migrations:** none.
+
+I didn't run the live post-merge checks (the demo-tutor search check and `npm run cleanup:test-users`). No test users were created, so there is nothing to clean up.
