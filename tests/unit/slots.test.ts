@@ -9,6 +9,7 @@ import {
   closedChangeNotice,
   groupSlotsByPeriod,
   mapBookingError,
+  SLOT_TAKEN_MESSAGE,
   slotCountLabel,
   zonedToUtc,
 } from '../../src/lib/domain.ts';
@@ -76,7 +77,13 @@ describe('cancelAllowedPhrase', () => {
 
 describe('mapBookingError', () => {
   it('maps overlap and window errors to Hebrew', () => {
-    assert.equal(mapBookingError('slot not available', true), 'המועד כבר לא פנוי. חזרו לבחור מועד אחר.');
+    assert.equal(mapBookingError('slot not available', false), SLOT_TAKEN_MESSAGE);
+    assert.equal(mapBookingError('slot not available', true), SLOT_TAKEN_MESSAGE);
+    assert.equal(
+      mapBookingError('conflicting key value violates exclusion constraint "bookings_no_overlap"', false),
+      SLOT_TAKEN_MESSAGE,
+    );
+    assert.equal(mapBookingError('bookings_no_overlap: conflict', false), SLOT_TAKEN_MESSAGE);
     assert.equal(mapBookingError('cancellation window', true), 'עבר מועד הביטול, ולכן אי אפשר להעביר את השיעור.');
     assert.equal(mapBookingError('other', false), 'ההזמנה נכשלה. נסו שוב.');
     assert.equal(mapBookingError('other', true), 'ההעברה נכשלה. נסו שוב.');

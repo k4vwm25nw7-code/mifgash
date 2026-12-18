@@ -1671,9 +1671,13 @@ export function slotCountLabel(count: number): string {
 export const DEMO_TUTOR_LABEL = 'מורה לדוגמה';
 export const DEMO_TUTOR_NOTE = 'זה פרופיל לדוגמה, אי אפשר להזמין שיעור.';
 
+// Second overlapping pending/confirmed row: bookings_no_overlap, or create_booking's
+// tutor-row lock reporting the slot gone. Shown as-is in the booking and move sheets.
+export const SLOT_TAKEN_MESSAGE = 'השעה הזו כבר נתפסה, בחרו שעה אחרת';
+
 export function mapBookingError(message: string, moving: boolean): string {
   if (/demo tutor/.test(message)) return moving ? 'זה פרופיל לדוגמה, אי אפשר להעביר את השיעור.' : DEMO_TUTOR_NOTE;
-  if (/not available|bookings_no_overlap/.test(message)) return 'המועד כבר לא פנוי. חזרו לבחור מועד אחר.';
+  if (/not available|bookings_no_overlap|exclusion constraint/i.test(message)) return SLOT_TAKEN_MESSAGE;
   if (/choose a student/.test(message)) return 'יש לבחור בשביל מי השיעור.';
   if (/cancellation window/.test(message)) return 'עבר מועד הביטול, ולכן אי אפשר להעביר את השיעור.';
   return moving ? 'ההעברה נכשלה. נסו שוב.' : 'ההזמנה נכשלה. נסו שוב.';

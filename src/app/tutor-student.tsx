@@ -103,7 +103,10 @@ export default function TutorStudentScreen() {
   if (!session) {
     return (
       <Shell>
-        <SignInPrompt message="כדי לראות את כרטיס התלמיד יש להתחבר." />
+        <SignInPrompt
+          message="כדי לראות את כרטיס התלמיד יש להתחבר."
+          next={typeof id === 'string' && id ? `/tutor-student?id=${encodeURIComponent(id)}` : '/tutor-students'}
+        />
       </Shell>
     );
   }

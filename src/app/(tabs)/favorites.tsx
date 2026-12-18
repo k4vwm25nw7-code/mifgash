@@ -48,7 +48,7 @@ export default function Favorites() {
   if (!session) {
     return (
       <Screen>
-        <SignInPrompt message="כדי לראות את המועדפים שלך יש להתחבר." />
+        <SignInPrompt message="כדי לראות את המועדפים שלך יש להתחבר." next="/favorites" />
       </Screen>
     );
   }

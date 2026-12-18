@@ -40,6 +40,7 @@ import { Banner } from '@/components/Section';
 import { colors, fonts, heroGradient, radius, shadow, space, type, ui } from '@/components/theme';
 import { availableOn, availableThisWeek, createTutorAlert, fetchLocalities, listApprovedTutors, listBlockedIds, listTutorStats } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { browseLoginNext } from '@/lib/nav';
 import { excludeBlocked } from '@/lib/moderation';
 import {
   ALERT_ERROR_MESSAGE,
@@ -491,7 +492,7 @@ export default function Browse() {
   const openSort = () => setSortOpen(true);
   const saveAlert = async () => {
     if (!session) {
-      router.push({ pathname: '/login', params: { next: '/' } });
+      router.push({ pathname: '/login', params: { next: browseLoginNext(c, modeParam) } });
       return;
     }
     setAlertBanner(null);

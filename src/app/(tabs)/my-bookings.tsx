@@ -22,7 +22,7 @@ import { Segmented } from '@/components/Segmented';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { FindProButton } from '@/components/FindProButton';
-import { EmptyState, ErrorState } from '@/components/States';
+import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { StudentSwitcher } from '@/components/StudentSwitcher';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
 import {
@@ -65,11 +65,17 @@ import { useNow } from '@/lib/useNow';
 
 export default function MyBookings() {
   const { session, loading } = useAuth();
-  if (loading) return <Screen />;
+  if (loading) {
+    return (
+      <Screen>
+        <LoadingState label="טוענים את השיעורים" />
+      </Screen>
+    );
+  }
   if (!session) {
     return (
       <Screen>
-        <SignInPrompt message="כדי לראות את השיעורים שלך יש להתחבר." />
+        <SignInPrompt message="כדי לראות את השיעורים שלך יש להתחבר." next="/my-bookings" />
       </Screen>
     );
   }

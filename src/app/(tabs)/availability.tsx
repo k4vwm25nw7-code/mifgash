@@ -101,7 +101,7 @@ export default function AvailabilityScreen() {
   if (!session) {
     return (
       <Shell>
-        <SignInPrompt message="כדי לנהל את היומן יש להתחבר." />
+        <SignInPrompt message="כדי לנהל את היומן יש להתחבר." next="/availability" />
       </Shell>
     );
   }
@@ -204,6 +204,7 @@ function Availability({ userId }: { userId: string }) {
   // Chosen once, when the calendar first loads; then only the pro toggles.
   const [open, setOpen] = useState<ReadonlySet<AvailabilitySection>>(new Set());
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   // A ref, not state, so a second tap in the same frame is already refused.
   const writing = useRef(false);
@@ -223,10 +224,24 @@ function Availability({ userId }: { userId: string }) {
     };
     // The deep link is read once, with the first load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  }, [userId, attempt]);
 
   if (!data) {
-    return <Shell>{error ? <ErrorState message={error} /> : <LoadingState label="טוענים את היומן" sections={3} />}</Shell>;
+    return (
+      <Shell>
+        {error ? (
+          <ErrorState
+            message={error}
+            onRetry={() => {
+              setError(null);
+              setAttempt((n) => n + 1);
+            }}
+          />
+        ) : (
+          <LoadingState label="טוענים את היומן" sections={3} />
+        )}
+      </Shell>
+    );
   }
   if (!data.tutor) {
     return (
