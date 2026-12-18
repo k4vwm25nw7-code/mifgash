@@ -36,7 +36,7 @@ export function ShareProfileCard({
   }
   async function share() {
     setResult(null);
-    setResult(await shareLink('הדף שלי ב־Leenk', url));
+    setResult(await shareLink('הדף שלי ב־Comen', url));
   }
 
   return (

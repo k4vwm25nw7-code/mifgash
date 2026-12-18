@@ -54,8 +54,8 @@ describe('safeAvatarUrl', () => {
 describe('tutorOgTags', () => {
   it('builds name, subjects, place and the call to action', () => {
     const tags = tutorOgTags(row(), URL_, SB);
-    assert.equal(tags.title, 'דנה כהן · Leenk');
-    assert.equal(tags.description, 'מתמטיקה, פיזיקה · חיפה ואונליין · קביעת שיעור בקליק ב-Leenk');
+    assert.equal(tags.title, 'דנה כהן · Comen');
+    assert.equal(tags.description, 'מתמטיקה, פיזיקה · חיפה ואונליין · קביעת שיעור בקליק ב-Comen');
     assert.equal(tags.image, DEFAULT_OG_IMAGE);
     assert.equal(tags.defaultImage, true);
     assert.equal(tags.url, URL_);
@@ -66,7 +66,7 @@ describe('tutorOgTags', () => {
     assert.match(tutorOgTags(row({ online: false }), URL_, SB).description, /^מתמטיקה, פיזיקה · חיפה · /);
     assert.equal(
       tutorOgTags(row({ online: false, in_person: false, subjects: [] }), URL_, SB).description,
-      'קביעת שיעור בקליק ב-Leenk',
+      'קביעת שיעור בקליק ב-Comen',
     );
   });
 
@@ -89,7 +89,7 @@ describe('tutorOgTags', () => {
   it('cleans control characters and caps long names', () => {
     const tags = tutorOgTags(row({ display_name: `a\n\tb${'x'.repeat(200)}` }), URL_, SB);
     assert.ok(tags.title.startsWith('a b'));
-    assert.ok(tags.title.length <= 80 + ' · Leenk'.length);
+    assert.ok(tags.title.length <= 80 + ' · Comen'.length);
   });
 });
 
@@ -101,7 +101,7 @@ describe('ogReplacements', () => {
       if (html === null) continue;
       assert.doesNotMatch(html, /<script/);
     }
-    assert.equal(r.title, '<title>&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt; · Leenk</title>');
+    assert.equal(r.title, '<title>&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt; · Comen</title>');
     assert.match(r['meta[property="og:title"]'] ?? '', /^<meta property="og:title" content="&quot;&gt;&lt;script/);
   });
 
@@ -138,7 +138,7 @@ describe('loadTutorOgTags', () => {
         return { ok: true, json: async () => [row()] };
       },
     });
-    assert.equal(tags.title, 'דנה כהן · Leenk');
+    assert.equal(tags.title, 'דנה כהן · Comen');
     assert.ok(seen.startsWith(`${SB}/rest/v1/tutors?select=${encodeURIComponent(OG_TUTOR_SELECT)}`));
     assert.match(seen, new RegExp(`&id=eq\\.${ID}&status=eq\\.approved&is_test=eq\\.false&limit=1$`));
     assert.equal(headers.apikey, 'anon');

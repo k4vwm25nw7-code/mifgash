@@ -35,7 +35,7 @@ export function buildContentReportEmail({
   const reasonLabel = REPORT_REASON_LABELS[reason] ?? 'אחר';
   const extra = oneLine(details);
   const adminUrl = `${PUBLIC_APP_BASE}/admin`;
-  const subject = `דיווח חדש ב־Leenk: ${target}`;
+  const subject = `דיווח חדש ב־Comen: ${target}`;
   const plain = [
     'שלום,',
     '',
@@ -46,7 +46,7 @@ export function buildContentReportEmail({
     '',
     `טיפול בעמוד הניהול: ${adminUrl}`,
     '',
-    'Leenk',
+    'Comen',
   ].join('\n');
   const btn =
     'display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;' +
@@ -58,7 +58,7 @@ export function buildContentReportEmail({
     ...(extra ? [pRtl(`פירוט: ${escapeHtml(extra)}`)] : []),
     pRtl(`מזהה: ${escapeHtml(reportId)}`),
     pRtl(`<a href="${escapeHtml(adminUrl)}" style="${btn}">טיפול בעמוד הניהול</a>`, 'center'),
-    pRtl('Leenk'),
+    pRtl('Comen'),
   ].join('\n');
   return { subject, text: rlmPlainText(plain), html: wrapRtlEmailHtml(inner) };
 }

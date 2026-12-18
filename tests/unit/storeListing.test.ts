@@ -14,7 +14,7 @@ const blocks = fences();
 describe('store listing paste blocks', () => {
   it('has the store name, subtitle, descriptions, keywords and review notes', () => {
     assert.equal(blocks.length, 6);
-    assert.equal(blocks[0], 'Leenk – מורים פרטיים');
+    assert.equal(blocks[0], 'Comen – מורים פרטיים');
     assert.ok(blocks[0].length <= 30);
     assert.ok(blocks[1].length <= 30);
     assert.ok(blocks[2].length <= 80);

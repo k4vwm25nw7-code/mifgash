@@ -613,7 +613,7 @@ export function buildPendingNudgeEmail(input: {
   const whenHtml = `${lessonHtml}${withStudentHtml} ב${escapeHtml(dayLabel(day))} בשעות ${formatted.html}`;
   const close = 'אם לא תתקבל תשובה, הבקשה תיסגר אוטומטית.';
   const url = `${PUBLIC_APP_BASE}/dashboard`;
-  const plain = [greeting, '', 'יש לך בקשה שמחכה לאישור.', when, close, '', `ללוח הניהול: ${url}`, '', 'Leenk'].join('\n');
+  const plain = [greeting, '', 'יש לך בקשה שמחכה לאישור.', when, close, '', `ללוח הניהול: ${url}`, '', 'Comen'].join('\n');
   const html = wrapRtlEmailHtml(
     [
       pRtl(greetingHtml),
@@ -621,7 +621,7 @@ export function buildPendingNudgeEmail(input: {
       pRtl(whenHtml),
       pRtl(close),
       button(url, 'ללוח הניהול'),
-      pRtl('Leenk'),
+      pRtl('Comen'),
     ].join('\n'),
   );
   return { subject, text: rlmPlainText(plain), html };
@@ -639,7 +639,7 @@ export function buildWeeklyDigestEmail(input: {
   prices?: ReadonlyMap<string, number>;
   lessonMarks?: ReadonlyMap<string, DigestMark>;
 }): { subject: string; text: string; html: string; lessonCount: number; money: DigestWeekMoney } {
-  const subject = 'הסיכום השבועי שלך ב־Leenk';
+  const subject = 'הסיכום השבועי שלך ב־Comen';
   const content = weeklyDigestContent(input);
   const money = digestWeekMoney({
     weekStart: input.weekStart,
@@ -673,7 +673,7 @@ export function buildWeeklyDigestEmail(input: {
     '',
     `הסיכום באפליקציה: ${url}`,
     '',
-    'Leenk',
+    'Comen',
   );
   const htmlParts = [
     pRtl(greetingHtml),
@@ -693,7 +693,7 @@ export function buildWeeklyDigestEmail(input: {
     ...openHtml.map((item) => pRtl(item)),
     pRtl('אפשר לכבות את הסיכום השבועי בפרופיל.'),
     button(url, 'לסיכום באפליקציה'),
-    pRtl('Leenk'),
+    pRtl('Comen'),
   );
   return {
     subject,

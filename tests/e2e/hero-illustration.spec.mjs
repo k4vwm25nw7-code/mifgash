@@ -62,7 +62,7 @@ for (const width of WIDTHS) {
         if (width > 700) expect(pillBox.x).toBeGreaterThan((width - 640) / 2);
 
         const joinBox = await join.boundingBox();
-        const brandBox = await page.getByText('Leenk', { exact: true }).boundingBox();
+        const brandBox = await page.getByText('Comen', { exact: true }).boundingBox();
         expect(joinBox).toBeTruthy();
         expect(brandBox).toBeTruthy();
         // Left of the wordmark, one line, vertically aligned with it.
@@ -89,7 +89,7 @@ for (const width of WIDTHS) {
       const compact = page.getByRole('button', { name: 'חיפוש וסינון', exact: true });
       await expect(compact).toBeVisible();
       await expect(async () => {
-        const brandBox = await page.getByText('Leenk', { exact: true }).boundingBox();
+        const brandBox = await page.getByText('Comen', { exact: true }).boundingBox();
         const compactBox = await compact.boundingBox();
         const sortBox = await page.getByRole('button', { name: 'מיון', exact: true }).boundingBox();
         expect(Math.max(compactBox.x + compactBox.width, sortBox.x + sortBox.width)).toBeLessThan(brandBox.x - 4);

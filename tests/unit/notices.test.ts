@@ -54,8 +54,8 @@ describe('buildCancelEmail', () => {
     assert.ok(text.includes('15'), text);
     assert.ok(text.includes('דצמבר'), text);
     assert.ok(text.includes('שלישי'), text);
-    assert.match(text, /בוטל, כי החשבון שהזמין אותו נמחק מ־Leenk\./);
-    assert.match(html, /בוטל, כי החשבון שהזמין אותו נמחק מ־Leenk\./);
+    assert.match(text, /בוטל, כי החשבון שהזמין אותו נמחק מ־Comen\./);
+    assert.match(html, /בוטל, כי החשבון שהזמין אותו נמחק מ־Comen\./);
     assert.ok(!text.includes('יובל'), text);
     assertRtlTableInBody(html);
     assert.ok(html.includes('<bdi dir="ltr">17:30</bdi>'), html);
@@ -70,11 +70,11 @@ describe('buildCancelEmail', () => {
       cancelReason: 'tutor_cancelled',
       dashboardUrl,
     });
-    assert.equal(subject, 'שיעור בוטל על ידי הנהלת Leenk');
+    assert.equal(subject, 'שיעור בוטל על ידי הנהלת Comen');
     assertRlmLines(text);
     assert.ok(text.includes('"שיעור פרטי"'), text);
     assert.ok(text.includes('⁦17:30⁩'), text);
-    assert.ok(text.includes('בוטל על ידי הנהלת Leenk.'), text);
+    assert.ok(text.includes('בוטל על ידי הנהלת Comen.'), text);
     assert.ok(text.includes(dashboardUrl), text);
     assert.ok(text.includes('ללוח הניהול:'), text);
     assert.ok(!text.includes('תשלום'), text);
@@ -99,7 +99,7 @@ describe('buildCancelEmail', () => {
     assert.ok(html.includes('בוטל על ידי יובל.'), html);
     assert.ok(text.includes('"שיעור פרטי"'), text);
     assert.ok(text.includes('⁦17:30⁩'), text);
-    assert.ok(!text.includes('נמחק מ־Leenk'), text);
+    assert.ok(!text.includes('נמחק מ־Comen'), text);
     assertRtlTableInBody(html);
   });
 
@@ -160,7 +160,7 @@ describe('buildNewTutorAlertEmail', () => {
       priceIls: 150,
       unsubscribeUrl: 'https://example.test/u?token=ab&c=1',
     });
-    assert.equal(subject, 'פרופיל בעל מקצוע חדש ב־Leenk: דנה <script>');
+    assert.equal(subject, 'פרופיל בעל מקצוע חדש ב־Comen: דנה <script>');
     assertRlmLines(text);
     assert.ok(text.includes('פרופיל בעל מקצוע חדש שמתאים לסינון ששמרת: דנה <script> (מתמטיקה, א&ב).'), text);
     assert.ok(text.includes('החל מ-₪150 לשיעור'));
@@ -211,7 +211,7 @@ describe('buildNewTutorAlertEmail', () => {
       priceIls: 150,
       unsubscribeUrl: 'https://example.test/u',
     });
-    assert.equal(subject, 'פרופיל בעל מקצוע חדש ב־Leenk');
+    assert.equal(subject, 'פרופיל בעל מקצוע חדש ב־Comen');
     assert.ok(text.includes('פרופיל בעל מקצוע חדש שמתאים לסינון ששמרת (מתמטיקה).'), text);
     assert.ok(html.includes('פרופיל בעל מקצוע חדש שמתאים לסינון ששמרת (מתמטיקה).'), html);
   });
@@ -225,7 +225,7 @@ describe('buildNewTutorAlertEmail', () => {
       unsubscribeUrl: 'https://example.test/u',
     };
     const women = buildNewTutorAlertEmail({ ...base, gender: 'women' });
-    assert.equal(women.subject, 'פרופיל בעל מקצוע חדש ב־Leenk: דנה');
+    assert.equal(women.subject, 'פרופיל בעל מקצוע חדש ב־Comen: דנה');
     assertRlmLines(women.text);
     assert.ok(women.text.includes('מגדר: אישה'), women.text);
     assert.ok(women.html.includes('מגדר: אישה'), women.html);
@@ -256,11 +256,11 @@ describe('buildTutorRejectedEmail', () => {
       tutorName: 'יואב',
       reason: 'חסר פירוט על ניסיון',
     });
-    assert.equal(subject, 'הפרופיל שלך ב־Leenk לא אושר');
+    assert.equal(subject, 'הפרופיל שלך ב־Comen לא אושר');
     assertRlmLines(text);
     assert.ok(text.includes('סיבה: חסר פירוט על ניסיון'), text);
     assert.ok(text.includes('לערוך את הפרופיל ולשלוח אותו שוב לבדיקה'), text);
-    assert.ok(text.includes(`לכניסה ל־Leenk: ${PUBLIC_APP_BASE}/`), text);
+    assert.ok(text.includes(`לכניסה ל־Comen: ${PUBLIC_APP_BASE}/`), text);
     assert.ok(!text.includes('תשלום'), text);
     assertRtlTableInBody(html);
     assert.ok(html.includes(escapeHtml('חסר פירוט על ניסיון')), html);
@@ -276,12 +276,12 @@ describe('buildTutorRejectedEmail', () => {
 describe('buildTutorApprovedEmail', () => {
   it('uses the fixed subject, RTL lines, home URL and escaped HTML', () => {
     const { subject, text, html } = buildTutorApprovedEmail({ tutorName: 'דנה <b>', listed: true });
-    assert.equal(subject, 'הפרופיל שלך ב־Leenk אושר');
+    assert.equal(subject, 'הפרופיל שלך ב־Comen אושר');
     assertRlmLines(text);
     assert.ok(text.startsWith(`${RLM}שלום דנה <b>,`), text);
     assert.ok(text.includes('אושר ומופיע בחיפוש'), text);
     assert.ok(!text.includes('שעות פעילות'), text);
-    assert.ok(text.includes(`לכניסה ל־Leenk: ${PUBLIC_APP_BASE}/`), text);
+    assert.ok(text.includes(`לכניסה ל־Comen: ${PUBLIC_APP_BASE}/`), text);
     assert.ok(!text.includes('תשלום') && !text.includes('PayBox'), text);
     assert.ok(!text.includes('מורה/ה') && !text.includes('תלמידים ותלמידות'), text);
     assertRtlTableInBody(html);

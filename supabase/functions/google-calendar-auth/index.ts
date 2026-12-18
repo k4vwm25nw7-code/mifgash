@@ -218,7 +218,7 @@ Deno.serve(async (req) => {
 
 function htmlRedirect(url: string, setCookie: string): Response {
   const href = url.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  const body = `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${href}"><title>Leenk</title><p><a href="${href}">ממשיכים לחיבור היומן…</a></p><script>location.replace(${JSON.stringify(url)})</script>`;
+  const body = `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${href}"><title>Comen</title><p><a href="${href}">ממשיכים לחיבור היומן…</a></p><script>location.replace(${JSON.stringify(url)})</script>`;
   return new Response(body, {
     status: 200,
     headers: {

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Leenk",
+    "name": "Comen",
     "slug": "mifgash",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -21,7 +21,7 @@
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true,
         "CFBundleDevelopmentRegion": "he",
-        "NSPhotoLibraryUsageDescription": "Leenk צריך גישה לתמונות כדי לבחור תמונת פרופיל."
+        "NSPhotoLibraryUsageDescription": "Comen צריך גישה לתמונות כדי לבחור תמונת פרופיל."
       },
       "associatedDomains": ["applinks:mifgash-il.pages.dev"]
     },
@@ -87,7 +87,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Leenk צריך גישה לתמונות כדי לבחור תמונת פרופיל.",
+          "photosPermission": "Comen צריך גישה לתמונות כדי לבחור תמונת פרופיל.",
           "cameraPermission": false,
           "microphonePermission": false
         }

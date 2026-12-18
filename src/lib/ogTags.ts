@@ -3,12 +3,12 @@
 // Import-free so `node --test` and the Pages Function bundle can load it.
 
 export const SITE_URL = 'https://mifgash-il.pages.dev/';
-export const DEFAULT_OG_IMAGE = `${SITE_URL}og-leenk.png`;
-export const DEFAULT_OG_TITLE = 'Leenk – לינק למורים פרטיים';
+export const DEFAULT_OG_IMAGE = `${SITE_URL}og-comen.png`;
+export const DEFAULT_OG_TITLE = 'Comen – מורים פרטיים';
 export const DEFAULT_OG_DESCRIPTION =
-  'Leenk (לינק) מחברת תלמידים והורים למורים פרטיים בכל הארץ: מחפשים לפי מקצוע, יישוב ומחיר, ושולחים בקשה לשיעור בכמה הקשות.';
-export const DEFAULT_OG_IMAGE_ALT = 'Leenk – מורים פרטיים בישראל';
-export const PROFILE_CTA = 'קביעת שיעור בקליק ב-Leenk';
+  'Comen מחברת תלמידים והורים למורים פרטיים בכל הארץ: מחפשים לפי מקצוע, יישוב ומחיר, ושולחים בקשה לשיעור בכמה הקשות.';
+export const DEFAULT_OG_IMAGE_ALT = 'Comen – מורים פרטיים בישראל';
+export const PROFILE_CTA = 'קביעת שיעור בקליק ב-Comen';
 
 // Only these columns are read for a preview: public display fields, never contact details.
 export const OG_TUTOR_SELECT =
@@ -86,7 +86,7 @@ export function tutorOgTags(row: OgTutorRow | null | undefined, url: string, sup
   const description = [subjects.join(', '), place, PROFILE_CTA].filter(Boolean).join(' · ');
   const avatar = safeAvatarUrl(row.photo_url, supabaseUrl);
   return {
-    title: `${name} · Leenk`,
+    title: `${name} · Comen`,
     description,
     image: avatar ?? DEFAULT_OG_IMAGE,
     defaultImage: !avatar,

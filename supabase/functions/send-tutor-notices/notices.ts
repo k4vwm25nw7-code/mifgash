@@ -75,17 +75,17 @@ export function buildCancelEmail({
   const name = trimmed === 'תלמיד/ה' || trimmed === 'ללא שם' ? '' : trimmed;
   const reasonLine =
     cancelReason === 'tutor_cancelled'
-      ? `${when} בוטל על ידי הנהלת Leenk.`
+      ? `${when} בוטל על ידי הנהלת Comen.`
       : cancelReason === 'student_account_deleted'
-        ? `${when} בוטל, כי החשבון שהזמין אותו נמחק מ־Leenk.`
+        ? `${when} בוטל, כי החשבון שהזמין אותו נמחק מ־Comen.`
         : name
           ? `${when} בוטל על ידי ${name}.`
           : `${when} בוטל בבקשה מצד מי שהזמין.`;
   const reasonHtml =
     cancelReason === 'tutor_cancelled'
-      ? `${whenHtml} בוטל על ידי הנהלת Leenk.`
+      ? `${whenHtml} בוטל על ידי הנהלת Comen.`
       : cancelReason === 'student_account_deleted'
-        ? `${whenHtml} בוטל, כי החשבון שהזמין אותו נמחק מ־Leenk.`
+        ? `${whenHtml} בוטל, כי החשבון שהזמין אותו נמחק מ־Comen.`
         : name
           ? `${whenHtml} בוטל על ידי ${escapeHtml(name)}.`
           : `${whenHtml} בוטל בבקשה מצד מי שהזמין.`;
@@ -93,7 +93,7 @@ export function buildCancelEmail({
   const greetingHtml = tutorName ? `שלום ${escapeHtml(tutorName)},` : 'שלום,';
   const subject =
     cancelReason === 'tutor_cancelled'
-      ? 'שיעור בוטל על ידי הנהלת Leenk'
+      ? 'שיעור בוטל על ידי הנהלת Comen'
       : `שיעור בוטל: ${date} בשעה ${time}`;
   const plainParts = [greeting, '', reasonLine, 'השעה פנויה שוב ביומן שלך.'];
   const htmlParts = [pRtl(greetingHtml), pRtl(reasonHtml), pRtl('השעה פנויה שוב ביומן שלך.')];
@@ -107,8 +107,8 @@ export function buildCancelEmail({
       pCenter(`<a href="${escapeHtml(dashboardUrl)}" style="${btn}">ללוח הניהול</a>`),
     );
   }
-  plainParts.push('', 'Leenk');
-  htmlParts.push(pRtl('Leenk'));
+  plainParts.push('', 'Comen');
+  htmlParts.push(pRtl('Comen'));
   const plain = plainParts.join('\n');
   const html = wrapRtlEmailHtml(htmlParts.join('\n'));
   return {
@@ -168,7 +168,7 @@ export function buildNewBookingEmail({
   const subject = confirmed ? 'שיעור חדש נקבע' : 'בקשה חדשה לשיעור';
   const plainParts = [greeting, '', whoLine, when];
   if (pendingExtra) plainParts.push('', pendingExtra);
-  plainParts.push('', 'Leenk');
+  plainParts.push('', 'Comen');
   const plain = plainParts.join('\n');
   const btn =
     'display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;' +
@@ -180,7 +180,7 @@ export function buildNewBookingEmail({
       pCenter(`<a href="${escapeHtml(dashboardUrl)}" style="${btn}">ללוח הניהול</a>`),
     );
   }
-  htmlParts.push(pRtl('Leenk'));
+  htmlParts.push(pRtl('Comen'));
   const html = wrapRtlEmailHtml(htmlParts.join('\n'));
   return { subject, text: rlmPlainText(plain), html };
 }
@@ -247,7 +247,7 @@ export function buildNewTutorAlertEmail({
   const price = newTutorPriceCopy(priceIls);
   const genderLine = genderNoticeLine(gender);
   const profileUrl = `${PUBLIC_APP_BASE}/tutor?id=${encodeURIComponent(tutorId)}`;
-  const subject = name ? `פרופיל בעל מקצוע חדש ב־Leenk: ${name}` : 'פרופיל בעל מקצוע חדש ב־Leenk';
+  const subject = name ? `פרופיל בעל מקצוע חדש ב־Comen: ${name}` : 'פרופיל בעל מקצוע חדש ב־Comen';
   const plain = [
     'שלום,',
     '',
@@ -261,7 +261,7 @@ export function buildNewTutorAlertEmail({
     '',
     `לביטול התראה זו: ${unsubscribeUrl}`,
     '',
-    'Leenk',
+    'Comen',
   ].join('\n');
   const btn =
     'display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;' +
@@ -277,7 +277,7 @@ export function buildNewTutorAlertEmail({
     ...(genderLine ? [pRtl(escapeHtml(genderLine))] : []),
     pCenter(`<a href="${escapeHtml(profileUrl)}" style="${btn}">לפרופיל בעל המקצוע</a>`),
     pRtl(`<a href="${escapeHtml(unsubscribeUrl)}" style="font-size:14px;color:#555">ביטול התראה זו</a>`),
-    pRtl('Leenk'),
+    pRtl('Comen'),
   ].join('\n');
   const html = wrapRtlEmailHtml(inner);
   return { subject, text: rlmPlainText(plain), html };
@@ -430,17 +430,17 @@ export function buildFamilyBookingEmail({
       pRtl(`המועד החדש: ${newSlot.html}`),
     ];
   } else if (kind === 'tutor_account_deleted') {
-    summary = `השיעור עם ${tutorLabel}${forStudent} בוטל, כי החשבון של בעל המקצוע נמחק מ־Leenk.`;
-    summaryHtml = `השיעור עם ${tutorLabelHtml}${forStudentHtml} בוטל, כי החשבון של בעל המקצוע נמחק מ־Leenk.`;
+    summary = `השיעור עם ${tutorLabel}${forStudent} בוטל, כי החשבון של בעל המקצוע נמחק מ־Comen.`;
+    summaryHtml = `השיעור עם ${tutorLabelHtml}${forStudentHtml} בוטל, כי החשבון של בעל המקצוע נמחק מ־Comen.`;
   } else {
     summary = `השיעור${tutorPart}${forStudent} בוטל.`;
     summaryHtml = `השיעור${tutorPartHtml}${forStudentHtml} בוטל.`;
   }
 
   const RETRY_ANOTHER_TIME = 'אפשר לנסות לקבוע שיעור במועד אחר.';
-  const RETRY_FIND_TUTOR = 'אפשר לחפש ב־Leenk בעל מקצוע אחר ולקבוע שיעור חדש.';
+  const RETRY_FIND_TUTOR = 'אפשר לחפש ב־Comen בעל מקצוע אחר ולקבוע שיעור חדש.';
   const RETRY_ANOTHER_TIME_OR_TUTOR =
-    'אפשר לקבוע שיעור במועד אחר או לחפש בעל מקצוע אחר ב־Leenk.';
+    'אפשר לקבוע שיעור במועד אחר או לחפש בעל מקצוע אחר ב־Comen.';
   const retryLine =
     kind === 'declined' || kind === 'tutor_cancelled'
       ? RETRY_ANOTHER_TIME
@@ -453,7 +453,7 @@ export function buildFamilyBookingEmail({
   const plainLines = ['שלום,', '', summary, ...extraPlain];
   if (kind !== 'tutor_rescheduled') plainLines.push(when);
   if (retryLine) plainLines.push('', retryLine);
-  plainLines.push('', `לצפייה בשיעורים: ${myLessonsUrl}`, '', 'Leenk');
+  plainLines.push('', `לצפייה בשיעורים: ${myLessonsUrl}`, '', 'Comen');
   const plain = plainLines.join('\n');
 
   const btn =
@@ -466,7 +466,7 @@ export function buildFamilyBookingEmail({
       ...(kind === 'tutor_rescheduled' ? extraHtml : [pRtl(whenHtml)]),
       retryLine ? pRtl(retryLine) : '',
       pCenter(`<a href="${escapeHtml(myLessonsUrl)}" style="${btn}">לשיעורים שלי</a>`),
-      pRtl('Leenk'),
+      pRtl('Comen'),
     ]
       .filter(Boolean)
       .join('\n'),
@@ -578,7 +578,7 @@ export function buildLessonReminderEmail({
 
   const plainLines = ['שלום,', '', summaryLine, whenPlain];
   if (locationPlain) plainLines.push(locationPlain);
-  plainLines.push('', `לצפייה בשיעורים: ${myLessonsUrl}`, '', 'Leenk');
+  plainLines.push('', `לצפייה בשיעורים: ${myLessonsUrl}`, '', 'Comen');
   const plain = plainLines.join('\n');
 
   const btn =
@@ -591,7 +591,7 @@ export function buildLessonReminderEmail({
       pRtl(whenHtml),
       locationHtml,
       pCenter(`<a href="${escapeHtml(myLessonsUrl)}" style="${btn}">לשיעורים שלי</a>`),
-      pRtl('Leenk'),
+      pRtl('Comen'),
     ]
       .filter(Boolean)
       .join('\n'),
@@ -607,11 +607,11 @@ export function buildTutorRejectedEmail({
   tutorName: string;
   reason?: string | null;
 }): { subject: string; text: string; html: string } {
-  const subject = 'הפרופיל שלך ב־Leenk לא אושר';
+  const subject = 'הפרופיל שלך ב־Comen לא אושר';
   const name = tutorName.trim();
   const greeting = name ? `שלום ${name},` : 'שלום,';
   const greetingHtml = name ? `שלום ${escapeHtml(name)},` : 'שלום,';
-  const intro = 'הפרופיל שלך ב־Leenk לא אושר כרגע.';
+  const intro = 'הפרופיל שלך ב־Comen לא אושר כרגע.';
   const trimmedReason = reason?.trim() ?? '';
   const reasonLine = trimmedReason ? `סיבה: ${trimmedReason}` : '';
   const reasonHtml = trimmedReason ? `סיבה: ${escapeHtml(trimmedReason)}` : '';
@@ -619,7 +619,7 @@ export function buildTutorRejectedEmail({
   const appUrl = `${PUBLIC_APP_BASE}/`;
   const plainParts = [greeting, '', intro];
   if (reasonLine) plainParts.push(reasonLine);
-  plainParts.push('', nextLine, '', `לכניסה ל־Leenk: ${appUrl}`, '', 'Leenk');
+  plainParts.push('', nextLine, '', `לכניסה ל־Comen: ${appUrl}`, '', 'Comen');
   const plain = plainParts.join('\n');
   const btn =
     'display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;' +
@@ -630,8 +630,8 @@ export function buildTutorRejectedEmail({
       pRtl(intro),
       reasonHtml ? pRtl(reasonHtml) : '',
       pRtl(nextLine),
-      pCenter(`<a href="${escapeHtml(appUrl)}" style="${btn}">ל־Leenk</a>`),
-      pRtl('Leenk'),
+      pCenter(`<a href="${escapeHtml(appUrl)}" style="${btn}">ל־Comen</a>`),
+      pRtl('Comen'),
     ]
       .filter(Boolean)
       .join('\n'),
@@ -678,15 +678,15 @@ export function buildTutorApprovedEmail({
   tutorName: string;
   listed: boolean;
 }): { subject: string; text: string; html: string } {
-  const subject = 'הפרופיל שלך ב־Leenk אושר';
+  const subject = 'הפרופיל שלך ב־Comen אושר';
   const name = tutorName.trim();
   const greeting = name ? `שלום ${name},` : 'שלום,';
   const greetingHtml = name ? `שלום ${escapeHtml(name)},` : 'שלום,';
   const bodyLine = listed
-    ? 'הפרופיל שלך ב־Leenk אושר ומופיע בחיפוש.'
-    : 'הפרופיל שלך ב־Leenk אושר. הוא יופיע בחיפוש אחרי שיוגדרו שעות פעילות וסוג מפגש.';
+    ? 'הפרופיל שלך ב־Comen אושר ומופיע בחיפוש.'
+    : 'הפרופיל שלך ב־Comen אושר. הוא יופיע בחיפוש אחרי שיוגדרו שעות פעילות וסוג מפגש.';
   const appUrl = `${PUBLIC_APP_BASE}/`;
-  const plain = [greeting, '', bodyLine, '', `לכניסה ל־Leenk: ${appUrl}`, '', 'Leenk'].join('\n');
+  const plain = [greeting, '', bodyLine, '', `לכניסה ל־Comen: ${appUrl}`, '', 'Comen'].join('\n');
   const btn =
     'display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;' +
     'text-decoration:none;border-radius:6px;font-weight:bold;';
@@ -694,8 +694,8 @@ export function buildTutorApprovedEmail({
     [
       pRtl(greetingHtml),
       pRtl(bodyLine),
-      pCenter(`<a href="${escapeHtml(appUrl)}" style="${btn}">ל־Leenk</a>`),
-      pRtl('Leenk'),
+      pCenter(`<a href="${escapeHtml(appUrl)}" style="${btn}">ל־Comen</a>`),
+      pRtl('Comen'),
     ].join('\n'),
   );
   return { subject, text: rlmPlainText(plain), html };

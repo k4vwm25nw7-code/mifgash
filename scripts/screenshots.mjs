@@ -345,7 +345,7 @@ async function shoot(
 ) {
   await cdp.send('Emulation.setDeviceMetricsOverride', viewport);
   await navigate(cdp, '');
-  await waitForText(cdp, ['Leenk']);
+  await waitForText(cdp, ['Comen']);
   // The origin check runs in the same evaluation as the write, so a redirect
   // after load cannot receive the session.
   const injected = await cdp.eval(`(() => {
