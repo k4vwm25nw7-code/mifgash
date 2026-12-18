@@ -1,5 +1,5 @@
 // Opening handshake. On a cold start the intro video plays
-// (assets/brand/intro/intro-portrait.mp4, portrait, about 2.2 s, no audio) and
+// (assets/brand/intro/intro-portrait-short.mp4, portrait, about 1.67 s, no audio) and
 // then the intro fades into the app. If the video cannot play, the coded logo
 // motion below plays instead: the whole logo fades in and grows gently from a
 // little smaller, the three sparks pop in one by one, a short hold, then the
@@ -14,7 +14,7 @@ export const introMotion = {
   // Sparks start at this share of their size.
   sparkFrom: 0.6,
   exitAtMs: 1770,
-  exitMs: 420,
+  exitMs: 300,
   skipMs: 140,
 } as const;
 
@@ -71,7 +71,7 @@ export function introPose(t: number): IntroPose {
 export const introVideo = {
   // No first frame by then: play the coded logo motion instead.
   startTimeoutMs: 2500,
-  // The clip is about 2.2 s; once it has played this long it counts as ended.
+  // The clip is about 1.67 s; once it has played this long it counts as ended.
   maxMs: 4000,
 } as const;
 

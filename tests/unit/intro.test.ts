@@ -57,7 +57,7 @@ function logo() {
 describe('intro motion', () => {
   it('lasts about two seconds, in order: logo in, sparks, hold, fade', () => {
     const m = introMotion;
-    assert.ok(introDurationMs === 2190);
+    assert.ok(introDurationMs === 2070);
     assert.equal(introDurationMs, m.exitAtMs + m.exitMs);
     assert.equal(m.sparkAtMs.length, 3);
     assert.ok(m.sparkAtMs[0] >= m.logoMs * 0.8);
@@ -120,9 +120,9 @@ describe('intro video', () => {
     assert.deepEqual(run('play'), { phase: 'video', face: 'video' });
     assert.deepEqual(run('play', 'ended'), { phase: 'exit', face: 'video' });
     assert.deepEqual(run('play', 'ended', 'done'), { phase: 'off', face: 'video' });
-    // A clip that started is cut off only well after its 2.2 s.
+    // A clip that started is cut off only well after its 1.67 s.
     assert.ok(introVideo.startTimeoutMs < introVideo.maxMs);
-    assert.ok(introVideo.maxMs > 2200 + 1000);
+    assert.ok(introVideo.maxMs > 1670 + 1000);
   });
 
   it('skips on a tap at any point before it is gone', () => {

@@ -11,7 +11,7 @@ export type IntroVideoProps = {
   onFail: () => void;
 };
 
-const clip = require('@/assets/brand/intro/intro-portrait.mp4');
+const clip = require('@/assets/brand/intro/intro-portrait-short.mp4');
 
 export function IntroVideo({ onStart, onEnd, onFail }: IntroVideoProps) {
   const player = useVideoPlayer(clip, (p) => {

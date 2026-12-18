@@ -9,7 +9,7 @@ export type IntroVideoProps = {
   onFail: () => void;
 };
 
-const clip: string | { uri: string } = require('@/assets/brand/intro/intro-portrait.mp4');
+const clip: string | { uri: string } = require('@/assets/brand/intro/intro-portrait-short.mp4');
 const src = typeof clip === 'string' ? clip : clip.uri;
 
 export function IntroVideo({ onStart, onEnd, onFail }: IntroVideoProps) {
