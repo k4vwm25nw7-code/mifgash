@@ -22,3 +22,29 @@ Do this:
 6. Do not delete old templates.
 
 Pass tsc, lint, unit tests, and pr-checks.yml, squash-merge to main if green and no migration changes existing RLS/auth/permissions, and confirm the deploy succeeds. Report each template: new name, new body, submitted yes/no, and its approval status right after submission.
+
+
+---
+## Result (2026-12-18 13:55, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 32, cost: $1.4963127999999999, 11 min
+
+ת כאן: {{7}} אפשר לכבות את הסיכום השבועי בפרופיל. | yes | pending |
+
+**What changed**
+- **Variables:** every variable is in the same order the sender already fills it, so there was no code change to the sending path and no change to who gets which notice. For the two family notices with a person's name, the second variable now reads naturally after "שנקבע" (for example "שנקבע עבור נועה" or "שנקבע עבורך").
+- **Why family_confirmed was rejected:** the body ended with `{{4}}.`, and Meta counts a variable followed only by a full stop as being at the end. The repo's template check missed this. It now catches it, and it also rejects bodies with too little fixed text for their variables (at least 2 fixed words per variable, plus 2). Both rules have unit tests.
+- **Script fix:** `scripts/twilio-create-templates.ts` now stops before submitting anything if a Twilio name already exists with a different body.
+- **Content SIDs:** recorded in `supabase/whatsapp-templates.json` and, through migration 0083, in the `whatsapp_templates` table. The sender reads the table first, so this was needed. The migration only updates the body and SID on existing rows; it doesn't change RLS, permissions or auth, and deletes nothing. It was applied at merge, and a second `db:apply` applied nothing.
+
+**Two things to know**
+- **A wrong digest version is also pending at Meta.** Twilio already had a content item named `leenk_tutor_weekly_digest_v2` with the old digest body, and my first run of the script submitted it for approval. That's why I fixed the script, and why the new body uses the `_v3` name. That item is not used anywhere and I did not delete it.
+- **These SIDs will be used before Meta approves them.** As soon as the weekly digest v2 has a SID, the sender switches to it. So if WhatsApp notices are turned on before Meta approves these six templates, those messages will try to use pending templates. Wait for all six to be approved before turning WhatsApp on.
+
+**Results**
+- **PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/266, squash-merged.
+- **Tests:** typecheck, lint and secret scan clean; unit tests 736 passed, 0 failed. `pr-checks.yml` passed on the branch before and after the rebase.
+- **Deploy:** "Deploy to Cloudflare Pages" on main succeeded.
+- **Live search:** shows 14 tutors, the 13 demo tutors plus "בדיקה בדיקה" (502eec57…).
+- **Cleanup:** `cleanup:test-users` deleted 0 users. This change created no test users.
+
+**Still open:** Meta's decision on the six templates.
