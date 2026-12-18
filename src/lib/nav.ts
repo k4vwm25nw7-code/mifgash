@@ -58,7 +58,6 @@ export function navItems({ signedIn, role, roleLoading, isAdmin }: Viewer): NavE
     return [
       link('/', ACTION.findPros),
       link('/my-bookings', 'השיעורים שלי'),
-      link('/become-tutor', 'הפרופיל המקצועי שלי'),
       ...admin,
     ];
   }

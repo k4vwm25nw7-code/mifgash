@@ -690,6 +690,11 @@ export default function Profile() {
           </View>
         </View>
       </Section>
+      {role === 'tutor' ? (
+        <View style={styles.list}>
+          <Row label="הפרופיל המקצועי שלי" onPress={() => router.push('/become-tutor')} />
+        </View>
+      ) : null}
       <LessonReminderOffer moment="profile" />
       <WhatsappNoticesSection userId={session.user.id} />
       {role === 'tutor' ? <WeeklyDigestSection userId={session.user.id} /> : null}
