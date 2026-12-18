@@ -14,7 +14,7 @@ export const colors = {
   muted: '#5B5876',
   border: '#E4E2EE',
   surface: '#F7F6FB',
-  background: '#FFFFFF',
+  background: '#FCF9F2',
   onPrimary: '#FFFFFF',
   success: '#15803D',
   successTint: '#DCFCE7',
@@ -26,10 +26,10 @@ export const colors = {
   infoTint: '#DBEAFE',
   // Placeholder blocks while loading.
   skeleton: '#EEECF5',
-  shimmer: 'rgba(255, 255, 255, 0.75)',
+  shimmer: 'rgba(252, 249, 242, 0.75)',
   // Floating chrome: light glass over content, deep glass over the brand hero.
-  glass: 'rgba(255, 255, 255, 0.72)',
-  glassSolid: 'rgba(255, 255, 255, 0.94)',
+  glass: 'rgba(252, 249, 242, 0.72)',
+  glassSolid: 'rgba(252, 249, 242, 0.94)',
   // Deep glass is brandMid, the purple of the hero, so the collapsed bar matches it.
   glassDeep: 'rgba(77, 29, 155, 0.78)',
   glassDeepSolid: 'rgba(77, 29, 155, 0.96)',
