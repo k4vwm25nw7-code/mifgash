@@ -151,7 +151,7 @@ test('reminder banner shows for tutor and student', async () => {
   expect(await withLine.evaluate((el) => getComputedStyle(el).textOverflow)).not.toBe('ellipsis');
 });
 
-test('tutor share link and monthly stats on the dashboard', async () => {
+test('tutor monthly stats on the dashboard and share link on the profile', async () => {
   const page = await tutorContext.newPage();
   await page.goto('dashboard');
   const summary = page.getByRole('group', { name: 'סיכום החודש' });
@@ -164,10 +164,20 @@ test('tutor share link and monthly stats on the dashboard', async () => {
   await expect(summary.getByRole('button', { name: 'חודש שאחרי' })).toBeEnabled();
   await summary.getByRole('button', { name: 'חודש שאחרי' }).click();
   await expect(summary.getByRole('button', { name: 'חודש שאחרי' })).toBeDisabled();
+  await expect(page.getByRole('heading', { name: 'הקישור לפרופיל שלי' })).toHaveCount(0);
+
+  await page.goto('profile');
+  await expect(page.getByRole('link', { name: 'הקבועים שלי', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'הקישור לפרופיל שלי' })).toBeVisible();
+  await expect(page.getByText('תלמידים שמקבלים את הקישור יכולים לקבוע שיעור איתך')).toHaveCount(0);
   const copyLink = page.getByRole('button', { name: /העתקת קישור/ });
   await expect(copyLink).toBeVisible();
   await expect(copyLink).toHaveAttribute('aria-label', /\/t\?id=/);
+
+  const studentPage = await studentContext.newPage();
+  await studentPage.goto('profile');
+  await expect(studentPage.getByText('הקבועים שלי')).toHaveCount(0);
+  await expect(studentPage.getByRole('heading', { name: 'הקישור לפרופיל שלי' })).toHaveCount(0);
 });
 
 test('short profile link opens the tutor page', async ({ browser }) => {

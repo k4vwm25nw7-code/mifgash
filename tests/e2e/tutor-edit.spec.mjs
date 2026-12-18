@@ -149,7 +149,9 @@ test('a failed dashboard load offers a retry', async ({ browser }) => {
     await expect(page.getByRole('button', { name: 'לפרופיל בעל המקצוע' })).toHaveCount(0);
     await page.unrouteAll();
     await page.getByRole('button', { name: 'נסו שוב' }).click();
-    await expect(page.getByText('הקבועים שלי')).toBeVisible();
+    await expect(page.getByText('הסיכום השבועי')).toBeVisible();
+    await expect(page.getByText('הקבועים שלי')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'הקישור לפרופיל שלי' })).toHaveCount(0);
     // A set-up tutor reaches availability from its tab only.
     await expect(page.getByText(/^עוד לא הגדרת/)).toHaveCount(0);
     await expect(page.getByText('לא הצלחנו לטעון את היומן')).toHaveCount(0);
@@ -292,10 +294,14 @@ test('a login without a profile is sent to the wizard, which saves the photo wit
     expect(data.photo_url).toContain(`/avatars/${user.id}/avatar.jpg?v=`);
 
     // Services and hours came from the template, so the dashboard asks for nothing more.
+    // The share card lives on the profile, with the pending-status hint.
     await page.getByRole('button', { name: 'סיום', exact: true }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole('heading', { name: 'הקישור לפרופיל שלי' })).toBeVisible();
     await expect(page.getByText(/^עוד לא הגדרת/)).toHaveCount(0);
+    await page.goto('profile');
+    await expect(page.getByRole('heading', { name: 'הקישור לפרופיל שלי' })).toBeVisible();
+    await expect(page.getByText('הקישור יעבוד אחרי שהפרופיל יאושר.')).toBeVisible();
+    await expect(page.getByText('תלמידים שמקבלים את הקישור יכולים לקבוע שיעור איתך')).toHaveCount(0);
   });
 });
 

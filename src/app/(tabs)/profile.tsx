@@ -5,6 +5,7 @@ import { Platform, Pressable, StyleSheet, Text, type TextStyle, View } from 'rea
 
 import { BecomeTutorCard } from '@/components/BecomeTutorCard';
 import { LessonReminderOffer } from '@/components/LessonReminderOffer';
+import { ShareProfileCard } from '@/components/ShareProfileCard';
 import { Button } from '@/components/Button';
 import { CodeStep, useCountdown } from '@/components/CodeStep';
 import { Field } from '@/components/Field';
@@ -15,16 +16,17 @@ import { Section } from '@/components/Section';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
-import { deleteTutorAlert, disconnectGoogleCalendar, fetchLocalities, getGoogleCalendarStatus, getWeeklyDigestOptIn, getWhatsappOptIn, googleCalendarConnectForm, listBlockedUsers, listTutorAlerts, removeBlock, setWeeklyDigestOptIn, setWhatsappOptIn, subscribeWhatsappConsent, type TutorAlert, type UserBlock } from '@/lib/api';
+import { deleteTutorAlert, disconnectGoogleCalendar, fetchLocalities, getCalendar, getGoogleCalendarStatus, getTutor, getWeeklyDigestOptIn, getWhatsappOptIn, googleCalendarConnectForm, listBlockedUsers, listTutorAlerts, removeBlock, setWeeklyDigestOptIn, setWhatsappOptIn, subscribeWhatsappConsent, type TutorAlert, type UserBlock } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { isEmail, isSixDigitCode, otpErrorMessage, RESEND_SECONDS } from '@/lib/authFlow';
-import { accountDisplayName, accountLabel, formatIsraeliPhone, normalizeIsraeliPhone, type Locality } from '@/lib/domain';
+import { accountDisplayName, accountLabel, formatIsraeliPhone, hiddenFromSearch, normalizeIsraeliPhone, shareMessage, shareProfileLinkHint, shortTutorUrl, tutorDomains, type Locality, type Tutor } from '@/lib/domain';
 import { useAccount } from '@/lib/account';
 import { addContact, verifyAddContact, type Channel } from '@/lib/otp';
 import { navItems, type NavLink } from '@/lib/nav';
 import { GCAL_COPY, gcalBannerText, gcalCardState, gcalQueryFeedback, type GcalBanner } from '@/lib/googleCalendar';
 import { alertSummary } from '@/lib/tutorAlerts';
 import { formatDate } from '@/lib/format';
+import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 
 // Placeholder rows shaped like the account card's rows.
 function SkeletonRows({ count }: { count: number }) {
@@ -159,6 +161,71 @@ function AddContactSection({ channel }: { channel: Channel }) {
       </Pressable>
       {open ? form : null}
     </View>
+  );
+}
+
+type ShareLink =
+  | { kind: 'loading' }
+  | { kind: 'missing' }
+  | { kind: 'error' }
+  | { kind: 'ready'; tutor: Tutor; hidden: boolean };
+
+// The public profile link, with the same actions as before it moved here.
+// The hint stays empty for an approved profile that already appears in search.
+function TutorShareLink({ userId }: { userId: string }) {
+  const origin = usePublicOrigin();
+  const [state, setState] = useState<ShareLink>({ kind: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const tutor = await getTutor(userId);
+        if (!active) return;
+        if (!tutor) {
+          setState({ kind: 'missing' });
+          return;
+        }
+        const calendar = await getCalendar(userId);
+        if (!active) return;
+        setState({
+          kind: 'ready',
+          tutor,
+          hidden: hiddenFromSearch(tutor.status, {
+            lessonTypes: calendar.lessonTypes.length > 0,
+            hours: calendar.rules.length > 0,
+          }),
+        });
+      } catch {
+        if (active) setState({ kind: 'error' });
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [userId, attempt]);
+
+  if (state.kind === 'error') {
+    return (
+      <ErrorState
+        message="לא הצלחנו לטעון את הקישור לפרופיל."
+        onRetry={() => {
+          setState({ kind: 'loading' });
+          setAttempt((n) => n + 1);
+        }}
+      />
+    );
+  }
+  if (state.kind !== 'ready' || !origin) return null;
+  const url = shortTutorUrl(origin, publicBase(), state.tutor.id);
+  return (
+    <ShareProfileCard
+      title="הקישור לפרופיל שלי"
+      hint={shareProfileLinkHint(state.tutor.status, state.hidden)}
+      url={url}
+      message={shareMessage(tutorDomains(state.tutor.subjects)[0], url)}
+    />
   );
 }
 
@@ -681,8 +748,10 @@ export default function Profile() {
       {role === 'tutor' ? (
         <View style={styles.list}>
           <Row label="הפרופיל המקצועי שלי" onPress={() => router.push('/become-tutor')} />
+          <Row label="הקבועים שלי" onPress={() => router.push('/tutor-students')} />
         </View>
       ) : null}
+      {role === 'tutor' ? <TutorShareLink key={session.user.id} userId={session.user.id} /> : null}
       <LessonReminderOffer moment="profile" />
       <WhatsappNoticesSection userId={session.user.id} />
       {role === 'tutor' ? <WeeklyDigestSection userId={session.user.id} /> : null}
