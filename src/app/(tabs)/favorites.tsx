@@ -19,7 +19,7 @@ import { useFavorites } from '@/lib/favoritesContext';
 
 function Screen({ children }: { children?: ReactNode }) {
   return (
-    <ScreenShell title="מועדפים" subtitle="בעלי המקצוע ששמרת, במקום אחד." back={null}>
+    <ScreenShell title="מועדפים" back={null}>
       {children}
     </ScreenShell>
   );

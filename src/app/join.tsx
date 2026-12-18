@@ -29,7 +29,7 @@ function joinError(message: string): string {
 
 function Screen({ children }: { children: ReactNode }) {
   return (
-    <ScreenShell title="הצטרפות למשפחה" subtitle="הזמנה מהמשפחה">
+    <ScreenShell title="הצטרפות למשפחה">
       {children}
     </ScreenShell>
   );

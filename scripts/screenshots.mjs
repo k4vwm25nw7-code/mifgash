@@ -1057,7 +1057,7 @@ try {
   await shoot(cdp, 'v2-tutor-week', {
     path: 'dashboard',
     session: tutor.session,
-    waitFor: ['לוח ניהול', 'הפרופיל מאושר ומוצג בחיפוש.', 'שבוע'],
+    waitFor: ['לוח ניהול', 'שבוע'],
     // The pending strip sits above the week grid; show both without scrolling.
     before: async () => {
       if (fx.nextWeek) await tap(cdp, 'הבא');
@@ -1113,7 +1113,7 @@ try {
   await shoot(cdp, 'v6-tabs-tutor', {
     path: 'dashboard',
     session: tutor.session,
-    waitFor: ['הפרופיל מאושר ומוצג בחיפוש.', 'לוח ניהול', 'זמינות', 'פרופיל'],
+    waitFor: ['לוח ניהול', 'זמינות', 'פרופיל'],
   });
   await shoot(cdp, 'v6-tabs-profile-signed-out', {
     path: 'profile',
@@ -1128,7 +1128,7 @@ try {
   await shoot(cdp, 'v7-favorites', {
     path: 'favorites',
     session: student.session,
-    waitFor: ['בעלי המקצוע ששמרת', ...fx.favorites.map((f) => f.tutors.display_name)],
+    waitFor: [...fx.favorites.map((f) => f.tutors.display_name)],
   });
   await shoot(cdp, 'v9-tutor-alert-cta', {
     path: '',

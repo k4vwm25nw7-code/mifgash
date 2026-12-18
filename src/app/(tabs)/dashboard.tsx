@@ -101,7 +101,6 @@ import {
 
 const STATUS_COPY = {
   pending: 'הפרופיל ממתין לאישור מנהל.',
-  approved: 'הפרופיל מאושר ומוצג בחיפוש.',
   rejected: 'הפרופיל לא אושר.',
 } as const;
 const HIDDEN_SUBTITLE = 'הפרופיל מאושר, אבל עדיין לא מוצג בחיפוש.';
@@ -710,7 +709,7 @@ function TutorDashboard({ userId }: { userId: string }) {
   const terms = tutorTerms(tutor.subjects);
 
   return (
-    <Shell subtitle={hidden ? HIDDEN_SUBTITLE : STATUS_COPY[tutor.status]} onRefresh={silentReload}>
+    <Shell subtitle={hidden ? HIDDEN_SUBTITLE : tutor.status === 'approved' ? undefined : STATUS_COPY[tutor.status]} onRefresh={silentReload}>
       {tutor.status === 'rejected' && rejectionReason ? (
         <Banner tone="danger" message={`סיבת הדחייה: ${rejectionReason}`} />
       ) : null}

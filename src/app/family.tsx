@@ -40,7 +40,7 @@ const NAME_MAX = 60;
 
 function Screen({ children }: { children: ReactNode }) {
   return (
-    <ScreenShell title="המשפחה" subtitle="תלמידים, הורים והזמנות">
+    <ScreenShell title="המשפחה">
       {children}
     </ScreenShell>
   );
@@ -101,7 +101,7 @@ function FamilyDetails({ family, me, onChanged }: { family: Family; me: FamilyMe
   }
   if (role === 'tutor' && family.members.length <= 1) {
     return (
-      <ScreenShell title="חשבון אישי" subtitle="השם שרואים בשיעורים">
+      <ScreenShell title="חשבון אישי">
         <MyName me={me} profile={null} onChanged={onChanged} />
       </ScreenShell>
     );

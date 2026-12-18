@@ -72,7 +72,7 @@ type Mount<T> = { value: T; open: boolean; session: number };
 
 function Shell({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <ScreenShell title={title} subtitle="כרטיס תלמיד" back={backTo('/dashboard')}>
+    <ScreenShell title={title} back={backTo('/dashboard')}>
       {children}
     </ScreenShell>
   );

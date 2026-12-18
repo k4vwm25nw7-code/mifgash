@@ -74,7 +74,6 @@ function Shell({ footer, children }: { footer?: ReactNode; children: ReactNode }
   return (
     <ScreenShell
       title="אישור הזמנה"
-      subtitle="בדיקה אחרונה לפני ששולחים"
       back={backTo('/')}
       footer={footer}>
       {children}
