@@ -195,6 +195,27 @@ export async function answerWhatsappPrompt(optedIn: boolean): Promise<void> {
   await writeWhatsappChoice(optedIn, true);
 }
 
+export type InAppNotice = { id: string; title: string; body: string; created_at: string };
+
+export async function listInAppNotices(): Promise<InAppNotice[]> {
+  const { data, error } = await getSupabase()
+    .from('in_app_notices')
+    .select('id, title, body, created_at')
+    .is('read_at', null)
+    .order('created_at', { ascending: false })
+    .limit(20);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as InAppNotice[];
+}
+
+export async function markInAppNoticeRead(id: string): Promise<void> {
+  const { error } = await getSupabase()
+    .from('in_app_notices')
+    .update({ read_at: new Date().toISOString() })
+    .eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
 export async function getWeeklyDigestOptIn(userId: string): Promise<boolean> {
   const row = check(
     await getSupabase()
