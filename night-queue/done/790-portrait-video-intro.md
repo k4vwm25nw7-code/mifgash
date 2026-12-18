@@ -19,3 +19,30 @@ Update intro tests that assert the old animation so they cover the video intro: 
 Verify: npx tsc --noEmit, npx expo lint, npm test, intro e2e spec, and pr-checks.yml. Look at the intro on a phone-sized viewport (about 390x844) and confirm it is portrait and the hands are fully visible. Squash-merge if green, confirm Cloudflare Pages deploy succeeds.
 
 Report: what changed, PR URL, merged yes/no, whether a dependency was added, test results, deploy status.
+
+
+---
+## Result (2026-12-18 15:03, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 51, cost: $1.8532232, 14 min
+
+ with `#34116B` purple on both sides.
+- **Kept behaviour:** it plays once per cold start, a tap skips it, reduced motion skips it, and when it ends it fades into the app as before.
+- **Fallback:** the old coded animation is kept as the fallback. It plays if the video errors, can't autoplay (for example iOS low-power mode), or shows no frame within 2.5 s. A video that never ends is cut off at 4 s, so startup is never blocked.
+- **Web vs phone:** web uses a plain `<video>` element (`src/components/IntroVideo.tsx`); iOS and Android use `expo-video` (`src/components/IntroVideo.native.tsx`). The rest of the intro is in `src/components/Intro.tsx`, which replaces `IntroAnimation.tsx`.
+
+**Dependency added: yes, `expo-video`** (`~58.0.14`, the Expo SDK player). React Native has no built-in video player, so the phone apps need it; its plugin entry is in `app.json`. The iOS and Android apps will only show the video after a new native build. Web has it now.
+
+**One visible seam on wide windows:** the clip's own background is a slightly different purple from `#34116B`, so you can see where the video ends and the side fill begins. On a phone the bands are only above and below the video, so it's less noticeable. I used `#34116B` as the brief asked and didn't touch the file; matching the side fill to the clip's purple instead would be a one-line change if Gilad prefers it.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/268. **Merged: yes** (squash). It has no migration and no changes to RLS, auth or permissions.
+
+**Tests**
+- Typecheck and lint are clean, and `npm test` passed 740/740.
+- The intro e2e spec (`tests/e2e/intro.spec.mjs`) passed 5/5 in Chrome. It covers: play with portrait size checks, tap to skip, replay on reload, playing to the end, the wide window, reduced motion, and the fallback when the video is blocked. The browse, category-tiles and hero specs passed too, 18/18 in all.
+- expo-doctor passed 20/20. iOS and Android prebuild and bundle export worked, and the video is in both bundles. The secret scan was clean.
+- `pr-checks.yml` passed on the branch. Main hadn't moved, so no rebase was needed.
+- I didn't run the intro spec in WebKit, and the full e2e suite wasn't run.
+
+**Deploy:** the "Deploy to Cloudflare Pages" run on main succeeded. On the live site the video plays at 1080x1920 and the intro closes by itself. Public search shows exactly the 13 demo tutors plus "בדיקה בדיקה" (502eec57…). The test-user cleanup deleted 0 users.
+
+**Open:** nothing.
