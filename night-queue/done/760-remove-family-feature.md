@@ -15,3 +15,34 @@ Scope:
 7. Remove dead code and unused family helpers only when nothing still needs them. No new dependencies.
 
 Write a short plan in the PR description. Update tests. Pass tsc, lint, unit tests, relevant e2e specs, and pr-checks.yml. Squash-merge only under the merge rule above, and confirm the Cloudflare Pages deploy succeeds. Report what a user sees now, and anything left open.
+
+
+---
+## Result (2026-12-18 13:05, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 65, cost: $3.003970200000001, 15 min
+
+e's test users use a new `test-e2e760-` email prefix, added to the cleanup patterns.
+
+**What a user sees now**
+- New and existing users have one account with their own name, lessons, favorites and reviews. There's no family wording and no switcher.
+- Sign-up still stores each new user as the only member of a one-person family on the server, so nothing changes in the data.
+
+**Older accounts that are still linked**
+- **Parent with several student profiles:** sees only their own (oldest) profile's lessons, favorites and reviews. The other profiles' bookings are not deleted or reassigned and RLS still allows them, but the app no longer lists them, so the parent can't cancel or move those lessons in the app anymore.
+- **Child login:** sees its own profile, the same as before.
+- **Deleting the account:** if another login still shares the data, the page says only this login is removed. The server behaviour is unchanged.
+
+**Results**
+- PR: https://github.com/k4vwm25nw7-code/mifgash/pull/265 — squash-merged. It has no migration and no RLS, auth or permission changes, so it meets the merge rule.
+- Migration applied: no, none needed.
+- Typecheck and lint pass; unit tests 735 passed, 0 failed; the web build passes; pr-checks passed on the branch, which was already up to date with main.
+- E2E against the live project: 33 passed and 5 failed in the main run (two favorites tests were skipped). After I fixed one selector in `delete-account.spec`, it and the new `join-redirect` spec pass (5/5). The other 4 failures also occur without this change:
+  - `legal.spec` (2 tests): they expect older privacy wording about message notices, and they check that "וואטסאפ" doesn't appear. The current privacy page names WhatsApp, which also breaks the "no vendor names" rule.
+  - `student-signup.spec`: it signs in with an email field, but the login screen is phone-only now.
+  - `favorites.spec` "hearts a tutor…": a selector matches two elements.
+- I didn't run the RLS tests, `expo-doctor`, prebuild or the native exports, because there's no migration or native change.
+- Deploy to Cloudflare Pages on main succeeded. Live search shows the 13 demo tutors plus "בדיקה בדיקה" (502eec57…) and nothing else. `cleanup:test-users` deleted 0 users.
+
+**Still open**
+- Linked parents can't see their other profiles' lessons, as described above. Getting them back would mean showing the family's bookings again.
+- The 4 failing e2e specs above need fixing, and so does the WhatsApp naming on the privacy page.
