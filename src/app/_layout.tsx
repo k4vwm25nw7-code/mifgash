@@ -11,7 +11,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 
 import { FavoriteUndoBanner } from '@/components/FavoriteUndoBanner';
 import { SignupNameGate } from '@/components/SignupNameGate';
-import { IntroAnimation } from '@/components/IntroAnimation';
+import { Intro } from '@/components/Intro';
 import { listenForModalCrossfade, repatchModalRouter, syncModalPath } from '@/components/installModalCrossfade';
 import { ErrorState } from '@/components/States';
 import { colors, space } from '@/components/theme';
@@ -199,7 +199,7 @@ export default function RootLayout() {
               </Stack>
               <FavoriteUndoBanner />
               <SignupNameGate />
-              <IntroAnimation />
+              <Intro />
             </View>
           </FavoritesProvider>
         </AccountProvider>

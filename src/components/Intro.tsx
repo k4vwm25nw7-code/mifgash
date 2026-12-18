@@ -1,5 +1,5 @@
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef } from 'react';
 import { Image, type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -11,10 +11,22 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { INTRO_LAYER_BOXES, INTRO_LOGO_SIZE, introDurationMs, introMotion, introPose, shouldPlayIntro } from '@/lib/intro';
+import {
+  INTRO_LAYER_BOXES,
+  INTRO_LOGO_SIZE,
+  introDurationMs,
+  introMotion,
+  introPose,
+  introStart,
+  introVideo,
+  nextIntro,
+  shouldPlayIntro,
+} from '@/lib/intro';
 
+import { IntroVideo } from './IntroVideo';
 import { colors } from './theme';
 
+// The coded logo motion, played when the video cannot play.
 const hands = require('@/assets/brand/intro/hands.png');
 const sparkImages = [
   require('@/assets/brand/intro/spark-1.png'),
@@ -38,17 +50,16 @@ void SplashScreen.preventAutoHideAsync();
 // Survives navigation inside one JS run. A reload or a cold start clears it.
 let playedThisRun = false;
 
-type Phase = 'hold' | 'run' | 'skip' | 'off';
-
-export function IntroAnimation() {
+export function Intro() {
   const reduce = useReducedMotion();
-  const [phase, setPhase] = useState<Phase>('hold');
-  // One clock in milliseconds drives the whole motion (introPose).
+  const [{ phase, face }, send] = useReducer(nextIntro, introStart);
+  const started = useRef(false);
+  // One clock in milliseconds drives the logo motion (introPose).
   const clock = useSharedValue(0);
-  const skip = useSharedValue(0);
-  // Mark size in points; the layers stay hidden until it is known.
+  // 0 while the plate shows, 1 once it has faded (after the video, or a tap).
+  const fade = useSharedValue(0);
+  // Mark size in points; the logo layers stay hidden until it is known.
   const size = useSharedValue(0);
-  const moving = phase === 'run' || phase === 'skip';
 
   useLayoutEffect(() => {
     void SplashScreen.hideAsync();
@@ -58,38 +69,55 @@ export function IntroAnimation() {
     const arm = setTimeout(() => {
       const play = shouldPlayIntro(reduce, playedThisRun);
       playedThisRun = true;
-      setPhase((current) => {
-        if (current !== 'hold') return current;
-        return play ? 'run' : 'off';
-      });
+      send(play ? 'play' : 'quiet');
     }, 0);
     return () => clearTimeout(arm);
   }, [reduce]);
 
+  const onStart = useCallback(() => {
+    started.current = true;
+  }, []);
+  const onEnd = useCallback(() => send('ended'), []);
+  const onFail = useCallback(() => send('failed'), []);
+
   useEffect(() => {
-    if (phase === 'hold' || phase === 'off') return;
     const done = (finished?: boolean) => {
       'worklet';
-      if (finished) scheduleOnRN(setPhase, 'off');
+      if (finished) scheduleOnRN(send, 'done');
     };
-    if (phase === 'skip') {
-      cancelAnimation(clock);
-      skip.value = withTiming(1, { duration: introMotion.skipMs, easing: Easing.out(Easing.quad) }, done);
-      return;
+    if (phase === 'video') {
+      // No first frame in time: the logo motion instead. A stuck clip ends.
+      const noStart = setTimeout(() => {
+        if (!started.current) send('failed');
+      }, introVideo.startTimeoutMs);
+      const tooLong = setTimeout(() => send('ended'), introVideo.maxMs);
+      return () => {
+        clearTimeout(noStart);
+        clearTimeout(tooLong);
+      };
     }
-    clock.value = 0;
-    skip.value = 0;
-    clock.value = withTiming(introDurationMs, { duration: introDurationMs, easing: Easing.linear }, done);
-    const safety = setTimeout(() => setPhase('off'), introDurationMs + 800);
-    return () => clearTimeout(safety);
-  }, [phase, clock, skip]);
+    if (phase === 'logo') {
+      clock.value = 0;
+      clock.value = withTiming(introDurationMs, { duration: introDurationMs, easing: Easing.linear }, done);
+      const safety = setTimeout(() => send('done'), introDurationMs + 800);
+      return () => clearTimeout(safety);
+    }
+    if (phase === 'exit' || phase === 'skip') {
+      cancelAnimation(clock);
+      const ms = phase === 'exit' ? introMotion.exitMs : introMotion.skipMs;
+      const ease = phase === 'exit' ? Easing.in(Easing.quad) : Easing.out(Easing.quad);
+      fade.value = withTiming(1, { duration: ms, easing: ease }, done);
+      const safety = setTimeout(() => send('done'), ms + 800);
+      return () => clearTimeout(safety);
+    }
+  }, [phase, clock, fade]);
 
   const onMarkLayout = (e: LayoutChangeEvent) => {
     size.value = e.nativeEvent.layout.width;
   };
 
-  const bgStyle = useAnimatedStyle(() => ({
-    opacity: 1 - Math.max(introPose(clock.value).exit, skip.value),
+  const plateStyle = useAnimatedStyle(() => ({
+    opacity: 1 - Math.max(introPose(clock.value).exit, fade.value),
   }));
   const logoStyle = useAnimatedStyle(() => {
     const { logo } = introPose(clock.value);
@@ -98,8 +126,7 @@ export function IntroAnimation() {
   // Each style reads the shared values itself, so it updates on web as well.
   const sparkStyle = (t: number, markSize: number, k: number) => {
     'worklet';
-    const pose = introPose(t);
-    const spark = pose.sparks[k];
+    const spark = introPose(t).sparks[k];
     return {
       opacity: markSize > 0 ? spark.opacity : 0,
       transform: [{ scale: spark.scale }],
@@ -114,33 +141,32 @@ export function IntroAnimation() {
 
   return (
     <Animated.View
-      testID="intro-animation"
+      testID="intro"
       accessibilityViewIsModal
-      style={[styles.overlay, moving ? bgStyle : null]}>
+      style={[styles.overlay, phase === 'hold' ? null : plateStyle]}>
+      {face === 'video' ? <IntroVideo onStart={onStart} onEnd={onEnd} onFail={onFail} /> : null}
+      {face === 'logo' ? (
+        <Animated.View testID="intro-logo" pointerEvents="none" onLayout={onMarkLayout} style={[styles.mark, logoStyle]}>
+          <View testID="intro-hands" style={[styles.layer, handsPlace]}>
+            <Image source={hands} resizeMode="stretch" accessible={false} style={styles.fill} />
+          </View>
+          {sparkImages.map((source, k) => (
+            <Animated.View
+              key={k}
+              testID={`intro-spark-${k + 1}`}
+              style={[styles.layer, sparkPlaces[k], sparkStyles[k]]}>
+              <Image source={source} resizeMode="stretch" accessible={false} style={styles.fill} />
+            </Animated.View>
+          ))}
+        </Animated.View>
+      ) : null}
       <Pressable
         testID="intro-skip"
         accessibilityRole="button"
         accessibilityLabel="דילוג על הפתיח"
-        onPress={() => setPhase('skip')}
+        onPress={() => send('tap')}
         style={StyleSheet.absoluteFill}
       />
-      <Animated.View
-        testID="intro-logo"
-        pointerEvents="none"
-        onLayout={onMarkLayout}
-        style={[styles.mark, moving ? logoStyle : styles.hidden]}>
-        <View testID="intro-hands" style={[styles.layer, handsPlace]}>
-          <Image source={hands} resizeMode="stretch" accessible={false} style={styles.fill} />
-        </View>
-        {sparkImages.map((source, k) => (
-          <Animated.View
-            key={k}
-            testID={`intro-spark-${k + 1}`}
-            style={[styles.layer, sparkPlaces[k], moving ? sparkStyles[k] : styles.hidden]}>
-            <Image source={source} resizeMode="stretch" accessible={false} style={styles.fill} />
-          </Animated.View>
-        ))}
-      </Animated.View>
     </Animated.View>
   );
 }
@@ -159,5 +185,4 @@ const styles = StyleSheet.create({
   layer: { position: 'absolute' },
   // Web sizes an Image to its file unless width and height are given.
   fill: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
-  hidden: { opacity: 0 },
 });
