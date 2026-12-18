@@ -1,5 +1,5 @@
 import { Icon } from '@/components/Icon';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, type TextStyle, View } from 'react-native';
 
@@ -15,13 +15,14 @@ import { Section } from '@/components/Section';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
-import { deleteTutorAlert, fetchLocalities, getWeeklyDigestOptIn, getWhatsappOptIn, listBlockedUsers, listTutorAlerts, removeBlock, setWeeklyDigestOptIn, setWhatsappOptIn, subscribeWhatsappConsent, type TutorAlert, type UserBlock } from '@/lib/api';
+import { deleteTutorAlert, disconnectGoogleCalendar, fetchLocalities, getGoogleCalendarStatus, getWeeklyDigestOptIn, getWhatsappOptIn, googleCalendarConnectForm, listBlockedUsers, listTutorAlerts, removeBlock, setWeeklyDigestOptIn, setWhatsappOptIn, subscribeWhatsappConsent, type TutorAlert, type UserBlock } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { isEmail, isSixDigitCode, otpErrorMessage, RESEND_SECONDS } from '@/lib/authFlow';
 import { accountDisplayName, accountLabel, formatIsraeliPhone, normalizeIsraeliPhone, type Locality } from '@/lib/domain';
 import { useFamily } from '@/lib/family';
 import { addContact, verifyAddContact, type Channel } from '@/lib/otp';
 import { navItems, type NavLink } from '@/lib/nav';
+import { GCAL_COPY, gcalBannerText, gcalCardState, gcalQueryFeedback, type GcalBanner } from '@/lib/googleCalendar';
 import { alertSummary } from '@/lib/tutorAlerts';
 import { formatDate } from '@/lib/format';
 
@@ -392,6 +393,165 @@ function WeeklyDigestSection({ userId }: { userId: string }) {
   );
 }
 
+function GoogleCalendarSection() {
+  const params = useLocalSearchParams<{ gcal?: string | string[] }>();
+  const [banner, setBanner] = useState<GcalBanner | null>(null);
+  const [status, setStatus] = useState<Awaited<ReturnType<typeof getGoogleCalendarStatus>> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [notConfigured, setNotConfigured] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  // Query params are not known to the static render, so the banner is applied
+  // after mount, the same way the home screen applies /?c=.
+  const showBanner = useCallback((next: GcalBanner) => {
+    setBanner(next);
+    if (next === 'unconfigured') setNotConfigured(true);
+  }, []);
+
+  useEffect(() => {
+    const next = gcalQueryFeedback(params.gcal);
+    if (!next) return;
+    // The static page has no query string. The banner waits until after mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- OAuth return query is unknown during static render
+    showBanner(next);
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('gcal')) return;
+    url.searchParams.delete('gcal');
+    const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+    window.history.replaceState(window.history.state, '', nextUrl);
+  }, [params.gcal, showBanner]);
+
+  useEffect(() => {
+    let active = true;
+    getGoogleCalendarStatus().then(
+      (row) => {
+        if (!active) return;
+        setStatus(row);
+        setLoadError(false);
+        setLoading(false);
+      },
+      () => {
+        if (!active) return;
+        setLoadError(true);
+        setLoading(false);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+
+  const card = gcalCardState({ loading, loadError, notConfigured, status });
+
+  const connect = async () => {
+    setBusy(true);
+    setActionError(null);
+    try {
+      const form = await googleCalendarConnectForm();
+      if (Platform.OS !== 'web' || typeof document === 'undefined') {
+        setActionError(GCAL_COPY.nativeOnly);
+        return;
+      }
+      const node = document.createElement('form');
+      node.method = 'POST';
+      node.action = form.action;
+      for (const [name, value] of [
+        ['action', 'start'],
+        ['access_token', form.accessToken],
+      ] as const) {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = name;
+        input.value = value;
+        node.appendChild(input);
+      }
+      document.body.appendChild(node);
+      node.submit();
+    } catch {
+      setActionError(GCAL_COPY.actionError);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const disconnect = async () => {
+    setBusy(true);
+    setActionError(null);
+    try {
+      await disconnectGoogleCalendar();
+      setStatus({ connected: false, google_email: null, connected_at: null });
+      setConfirming(false);
+      setNotConfigured(false);
+      setBanner(null);
+    } catch {
+      setActionError(GCAL_COPY.disconnectError);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Section title={GCAL_COPY.title} hint={GCAL_COPY.hint}>
+      {banner ? (
+        <Text role="alert" style={[styles.alertError, banner === 'error' ? styles.danger : styles.bannerOk]}>
+          {gcalBannerText(banner)}
+        </Text>
+      ) : null}
+      {card.kind === 'loading' ? (
+        <LoadingState label="טוענים את חיבור היומן">
+          <SkeletonRows count={1} />
+        </LoadingState>
+      ) : null}
+      {card.kind === 'load_error' ? (
+        <ErrorState
+          message={GCAL_COPY.loadError}
+          onRetry={() => {
+            setLoadError(false);
+            setLoading(true);
+            setAttempt((n) => n + 1);
+          }}
+        />
+      ) : null}
+      {card.kind === 'not_configured' && banner !== 'unconfigured' ? (
+        <Text role="alert" style={styles.bannerOk}>
+          {GCAL_COPY.notConfigured}
+        </Text>
+      ) : null}
+      {card.kind === 'disconnected' || card.kind === 'not_configured' ? (
+        <Button title={GCAL_COPY.connect} onPress={() => void connect()} busy={busy} block />
+      ) : null}
+      {card.kind === 'connected' ? (
+        <View style={styles.gcalConnected}>
+          <View style={styles.gcalIdentity}>
+            {card.email ? <Text style={[styles.email, styles.emailBreak]}>{card.email}</Text> : null}
+            <Text style={[styles.pill, styles.pillOn]} accessibilityLabel={GCAL_COPY.connected}>
+              {GCAL_COPY.connected}
+            </Text>
+          </View>
+          {confirming ? (
+            <View style={styles.gcalConfirm}>
+              <Text style={styles.label}>{GCAL_COPY.disconnectConfirm}</Text>
+              <Button title={GCAL_COPY.disconnectYes} variant="destructive" onPress={() => void disconnect()} busy={busy} block />
+              <Button title={GCAL_COPY.cancel} variant="secondary" onPress={() => setConfirming(false)} disabled={busy} block />
+            </View>
+          ) : (
+            <Button title={GCAL_COPY.disconnect} variant="secondary" onPress={() => setConfirming(true)} disabled={busy} block />
+          )}
+        </View>
+      ) : null}
+      {actionError ? (
+        <Text role="alert" style={[styles.danger, styles.alertError]}>
+          {actionError}
+        </Text>
+      ) : null}
+    </Section>
+  );
+}
+
 function BlockedUsersSection() {
   const [blocks, setBlocks] = useState<UserBlock[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -519,6 +679,7 @@ export default function Profile() {
       <LessonReminderOffer moment="profile" />
       <WhatsappNoticesSection userId={session.user.id} />
       {role === 'tutor' ? <WeeklyDigestSection userId={session.user.id} /> : null}
+      {role === 'tutor' ? <GoogleCalendarSection /> : null}
       {showTutorJoin ? <BecomeTutorCard /> : null}
       {showAddPhone ? <AddContactSection channel="phone" /> : null}
       {showAddEmail ? <AddContactSection channel="email" /> : null}
@@ -599,5 +760,9 @@ const styles = StyleSheet.create({
   pillOn: { color: colors.success, backgroundColor: colors.successTint, borderColor: colors.success },
   pillOff: { color: colors.danger, backgroundColor: colors.dangerTint, borderColor: colors.danger },
   danger: { color: colors.danger },
+  bannerOk: { ...type.small, color: colors.success, paddingBottom: space.sm },
+  gcalConnected: { gap: space.sm },
+  gcalIdentity: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
+  gcalConfirm: { gap: space.sm },
   skeletonLabel: { width: 120, height: 18, borderRadius: radius.sm },
 });
