@@ -40,6 +40,7 @@ export function ContentActions({
   returnTo,
   onBlocked,
   leading,
+  equal,
 }: {
   report?: ReportTarget | null;
   block?: BlockTarget | null;
@@ -47,6 +48,8 @@ export function ContentActions({
   onBlocked?: () => void;
   // A button that shares the row with report and block, all three the same size.
   leading?: ReactNode;
+  // Report and block split the row into two equal halves.
+  equal?: boolean;
 }) {
   const { session } = useAuth();
   const [open, setOpen] = useState(false);
@@ -61,6 +64,7 @@ export function ContentActions({
   if (!report && !block && !leading) return null;
 
   const signedIn = !!session;
+  const equalSize = leading !== undefined || equal === true;
 
   function requireSignIn(): boolean {
     if (signedIn) return true;
@@ -103,16 +107,16 @@ export function ContentActions({
 
   return (
     <View style={styles.wrap}>
-      <View style={[styles.row, leading !== undefined ? styles.equalRow : null]}>
+      <View style={[styles.row, equalSize ? styles.equalRow : null]}>
         {leading}
         {report ? (
-          <Button title="דיווח" variant="secondary" grow={leading !== undefined} onPress={() => (requireSignIn() ? setOpen(true) : undefined)} />
+          <Button title="דיווח" variant="secondary" grow={equalSize} onPress={() => (requireSignIn() ? setOpen(true) : undefined)} />
         ) : null}
         {block ? (
           <Button
             title={blocked ? 'נחסם' : 'חסימה'}
             variant="secondary"
-            grow={leading !== undefined}
+            grow={equalSize}
             onPress={() => void blockNow()}
             disabled={blocked}
             busy={busy && !open}

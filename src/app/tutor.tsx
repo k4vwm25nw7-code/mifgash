@@ -944,6 +944,7 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
                 <CopyLink tutorId={data.tutor.id} />
                 {ownProfile ? null : (
                   <ContentActions
+                    equal
                     report={{ targetType: 'tutor', targetId: data.tutor.id }}
                     block={{ kind: 'user', userId: data.tutor.id, label: data.tutor.display_name }}
                     returnTo={`/tutor?id=${data.tutor.id}`}
