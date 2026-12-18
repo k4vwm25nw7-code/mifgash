@@ -20,7 +20,7 @@ export function ShareProfileCard({
   qrOpen = false,
 }: {
   title: string;
-  hint: string;
+  hint?: string;
   url: string;
   // The WhatsApp text, with the link in it.
   message: string;
