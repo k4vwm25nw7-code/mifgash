@@ -17,3 +17,19 @@ Requirements:
 This runs after the equal-size reject button brief, so rebase on that result and keep the button sizes it sets.
 
 Finish with a PR, merge if pr-checks pass and the migration is purely additive, apply the migration, and confirm the Cloudflare Pages deploy.
+
+
+---
+## Result (2026-12-18 18:59, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 84 min
+
+ flow so the popup, reason field, and migration stay aligned with how bookings are declined today.The decline buttons currently save immediately. I'll add a confirmation sheet, store an optional reason on the booking, and show that reason to the student.The remote branch already has decline-reason commits. I'll compare them with this work before pushing.Both "דחייה" buttons on a pending booking now open a confirmation sheet. The request stays pending until a second "דחייה" in that sheet. An optional reason (up to 500 characters, blank becomes null) is stored on `bookings.decline_reason` by the tutor-only `decline_booking` RPC. The student sees "סיבת הדחייה" on the declined lesson when a reason was written, and that reason is appended to the decline notice. WhatsApp template text is unchanged.
+
+- PR: https://github.com/k4vwm25nw7-code/mifgash/pull/287 — merged. Follow-up https://github.com/k4vwm25nw7-code/mifgash/pull/298 — merged, so a newline-only reason is stored as null (the first apply of `0084` had been recorded before that trim was in the function).
+- Migration applied: yes. `0084_booking_decline_reason` and `0086_decline_booking_trim_newlines` are in `schema_migrations`. A second `db:apply` applied nothing. Existing booking policies and grants were not changed.
+- Tests: unit tests 749 pass / 0 fail on the Pages deploy, and 754 pass / 0 fail on the follow-up PR checks. Decline-reason RLS 3 pass / 0 fail (including a stranger not reading the reason, and a newline-wrapped reason). Playwright `notices.spec.mjs` 11 passed / 0 failed (cancel leaves the request pending; decline with and without a reason).
+- Deploy: [Deploy to Cloudflare Pages](https://github.com/k4vwm25nw7-code/mifgash/actions/runs/50342796113) on main succeeded. `send-tutor-notices` is deployed (version 44, JWT verification still off) so the notice line is live.
+- Public search: 13 demo tutors plus "בדיקה בדיקה" (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`) and nothing else. `cleanup:test-users` deleted 0 users.
+- Nothing left open.The decline-reason sheet is on main and live.
+
+Both "דחייה" buttons open a confirmation sheet, and the optional reason is stored only when the tutor confirms. [PR #287](https://github.com/k4vwm25nw7-code/mifgash/pull/287) and the newline-trim follow-up [PR #298](https://github.com/k4vwm25nw7-code/mifgash/pull/298) are merged. Migrations `0084` and `0086` are applied. The Pages deploy succeeded, and the public search still shows the 13 demo tutors plus "בדיקה בדיקה".
