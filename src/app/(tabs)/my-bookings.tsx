@@ -3,7 +3,7 @@ import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { BookingCard, BookingCardSkeleton } from '@/components/BookingCard';
-import { AddToCalendar, LessonReminder } from '@/components/LessonExtras';
+import { LessonReminder } from '@/components/LessonExtras';
 import { Button } from '@/components/Button';
 import { Chip, ChoiceRow } from '@/components/Chip';
 import { ConfirmCancelSheet } from '@/components/ConfirmCancelSheet';
@@ -520,7 +520,6 @@ function StudentBookings() {
         persistent={
           <>
             <View style={styles.actions}>
-              {b.status === 'confirmed' ? <AddToCalendar grow booking={b} viewer="student" /> : null}
               {b.lesson_type_id ? (
                 <Button
                   title="שינוי מועד"

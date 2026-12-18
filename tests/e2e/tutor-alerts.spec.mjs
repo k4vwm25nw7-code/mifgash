@@ -124,6 +124,26 @@ test('profile: a failed alert delete shows an inline error and keeps the alert',
   }
 });
 
+test('profile: צור opens the filter sheet without a stuck result spinner', async ({ browser }) => {
+  const context = await signedInContext(browser, student.session);
+  try {
+    const page = await context.newPage();
+    await page.goto('profile');
+    await roleLoaded(page);
+    await page.getByRole('button', { name: 'צור התראה', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'סינון' });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole('progressbar')).toHaveCount(0);
+    await expect(sheet.getByText('הצגת תוצאות', { exact: true })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'התראה על בעלי מקצוע חדשים', exact: true })).toHaveCount(0);
+    await sheet.getByRole('button', { name: 'מקצוע או תחום: הכול' }).click();
+    await sheet.getByRole('checkbox', { name: 'פיזיקה', exact: true }).click();
+    await expect(sheet.getByRole('button', { name: 'התראה על בעלי מקצוע חדשים', exact: true })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
 test('profile lists the alert, delete shows empty state', async ({ browser }) => {
   const context = await signedInContext(browser, student.session);
   try {

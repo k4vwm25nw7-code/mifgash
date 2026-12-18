@@ -166,19 +166,20 @@ test('w4. a phone-only login adds an email by code', async ({ browser }) => {
   await expect(page.getByRole('heading', { name: 'הוספת מספר טלפון' })).toHaveCount(0);
   const section = page.getByRole('button', { name: 'הוספת מייל' });
   await expect(section).toBeVisible();
-  await expect(page.getByLabel('מייל')).toHaveCount(0);
+  // The closed row is named "הוספת מייל". A substring label would match that button.
+  await expect(page.getByLabel('מייל', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'שליחת קוד', exact: true })).toHaveCount(0);
   await section.click();
   await section.click();
-  await expect(page.getByLabel('מייל')).toHaveCount(0);
+  await expect(page.getByLabel('מייל', { exact: true })).toHaveCount(0);
   await section.click();
 
-  await page.getByLabel('מייל').fill('not-an-email');
+  await page.getByLabel('מייל', { exact: true }).fill('not-an-email');
   await page.getByRole('button', { name: 'שליחת קוד', exact: true }).click();
   await expect(page.getByText('יש להזין כתובת מייל תקינה')).toBeVisible();
   expect(updates).toHaveLength(0);
 
-  await page.getByLabel('מייל').fill('new-address@example.com');
+  await page.getByLabel('מייל', { exact: true }).fill('new-address@example.com');
   await page.getByRole('button', { name: 'שליחת קוד', exact: true }).click();
   await page.getByLabel('קוד').fill('444444');
   await page.getByRole('button', { name: 'אימות', exact: true }).click();

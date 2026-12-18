@@ -243,7 +243,7 @@ test('the tutor adds a day off with the date inputs', async ({ browser }) => {
 // becomes a tutor.
 async function joinThroughWizard(page, run, { photo = false } = {}) {
   await expect(page).toHaveURL(/\/become-pro$/);
-  await page.getByRole('radio', { name: 'לימודים', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'לימודים', exact: true }).click();
   await page.getByRole('checkbox', { name: 'מתמטיקה' }).click();
   await page.getByRole('checkbox', { name: 'בגרויות' }).click();
   await page.getByRole('button', { name: 'הבא' }).click();
@@ -395,7 +395,7 @@ test('Bit-only payment and empty payment both work for students', async ({ brows
         const studentPage2 = await studentCtx2.newPage();
         await studentPage2.goto('my-bookings');
         await studentPage2.getByRole('button', { name: /מאושר/ }).first().click();
-        await expect(studentPage2.getByText('הוספה ליומן')).toBeVisible();
+        await expect(studentPage2.getByText('הוספה ליומן')).toHaveCount(0);
         await expect(studentPage2.getByText('תשלום', { exact: true })).toHaveCount(0);
       } finally {
         await studentCtx2.close();

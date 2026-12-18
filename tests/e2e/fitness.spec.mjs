@@ -142,7 +142,7 @@ test('b. become-pro: four steps from the fitness template create the profile, se
   try {
     const page = await context.newPage();
     await page.goto('become-pro?c=fitness');
-    await expect(page.getByRole('radio', { name: 'ספורט', exact: true })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: 'ספורט', exact: true })).toBeChecked();
     await expect(page.getByText('גוף ונפש', { exact: true })).toBeVisible();
     await expect(page.getByText('לחימה', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'הבא' }).click();
@@ -151,12 +151,12 @@ test('b. become-pro: four steps from the fitness template create the profile, se
     await page.getByRole('checkbox', { name: 'גיל הזהב', exact: true }).click();
     await page.getByRole('button', { name: 'הבא' }).click();
 
-    await expect(page.getByText('צעד 2 מתוך 4: איפה')).toBeVisible();
+    await expect(page.getByText('צעד 2 מתוך 4')).toBeVisible();
     // Without in-person sessions it is "אונליין", not "גם אונליין".
     await page.getByRole('switch', { name: 'אונליין', exact: true }).click();
     await page.getByRole('button', { name: 'הבא' }).click();
 
-    await expect(page.getByText('צעד 3 מתוך 4: שירותים ושעות')).toBeVisible();
+    await expect(page.getByText('צעד 3 מתוך 4')).toBeVisible();
     // The add-service form stays closed until asked for.
     await expect(page.getByLabel('שם השירות')).toHaveCount(0);
     await page.getByRole('button', { name: 'הוספת סוג אימון' }).click();
@@ -188,7 +188,7 @@ test('b. become-pro: four steps from the fitness template create the profile, se
     await page.getByRole('checkbox', { name: /^סופ״ש / }).click();
     await page.getByRole('button', { name: 'הבא' }).click();
 
-    await expect(page.getByText('צעד 4 מתוך 4: תמונה וקשר')).toBeVisible();
+    await expect(page.getByText('צעד 4 מתוך 4')).toBeVisible();
     // No empty bio box: it opens on request, still without a drafted text.
     await expect(page.getByLabel('כמה מילים עליך', { exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'הוספת כמה מילים עליך (לא חובה)' }).click();

@@ -8,7 +8,7 @@ import { PressableScale } from './PressableScale';
 import { colors, fonts, radius, shadow, space, type, ui } from './theme';
 import { useEnter } from './useEnter';
 
-type Props = { title?: string; hint?: string; children: ReactNode };
+type Props = { title?: string; hint?: string; children: ReactNode; embedded?: boolean; action?: ReactNode };
 
 // The one section heading: bold, text colour, heading level 2. List titles
 // outside a card use this too, so a section name is not a second size.
@@ -22,12 +22,17 @@ export function SectionHeader({ children }: { children: string }) {
 
 // A group of related fields or facts: a white card with a heading and an
 // optional one-line explanation.
-export function Section({ title, hint, children }: Props) {
+export function Section({ title, hint, children, embedded, action }: Props) {
   return (
-    <View style={styles.card}>
-      {title || hint ? (
+    <View style={embedded ? styles.embedded : styles.card}>
+      {title || hint || action ? (
         <View style={styles.head}>
-          {title ? <SectionHeader>{title}</SectionHeader> : null}
+          {title || action ? (
+            <View style={styles.titleRow}>
+              {title ? <SectionHeader>{title}</SectionHeader> : null}
+              {action}
+            </View>
+          ) : null}
           {hint ? <Text style={styles.hint}>{hint}</Text> : null}
         </View>
       ) : null}
@@ -127,7 +132,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     boxShadow: shadow.lifted,
   },
+  embedded: { gap: space.md },
   head: { gap: 2 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   hint: { ...type.small, color: colors.muted },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48 },
   toggleText: { flex: 1, gap: 2, alignItems: 'flex-start' },

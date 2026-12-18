@@ -47,11 +47,12 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.background,
     justifyContent: 'center',
+    alignItems: 'center',
     alignSelf: 'flex-start',
     flexGrow: 0,
     flexShrink: 0,
   },
   selected: { backgroundColor: colors.primary, borderColor: colors.primary },
-  label: { ...type.small, color: colors.text },
+  label: { ...type.small, color: colors.text, textAlign: 'center' },
   selectedLabel: { color: colors.onPrimary, fontWeight: fonts.medium },
 });
