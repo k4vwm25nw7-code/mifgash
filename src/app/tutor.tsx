@@ -16,6 +16,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { AmbientBackground } from '@/components/AmbientBackground';
 import { Avatar } from '@/components/Avatar';
 import { Badge } from '@/components/Badge';
 import { BottomSheet } from '@/components/LazySheet';
@@ -782,6 +783,7 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
   if (data === null) {
     return (
       <View style={styles.screen}>
+        <AmbientBackground sheet={false} />
         <PageTitle title="הפרופיל לא נמצא" />
         <View style={[styles.topBar, { paddingTop: top, height: top + BAR_HEIGHT }]}>
           <PressableScale
@@ -806,6 +808,7 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
   if (data && hidesFromLists(relation === 'loading' ? 'none' : relation)) {
     return (
       <View style={styles.screen}>
+        <AmbientBackground sheet={false} />
         <PageTitle title={BLOCKED_PROFILE_TITLE} />
         <View style={[styles.topBar, { paddingTop: top, height: top + BAR_HEIGHT }]}>
           <PressableScale
@@ -856,7 +859,7 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         style={Platform.OS === 'web' ? (webScrollHide as object) : undefined}
-        contentContainerStyle={{ paddingBottom: bottom + SCROLL_BOTTOM_PAD }}>
+        contentContainerStyle={{ flexGrow: 1 }}>
         <View style={[styles.hero, { height: HERO_HEIGHT + top }]}>
           <Animated.View style={[styles.stage, stageStyle]} />
           {heroTutor ? (
@@ -909,69 +912,72 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
           )}
         </View>
 
-        <Animated.View style={[styles.body, bodyFade]}>
-          {loading || (relation === 'loading' && !!sessionId) ? <ProfileBodySkeleton shimmer={shimmer} /> : null}
-          {data && !(relation === 'loading' && sessionId) ? (
-            <Animated.View style={[styles.loadedBody, loadedFade]} pointerEvents={loading ? 'none' : 'auto'}>
-              {showContact ? (
-                <View style={styles.contactGroup}>
-                  <ContactBlock contact={data.tutor} />
-                </View>
-              ) : null}
-              {bio ? (
-                <View style={styles.about}>
-                  <SectionHeader>אודות</SectionHeader>
-                  <Text style={styles.bioText}>{bio}</Text>
-                </View>
-              ) : null}
-              {data.calendar.lessonTypes.length > 0 ? (
-                <Services
-                  types={data.calendar.lessonTypes}
-                  canBook={canBook}
-                  onBook={(id) => {
-                    setTypeId(id);
-                    setBookingOpen(true);
-                  }}
-                />
-              ) : null}
-              <ProfileDetails tutor={data.tutor} listedThisWeek={listedThisWeek} />
-              <View style={styles.contactGroup}>
-                {relation === 'unknown' ? (
-                  <ErrorState message={BLOCK_CHECK_FAILED_MESSAGE} onRetry={() => setRelationAttempt((n) => n + 1)} />
-                ) : contactForbidden ? (
-                  <Text style={ui.muted}>{CONTACT_FORBIDDEN_MESSAGE}</Text>
+        <Animated.View style={[styles.sheet, bodyFade]}>
+          <AmbientBackground />
+          <View style={[styles.body, { paddingBottom: bottom + SCROLL_BOTTOM_PAD }]}>
+            {loading || (relation === 'loading' && !!sessionId) ? <ProfileBodySkeleton shimmer={shimmer} /> : null}
+            {data && !(relation === 'loading' && sessionId) ? (
+              <Animated.View style={[styles.loadedBody, loadedFade]} pointerEvents={loading ? 'none' : 'auto'}>
+                {showContact ? (
+                  <View style={styles.contactGroup}>
+                    <ContactBlock contact={data.tutor} />
+                  </View>
                 ) : null}
-                <CopyLink tutorId={data.tutor.id} />
-                {ownProfile ? null : (
-                  <ContentActions
-                    equal
-                    report={{ targetType: 'tutor', targetId: data.tutor.id }}
-                    block={{ kind: 'user', userId: data.tutor.id, label: data.tutor.display_name }}
-                    returnTo={`/tutor?id=${data.tutor.id}`}
-                    onBlocked={() => {
-                      if (!session) return;
-                      setRelationState({
-                        userId: session.user.id,
-                        tutorId: data.tutor.id,
-                        relation: 'blocked',
-                      });
+                {bio ? (
+                  <View style={styles.about}>
+                    <SectionHeader>אודות</SectionHeader>
+                    <Text style={styles.bioText}>{bio}</Text>
+                  </View>
+                ) : null}
+                {data.calendar.lessonTypes.length > 0 ? (
+                  <Services
+                    types={data.calendar.lessonTypes}
+                    canBook={canBook}
+                    onBook={(id) => {
+                      setTypeId(id);
+                      setBookingOpen(true);
                     }}
                   />
-                )}
-              </View>
-              {data.tutor.status !== 'approved' ? (
-                <Text style={ui.muted}>הפרופיל ממתין לאישור מנהל ואינו מוצג לציבור.</Text>
-              ) : null}
-              {reviewError ? <Text style={ui.error}>{reviewError}</Text> : null}
-              <ReviewList
-                reviews={data.reviews.filter((review) => !hiddenReviewIds.has(review.id))}
-                onDelete={isAdmin ? removeReview : undefined}
-                returnTo={`/tutor?id=${data.tutor.id}`}
-                onAuthorBlocked={() => setReviewHideAttempt((n) => n + 1)}
-              />
-              {data.tutor.status === 'approved' ? <TutorFavoriteButton tutorId={data.tutor.id} /> : null}
-            </Animated.View>
-          ) : null}
+                ) : null}
+                <ProfileDetails tutor={data.tutor} listedThisWeek={listedThisWeek} />
+                <View style={styles.contactGroup}>
+                  {relation === 'unknown' ? (
+                    <ErrorState message={BLOCK_CHECK_FAILED_MESSAGE} onRetry={() => setRelationAttempt((n) => n + 1)} />
+                  ) : contactForbidden ? (
+                    <Text style={ui.muted}>{CONTACT_FORBIDDEN_MESSAGE}</Text>
+                  ) : null}
+                  <CopyLink tutorId={data.tutor.id} />
+                  {ownProfile ? null : (
+                    <ContentActions
+                      equal
+                      report={{ targetType: 'tutor', targetId: data.tutor.id }}
+                      block={{ kind: 'user', userId: data.tutor.id, label: data.tutor.display_name }}
+                      returnTo={`/tutor?id=${data.tutor.id}`}
+                      onBlocked={() => {
+                        if (!session) return;
+                        setRelationState({
+                          userId: session.user.id,
+                          tutorId: data.tutor.id,
+                          relation: 'blocked',
+                        });
+                      }}
+                    />
+                  )}
+                </View>
+                {data.tutor.status !== 'approved' ? (
+                  <Text style={ui.muted}>הפרופיל ממתין לאישור מנהל ואינו מוצג לציבור.</Text>
+                ) : null}
+                {reviewError ? <Text style={ui.error}>{reviewError}</Text> : null}
+                <ReviewList
+                  reviews={data.reviews.filter((review) => !hiddenReviewIds.has(review.id))}
+                  onDelete={isAdmin ? removeReview : undefined}
+                  returnTo={`/tutor?id=${data.tutor.id}`}
+                  onAuthorBlocked={() => setReviewHideAttempt((n) => n + 1)}
+                />
+                {data.tutor.status === 'approved' ? <TutorFavoriteButton tutorId={data.tutor.id} /> : null}
+              </Animated.View>
+            ) : null}
+          </View>
         </Animated.View>
       </Animated.ScrollView>
 
@@ -1092,15 +1098,18 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
     marginTop: space.xs,
   },
-  body: {
-    ...ui.screen,
+  sheet: {
     marginTop: -radius.xl,
-    paddingTop: space.xl,
+    flexGrow: 1,
+    minHeight: 480,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
     backgroundColor: colors.background,
+  },
+  body: {
+    ...ui.screen,
+    paddingTop: space.xl,
     gap: space.xl,
-    minHeight: 480,
   },
   about: { gap: space.sm },
   bioText: { ...type.body, color: colors.text },
