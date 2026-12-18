@@ -98,7 +98,8 @@
           "icon": "./assets/images/android-icon-monochrome.png",
           "color": "#35136A"
         }
-      ]
+      ],
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": true,

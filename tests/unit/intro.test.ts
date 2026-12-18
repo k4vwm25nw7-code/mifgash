@@ -7,7 +7,11 @@ import {
   introDurationMs,
   introMotion,
   introPose,
+  introStart,
+  introVideo,
+  nextIntro,
   shouldPlayIntro,
+  type IntroEvent,
 } from '../../src/lib/intro.ts';
 import { compositeIntroLogo, hexColor, introCompositeDelta, splitIntroLogo } from '../../src/lib/introLayers.ts';
 
@@ -106,6 +110,44 @@ describe('intro motion', () => {
     }
     for (let k = 1; k < 3; k++) assert.ok(sparks[k].x >= sparks[k - 1].x + sparks[k - 1].w);
     for (const s of sparks) assert.ok(s.y + s.h <= hands.y + hands.h && s.y + s.h <= INTRO_LOGO_SIZE * 0.4);
+  });
+});
+
+describe('intro video', () => {
+  const run = (...events: IntroEvent[]) => events.reduce(nextIntro, introStart);
+
+  it('plays the portrait clip, then fades into the app', () => {
+    assert.deepEqual(run('play'), { phase: 'video', face: 'video' });
+    assert.deepEqual(run('play', 'ended'), { phase: 'exit', face: 'video' });
+    assert.deepEqual(run('play', 'ended', 'done'), { phase: 'off', face: 'video' });
+    // A clip that started is cut off only well after its 2.2 s.
+    assert.ok(introVideo.startTimeoutMs < introVideo.maxMs);
+    assert.ok(introVideo.maxMs > 2200 + 1000);
+  });
+
+  it('skips on a tap at any point before it is gone', () => {
+    for (const before of [[], ['play'], ['play', 'ended'], ['play', 'failed']] as IntroEvent[][]) {
+      const skipped = run(...before, 'tap');
+      assert.equal(skipped.phase, 'skip', before.join());
+      assert.deepEqual(nextIntro(skipped, 'tap'), skipped);
+      // Late news from the video or the start decision does not bring it back.
+      for (const late of ['play', 'ended', 'failed'] as IntroEvent[]) assert.deepEqual(nextIntro(skipped, late), skipped);
+      assert.equal(nextIntro(skipped, 'done').phase, 'off');
+    }
+  });
+
+  it('never shows under reduced motion or a second time in one run', () => {
+    assert.deepEqual(run('quiet'), { phase: 'off', face: 'none' });
+    for (const e of ['play', 'tap', 'ended', 'failed', 'done'] as IntroEvent[]) assert.equal(run('quiet', e).phase, 'off');
+  });
+
+  it('falls back to the logo motion when the video cannot play', () => {
+    assert.deepEqual(run('play', 'failed'), { phase: 'logo', face: 'logo' });
+    // A late error or end from the dropped video changes nothing.
+    assert.deepEqual(run('play', 'failed', 'failed', 'ended'), { phase: 'logo', face: 'logo' });
+    assert.equal(run('play', 'failed', 'done').phase, 'off');
+    // Once the clip has ended, an error no longer starts the logo motion.
+    assert.equal(run('play', 'ended', 'failed').phase, 'exit');
   });
 });
 

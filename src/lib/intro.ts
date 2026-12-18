@@ -1,6 +1,9 @@
-// Opening handshake. The whole logo fades in and grows gently from a little
-// smaller, the three sparks pop in one by one, a short hold, then the intro
-// fades into the app. introPose is the whole motion as a function of time, so
+// Opening handshake. On a cold start the intro video plays
+// (assets/brand/intro/intro-portrait.mp4, portrait, about 2.2 s, no audio) and
+// then the intro fades into the app. If the video cannot play, the coded logo
+// motion below plays instead: the whole logo fades in and grows gently from a
+// little smaller, the three sparks pop in one by one, a short hold, then the
+// intro fades into the app. introPose is the whole motion as a function of time, so
 // the component runs one clock and the frames can be checked without a device.
 export const introMotion = {
   logoMs: 780,
@@ -62,6 +65,44 @@ export function introPose(t: number): IntroPose {
     sparks,
     exit: e * e,
   };
+}
+
+// How long the intro waits for its video.
+export const introVideo = {
+  // No first frame by then: play the coded logo motion instead.
+  startTimeoutMs: 2500,
+  // The clip is about 2.2 s; once it has played this long it counts as ended.
+  maxMs: 4000,
+} as const;
+
+// hold: purple plate before the first effect; video or logo: playing; exit:
+// fading into the app after the video; skip: a tap's quick fade; off: gone.
+export type IntroPhase = 'hold' | 'video' | 'logo' | 'exit' | 'skip' | 'off';
+// What the plate shows; it stays through exit and skip.
+export type IntroFace = 'none' | 'video' | 'logo';
+export type IntroState = { phase: IntroPhase; face: IntroFace };
+// play / quiet: the start decision (shouldPlayIntro). ended / failed: from the
+// video. done: the current fade or logo motion finished.
+export type IntroEvent = 'play' | 'quiet' | 'ended' | 'failed' | 'tap' | 'done';
+
+export const introStart: IntroState = { phase: 'hold', face: 'none' };
+
+export function nextIntro(state: IntroState, event: IntroEvent): IntroState {
+  const { phase, face } = state;
+  if (phase === 'off') return state;
+  if (event === 'tap') return phase === 'skip' ? state : { phase: 'skip', face };
+  switch (phase) {
+    case 'hold':
+      if (event === 'play') return { phase: 'video', face: 'video' };
+      if (event === 'quiet') return { phase: 'off', face };
+      return state;
+    case 'video':
+      if (event === 'ended') return { phase: 'exit', face };
+      if (event === 'failed') return { phase: 'logo', face: 'logo' };
+      return state;
+    default:
+      return event === 'done' ? { phase: 'off', face } : state;
+  }
 }
 
 // One play per cold start. Reduced motion skips it; a reload is a new start.
