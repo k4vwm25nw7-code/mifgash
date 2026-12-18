@@ -36,7 +36,7 @@ import {
   type ReportTargetType,
 } from './moderation';
 import { hasAdminAccess } from './nav';
-import { shouldSyncBookingStatus } from './googleCalendar';
+import { shouldSyncBookingStatus, type CalendarAudience } from './googleCalendar';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config';
 import { getSupabase } from './supabase';
 import { fetchAll } from './paging';
@@ -604,7 +604,11 @@ export async function bookSlot(
     })
     .single<BookingResult>();
   if (error) throw bookingCallError(error);
-  return data as BookingResult;
+  const result = data as BookingResult;
+  // A pro with automatic confirmation confirms on booking, so the lesson goes
+  // to the calendars now. Never block the booking on it.
+  if (result.booking_status === 'confirmed') void syncGoogleCalendarBooking(result.booking_id).catch(() => {});
+  return result;
 }
 
 export async function rescheduleBooking(bookingId: string, startsAt: string): Promise<BookingResult> {
@@ -640,10 +644,9 @@ export type GoogleCalendarStatus = {
   connected_at: string | null;
 };
 
-export async function getGoogleCalendarStatus(): Promise<GoogleCalendarStatus> {
-  const row = check(
-    await getSupabase().rpc('my_google_calendar_status').maybeSingle<GoogleCalendarStatus>(),
-  );
+export async function getGoogleCalendarStatus(audience: CalendarAudience): Promise<GoogleCalendarStatus> {
+  const fn = audience === 'student' ? 'my_student_google_calendar_status' : 'my_google_calendar_status';
+  const row = check(await getSupabase().rpc(fn).maybeSingle<GoogleCalendarStatus>());
   return {
     connected: row?.connected === true,
     google_email: row?.google_email ?? null,
@@ -657,7 +660,7 @@ export async function googleCalendarConnectForm(): Promise<{ action: string; acc
   return { action: googleCalendarAuthUrl(), accessToken: data.session.access_token };
 }
 
-export async function disconnectGoogleCalendar(): Promise<void> {
+export async function disconnectGoogleCalendar(audience: CalendarAudience): Promise<void> {
   const { data, error } = await getSupabase().auth.getSession();
   if (error || !data.session) throw new Error('not signed in');
   const res = await fetch(googleCalendarAuthUrl(), {
@@ -667,7 +670,7 @@ export async function disconnectGoogleCalendar(): Promise<void> {
       apikey: SUPABASE_ANON_KEY,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ action: 'disconnect' }),
+    body: JSON.stringify(audience === 'student' ? { action: 'disconnect', audience } : { action: 'disconnect' }),
   });
   if (!res.ok) throw new Error('disconnect failed');
 }

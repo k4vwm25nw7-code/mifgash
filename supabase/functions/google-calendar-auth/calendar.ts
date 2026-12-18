@@ -25,6 +25,7 @@ export const GCAL_COPY = {
   disconnectYes: 'ניתוק',
   cancel: 'ביטול',
   bannerConnected: 'היומן חובר. כל שיעור שתאשר יתווסף אליו.',
+  bannerConnectedStudent: 'היומן חובר. כל שיעור שיאושר יתווסף אליו.',
   bannerError: 'לא הצלחנו לחבר את היומן. נסו שוב.',
   notConfigured: 'חיבור היומן עדיין לא הוגדר. זה יתווסף בקרוב.',
   loadError: 'לא ניתן לטעון את חיבור היומן.',
@@ -34,6 +35,34 @@ export const GCAL_COPY = {
 } as const;
 
 export type GcalBanner = 'connected' | 'error' | 'unconfigured';
+
+// Whose calendar a connection is for. A request without an audience is a pro's
+// (the original flow); a student sends audience=student.
+export type CalendarAudience = 'tutor' | 'student';
+
+export function calendarAudience(value: unknown): CalendarAudience {
+  return value === 'student' ? 'student' : 'tutor';
+}
+
+// A pro needs a tutors row; a student needs a family membership (every student
+// login has one).
+export function mayConnectCalendar(
+  audience: CalendarAudience,
+  account: { hasTutorRow: boolean; hasFamilyRow: boolean },
+): boolean {
+  return audience === 'student' ? account.hasFamilyRow : account.hasTutorRow;
+}
+
+// The service-only tables and key column of each audience.
+export function calendarTables(audience: CalendarAudience): {
+  tokens: 'tutor_google_calendar_tokens' | 'student_google_calendar_tokens';
+  states: 'tutor_google_oauth_states' | 'student_google_oauth_states';
+  key: 'tutor_id' | 'user_id';
+} {
+  return audience === 'student'
+    ? { tokens: 'student_google_calendar_tokens', states: 'student_google_oauth_states', key: 'user_id' }
+    : { tokens: 'tutor_google_calendar_tokens', states: 'tutor_google_oauth_states', key: 'tutor_id' };
+}
 
 export type GoogleCalendarConfig = {
   clientId: string;
@@ -112,6 +141,10 @@ export function bookingCalendarUrl(): string {
   return `${PROFILE_RETURN_ORIGIN}/dashboard`;
 }
 
+export function studentBookingCalendarUrl(): string {
+  return `${PROFILE_RETURN_ORIGIN}/my-bookings`;
+}
+
 export function googleConsentUrl(args: { clientId: string; redirectUri: string; state: string }): string {
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
   url.searchParams.set('client_id', args.clientId);
@@ -185,8 +218,8 @@ export function gcalQueryFeedback(value: string | string[] | undefined): GcalBan
   return null;
 }
 
-export function gcalBannerText(kind: GcalBanner): string {
-  if (kind === 'connected') return GCAL_COPY.bannerConnected;
+export function gcalBannerText(kind: GcalBanner, audience: CalendarAudience = 'tutor'): string {
+  if (kind === 'connected') return audience === 'student' ? GCAL_COPY.bannerConnectedStudent : GCAL_COPY.bannerConnected;
   if (kind === 'unconfigured') return GCAL_COPY.notConfigured;
   return GCAL_COPY.bannerError;
 }
@@ -343,6 +376,25 @@ export type SyncBooking = {
   bookingUrl: string;
   bookingId?: string;
 };
+
+// The student logins whose calendars get a booking: every parent of the
+// family and a child login linked to the booking's profile, never a sibling.
+export function studentCalendarUserIds(
+  members: { user_id: string; role: string; student_profile_id: string | null }[],
+  studentProfileId: string,
+): string[] {
+  const ids = new Set<string>();
+  for (const m of members) {
+    if (m.role === 'parent' || (m.role === 'child' && m.student_profile_id === studentProfileId)) ids.add(m.user_id);
+  }
+  return [...ids];
+}
+
+// The student's copy of a booking: the title names the pro instead of the
+// student, the link opens my lessons, and the event id is the student's own.
+export function studentSyncBooking(booking: SyncBooking, tutorName: string, eventId: string | null): SyncBooking {
+  return { ...booking, studentName: tutorName, eventId, bookingUrl: studentBookingCalendarUrl() };
+}
 
 export type SyncPlan =
   | { action: 'skip'; reason: 'not_connected' | 'no_event' }

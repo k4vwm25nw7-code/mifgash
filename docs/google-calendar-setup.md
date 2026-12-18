@@ -1,6 +1,6 @@
-# Google Calendar for pros
+# Google Calendar for pros and students
 
-A pro connects Google Calendar once from the profile screen. Confirming a lesson creates an event; cancelling a confirmed lesson deletes it. The booking still succeeds when Google is down, the pro is not connected, or the secrets below are missing.
+A pro or a student connects Google Calendar once from the profile screen. Confirming a lesson creates an event in each connected calendar (the pro's, and the student's); cancelling, declining or moving a confirmed lesson deletes or replaces it. The booking still succeeds when Google is down, nobody is connected, or the secrets below are missing. Students use the same OAuth client, redirect URI and secrets as pros.
 
 No secret belongs in this repo. The anon key already in `src/lib/config.ts` is public. The three values below are Supabase function secrets only.
 
@@ -14,7 +14,7 @@ No secret belongs in this repo. The anon key already in `src/lib/config.ts` is p
    - Scopes (Data access): add exactly
      - `https://www.googleapis.com/auth/calendar.events`
      - `https://www.googleapis.com/auth/userinfo.email`
-   - While the app is in **Testing**, add each pro's Google account under Test users. Unlisted accounts cannot complete consent. Publishing the app is a separate Google verification step and is not required for test users.
+   - While the app is in **Testing**, add each pro's and student's Google account under Test users. Unlisted accounts cannot complete consent. Publishing the app is a separate Google verification step and is not required for test users.
 4. APIs & Services → Credentials → Create credentials → OAuth client ID → **Web application**.
 5. Authorized redirect URI (exact, one entry):
 
@@ -61,4 +61,6 @@ Apply `supabase/migrations/*_google_calendar.sql` with `npm run db:apply` before
 
 Disconnect revokes the refresh token (best effort) and deletes the row. Events already on the calendar stay there. Cancelling a lesson deletes that lesson's event. Deleting an account does not call Google.
 
-Confirm, decline, cancel, and reschedule in the app call `google-calendar-sync` after the booking RPC has succeeded. The call is not awaited. A 404 or 410 from Google on delete is treated as already gone.
+Students: `student_google_calendar_tokens` (keyed by login, same columns), `student_google_oauth_states` and `student_google_calendar_events` (one event id per booking and student login) have RLS on and no client grants (migration `*_student_google_calendar.sql`). The signed-in student reads only `my_student_google_calendar_status()`. The connect and disconnect requests send `audience=student`; that flow needs a family membership (every student login), while a request without an audience is the pro flow and still needs a tutors row. The callback knows whose connection it is from the nonce table that held its nonce. Each booking reaches the family's parents and a child login linked to the booking's profile, never a sibling; the event title names the pro and links to my lessons.
+
+Confirm, decline, cancel, and reschedule in the app, and a booking that a pro confirms automatically, call `google-calendar-sync` after the booking RPC has succeeded. The call is not awaited. A 404 or 410 from Google on delete is treated as already gone.

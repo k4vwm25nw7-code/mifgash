@@ -1,8 +1,9 @@
-// Creates or deletes the pro's Google Calendar event after a booking change.
+// Creates or deletes the pro's and the students' Google Calendar events after
+// a booking change.
 // verify_jwt stays on. A Google or config failure is not a booking failure:
 // the handler answers 200 with ok:false, or 503 when the secrets are missing.
 // Logs are fixed strings: never a token, an email, or an event id.
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 import {
   bookingCalendarUrl,
@@ -10,7 +11,10 @@ import {
   runCalendarSync,
   safeEventId,
   stringList,
+  studentCalendarUserIds,
+  studentSyncBooking,
   type StoredTokens,
+  type SyncOutcome,
   type SyncBooking,
 } from './calendar.ts';
 
@@ -87,7 +91,7 @@ Deno.serve(async (req) => {
   const loaded = await db
     .from('bookings')
     .select(
-      'id, status, tutor_id, student_name, starts_at, ends_at, google_calendar_event_id, lesson_types(name), tutors(online, in_person, at_home, regions)',
+      'id, status, tutor_id, student_profile_id, student_name, starts_at, ends_at, google_calendar_event_id, lesson_types(name), tutors(display_name, online, in_person, at_home, regions)',
     )
     .eq('id', bookingId)
     .maybeSingle();
@@ -95,39 +99,18 @@ Deno.serve(async (req) => {
     console.error('google-calendar-sync: booking read failed');
     return json(200, { ok: false });
   }
+  type TutorFields = { display_name: string | null; online: boolean; in_person: boolean; at_home: boolean; regions: string[] | null };
   const row = loaded.data as {
     status: string;
     tutor_id: string | null;
+    student_profile_id: string | null;
     student_name: string | null;
     starts_at: string;
     ends_at: string;
     google_calendar_event_id: string | null;
     lesson_types: { name: string } | { name: string }[] | null;
-    tutors:
-      | { online: boolean; in_person: boolean; at_home: boolean; regions: string[] | null }
-      | { online: boolean; in_person: boolean; at_home: boolean; regions: string[] | null }[]
-      | null;
+    tutors: TutorFields | TutorFields[] | null;
   };
-  let tokens: StoredTokens | null = null;
-  if (row.tutor_id) {
-    const tokenRow = await db
-      .from('tutor_google_calendar_tokens')
-      .select('refresh_token, access_token, access_token_expires_at, calendar_id')
-      .eq('tutor_id', row.tutor_id)
-      .maybeSingle();
-    if (tokenRow.error) {
-      console.error('google-calendar-sync: token read failed');
-      return json(200, { ok: false });
-    }
-    if (tokenRow.data?.refresh_token) {
-      tokens = {
-        refreshToken: tokenRow.data.refresh_token,
-        accessToken: tokenRow.data.access_token,
-        accessTokenExpiresAt: tokenRow.data.access_token_expires_at,
-        calendarId: tokenRow.data.calendar_id || 'primary',
-      };
-    }
-  }
   const tutor = one(row.tutors);
   const lesson = one(row.lesson_types);
   const booking: SyncBooking = {
@@ -144,6 +127,21 @@ Deno.serve(async (req) => {
     bookingUrl: bookingCalendarUrl(),
     bookingId,
   };
+  const studentsOk = await syncStudents(db, config, bookingId, row.student_profile_id, booking, tutor?.display_name ?? '');
+
+  let tokens: StoredTokens | null = null;
+  if (row.tutor_id) {
+    const tokenRow = await db
+      .from('tutor_google_calendar_tokens')
+      .select('refresh_token, access_token, access_token_expires_at, calendar_id')
+      .eq('tutor_id', row.tutor_id)
+      .maybeSingle();
+    if (tokenRow.error) {
+      console.error('google-calendar-sync: token read failed');
+      return json(200, { ok: false });
+    }
+    if (tokenRow.data?.refresh_token) tokens = storedTokens(tokenRow.data);
+  }
   let outcome;
   try {
     outcome = await runCalendarSync({
@@ -175,5 +173,114 @@ Deno.serve(async (req) => {
     if (saved.error) console.error('google-calendar-sync: event save failed');
   }
   if (!outcome.ok) console.error('google-calendar-sync: google request failed');
-  return json(200, { ok: outcome.ok, skipped: outcome.skipped ?? null });
+  return json(200, { ok: outcome.ok && studentsOk, skipped: outcome.skipped ?? null });
 });
+
+type TokenRow = {
+  refresh_token: string;
+  access_token: string | null;
+  access_token_expires_at: string | null;
+  calendar_id: string | null;
+};
+
+function storedTokens(row: TokenRow): StoredTokens {
+  return {
+    refreshToken: row.refresh_token,
+    accessToken: row.access_token,
+    accessTokenExpiresAt: row.access_token_expires_at,
+    calendarId: row.calendar_id || 'primary',
+  };
+}
+
+// Each connected student login of the booking's family gets its own event,
+// stored per login in student_google_calendar_events. Returns false when any
+// read or Google request failed; the booking change stands either way.
+async function syncStudents(
+  db: SupabaseClient,
+  config: { clientId: string; clientSecret: string },
+  bookingId: string,
+  studentProfileId: string | null,
+  booking: SyncBooking,
+  tutorName: string,
+): Promise<boolean> {
+  if (!studentProfileId) return true;
+  const profile = await db.from('student_profiles').select('family_id').eq('id', studentProfileId).maybeSingle();
+  if (profile.error) {
+    console.error('google-calendar-sync: student read failed');
+    return false;
+  }
+  if (!profile.data) return true;
+  const members = await db
+    .from('family_members')
+    .select('user_id, role, student_profile_id')
+    .eq('family_id', profile.data.family_id);
+  if (members.error) {
+    console.error('google-calendar-sync: student read failed');
+    return false;
+  }
+  const userIds = studentCalendarUserIds(members.data ?? [], studentProfileId);
+  if (!userIds.length) return true;
+  const [tokenRows, eventRows] = await Promise.all([
+    db
+      .from('student_google_calendar_tokens')
+      .select('user_id, refresh_token, access_token, access_token_expires_at, calendar_id')
+      .in('user_id', userIds),
+    db.from('student_google_calendar_events').select('user_id, event_id').eq('booking_id', bookingId),
+  ]);
+  if (tokenRows.error || eventRows.error) {
+    console.error('google-calendar-sync: student token read failed');
+    return false;
+  }
+  const events = new Map<string, string>();
+  for (const event of eventRows.data ?? []) events.set(event.user_id, event.event_id);
+  let ok = true;
+  for (const tokenRow of tokenRows.data ?? []) {
+    if (!tokenRow.refresh_token) continue;
+    const eventId = events.get(tokenRow.user_id) ?? null;
+    let outcome: SyncOutcome;
+    try {
+      outcome = await runCalendarSync({
+        booking: studentSyncBooking(booking, tutorName, eventId),
+        tokens: storedTokens(tokenRow),
+        config,
+        nowMs: Date.now(),
+        fetchImpl: fetch,
+      });
+    } catch {
+      console.error('google-calendar-sync: student sync failed');
+      ok = false;
+      continue;
+    }
+    if (outcome.tokenUpdate) {
+      const patch: { access_token: string; access_token_expires_at: string; updated_at: string; refresh_token?: string } = {
+        access_token: outcome.tokenUpdate.accessToken,
+        access_token_expires_at: outcome.tokenUpdate.expiresAt,
+        updated_at: new Date().toISOString(),
+      };
+      if (outcome.tokenUpdate.refreshToken) patch.refresh_token = outcome.tokenUpdate.refreshToken;
+      const saved = await db.from('student_google_calendar_tokens').update(patch).eq('user_id', tokenRow.user_id);
+      if (saved.error) console.error('google-calendar-sync: student token update failed');
+    }
+    if (outcome.clearEventId) {
+      const cleared = await db
+        .from('student_google_calendar_events')
+        .delete()
+        .eq('booking_id', bookingId)
+        .eq('user_id', tokenRow.user_id);
+      if (cleared.error) console.error('google-calendar-sync: student event clear failed');
+    } else if (outcome.ok && outcome.eventId && outcome.eventId !== eventId && safeEventId(outcome.eventId)) {
+      const saved = await db.from('student_google_calendar_events').upsert({
+        booking_id: bookingId,
+        user_id: tokenRow.user_id,
+        event_id: outcome.eventId,
+        updated_at: new Date().toISOString(),
+      });
+      if (saved.error) console.error('google-calendar-sync: student event save failed');
+    }
+    if (!outcome.ok) {
+      console.error('google-calendar-sync: student google request failed');
+      ok = false;
+    }
+  }
+  return ok;
+}

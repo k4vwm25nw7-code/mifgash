@@ -62,7 +62,7 @@ test('a pro sees the Google Calendar card and the return banner', async ({ brows
     await expect(page.getByRole('heading', { name: 'יומן גוגל' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'חיבור ליומן גוגל' })).toBeVisible();
     await page.goto('profile?gcal=connected');
-    const connected = page.getByRole('alert').filter({ hasText: 'היומן חובר' });
+    const connected = page.getByRole('alert').filter({ hasText: 'היומן חובר. כל שיעור שתאשר יתווסף אליו.' });
     await expect(connected).toBeVisible();
     const title = page.getByRole('heading', { name: 'יומן גוגל' });
     const [titleRight, bannerRight] = await Promise.all([
@@ -81,14 +81,17 @@ test('a pro sees the Google Calendar card and the return banner', async ({ brows
   });
 });
 
-test('a student does not see the Google Calendar card', async ({ browser }) => {
+test('a student sees the Google Calendar card and the student return banner', async ({ browser }) => {
   const { student } = readState().users;
   const context = await signedInContext(browser, student.session);
   try {
     const page = await context.newPage();
     await page.goto('profile');
-    await expect(page.getByRole('switch', { name: 'קבלת עדכונים בווטסאפ' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'יומן גוגל' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'יומן גוגל' })).toBeVisible();
+    await page.goto('profile?gcal=connected');
+    await expect(page.getByRole('alert').filter({ hasText: 'היומן חובר. כל שיעור שיאושר יתווסף אליו.' })).toBeVisible();
+    await page.goto('profile?gcal=unconfigured');
+    await expect(page.getByRole('alert').filter({ hasText: 'חיבור היומן עדיין לא הוגדר' })).toBeVisible();
   } finally {
     await context.close();
   }

@@ -1,12 +1,13 @@
-// Google Calendar tokens are service-role only. Skips until the migration is
-// applied. Users are test-gcal680-* so a parallel cleanup does not delete them,
-// and this file deletes them itself. Never touches the protected tutor.
+// Google Calendar tokens are service-role only. Each block skips until its
+// migration is applied. Users are test-gcal680-* (pro card) and test-gcal1010-*
+// (student card) so a parallel cleanup does not delete them, and this file
+// deletes them itself. Never touches the protected tutor.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 
 import { adminClient, anonClient } from '../helpers.mjs';
-import { signInAs } from '../../scripts/lib/supabase-admin.mjs';
+import { SUPABASE_ANON_KEY, SUPABASE_URL, signInAs } from '../../scripts/lib/supabase-admin.mjs';
 
 const PROTECTED_TUTOR_ID = '502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa';
 const REF = process.env.SUPABASE_PROJECT_REF ?? 'splafkvueovbfavyllfd';
@@ -26,8 +27,8 @@ async function managementQuery(query) {
   return res.json();
 }
 
-async function makeLogin(role) {
-  const email = `test-gcal680-${randomUUID()}@example.com`;
+async function makeLogin(role, prefix = 'gcal680') {
+  const email = `test-${prefix}-${randomUUID()}@example.com`;
   const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
   if (error) throw error;
   created.push(data.user.id);
@@ -52,15 +53,34 @@ async function makeLogin(role) {
       .eq('tutor_id', data.user.id);
     return { id: data.user.id, email, client };
   }
-  const { client } = await signInAs(admin, email);
-  return { id: data.user.id, email, client };
+  const { client, session } = await signInAs(admin, email);
+  return { id: data.user.id, email, client, session };
+}
+
+// The deployed connect function, as the app calls it with a JSON body.
+async function callAuthFunction(accessToken, body) {
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/google-calendar-auth`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      apikey: SUPABASE_ANON_KEY,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  });
+  await res.text();
+  return res.status;
 }
 
 let ready = false;
+let studentReady = false;
 
 before(async () => {
-  const rows = await managementQuery("select to_regclass('public.tutor_google_calendar_tokens') as name");
+  const rows = await managementQuery(
+    "select to_regclass('public.tutor_google_calendar_tokens') as name, to_regclass('public.student_google_calendar_tokens') as student",
+  );
   ready = rows[0]?.name != null;
+  studentReady = rows[0]?.student != null;
 });
 
 after(async () => {
@@ -142,5 +162,111 @@ describe('google calendar tokens', () => {
 
     const eventRead = await tutor.client.from('bookings').select('google_calendar_event_id').limit(1);
     assert.ok(eventRead.error, 'event id is not granted');
+  });
+});
+
+describe('student google calendar tokens', () => {
+  it('hides student tokens and events from clients and shows the student only their email', async (t) => {
+    if (!studentReady) {
+      t.skip('student google calendar migration is not applied');
+      return;
+    }
+    const student = await makeLogin('student', 'gcal1010');
+    const other = await makeLogin('student', 'gcal1010');
+
+    const privileges = await managementQuery(`
+      select
+        has_table_privilege('anon', 'public.student_google_calendar_tokens', 'SELECT') as anon_select,
+        has_table_privilege('authenticated', 'public.student_google_calendar_tokens', 'SELECT') as auth_select,
+        has_table_privilege('authenticated', 'public.student_google_calendar_tokens', 'INSERT') as auth_insert,
+        has_table_privilege('authenticated', 'public.student_google_calendar_tokens', 'UPDATE') as auth_update,
+        has_table_privilege('authenticated', 'public.student_google_oauth_states', 'SELECT') as auth_state,
+        has_table_privilege('anon', 'public.student_google_oauth_states', 'INSERT') as anon_state,
+        has_table_privilege('authenticated', 'public.student_google_calendar_events', 'SELECT') as auth_events,
+        has_table_privilege('authenticated', 'public.student_google_calendar_events', 'INSERT') as auth_events_insert,
+        (select bool_and(relrowsecurity) from pg_class where oid in (
+          'public.student_google_calendar_tokens'::regclass,
+          'public.student_google_oauth_states'::regclass,
+          'public.student_google_calendar_events'::regclass
+        )) as rls_on,
+        has_function_privilege('anon', 'public.my_student_google_calendar_status()', 'EXECUTE') as anon_fn,
+        has_function_privilege('authenticated', 'public.my_student_google_calendar_status()', 'EXECUTE') as auth_fn
+    `);
+    assert.deepEqual(privileges[0], {
+      anon_select: false,
+      auth_select: false,
+      auth_insert: false,
+      auth_update: false,
+      auth_state: false,
+      anon_state: false,
+      auth_events: false,
+      auth_events_insert: false,
+      rls_on: true,
+      anon_fn: false,
+      auth_fn: true,
+    });
+
+    const hidden = await student.client.from('student_google_calendar_tokens').select('refresh_token');
+    assert.ok(hidden.error, 'student must not read tokens');
+    const inserted = await student.client
+      .from('student_google_calendar_tokens')
+      .insert({ user_id: student.id, refresh_token: 'should-not-insert' });
+    assert.ok(inserted.error, 'student must not write tokens');
+    const events = await student.client.from('student_google_calendar_events').select('event_id');
+    assert.ok(events.error, 'student must not read event ids');
+    const anonFn = await anon.rpc('my_student_google_calendar_status');
+    assert.ok(anonFn.error, 'anon must not call the status RPC');
+
+    const empty = await student.client.rpc('my_student_google_calendar_status').maybeSingle();
+    assert.ifError(empty.error);
+    assert.equal(empty.data.connected, false);
+    assert.equal(empty.data.google_email, null);
+
+    const { error: saveError } = await admin.from('student_google_calendar_tokens').insert({
+      user_id: student.id,
+      refresh_token: 'refresh-token-test-value',
+      access_token: 'access-token-test-value',
+      google_email: 'student-gcal1010@example.com',
+    });
+    assert.ifError(saveError);
+
+    const mine = await student.client.rpc('my_student_google_calendar_status').maybeSingle();
+    assert.ifError(mine.error);
+    assert.equal(mine.data.connected, true);
+    assert.equal(mine.data.google_email, 'student-gcal1010@example.com');
+    assert.equal(JSON.stringify(mine.data).includes('refresh-token'), false);
+    assert.equal(JSON.stringify(mine.data).includes('access-token'), false);
+
+    const theirs = await other.client.rpc('my_student_google_calendar_status').maybeSingle();
+    assert.ifError(theirs.error);
+    assert.equal(theirs.data.connected, false, 'another student does not see this connection');
+    const pro = await student.client.rpc('my_google_calendar_status').maybeSingle();
+    assert.ifError(pro.error);
+    assert.equal(pro.data, null, 'the pro status stays empty for a student');
+  });
+
+  it('lets a student start and end a connection, but not as a pro', async (t) => {
+    if (!studentReady || process.env.GCAL_STUDENT_FUNCTION_DEPLOYED !== '1') {
+      t.skip('set GCAL_STUDENT_FUNCTION_DEPLOYED=1 once google-calendar-auth with student support is deployed');
+      return;
+    }
+    const student = await makeLogin('student', 'gcal1010');
+    const token = student.session.access_token;
+    // 503 while the Google secrets are not set; 200 with a consent URL once they are.
+    const start = await callAuthFunction(token, { action: 'start', audience: 'student' });
+    assert.ok(start === 200 || start === 503, `student start answered ${start}`);
+    assert.equal(await callAuthFunction(token, { action: 'disconnect', audience: 'student' }), 200);
+    assert.equal(await callAuthFunction(token, { action: 'start' }), 403, 'a student is not a pro');
+    assert.equal(await callAuthFunction(token, { action: 'disconnect' }), 403, 'a student is not a pro');
+
+    const nonces = await admin.from('student_google_oauth_states').select('user_id').eq('user_id', student.id);
+    assert.ifError(nonces.error);
+    assert.equal(nonces.data.length, start === 200 ? 1 : 0);
+
+    // A login without a family membership is not a student.
+    const { error: leaveError } = await admin.from('family_members').delete().eq('user_id', student.id);
+    assert.ifError(leaveError);
+    assert.equal(await callAuthFunction(token, { action: 'disconnect', audience: 'student' }), 403);
+    assert.equal(await callAuthFunction(SUPABASE_ANON_KEY, { action: 'start', audience: 'student' }), 401);
   });
 });
