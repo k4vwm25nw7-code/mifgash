@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -91,8 +91,6 @@ function touchListY(list: readonly { pageY?: number; clientY?: number }[] | unde
   if (typeof point.pageY === 'number') return point.pageY;
   return typeof point.clientY === 'number' ? point.clientY : null;
 }
-
-const logo = require('@/assets/images/logo.webp');
 
 const BAR_HEIGHT = 60;
 const SEARCH_PILL = 60;
@@ -807,14 +805,6 @@ export default function Browse() {
         </Animated.View>
         <View style={styles.barRow}>
           <View style={styles.brand}>
-            <Image
-              source={logo}
-              style={styles.logo}
-              accessibilityIgnoresInvertColors
-              aria-hidden
-              accessible={false}
-              importantForAccessibility="no"
-            />
             <Text style={styles.wordmark}>COMEN</Text>
           </View>
           <View style={styles.barActions}>
@@ -1059,7 +1049,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  logo: { width: 30, height: 30 },
   wordmark: { ...type.heading, fontFamily: 'Rowdies', fontWeight: '400', fontSize: 22, lineHeight: 28, color: colors.onPrimary },
   barActions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   // Overlays the compact buttons on the left edge, so the faded pill takes no layout width.
