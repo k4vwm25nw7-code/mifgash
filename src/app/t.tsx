@@ -1,7 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
 
+import { AmbientBackground } from '@/components/AmbientBackground';
 import { LoadingState } from '@/components/States';
+import { colors } from '@/components/theme';
 import { expandTutorId } from '@/lib/domain';
 
 // Short public profile link: /t?id=<22-char id> redirects to /tutor?id=<uuid>.
@@ -15,5 +18,14 @@ export default function ShortTutorLink() {
     else router.replace('/');
   }, [id]);
 
-  return <LoadingState label="טוענים את הפרופיל" />;
+  return (
+    <View style={styles.page}>
+      <AmbientBackground sheet={false} />
+      <LoadingState label="טוענים את הפרופיל" />
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.background },
+});

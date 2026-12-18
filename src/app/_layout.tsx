@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { Platform, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
+import { AmbientBackground } from '@/components/AmbientBackground';
 import { FavoriteUndoBanner } from '@/components/FavoriteUndoBanner';
 import { SignupNameGate } from '@/components/SignupNameGate';
 import { Intro } from '@/components/Intro';
@@ -38,10 +39,11 @@ function refreshAfterChunkFailure(): void {
 
 function ChunkLoadFailed({ onRefresh }: { onRefresh: () => void }) {
   return (
-    <View
-      testID="chunk-load-failed"
-      style={{ flex: 1, backgroundColor: colors.background, padding: space.lg, justifyContent: 'center' }}>
-      <ErrorState message={CHUNK_FAIL_MESSAGE} retryTitle="רענון" onRetry={onRefresh} />
+    <View testID="chunk-load-failed" style={{ flex: 1, backgroundColor: colors.background }}>
+      <AmbientBackground sheet={false} />
+      <View style={{ flex: 1, padding: space.lg, justifyContent: 'center' }}>
+        <ErrorState message={CHUNK_FAIL_MESSAGE} retryTitle="רענון" onRetry={onRefresh} />
+      </View>
     </View>
   );
 }

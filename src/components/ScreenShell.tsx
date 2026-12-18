@@ -8,6 +8,7 @@ import type { Role } from '@/lib/api';
 import { menuBackFallback } from '@/lib/nav';
 import { useKeyboardInset } from '@/lib/useKeyboardInset';
 
+import { AmbientBackground } from './AmbientBackground';
 import { Glass } from './Glass';
 import { WhatsappConsentPrompt } from './WhatsappConsentPrompt';
 import { BackChevron } from './Icon';
@@ -75,13 +76,15 @@ export function ScreenShell({ title, subtitle, summary, back = backToBrowse, foo
   const tabPad = inTabs ? bottom + TAB_BAR_CLEAR : 0;
   const footerPad = footer ? bottom + FOOTER_SPACE : 0;
   const webLift = Platform.OS === 'web' ? lift : 0;
-  const contentPad = Math.max(footerPad, 0) + webLift;
+  // Inside the sheet, so the contours run to the bottom of the screen (under the
+  // tab bar and the footer) while the last control still clears them.
+  const contentPad = Math.max(tabPad, footerPad) + webLift;
   return (
     <View style={styles.page}>
       <PageTitle title={title} />
       <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
-          style={[styles.page, tabPad > 0 && { marginBottom: tabPad }]}
+          style={styles.page}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           refreshControl={
@@ -94,7 +97,7 @@ export function ScreenShell({ title, subtitle, summary, back = backToBrowse, foo
               />
             ) : undefined
           }
-          contentContainerStyle={contentPad > 0 ? { paddingBottom: contentPad } : undefined}>
+          contentContainerStyle={{ flexGrow: 1 }}>
           <View style={[styles.hero, { paddingTop: top }]}>
             <View style={styles.heroColumn}>
               <View style={styles.barRow}>
@@ -121,9 +124,12 @@ export function ScreenShell({ title, subtitle, summary, back = backToBrowse, foo
               {summary}
             </View>
           </View>
-          <View style={styles.body}>
-            {children}
-            <WhatsappConsentPrompt />
+          <View style={styles.sheet}>
+            <AmbientBackground />
+            <View style={[styles.body, contentPad > 0 && { paddingBottom: space.xxl + contentPad }]}>
+              {children}
+              <WhatsappConsentPrompt />
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -180,15 +186,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xs,
     marginTop: -space.sm,
   },
-  body: {
-    ...ui.screen,
+  // Full-width light sheet under the hero. The column inside stays at ui.screen's width.
+  sheet: {
     marginTop: -radius.sheet,
-    paddingTop: space.xl,
-    paddingBottom: space.xxl,
-    gap: space.lg,
+    flexGrow: 1,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
     backgroundColor: colors.background,
+  },
+  body: {
+    ...ui.screen,
+    paddingTop: space.xl,
+    paddingBottom: space.xxl,
+    gap: space.lg,
   },
   footer: {
     position: 'absolute',
