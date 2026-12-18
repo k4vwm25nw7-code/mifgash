@@ -19,3 +19,29 @@ Rules:
 - Do not change public URLs and do not touch PR #300. Do not redirect mifgash-il. Do not resubmit WhatsApp templates.
 - Write the findings to docs/e2e-scan-2026-12-18.md: what was checked, what passed, what was fixed (with PR), and what is left for Gilad to decide.
 - Small fix PRs may be squash-merged when pr-checks.yml passes and the merge rule allows it. Risky changes stay open.
+
+
+---
+## Result (2026-12-18 22:15, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 24 min
+
+rt sheet no longer spins forever, and a sixth alert from the profile shows the five-alert limit. That is on main as [PR #316](https://github.com/k4vwm25nw7-code/mifgash/pull/316). Findings are in `docs/e2e-scan-2026-12-18.md`.
+
+**Merged:** yes. No migration. `pr-checks.yml` on the branch passed (typecheck, lint, 765 unit tests, web build). Deploy to Cloudflare Pages on main succeeded (both `comen-il` and `mifgash-il`).
+
+**What was wrong**
+- "צור" on the profile opened the search filter sheet with no result count. The sheet treats a missing count as "still loading", so "הצגת תוצאות" spun and never finished (`FilterSheet.tsx` counting flag, `profile.tsx` passed `count={null}`).
+- Saving a sixth alert from the profile showed the generic failure. Search already maps the server limit to "אפשר לשמור עד חמש התראות."
+
+**Checked and passed:** profile order (account, updates, alerts, join, logout/delete), "התחברת עם" gone from the profile, WhatsApp pill spacing, the "צור" sheet and empty-state sentence, multi-category signup, bagrut units between subjects and levels in the wizard, collapsible package fields, no student "הוספה ליומן", Google Calendar only after approval (including automatic approval), in-app notices only as the no-WhatsApp/no-email fallback, plus phone sign-in, search, booking approve/cancel, weekly summary, admin reject, account deletion, privacy, terms and contact. Playwright: 53 passed, then the phone-login email spec failed on a locator and passed after the fix. Live public search shows the 13 demo tutors and "בדיקה בדיקה" (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`) only. `cleanup:test-users` deleted 0 users.
+
+**Left for Gilad**
+- The tutor dashboard still has "הוספה ליומן". Student screens do not.
+- Profile editing still puts bagrut units under the levels. The join wizard puts them between subjects and levels.
+- Saved alerts drop gender, bagrut units and "פנוי השבוע".
+- The anonymous review name is still "תלמיד/ה".
+- Store listing copy still mentions "הוספה ליומן".
+
+Public URLs, PR #300, the mifgash-il redirect and WhatsApp templates were not changed.The scan is on main in [PR #316](https://github.com/k4vwm25nw7-code/mifgash/pull/316). The profile alert sheet no longer spins forever, and a sixth alert shows the five-alert limit.
+
+`pr-checks` passed and the Cloudflare deploy on main succeeded. Live search shows the 13 demo tutors and "בדיקה בדיקה" only. The earlier Playwright failure was the phone-login email locator; that spec passed after the fix.
