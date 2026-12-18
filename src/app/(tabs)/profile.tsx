@@ -41,7 +41,7 @@ function SkeletonRows({ count }: { count: number }) {
 
 // Adds an optional email to the signed-in login, or a phone (verified by SMS)
 // to a login that has none yet. Neither is ever merged with another login.
-function AddContactSection({ channel }: { channel: Channel }) {
+function AddContactSection({ channel, embedded }: { channel: Channel; embedded?: boolean }) {
   const isPhone = channel === 'phone';
   const [value, setValue] = useState('');
   const [pending, setPending] = useState<string | null>(null);
@@ -130,7 +130,7 @@ function AddContactSection({ channel }: { channel: Channel }) {
   }
 
   const form = (
-    <Section title={isPhone ? title : undefined}>
+    <Section title={isPhone ? title : undefined} embedded={embedded}>
       <Field
         label={isPhone ? 'נייד' : 'מייל'}
         value={value}
@@ -156,7 +156,7 @@ function AddContactSection({ channel }: { channel: Channel }) {
         aria-expanded={open}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen((v) => !v)}
-        style={({ pressed }) => [styles.toggleRow, pressed && styles.rowPressed]}>
+        style={({ pressed }) => [styles.toggleRow, embedded && styles.toggleEmbedded, pressed && styles.rowPressed]}>
         <Text style={styles.label}>{title}</Text>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
       </Pressable>
@@ -328,7 +328,7 @@ function TutorAlertsSection() {
   );
 }
 
-function WhatsappNoticesSection({ userId }: { userId: string }) {
+function WhatsappNoticesSection({ userId, embedded }: { userId: string; embedded?: boolean }) {
   const [value, setValue] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -369,7 +369,7 @@ function WhatsappNoticesSection({ userId }: { userId: string }) {
   };
 
   return (
-    <Section title="עדכונים">
+    <Section title={embedded ? undefined : "עדכונים"} embedded={embedded}>
       {value === null && !error ? (
         <LoadingState label="טוענים את ההגדרה">
           <SkeletonRows count={1} />
@@ -396,7 +396,7 @@ function WhatsappNoticesSection({ userId }: { userId: string }) {
   );
 }
 
-function WeeklyDigestSection({ userId }: { userId: string }) {
+function WeeklyDigestSection({ userId, embedded }: { userId: string; embedded?: boolean }) {
   const [value, setValue] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -432,7 +432,7 @@ function WeeklyDigestSection({ userId }: { userId: string }) {
   };
 
   return (
-    <Section title="סיכום שבועי">
+    <Section title="סיכום שבועי" embedded={embedded}>
       {value === null && !error ? (
         <LoadingState label="טוענים את ההגדרה">
           <SkeletonRows count={1} />
@@ -459,7 +459,7 @@ function WeeklyDigestSection({ userId }: { userId: string }) {
   );
 }
 
-function GoogleCalendarSection({ audience }: { audience: CalendarAudience }) {
+function GoogleCalendarSection({ audience, embedded }: { audience: CalendarAudience; embedded?: boolean }) {
   const params = useLocalSearchParams<{ gcal?: string | string[] }>();
   const [banner, setBanner] = useState<GcalBanner | null>(null);
   const [status, setStatus] = useState<Awaited<ReturnType<typeof getGoogleCalendarStatus>> | null>(null);
@@ -563,7 +563,7 @@ function GoogleCalendarSection({ audience }: { audience: CalendarAudience }) {
   };
 
   return (
-    <Section title={GCAL_COPY.title}>
+    <Section title={GCAL_COPY.title} embedded={embedded}>
       {banner ? (
         <Text
           role="alert"
@@ -761,14 +761,16 @@ export default function Profile() {
         </View>
       ) : null}
       {role === 'tutor' ? <TutorShareLink key={session.user.id} userId={session.user.id} /> : null}
-      <LessonReminderOffer moment="profile" />
-      <WhatsappNoticesSection userId={session.user.id} />
-      {role === 'tutor' ? <WeeklyDigestSection userId={session.user.id} /> : null}
-      {role ? <GoogleCalendarSection key={role} audience={role === 'tutor' ? 'tutor' : 'student'} /> : null}
-      {showTutorJoin ? <BecomeTutorCard /> : null}
       {showAddPhone ? <AddContactSection channel="phone" /> : null}
-      {showAddEmail ? <AddContactSection channel="email" /> : null}
+      <Section title="עדכונים">
+        {role ? <GoogleCalendarSection embedded key={role} audience={role === 'tutor' ? 'tutor' : 'student'} /> : null}
+        <WhatsappNoticesSection embedded userId={session.user.id} />
+        {showAddEmail ? <AddContactSection embedded channel="email" /> : null}
+        {role === 'tutor' ? <WeeklyDigestSection embedded userId={session.user.id} /> : null}
+      </Section>
+      <LessonReminderOffer moment="profile" />
       {role === 'tutor' ? null : <TutorAlertsSection />}
+      {showTutorJoin ? <BecomeTutorCard /> : null}
       {roleLoading ? null : <BlockedUsersSection hideWhenEmpty={role !== 'tutor'} />}
       <View style={styles.list}>
         {links.map((item) => (
@@ -831,6 +833,7 @@ const styles = StyleSheet.create({
   },
   rowPressed: { backgroundColor: colors.surface },
   collapsed: { gap: space.md },
+  toggleEmbedded: { borderWidth: 0, paddingHorizontal: 0, boxShadow: undefined, backgroundColor: 'transparent' },
   toggleRow: {
     ...ui.card,
     minHeight: 52,

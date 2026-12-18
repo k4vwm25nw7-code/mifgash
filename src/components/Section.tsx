@@ -8,7 +8,7 @@ import { PressableScale } from './PressableScale';
 import { colors, fonts, radius, shadow, space, type, ui } from './theme';
 import { useEnter } from './useEnter';
 
-type Props = { title?: string; hint?: string; children: ReactNode };
+type Props = { title?: string; hint?: string; children: ReactNode; embedded?: boolean };
 
 // The one section heading: bold, text colour, heading level 2. List titles
 // outside a card use this too, so a section name is not a second size.
@@ -22,9 +22,9 @@ export function SectionHeader({ children }: { children: string }) {
 
 // A group of related fields or facts: a white card with a heading and an
 // optional one-line explanation.
-export function Section({ title, hint, children }: Props) {
+export function Section({ title, hint, children, embedded }: Props) {
   return (
-    <View style={styles.card}>
+    <View style={embedded ? styles.embedded : styles.card}>
       {title || hint ? (
         <View style={styles.head}>
           {title ? <SectionHeader>{title}</SectionHeader> : null}
@@ -127,6 +127,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     boxShadow: shadow.lifted,
   },
+  embedded: { gap: space.md },
   head: { gap: 2 },
   hint: { ...type.small, color: colors.muted },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48 },
