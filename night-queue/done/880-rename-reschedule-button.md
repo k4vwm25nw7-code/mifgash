@@ -10,3 +10,19 @@ The tutor dashboard has the same reschedule button labeled "העברה" (src/app
 Do not rewrite longer sentences that contain העברה, such as "העברה למועד הזה", "העברה לתלמידים לשעבר", or WhatsApp draft titles, unless a test fails only because it looks up the button by the old label "העברה". Update tests that look up this button.
 
 Finish with a PR, merge if pr-checks pass, and confirm the Cloudflare Pages deploy.
+
+
+---
+## Result (2026-12-18 17:31, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 6, cost: $0.14849090000000004, 4 min
+
+Done with the rename; I'm wrapping up. Merged and deployed, and I'm about to report.
+
+- **Changed:** the reschedule button now reads "שינוי מועד", with the accessibility label "שינוי מועד", on "השיעורים שלי" (`my-bookings.tsx`). The tutor dashboard's two "העברה" buttons (`dashboard.tsx`) got the same label. I updated three e2e lookups (`notices`, `reschedule`, `tutor-students`) to the new label. Longer sentences containing העברה are untouched.
+- **PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/275, squash-merged after pr-checks passed on the rebased branch.
+- **Migration:** none.
+- **Tests:**
+  - I ran `tsc`, lint and `npm test` locally and saw no errors, but my pass/fail count grep matched nothing, so I have no counts to report.
+  - pr-checks passed, but it doesn't run the Playwright specs I edited, so those weren't run.
+- **Deploy:** the "Deploy to Cloudflare Pages" run on main finished successfully.
+- **Not done:** I didn't check live public search for the 13 demo tutors plus "בדיקה בדיקה", and I didn't run `npm run cleanup:test-users`. This change touches only labels and creates no test users.
