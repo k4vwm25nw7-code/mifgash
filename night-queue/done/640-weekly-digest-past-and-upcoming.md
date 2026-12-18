@@ -12,3 +12,28 @@ Update all delivery channels and UI consistently:
 3. supabase/whatsapp-templates.json: update/add the tutor_weekly_digest template text so it clearly includes both past week (lessons count + ₪ earned) and upcoming week (lessons count + ₪ expected) plus the app link, in Hebrew (UTILITY category, no slash gender forms, brand name Leenk). Keep backwards compatibility if the new WhatsApp template is not yet submitted/approved on Twilio/Meta (or register it if TWILIO creds are available in CI; otherwise note in the report that the updated template needs submission to Twilio/Meta).
 4. src/app/(tabs)/profile.tsx: update the "סיכום שבועי" card description to mention that it summarizes both the past week (lessons and income) and the upcoming week.
 Deploy the updated send-tutor-notices edge function if Supabase credentials are available in the runner (note clearly in report whether deployed). Write thorough unit tests for the past + upcoming week calculation (timezone boundaries, canceled bookings excluded, zero-lesson weeks, revenue math), pass tsc, lint, unit tests, relevant e2e specs, and pr-checks.yml, squash-merge to main, and confirm Cloudflare Pages deploy succeeds.
+
+
+---
+## Result (2026-12-18 02:00, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 75 min
+
+e screen.The digest was loading every payment mark in one query, which stops at 1,000 rows and can drop income. I'll load only the marks for this week, in pages.The Sunday summary now covers both the past week and the coming week in one message.
+
+**What changed.** Past week (the previous 7 days in Asia/Jerusalem): confirmed lessons that already ended, income in ₪ using the same paid-mark rules as the dashboard month line, and cancellations only when there is at least one. Upcoming week (the next 7 days, today included): confirmed lessons, expected income, and pending requests only when there is at least one. That text is in the email, the in-app notice, `/weekly-summary`, the dashboard card, and the profile "סיכום שבועי" description. Migration `0081` only inserts the `tutor_weekly_digest_v2` WhatsApp body. The approved 3-variable template stays in use until Meta approves the new one.
+
+**PR.** https://github.com/k4vwm25nw7-code/mifgash/pull/257 — squash-merged, yes.
+
+**Migration.** Applied, yes (`0081`). A second `db:apply` applied nothing.
+
+**Tests.** `tsc` and lint clean. `npm test`: 736 passed, 0 failed. Playwright `weekly-digest.spec.mjs`: 3 passed. `pr-checks.yml` run `50186936830`: passed. No RLS suite: the migration does not change policies, grants, or auth.
+
+**Deploy.** `send-tutor-notices` deployed to the live project. Cloudflare Pages run `50187497640` on main succeeded. Public search shows 14 approved tutors: the 13 demos plus "בדיקה בדיקה" (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`) and nothing else. `cleanup:test-users` deleted 167 stale throwaway users.
+
+**Open.** The new WhatsApp template was submitted to Twilio/Meta (UTILITY, Hebrew, body matches the catalog). Its Content SID is not stored, so Sunday WhatsApp still uses the approved template. Email and the in-app notice already include both weeks.The Sunday summary now covers both the past week and the coming week in one message. It is live on main.
+
+**PR.** https://github.com/k4vwm25nw7-code/mifgash/pull/257 — squash-merged.
+
+**Checks.** Playwright weekly-digest: 3 passed. `pr-checks` passed. Cloudflare Pages deploy on main succeeded. Cleanup removed 167 stale test users. Public search still shows the 13 demo tutors plus "בדיקה בדיקה" and nothing else.
+
+**Open.** The new WhatsApp template is submitted and matches the catalog, but its Content SID is not stored yet, so Sunday WhatsApp still uses the approved template until Meta approves it. Email and the in-app notice already include both weeks.
