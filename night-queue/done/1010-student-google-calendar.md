@@ -19,3 +19,21 @@ Do this:
 This is auth and token work, so review it carefully before merge.
 
 Finish with a PR, merge only if pr-checks pass and any migration is purely additive, and confirm the Cloudflare Pages deploy.
+
+
+---
+## Result (2026-12-18 19:00, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 57 min
+
+students.The tutor calendar is server-only and tied to a tutor row. I'll add a separate student token store and sync path, without changing the tutor policies or the existing status function.Live already has a student calendar migration at 0085, and 0084 is taken. I'll rebase on main and line the new migration up with what's actually applied.The student card is working; the browser was still serving the previous build. I'll rebuild and rerun that spec.Checks passed. I'll rebase on the latest main before merging.Students can connect Google Calendar from the profile, and a confirmed lesson is added to that calendar. A cancellation, decline, or move updates or removes the student's event the same way the professional sync does.
+
+PR: https://github.com/k4vwm25nw7-code/mifgash/pull/291  
+Merged: yes (squash, `d425ec1`).  
+Migration: yes. `0085_student_google_calendar.sql` was already recorded; `db:apply` twice reported nothing to apply. New service-only tables and `my_student_google_calendar_status()`; existing RLS, auth, and permissions were not changed. Tokens are not granted to clients.  
+Tests: pr-checks passed (unit **754** passed, **0** failed; typecheck, lint, secrets, web build). Google Calendar RLS **3** passed, **0** failed, including student connect. Playwright calendar spec **2** passed, **0** failed.  
+Deploy: Deploy to Cloudflare Pages on `main` succeeded (https://github.com/k4vwm25nw7-code/mifgash/actions/runs/50343467921, commit `d425ec1`). `google-calendar-auth` is active with JWT verification off; `google-calendar-sync` is active with JWT verification on.  
+Public search: 13 demo tutors plus בדיקה בדיקה (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`) and nothing else. `cleanup:test-users` deleted 0 users.
+
+Still open: connect uses the existing Google OAuth secrets. If they are unset, students see the same "not configured" state as professionals. Disconnect and account deletion do not remove events already on Google. A booking that is confirmed immediately now also syncs a connected professional's calendar.The earlier Google Calendar test runs that failed are outdated. One RLS run was stopped, and the Playwright spec failed against a stale build.
+
+The later runs are the ones that count. The Google Calendar RLS file passed 3 tests, including student connect, and the Playwright spec passed 2 tests after a fresh web build. Pull request https://github.com/k4vwm25nw7-code/mifgash/pull/291 is merged, and the Cloudflare Pages deploy on that commit succeeded.
