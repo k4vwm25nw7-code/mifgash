@@ -154,8 +154,9 @@ test('blocking hides the pro from search and the profile, and unblocking restore
 
     await page.goto('profile');
     await expect(page.getByText(tutorName, { exact: false })).toBeVisible();
+    await expect(page.getByText('חסימות', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'ביטול חסימה' }).click();
-    await expect(page.getByText('אין משתמשים חסומים.')).toBeVisible();
+    await expect(page.getByText('חסימות', { exact: true })).toHaveCount(0);
 
     await page.goto(`tutor?id=${tutor.id}`);
     await expect(page.getByRole('heading', { name: tutorName })).toBeVisible();
@@ -193,5 +194,28 @@ test('a failed block check hides contact on the profile and the list in search',
     await expect(page.locator(`a[href*="tutor?id=${tutor.id}"]`)).toHaveCount(1);
   } finally {
     await context.close();
+  }
+});
+
+test('the blocks section is hidden for a student without blocks and shown to a pro', async ({ browser }) => {
+  const studentContext = await signedInContext(browser, student.session);
+  try {
+    const page = await studentContext.newPage();
+    await page.goto('profile');
+    await expect(page.getByText('התנתקות')).toBeVisible();
+    await expect(page.getByText('חסימות', { exact: true })).toHaveCount(0);
+  } finally {
+    await studentContext.close();
+  }
+  assertOk(await admin.from('profiles').update({ role: 'tutor' }).eq('id', tutor.id), 'tutor role');
+  tutor.session = await sessionFor(admin, tutor.email);
+  const tutorContext = await signedInContext(browser, tutor.session);
+  try {
+    const page = await tutorContext.newPage();
+    await page.goto('profile');
+    await expect(page.getByText('חסימות', { exact: true })).toBeVisible();
+    await expect(page.getByText('אין משתמשים חסומים.')).toBeVisible();
+  } finally {
+    await tutorContext.close();
   }
 });
