@@ -68,13 +68,13 @@ test('hearts a tutor, lists them in מועדפים, unhearts to empty', async ({
     await expect(findPro).toHaveCSS('padding-left', '20px');
     await expect(findPro).toHaveCSS('padding-right', '20px');
     await expect(findPro).toHaveCSS('min-height', '48px');
-    await expect(findPro.locator('div', { hasText: /^חיפוש בעלי מקצוע$/ })).toHaveCSS('color', 'rgb(109, 40, 217)');
+    await expect(findPro.getByText('חיפוש בעלי מקצוע', { exact: true })).toHaveCSS('color', 'rgb(109, 40, 217)');
 
     await tab(page, 'השיעורים שלי').click();
     await expect(page.getByText('אין שיעורים קרובים.')).toBeVisible();
     const lessons = page.getByRole('button', { name: 'חיפוש בעלי מקצוע', exact: true }).and(page.locator(':not([inert] *)'));
     await expect(lessons).toHaveCSS('background-color', 'rgb(237, 233, 254)');
-    await expect(lessons.locator('div', { hasText: /^חיפוש בעלי מקצוע$/ })).toHaveCSS('color', 'rgb(109, 40, 217)');
+    await expect(lessons.getByText('חיפוש בעלי מקצוע', { exact: true })).toHaveCSS('color', 'rgb(109, 40, 217)');
     await page.getByRole('radio', { name: 'עברו', exact: true }).and(page.locator(':not([inert] *)')).click();
     await expect(page.getByText('אין עדיין שיעורים קודמים.')).toBeVisible();
     await expect(

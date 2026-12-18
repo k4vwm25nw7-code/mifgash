@@ -17,16 +17,20 @@ test('privacy has no family section and shows how reviews are shown', async ({ p
   await expect(page.getByText('פרופילי התלמידים במשפחה', { exact: false })).toHaveCount(0);
   await expect(page.getByText('ביקורות מוצגות עם השם הפרטי של הכותב בלבד', { exact: false })).toBeVisible();
   await expect(page.getByText('מספר להודעות', { exact: false })).toBeVisible();
-  await expect(page.getByText('וואטסאפ')).toHaveCount(0);
-  await expect(page.getByText('WhatsApp')).toHaveCount(0);
+  // Legal pages name no vendors, including the messaging service.
+  await expect(page.getByText(/ווא?טסאפ/)).toHaveCount(0);
+  await expect(page.getByText(/whatsapp/i)).toHaveCount(0);
   await expect(page.getByText('בלי לציין מי כתב אותן', { exact: false })).toHaveCount(0);
 });
 
 test('privacy explains message notices with the email fallback', async ({ page }) => {
   await page.goto('privacy');
-  await expect(page.getByText('בהודעה למספר הטלפון המאומת, אם בחרת בכך', { exact: false })).toBeVisible();
-  await expect(page.getByText('אפשר לכבות את זה בפרופיל', { exact: false })).toBeVisible();
-  await expect(page.getByText('העדכון נשלח לכתובת המייל של החשבון', { exact: false })).toBeVisible();
+  const notices = page.getByText(/^עדכונים: /);
+  await expect(notices).toContainText('נשלחים בהודעה למספר הטלפון המאומת רק אחרי אישור בפרופיל');
+  await expect(notices).toContainText('אפשר לכבות את זה בפרופיל');
+  await expect(notices).toContainText('אם יש לחשבון מייל, העדכון נשלח לכתובת המייל של החשבון');
+  await expect(notices).toContainText('אם אין מייל, העדכון נשמר באפליקציה');
+  await expect(page.getByText('הבחירה אם לקבל עדכונים בהודעה למספר הטלפון המאומת נשאלת אחרי ההרשמה ומתחילה כבויה', { exact: false })).toBeVisible();
 });
 
 test('privacy links to the contact form instead of an email address', async ({ page }) => {
