@@ -99,7 +99,7 @@ test('pressing the blocked button on a lesson removes the block', async ({ brows
   try {
     const page = await context.newPage();
     await page.goto('my-bookings');
-    await page.locator('[aria-expanded="false"]').filter({ hasText: tutorName }).click();
+    await page.getByRole('button', { name: /בדיקת ביטול/ }).click();
     await page.getByRole('button', { name: 'חסימה', exact: true }).click();
     const unblock = page.getByRole('button', { name: 'ביטול חסימה' });
     await expect(unblock).toBeEnabled();
