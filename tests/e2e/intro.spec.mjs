@@ -12,6 +12,7 @@ const videoState = (video) =>
     const box = el.parentElement.getBoundingClientRect();
     return {
       time: el.currentTime,
+      duration: el.duration,
       paused: el.paused,
       muted: el.muted,
       controls: el.controls,
@@ -46,6 +47,9 @@ test('the portrait video plays over the home screen, skips on tap, and replays o
   await expect.poll(async () => (await videoState(video)).time, { intervals: [20] }).toBeGreaterThan(0);
   const s = await videoState(video);
   expect(s).toMatchObject({ paused: false, muted: true, controls: false, inline: true, w: 1080, h: 1920, fit: 'contain' });
+  // The approved short clip: the hold after the sparks is trimmed.
+  expect(s.duration).toBeGreaterThan(1.5);
+  expect(s.duration).toBeLessThan(1.8);
   // Portrait, filling the phone: full width, nothing cut off, centred.
   expect(s.rect).toEqual({ x: 0, y: 0, w: 390, h: 844 });
   const p = picture(s);
