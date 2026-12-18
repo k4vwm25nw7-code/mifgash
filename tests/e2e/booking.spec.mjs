@@ -1,7 +1,5 @@
 // Student books the throwaway tutor, the tutor approves on the dashboard, the
 // student sees it approved and cancels it. One booking, flows in order.
-import { readFile } from 'node:fs/promises';
-
 import { expect, test } from '@playwright/test';
 
 import { adminClient, clickFirstSlotButton, failRequests, readState, signedInContext } from './lib.mjs';
@@ -62,17 +60,8 @@ test('d. a student requests a lesson from the booking sheet', async () => {
   await expect(page).toHaveURL(/\/book\?/);
   await page.getByRole('button', { name: 'הזמנת השיעור' }).click();
   await expect(page.getByText('ההזמנה נשלחה וממתינה לאישור המורה.')).toBeVisible();
-  const calendarBox = await page.getByRole('button', { name: 'הוספה ליומן' }).boundingBox();
-  const myLessonsBox = await page.getByRole('button', { name: 'לשיעורים שלי' }).boundingBox();
-  expect(Math.abs(calendarBox.width - myLessonsBox.width)).toBeLessThan(1);
-  expect(Math.abs(calendarBox.x - myLessonsBox.x)).toBeLessThan(1);
-  expect(Math.abs(calendarBox.height - myLessonsBox.height)).toBeLessThan(1);
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: 'הוספה ליומן' }).click(),
-  ]);
-  expect(download.suggestedFilename()).toBe('mifgash.ics');
-  expect(await readFile(await download.path(), 'utf8')).toContain('BEGIN:VCALENDAR');
+  await expect(page.getByRole('button', { name: 'הוספה ליומן' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'לשיעורים שלי' })).toBeVisible();
   expect(await bookingStatus()).toEqual(['pending']);
 });
 

@@ -228,19 +228,11 @@ test('tutor marks paid and the student sees it', async () => {
   await expect(studentPage.getByText('שולם ב-Bit', { exact: true }).first()).toBeVisible();
 });
 
-test('add-to-calendar file includes lesson details', async () => {
+test('student lessons have no add-to-calendar button', async () => {
   const page = await studentContext.newPage();
   await page.goto('my-bookings');
-  const button = page.getByRole('button', { name: 'הוספה ליומן' }).first();
-  await expect(button).toBeVisible();
-  expect((await button.boundingBox()).height).toBeLessThan(60);
-
-  const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
-  expect(download.suggestedFilename()).toBe('mifgash.ics');
-  const text = await readFile(await download.path(), 'utf8');
-  expect(text).toContain('BEGIN:VCALENDAR');
-  expect(text).toContain(lessons.tutorName);
-  expect(text).not.toContain('calendar.google.com');
+  await expect(page.getByRole('button', { name: 'שינוי מועד' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'הוספה ליומן' })).toHaveCount(0);
 });
 
 test('book again opens next week at the same hour when it is free', async () => {

@@ -142,7 +142,7 @@ test('b. become-pro: four steps from the fitness template create the profile, se
   try {
     const page = await context.newPage();
     await page.goto('become-pro?c=fitness');
-    await expect(page.getByRole('radio', { name: 'ספורט', exact: true })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: 'ספורט', exact: true })).toBeChecked();
     await expect(page.getByText('גוף ונפש', { exact: true })).toBeVisible();
     await expect(page.getByText('לחימה', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'הבא' }).click();

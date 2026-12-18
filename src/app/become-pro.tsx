@@ -23,13 +23,13 @@ import { useAuth } from '@/lib/auth';
 import { AvatarError, chooseAvatar, type PickedAvatar } from '@/lib/avatar';
 import {
   accountDisplayName,
+  asksGender,
   CATEGORY_TEMPLATES,
   digitsOnly,
   DOMAIN_KEYS,
   DOMAINS,
   FITNESS_SUBJECT_GROUPS,
   approvalUpdateMessage,
-  hasGenderFilter,
   levelsOf,
   customServiceStarted,
   packageColumns,
@@ -67,7 +67,7 @@ const PRICE_MAX = 100000;
 type Service = { name: string; minutes: number; price: string; on: boolean; packageSessions: string; packagePrice: string };
 
 type Draft = Coverage & {
-  domain: Domain | null;
+  domains: Domain[];
   subjects: string[];
   levels: string[];
   bagrut_units: string[];
@@ -83,7 +83,7 @@ type Draft = Coverage & {
 };
 
 const EMPTY: Draft = {
-  domain: null,
+  domains: [],
   subjects: [],
   levels: [],
   bagrut_units: [],
@@ -107,25 +107,41 @@ const EMPTY: Draft = {
 
 const EMPTY_CUSTOM = { name: '', minutes: '60', price: '', packageSessions: '', packagePrice: '' };
 
-// A new category starts from its template: services and the first hours preset. The bio stays as typed.
+function templateServices(domain: Domain): Service[] {
+  return CATEGORY_TEMPLATES[domain].services.map((s) => ({
+    name: s.name,
+    minutes: s.minutes,
+    price: String(s.price_ils),
+    on: true,
+    packageSessions: '',
+    packagePrice: '',
+  }));
+}
+
+// Toggle a category. Adding one keeps the others and adds that category's services.
+// Removing one drops its subjects and levels, and leaves the services for the pro to edit.
+function toggleCategory(d: Draft, domain: Domain): Draft {
+  if (d.domains.includes(domain)) {
+    const domains = d.domains.filter((x) => x !== domain);
+    const subjects = d.subjects.filter((s) => !subjectsOf(domain).includes(s));
+    const levels = d.levels.filter((l) => domains.some((x) => levelsOf(x).includes(l)));
+    return {
+      ...d,
+      domains,
+      subjects,
+      levels,
+      bagrut_units: pruneBagrutUnits(d.bagrut_units, subjects, levels) ?? [],
+    };
+  }
+  const domains = DOMAIN_KEYS.filter((x) => x === domain || d.domains.includes(x));
+  const names = new Set(d.services.map((s) => s.name));
+  const added = templateServices(domain).filter((s) => !names.has(s.name));
+  const hours = d.domains.length === 0 ? [CATEGORY_TEMPLATES[domain].hours[0].key] : d.hours;
+  return { ...d, domains, services: [...d.services, ...added], hours };
+}
+
 function withCategory(d: Draft, domain: Domain): Draft {
-  const t = CATEGORY_TEMPLATES[domain];
-  return {
-    ...d,
-    domain,
-    subjects: [],
-    levels: [],
-    bagrut_units: [],
-    services: t.services.map((s) => ({
-      name: s.name,
-      minutes: s.minutes,
-      price: String(s.price_ils),
-      on: true,
-      packageSessions: '',
-      packagePrice: '',
-    })),
-    hours: [t.hours[0].key],
-  };
+  return toggleCategory({ ...d, domains: [], subjects: [], levels: [], bagrut_units: [], services: [], hours: [] }, domain);
 }
 
 function servicePrice(s: Service): number | null {
@@ -172,7 +188,7 @@ function BagrutUnitsPicker({
 
 function stepError(step: number, d: Draft): string | null {
   if (step === 0) {
-    if (!d.domain) return 'יש לבחור קטגוריה';
+    if (d.domains.length === 0) return 'יש לבחור קטגוריה';
     return subjectLevelError(d.subjects, d.levels);
   }
   if (step === 1) return teachingModeError(d);
@@ -260,7 +276,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
           router.replace('/become-tutor');
           return;
         }
-        if (linkDomain) setDraft((d) => (d.domain ? d : withCategory(d, linkDomain)));
+        if (linkDomain) setDraft((d) => (d.domains.length ? d : withCategory(d, linkDomain)));
         setPhase('ready');
       },
       () => active && setPhase('failed'),
@@ -290,11 +306,11 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
       </Shell>
     );
   }
-  if (phase === 'done' && draft.domain) {
+  if (phase === 'done' && draft.domains[0]) {
     return (
       <Done
         userId={userId}
-        domain={draft.domain}
+        domain={draft.domains[0]}
         photoFailed={photoFailed}
         hasEmail={draft.email.trim().length > 0}
       />
@@ -306,8 +322,8 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
     setError(null);
     setDraft((d) => ({ ...d, ...changes }));
   };
-  const domain = draft.domain;
-  const terms = CATEGORY_TEMPLATES[domain ?? 'academic'].terms;
+  const domains = draft.domains;
+  const terms = CATEGORY_TEMPLATES[domains.length === 1 ? domains[0] : 'academic'].terms;
   const toggleIn = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const setSubjects = (subjects: string[]) =>
     patch({ subjects, bagrut_units: pruneBagrutUnits(draft.bagrut_units, subjects, draft.levels) ?? [] });
@@ -351,7 +367,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
     const contact = parseTutorContact(draft);
     setContactErrors('errors' in contact ? contact.errors : {});
     setError(invalid ?? ('errors' in contact ? 'יש לתקן את השדות המסומנים' : null));
-    if (invalid || 'errors' in contact || !draft.domain) return;
+    if (invalid || 'errors' in contact || draft.domains.length === 0) return;
     setBusy(true);
     try {
       const coverage = draft.in_person
@@ -378,7 +394,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
           regions: [],
           online: draft.online,
           in_person: draft.in_person,
-          gender: hasGenderFilter(draft.domain) ? draft.gender : null,
+          gender: asksGender(draft.subjects) ? draft.gender : null,
           ...coverage,
           ...contact.values,
         },
@@ -401,7 +417,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
       const ruleKey = (r: { weekday: number; start_min: number; end_min: number }) =>
         `${r.weekday}:${r.start_min}:${r.end_min}`;
       const haveRules = new Set(calendar.rules.map(ruleKey));
-      for (const rule of presetRules(draft.hours, CATEGORY_TEMPLATES[draft.domain].hours)) {
+      for (const rule of presetRules(draft.hours, draft.domains.flatMap((d) => CATEGORY_TEMPLATES[d].hours))) {
         if (!haveRules.has(ruleKey(rule))) await addRule({ tutor_id: userId, ...rule });
       }
       let failed = false;
@@ -460,22 +476,18 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
       <Progress step={step} />
       {step === 0 ? (
         <Section title="במה עוסקים?">
-          <View accessibilityRole="radiogroup" accessibilityLabel="קטגוריה" style={styles.tiles}>
+          <View accessibilityLabel="קטגוריה" style={styles.tiles}>
             {DOMAIN_KEYS.map((d) => {
-              const selected = domain === d;
+              const selected = domains.includes(d);
               return (
                 <PressableScale
                   key={d}
-                  accessibilityRole="radio"
+                  accessibilityRole="checkbox"
                   accessibilityState={{ checked: selected }}
                   aria-checked={selected}
                   accessibilityLabel={DOMAINS[d]}
                   onPress={() => {
-                    if (!selected) {
-                      setDraft((x) => withCategory(x, d));
-                      setCustom(EMPTY_CUSTOM);
-                      setCustomError(null);
-                    }
+                    setDraft((x) => toggleCategory(x, d));
                     setError(null);
                   }}
                   style={[styles.tile, selected && styles.tileSelected]}>
@@ -486,15 +498,30 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
               );
             })}
           </View>
-          {domain ? (
+          {domains.length > 0 ? (
             <>
-              <GroupLabel>{domain === 'fitness' ? 'תחומי אימון' : domain === 'music' ? 'כלי נגינה' : 'מקצועות'}</GroupLabel>
-              {domain === 'fitness' ? (
-                FITNESS_SUBJECT_GROUPS.map((group) => (
-                  <View key={group.label} style={styles.group}>
-                    <GroupLabel>{group.label}</GroupLabel>
+              {domains.map((domain) => (
+                <View key={domain} style={styles.group}>
+                  <GroupLabel>{domain === 'fitness' ? 'תחומי אימון' : domain === 'music' ? 'כלי נגינה' : 'מקצועות'}</GroupLabel>
+                  {domain === 'fitness' ? (
+                    FITNESS_SUBJECT_GROUPS.map((group) => (
+                      <View key={group.label} style={styles.group}>
+                        <GroupLabel>{group.label}</GroupLabel>
+                        <View style={ui.row}>
+                          {group.subjects.map((s) => (
+                            <Chip
+                              key={s}
+                              label={s}
+                              selected={draft.subjects.includes(s)}
+                              onPress={() => setSubjects(toggleIn(draft.subjects, s))}
+                            />
+                          ))}
+                        </View>
+                      </View>
+                    ))
+                  ) : (
                     <View style={ui.row}>
-                      {group.subjects.map((s) => (
+                      {subjectsOf(domain).map((s) => (
                         <Chip
                           key={s}
                           label={s}
@@ -503,34 +530,9 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
                         />
                       ))}
                     </View>
-                  </View>
-                ))
-              ) : (
-                <View style={ui.row}>
-                  {subjectsOf(domain).map((s) => (
-                    <Chip
-                      key={s}
-                      label={s}
-                      selected={draft.subjects.includes(s)}
-                      onPress={() => setSubjects(toggleIn(draft.subjects, s))}
-                    />
-                  ))}
+                  )}
                 </View>
-              )}
-              <GroupLabel>{domain === 'fitness' ? 'למי' : domain === 'music' ? 'רמות' : 'שלבים'}</GroupLabel>
-              <View style={ui.row}>
-                {levelsOf(domain).map((l) => (
-                  <Chip
-                    key={l}
-                    label={l}
-                    selected={draft.levels.includes(l)}
-                    onPress={() => {
-                      const levels = toggleIn(draft.levels, l);
-                      patch({ levels, bagrut_units: pruneBagrutUnits(draft.bagrut_units, draft.subjects, levels) ?? [] });
-                    }}
-                  />
-                ))}
-              </View>
+              ))}
               {draft.levels.includes('בגרויות') ? (
                 <BagrutUnitsPicker
                   subjects={draft.subjects}
@@ -538,6 +540,24 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
                   onChange={(bagrut_units) => patch({ bagrut_units })}
                 />
               ) : null}
+              {domains.map((domain) => (
+                <View key={`levels-${domain}`} style={styles.group}>
+                  <GroupLabel>{domain === 'fitness' ? 'למי' : domain === 'music' ? 'רמות' : 'שלבים'}</GroupLabel>
+                  <View style={ui.row}>
+                    {levelsOf(domain).map((l) => (
+                      <Chip
+                        key={l}
+                        label={l}
+                        selected={draft.levels.includes(l)}
+                        onPress={() => {
+                          const levels = toggleIn(draft.levels, l);
+                          patch({ levels, bagrut_units: pruneBagrutUnits(draft.bagrut_units, draft.subjects, levels) ?? [] });
+                        }}
+                      />
+                    ))}
+                  </View>
+                </View>
+              ))}
             </>
           ) : null}
         </Section>
@@ -556,7 +576,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
         <>
           <Section title="שעות פעילות">
             <View style={ui.row}>
-              {(domain ? CATEGORY_TEMPLATES[domain].hours : []).map((h) => (
+              {[...new Map(domains.flatMap((d) => CATEGORY_TEMPLATES[d].hours).map((h) => [h.key, h])).values()].map((h) => (
                 <Chip
                   key={h.key}
                   label={h.label}
@@ -621,7 +641,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
             ))}
             {customOpen ? (
             <View style={styles.custom}>
-              <GroupLabel>{serviceFormTitle(domain, false)}</GroupLabel>
+              <GroupLabel>{serviceFormTitle(domains.length === 1 ? domains[0] : null, false)}</GroupLabel>
               <Field
                 label="שם השירות"
                 value={custom.name}
@@ -672,10 +692,10 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
                   {customError}
                 </Text>
               ) : null}
-              <Button title="הוספה" accessibilityLabel={serviceFormTitle(domain, false)} onPress={addCustom} />
+              <Button title="הוספה" accessibilityLabel={serviceFormTitle(domains.length === 1 ? domains[0] : null, false)} onPress={addCustom} />
             </View>
             ) : (
-              <Button title={serviceFormTitle(domain, false)} variant="secondary" onPress={() => setCustomOpen(true)} />
+              <Button title={serviceFormTitle(domains.length === 1 ? domains[0] : null, false)} variant="secondary" onPress={() => setCustomOpen(true)} />
             )}
           </Section>
         </>
@@ -705,7 +725,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
             ) : (
               <Button title="הוספת כמה מילים עליך (לא חובה)" variant="ghost" onPress={() => setBioOpen(true)} />
             )}
-            {hasGenderFilter(domain) ? (
+            {asksGender(draft.subjects) ? (
               <GenderChoice value={draft.gender} onChange={(gender) => patch({ gender })} />
             ) : null}
           </Section>

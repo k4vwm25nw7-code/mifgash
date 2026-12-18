@@ -4,7 +4,6 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
-import { AddToCalendar } from '@/components/LessonExtras';
 import { Enter } from '@/components/Enter';
 import { Field } from '@/components/Field';
 import { haptic } from '@/components/PressableScale';
@@ -171,21 +170,6 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
             {confirmed ? bookingConfirmedLine(data?.tutor.subjects) : bookingRequestSent(data?.tutor.subjects)}
           </Text>
           <LessonReminderOffer moment="booking" />
-          {data ? (
-            <AddToCalendar
-              block
-              viewer="student"
-              booking={{
-                id: result.booking_id,
-                starts_at: start,
-                ends_at: new Date(Date.parse(start) + data.lessonType.minutes * 60_000).toISOString(),
-                note,
-                lesson_types: { name: data.lessonType.name },
-                tutor_id: data.tutor.id,
-                tutors: data.tutor,
-              }}
-            />
-          ) : null}
           <Button title="לשיעורים שלי" onPress={() => router.push('/my-bookings')} block />
         </Section>
       </Shell>
