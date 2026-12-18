@@ -53,7 +53,7 @@ async function rows(table, filters) {
 async function tutorBookings() {
   const { data, error } = await admin
     .from('bookings')
-    .select('id, status, cancel_reason, starts_at, rescheduled_to')
+    .select('id, status, cancel_reason, decline_reason, starts_at, rescheduled_to')
     .eq('tutor_id', tutor.id)
     .order('created_at', { ascending: true });
   if (error) throw new Error(error.message);
@@ -268,14 +268,46 @@ test('declining a request queues the family declined email', async () => {
   expect(Math.abs(declineBox.width - blockBox.width)).toBeLessThan(1);
   expect(Math.abs(declineBox.x - blockBox.x)).toBeLessThan(1);
   expect(Math.abs(declineBox.height - blockBox.height)).toBeLessThan(1);
+  // "דחייה" only opens the sheet; "ביטול" there leaves the request pending.
   await page.getByRole('button', { name: 'דחייה', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'לדחות את הבקשה?' });
+  await expect(sheet.getByLabel('סיבת הדחייה (לא חובה)')).toBeVisible();
+  await sheet.getByRole('button', { name: 'ביטול', exact: true }).click();
+  await expect(sheet).toBeHidden();
+  expect((await tutorBookings()).find((row) => row.id === booking.id)?.status).toBe('pending');
+  // Declining without a reason still declines.
+  await page.getByRole('button', { name: 'דחייה', exact: true }).click();
+  await sheet.getByRole('button', { name: 'דחייה', exact: true }).click();
   await expect.poll(async () => (await tutorBookings()).find((row) => row.id === booking.id)?.status).toBe('declined');
+  expect((await tutorBookings()).find((row) => row.id === booking.id)?.decline_reason).toBeNull();
   await page.close();
   const family = await readAndSealOutbox(admin, 'family_booking_emails', { booking_id: booking.id });
   expect(family.map((row) => row.kind)).toEqual(['declined']);
   expect(family[0].sent_at).toBeNull();
   expect(await rows('tutor_cancel_emails', { booking_id: booking.id })).toEqual([]);
   await readAndSealOutbox(admin, 'tutor_booking_emails', { booking_id: booking.id });
+});
+
+test('a decline reason is stored and shown to the student on the declined lesson', async () => {
+  const startsAt = (await freeSlots())[0];
+  const booking = await bookAt(startsAt, 'דחייה עם סיבה');
+  const page = await tutorContext.newPage();
+  await page.goto('dashboard');
+  await page.getByRole('button', { name: 'דחייה', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'לדחות את הבקשה?' });
+  await sheet.getByLabel('סיבת הדחייה (לא חובה)').fill('  אני לא פנוי בשבוע הזה  ');
+  await sheet.getByRole('button', { name: 'דחייה', exact: true }).click();
+  await expect.poll(async () => (await tutorBookings()).find((row) => row.id === booking.id)?.status).toBe('declined');
+  expect((await tutorBookings()).find((row) => row.id === booking.id)?.decline_reason).toBe('אני לא פנוי בשבוע הזה');
+  await page.close();
+  await readAndSealOutbox(admin, 'family_booking_emails', { booking_id: booking.id });
+  await readAndSealOutbox(admin, 'tutor_booking_emails', { booking_id: booking.id });
+
+  const studentPage = await studentContext.newPage();
+  await studentPage.goto('my-bookings');
+  await studentPage.getByRole('radio', { name: /^עברו/ }).click();
+  await expect(studentPage.getByText('סיבת הדחייה: אני לא פנוי בשבוע הזה')).toBeVisible();
+  await studentPage.close();
 });
 
 test('the pro cancel queues the family email and not a mail back to the pro', async () => {

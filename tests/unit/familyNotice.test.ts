@@ -69,6 +69,24 @@ describe('buildFamilyBookingEmail', () => {
     assert.ok(!confirmed.text.includes('לקבוע שיעור במועד אחר'), confirmed.text);
   });
 
+  it('declined: appends the tutor\'s reason after the lesson time, escaped, only when given', () => {
+    const { text, html } = buildFamilyBookingEmail({ ...base, kind: 'declined', declineReason: '  אין לי זמן <b>השבוע</b> ' });
+    assertRlmLines(text);
+    const lines = text.split('\n').map((line) => line.replace(RLM, ''));
+    const at = lines.indexOf('סיבת הדחייה: אין לי זמן <b>השבוע</b>');
+    assert.ok(at > 0, text);
+    assert.ok(lines[at - 1].includes('⁦17:30⁩'), text);
+    assert.ok(html.includes(`סיבת הדחייה: ${escapeHtml('אין לי זמן <b>השבוע</b>')}`), html);
+    assert.ok(!html.includes('<b>השבוע'), html);
+    for (const declineReason of [undefined, null, '   ']) {
+      const plain = buildFamilyBookingEmail({ ...base, kind: 'declined', declineReason });
+      assert.ok(!plain.text.includes('סיבת הדחייה'), plain.text);
+      assert.ok(!plain.html.includes('סיבת הדחייה'), plain.html);
+    }
+    const confirmed = buildFamilyBookingEmail({ ...base, kind: 'confirmed', declineReason: 'לא רלוונטי' });
+    assert.ok(!confirmed.text.includes('סיבת הדחייה'), confirmed.text);
+  });
+
   it('auto_declined: subject, tutor no-answer copy, auto-close and another time or tutor', () => {
     const { subject, text, html } = buildFamilyBookingEmail({ ...base, kind: 'auto_declined' });
     assert.equal(subject, 'בקשת השיעור לא אושרה בזמן');

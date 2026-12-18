@@ -16,6 +16,7 @@ import { Segmented } from '@/components/Segmented';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { ConfirmCancelSheet } from '@/components/ConfirmCancelSheet';
+import { DeclineBookingSheet } from '@/components/DeclineBookingSheet';
 import { ContentActions } from '@/components/ContentActions';
 import { LessonNoteSheet } from '@/components/LessonNoteSheet';
 import { MoveLessonSheet } from '@/components/MoveLessonSheet';
@@ -214,6 +215,7 @@ function TutorDashboard({ userId }: { userId: string }) {
   const sheetSession = useRef(0);
   const [moving, setMoving] = useState<SheetMount | null>(null);
   const [cancel, setCancel] = useState<SheetMount | null>(null);
+  const [decline, setDecline] = useState<SheetMount | null>(null);
   const [moveLesson, setMoveLesson] = useState<OccurrenceMount | null>(null);
   const [noteLesson, setNoteLesson] = useState<OccurrenceMount | null>(null);
   const clock = useNow();
@@ -621,7 +623,7 @@ function TutorDashboard({ userId }: { userId: string }) {
             <Button
               title="דחייה"
               variant="secondary"
-              onPress={() => respond(b.id, 'declined')}
+              onPress={() => openDecline(b)}
               disabled={busyId === b.id}
             />
           ) : null}
@@ -634,7 +636,7 @@ function TutorDashboard({ userId }: { userId: string }) {
           ) : null}
         </View>
         {canTransition(b.status, 'declined') && !full ? (
-          <Button title="דחייה" variant="secondary" onPress={() => respond(b.id, 'declined')} disabled={busyId === b.id} block />
+          <Button title="דחייה" variant="secondary" onPress={() => openDecline(b)} disabled={busyId === b.id} block />
         ) : null}
         <ContentActions
           report={b.note.trim() ? { targetType: 'booking', targetId: b.id } : null}
@@ -679,6 +681,24 @@ function TutorDashboard({ userId }: { userId: string }) {
         ? `השיעור הועבר ל${formatDayLabel(jerusalemDay(new Date(startsAt)))} · ${formatTime(startsAt)}`
         : reschedulePendingCopy(data?.tutor?.subjects),
     );
+    void silentReload();
+  }
+
+  function openDecline(b: Booking) {
+    setSuccessBanner(null);
+    setDecline({ booking: b, open: true, session: ++sheetSession.current });
+  }
+
+  function onDeclined(id: string) {
+    setData((d) => {
+      if (!d?.tutor) return d;
+      return {
+        ...d,
+        bookings: d.bookings.map((row) => (row.id === id ? { ...row, status: 'declined' } : row)),
+      };
+    });
+    setDecline((c) => (c ? { ...c, open: false } : null));
+    setSuccessBanner('הבקשה נדחתה');
     void silentReload();
   }
 
@@ -928,6 +948,16 @@ function TutorDashboard({ userId }: { userId: string }) {
           booking={cancel.booking}
           partyName={bookingStudentName(cancel.booking.student_name)}
           onCancelled={() => onCancelled(cancel.booking.id)}
+        />
+      ) : null}
+      {decline ? (
+        <DeclineBookingSheet
+          key={decline.session}
+          open={decline.open}
+          onClose={() => setDecline((c) => (c ? { ...c, open: false } : null))}
+          booking={decline.booking}
+          partyName={bookingStudentName(decline.booking.student_name)}
+          onDeclined={() => onDeclined(decline.booking.id)}
         />
       ) : null}
     </Shell>

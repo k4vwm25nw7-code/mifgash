@@ -89,6 +89,8 @@ export type Booking = {
     | null;
   // The booking that replaced this one when it was moved (migration 0044).
   rescheduled_to: string | null;
+  // The tutor's optional note when declining a request (migration 0084).
+  decline_reason: string | null;
   tutors:
     | ({ display_name: string; photo_url: string | null; online: boolean; in_person: boolean; regions: string[];
         subjects: string[];
@@ -117,7 +119,7 @@ const TUTOR_COLUMNS =
 // Search and favorites cards also show the main service's price.
 const TUTOR_CARD_COLUMNS = `${TUTOR_COLUMNS}, services:lesson_types(name, minutes, price_ils)`;
 const BOOKING_COLUMNS =
-  'id, student_profile_id, student_name, booked_by_name, tutor_id, lesson_type_id, starts_at, ends_at, note, status, created_at, cancel_window_hours, paid_via, cancel_reason, rescheduled_to, ' +
+  'id, student_profile_id, student_name, booked_by_name, tutor_id, lesson_type_id, starts_at, ends_at, note, status, created_at, cancel_window_hours, paid_via, cancel_reason, rescheduled_to, decline_reason, ' +
   'tutors(display_name, photo_url, phone, email, whatsapp, online, in_person, regions, subjects, is_demo, base_locality:localities(name_he)), ' +
   'lesson_types(name)';
 
@@ -437,6 +439,12 @@ export async function getBooking(id: string): Promise<Booking | null> {
 export async function setBookingStatus(id: string, status: BookingStatus): Promise<void> {
   check(await getSupabase().rpc('set_booking_status', { p_booking: id, p_status: status }));
   if (shouldSyncBookingStatus(status)) void syncGoogleCalendarBooking(id).catch(() => {});
+}
+
+// Only the booking's tutor, on a pending request. A blank reason stores none.
+export async function declineBooking(id: string, reason: string | null): Promise<void> {
+  check(await getSupabase().rpc('decline_booking', { p_booking: id, p_reason: reason }));
+  void syncGoogleCalendarBooking(id).catch(() => {});
 }
 
 // Only the booking's tutor, on a confirmed booking. Null clears the mark.

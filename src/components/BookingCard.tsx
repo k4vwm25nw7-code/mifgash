@@ -144,6 +144,9 @@ export function BookingCard({ booking, movedTo, showTutor = true, hint, expanded
           {booking.cancel_reason ? (
             <Text style={styles.reason}>{reasonLabel(booking.cancel_reason, movedTo)}</Text>
           ) : null}
+          {booking.status === 'declined' && booking.decline_reason ? (
+            <Text style={styles.reason}>סיבת הדחייה: {booking.decline_reason}</Text>
+          ) : null}
         </View>
         {onToggle ? <Chevron open={expanded} /> : null}
       </View>
