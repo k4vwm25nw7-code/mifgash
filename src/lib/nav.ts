@@ -125,7 +125,7 @@ export function bookLoginNext(type: string | undefined, start: string | undefine
   return internalPath(path) ?? '/book';
 }
 
-export const SITE_TITLE = 'Comen – מורים פרטיים';
+export const SITE_TITLE = 'Comen';
 
 // The browser tab title: the page's own title, then the site name.
 export function documentTitle(page?: string): string {
