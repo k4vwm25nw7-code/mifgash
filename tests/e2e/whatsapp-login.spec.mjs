@@ -118,7 +118,7 @@ test('w3. an email login adds a phone; a number on another login is refused', as
   await expect(page.getByText(user.email)).toBeVisible();
   const section = page.getByRole('heading', { name: 'הוספת מספר טלפון' });
   await expect(section).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'הוספת מייל' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'הוספת מייל' })).toHaveCount(0);
 
   await page.getByLabel('נייד').fill('050-1111111');
   await page.getByRole('button', { name: 'שליחת קוד', exact: true }).click();
@@ -164,8 +164,14 @@ test('w4. a phone-only login adds an email by code', async ({ browser }) => {
   await page.goto('profile');
   await expect(page.getByText('050-3333333')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'הוספת מספר טלפון' })).toHaveCount(0);
-  const section = page.getByRole('heading', { name: 'הוספת מייל' });
+  const section = page.getByRole('button', { name: 'הוספת מייל' });
   await expect(section).toBeVisible();
+  await expect(page.getByLabel('מייל')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'שליחת קוד', exact: true })).toHaveCount(0);
+  await section.click();
+  await section.click();
+  await expect(page.getByLabel('מייל')).toHaveCount(0);
+  await section.click();
 
   await page.getByLabel('מייל').fill('not-an-email');
   await page.getByRole('button', { name: 'שליחת קוד', exact: true }).click();
