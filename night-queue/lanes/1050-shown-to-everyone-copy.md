@@ -2,15 +2,15 @@ Common rules: read AGENTS.md first. Phase 2 spec is in /workspace/apps/mifgash-p
 PARALLEL LANE NOTE: This brief runs in parallel with other lanes. Before merging: rebase on latest origin/main; renumber any new migration to the next free number in supabase/migrations on latest main; pr-checks.yml must pass on the branch after the rebase. Tests clean up their own test users (use a unique email prefix for this brief); never touch tutor profile 502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa. Merge only if green and migrations are purely additive; changes to existing RLS/auth/permissions stay open PRs.
 PARALLEL LANE NOTE: This brief runs in parallel with other lanes. Before merging: rebase on latest origin/main; renumber any new migration to the next free number in supabase/migrations on latest main; pr-checks.yml must pass on the branch after the rebase. Tests clean up their own test users (use a unique email prefix for this brief); never touch tutor profile 502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa. Merge only if green and migrations are purely additive; changes to existing RLS/auth/permissions stay open PRs.
 PARALLEL LANE NOTE: This brief runs in parallel with other lanes. Before merging: rebase on latest origin/main; renumber any new migration to the next free number in supabase/migrations on latest main; pr-checks.yml must pass on the branch after the rebase. Tests clean up their own test users (use a unique email prefix for this brief); never touch tutor profile 502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa. Merge only if green and migrations are purely additive; changes to existing RLS/auth/permissions stay open PRs.
+PARALLEL LANE NOTE: This brief runs in parallel with other lanes. Before merging: rebase on latest origin/main; renumber any new migration to the next free number in supabase/migrations on latest main; pr-checks.yml must pass on the branch after the rebase. Tests clean up their own test users (use a unique email prefix for this brief); never touch tutor profile 502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa. Merge only if green and migrations are purely additive; changes to existing RLS/auth/permissions stay open PRs.
 ENGINE: claude
 MODEL: sonnet
 
-TASK: Small UI alignment from Gilad, on the profile Google Calendar card (src/app/(tabs)/profile.tsx, GoogleCalendarSection).
+TASK: Copy change from Gilad, on the professional profile page (src/app/become-tutor.tsx).
 
-The success sentence "היומן חובר. כל שיעור שתאשר יתווסף אליו." starts a bit too far left. Its right edge is not under the right edge of the title "יומן גוגל".
+The green status line currently reads: "הפרופיל אושר ומוצג בחיפוש."
 
-Cause: that Text uses styles.alertError, which sets paddingHorizontal: space.md (around line 745). In RTL that inset moves the sentence left of the title. The title has no such inset.
+Change it to exactly: "הפרופיל אושר ומוצג לכולם"
+No period at the end.
 
-Fix: remove the horizontal inset from this connected banner only, so the sentence lines up with the title "יומן גוגל" on the right. Do not change alertError for other error messages unless they have the same mismatch and are the same banner. Do not change the copy. Do not add explanations.
-
-Done when the right edge of "היומן חובר..." lines up with the right edge of "יומן גוגל".
+Only this sentence (approved: 'הפרופיל אושר ומוצג בחיפוש.'). Do not change the dashboard strings that say the profile is not shown in search.
