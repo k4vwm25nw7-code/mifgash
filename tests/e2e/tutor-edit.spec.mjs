@@ -187,7 +187,7 @@ test('numeric fields on availability accept only digits and block invalid saves'
     await buffer.fill('x5y');
     await expect(buffer).toHaveValue('5');
 
-    await page.getByLabel('כמה ימים מראש אפשר להזמין', { exact: true }).fill('');
+    await page.getByLabel('כמה ימים קדימה היומן פתוח להזמנה, כולל היום', { exact: true }).fill('');
     await page.getByRole('button', { name: 'שמירת הכללים' }).click();
     await expect(page.getByText('יש להזין מספרים שלמים')).toBeVisible();
 

@@ -617,6 +617,13 @@ function DaysOff({ userId, calendar, run, busy, open, onToggle }: SectionProps) 
   );
 }
 
+const HORIZON_EXPLANATION = '2 = היום ומחר. 7 = השבוע הקרוב, כולל היום.';
+
+const settingHint = (key: NumericSetting) => {
+  const range = `${SETTINGS_LIMITS[key].min}–${SETTINGS_LIMITS[key].max}`;
+  return key === 'horizon_days' ? `${range}. ${HORIZON_EXPLANATION}` : range;
+};
+
 const settingsOf = (t: Tutor): TutorSettings => ({
   buffer_min: t.buffer_min,
   horizon_days: t.horizon_days,
@@ -670,7 +677,7 @@ function Rules({ userId, tutor, run, busy, open, onToggle }: Collapsible & {
             setValues((old) => ({ ...old, [key]: digitsOnly(v) }));
           }}
           inputMode="numeric"
-          hint={`${SETTINGS_LIMITS[key].min}–${SETTINGS_LIMITS[key].max}`}
+          hint={settingHint(key)}
         />
       ))}
       <GroupLabel>אישור הזמנות</GroupLabel>
