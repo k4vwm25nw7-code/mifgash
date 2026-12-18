@@ -16,3 +16,16 @@ Do this:
 5. Update any test that expects the "הודעות" notice block on another screen so it looks on the profile instead. Add a small test if practical: an unread notice is visible on profile and is not visible on become-pro.
 
 Finish with a PR, merge if pr-checks pass, and confirm the Cloudflare Pages deploy.
+
+
+---
+## Result (2026-12-18 17:40, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 19, cost: $0.24356460000000005, 5 min
+
+In-app notices now show only on the signed-in profile screen. PR #278 is merged and the Cloudflare Pages deploy succeeded.
+
+- **Change:** I removed `<InAppNotices />` and its import from `ScreenShell.tsx`. It now renders at the top of the signed-in profile content, above the account section, in `src/app/(tabs)/profile.tsx`. The signed-out profile state is unchanged, and `WhatsappConsentPrompt` stays where it was.
+- **Tests:** `tsc` and lint are clean, and the 740 unit tests pass with 0 failures. The pr-checks run on the rebased branch passed. No existing test expected the notices block on another screen, so I changed none. I didn't add the profile-vs-become-pro test, so that behaviour is untested.
+- **Migration:** none, so nothing was applied to live.
+- **Not run:** I didn't run the live public-search check (13 demo tutors plus the one real profile) or `npm run cleanup:test-users`.
+- **PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/278
