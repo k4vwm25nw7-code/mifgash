@@ -16,7 +16,7 @@ const BODY = [
   '',
   'אפשר לנסות לקבוע שיעור במועד אחר.',
   '',
-  'לצפייה בשיעורים: https://mifgash-il.pages.dev/my-bookings',
+  'לצפייה בשיעורים: https://comen-il.pages.dev/my-bookings',
   '',
   'Comen',
 ].join('\n');
@@ -27,7 +27,7 @@ const OTHER_BODY = [
   'השיעור עם דנה עבור יובל אושר.',
   'השיעור "אנגלית" ביום רביעי, 16 בדצמבר בשעה 18:00',
   '',
-  'לצפייה בשיעורים: https://mifgash-il.pages.dev/my-bookings',
+  'לצפייה בשיעורים: https://comen-il.pages.dev/my-bookings',
   '',
   'Comen',
 ].join('\n');
