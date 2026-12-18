@@ -226,7 +226,7 @@ Deno.serve(async (req) => {
           });
         }
         await transport.sendMail({
-          from: `Leenk <${user}>`,
+          from: `Comen <${user}>`,
           to: person?.email ?? '',
           subject: mail.subject,
           text: mail.text,
@@ -689,7 +689,7 @@ Deno.serve(async (req) => {
         });
       }
       try {
-        await transport.sendMail({ from: `Leenk <${user}>`, to: contactTo, ...mail });
+        await transport.sendMail({ from: `Comen <${user}>`, to: contactTo, ...mail });
       } catch {
         return { ok: false, done: result.done, anySent: result.anySent };
       }
@@ -1121,7 +1121,7 @@ Deno.serve(async (req) => {
       const signedIn = row.user_id !== null;
       try {
         await transport.sendMail({
-          from: `Leenk <${user}>`,
+          from: `Comen <${user}>`,
           to: contactTo,
           subject: contactSubject(category),
           text: contactBody({ category, message, replyEmail, signedIn }),

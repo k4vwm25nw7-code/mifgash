@@ -1,4 +1,4 @@
-# Leenk (internal name Mifgash)
+# Comen (internal name Mifgash)
 
 A Hebrew, mobile-first marketplace that connects Israeli students and parents with private tutors.
 
@@ -46,7 +46,7 @@ npx serve dist -l 3000     # http://localhost:3000/
 
 ## Native app (iOS/Android)
 
-The same code builds a store app (`com.mifgash.app`, name "Leenk", forced RTL). Native-only code lives in `*.native.ts` files.
+The same code builds a store app (`com.mifgash.app`, name "Comen", forced RTL). Native-only code lives in `*.native.ts` files.
 
 ```bash
 npx expo start --ios        # iOS simulator (needs a Mac with Xcode)

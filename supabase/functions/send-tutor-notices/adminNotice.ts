@@ -38,7 +38,7 @@ export function buildAdminNewTutorEmail({
   const price = newTutorPriceCopy(priceIls);
   const genderLine = genderNoticeLine(gender);
   const adminUrl = `${PUBLIC_APP_BASE}/admin`;
-  const subject = name ? `פרופיל בעל מקצוע חדש ב־Leenk: ${name}` : 'פרופיל בעל מקצוע חדש ב־Leenk';
+  const subject = name ? `פרופיל בעל מקצוע חדש ב־Comen: ${name}` : 'פרופיל בעל מקצוע חדש ב־Comen';
   const intro = name
     ? `פרופיל בעל מקצוע חדש ממתין לאישור: ${name} (${subjectLine}).`
     : `פרופיל בעל מקצוע חדש ממתין לאישור (${subjectLine}).`;
@@ -51,7 +51,7 @@ export function buildAdminNewTutorEmail({
     '',
     `אישור בעמוד הניהול: ${adminUrl}`,
     '',
-    'Leenk',
+    'Comen',
   ].join('\n');
   const btn =
     'display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;' +
@@ -65,7 +65,7 @@ export function buildAdminNewTutorEmail({
     pRtl(price.html),
     ...(genderLine ? [pRtl(escapeHtml(genderLine))] : []),
     pRtl(`<a href="${escapeHtml(adminUrl)}" style="${btn}">אישור בעמוד הניהול</a>`, 'center'),
-    pRtl('Leenk'),
+    pRtl('Comen'),
   ].join('\n');
   return { subject, text: rlmPlainText(plain), html: wrapRtlEmailHtml(inner) };
 }

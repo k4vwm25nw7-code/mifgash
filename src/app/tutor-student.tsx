@@ -243,7 +243,7 @@ function StudentCard({ tutorId, id }: { tutorId: string; id: string }) {
   async function sendLink() {
     if (!shareUrl) return;
     setShareResult(null);
-    setShareResult(await shareLink('הדף שלי ב־Leenk', shareUrl, bookingShareLine()));
+    setShareResult(await shareLink('הדף שלי ב־Comen', shareUrl, bookingShareLine()));
   }
 
   async function remove() {

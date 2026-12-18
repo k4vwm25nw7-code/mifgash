@@ -10,7 +10,7 @@ No secret belongs in this repo. The anon key already in `src/lib/config.ts` is p
 2. APIs & Services → Library → enable **Google Calendar API**.
 3. APIs & Services → OAuth consent screen.
    - User type: External (or Internal if the Cloud org is Workspace-only).
-   - App name: Leenk. Support email: the operator address.
+   - App name: Comen. Support email: the operator address.
    - Scopes (Data access): add exactly
      - `https://www.googleapis.com/auth/calendar.events`
      - `https://www.googleapis.com/auth/userinfo.email`

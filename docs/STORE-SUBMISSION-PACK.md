@@ -1,4 +1,4 @@
-# Store submission pack: Leenk (App Store and Google Play)
+# Store submission pack: Comen (App Store and Google Play)
 
 Complements `docs/store-listing.md` (Hebrew listing copy, age questionnaires, and the evidence tables for the privacy answers, each row with a source file). This file adds the audit summary, English copy, promo text, release notes, a short privacy cheat-sheet, the screenshot shot-list, the reviewer-notes template and the launch-day checklist.
 
@@ -10,8 +10,8 @@ Audited against `app.json`, `eas.json`, `package.json`, `src/` and a local `expo
 
 | Item | Value | Source |
 | --- | --- | --- |
-| Store name | `Leenk – מורים פרטיים` (20 chars) | `docs/store-listing.md` |
-| Home-screen name | `Leenk` | `app.json` (`name`), `locales/he.json` |
+| Store name | `Comen – מורים פרטיים` (20 chars) | `docs/store-listing.md` |
+| Home-screen name | `Comen` | `app.json` (`name`), `locales/he.json` |
 | Version | `1.0.0`; iOS `buildNumber` 1, Android `versionCode` 1. `appVersionSource: remote` and `autoIncrement: true` on the production profile, so EAS owns the build numbers | `app.json`, `eas.json` |
 | Bundle ID / package | `com.mifgash.app` on both | `app.json` |
 | Expo SDK / RN | Expo 58, React Native 0.88 | `package.json` |
@@ -23,7 +23,7 @@ Audited against `app.json`, `eas.json`, `package.json`, `src/` and a local `expo
 | Terms | `https://mifgash-il.pages.dev/terms` | `src/app/terms.tsx` |
 | Support | `https://mifgash-il.pages.dev/contact` | `src/app/contact.tsx` |
 | Export compliance | `usesNonExemptEncryption: false` (HTTPS only) | `app.json` |
-| iOS permission strings | Only `NSPhotoLibraryUsageDescription` ("Leenk צריך גישה לתמונות כדי לבחור תמונת פרופיל."). No camera, microphone, location, contacts or tracking (ATT) strings | `app.json` |
+| iOS permission strings | Only `NSPhotoLibraryUsageDescription` ("Comen צריך גישה לתמונות כדי לבחור תמונת פרופיל."). No camera, microphone, location, contacts or tracking (ATT) strings | `app.json` |
 | Android permissions | Manifest after prebuild: `INTERNET`, `VIBRATE` (haptics). `POST_NOTIFICATIONS` comes from the notifications library when the app asks for it. Removed on purpose: `CAMERA`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`, `READ_MEDIA_*`, `RECORD_AUDIO`, `RECEIVE_BOOT_COMPLETED`, `SYSTEM_ALERT_WINDOW`. The photo picker needs no storage permission | `app.json` (`blockedPermissions`), prebuild output |
 | Push | Expo push token, registered only after the user grants permission, stored via `register_push_token`, removed on sign-out from the device | `src/lib/push.native.ts` |
 | Auth | Phone number plus a 6-digit SMS code; no password; email optional; WhatsApp notices opt-in, default off | `src/lib/otp.ts`, `src/lib/authFlow.ts` |
@@ -47,7 +47,7 @@ Hebrew is primary. Limits: Apple name 30, subtitle 30, keywords 100, promo text 
 Name (20):
 
 ```text
-Leenk – מורים פרטיים
+Comen – מורים פרטיים
 ```
 
 Subtitle, App Store (22):
@@ -68,10 +68,10 @@ Promotional text, App Store (about 120, can change without a new build):
 מחפשים מורה, מאמן או מורה למוזיקה? בוחרים מקצוע ויישוב, רואים שעות פנויות וקובעים מפגש. בלי פרסומות ובלי מעקב.
 ```
 
-Keywords, App Store (95):
+Keywords, App Store (85):
 
 ```text
-link,לינק,מורה פרטי,שיעור פרטי,מאמן,לימודים,מוזיקה,ספורט,בגרות,אונליין,הורים,יומן,חינוך,פרונטלי
+מורה פרטי,שיעור פרטי,מאמן,לימודים,מוזיקה,ספורט,בגרות,אונליין,הורים,יומן,חינוך,פרונטלי
 ```
 
 Full description: paste the block under "תיאור מלא" in `docs/store-listing.md` unchanged. It is checked against the shipped features.
@@ -79,7 +79,7 @@ Full description: paste the block under "תיאור מלא" in `docs/store-listi
 What's New, version 1.0:
 
 ```text
-הגרסה הראשונה של Leenk.
+הגרסה הראשונה של Comen.
 • חיפוש מורים, מאמנים ומורים למוזיקה לפי תחום, מקצוע, רמה, אופן המפגש, מחיר ויישוב.
 • קביעת מפגש בשעה פנויה מתוך היומן של בעל המקצוע.
 • ניהול פרופילי התלמידים של המשפחה במקום אחד.
@@ -92,7 +92,7 @@ What's New, version 1.0:
 Name (20):
 
 ```text
-Leenk – Private Tutors
+Comen – Private Tutors
 ```
 
 Subtitle, App Store (27):
@@ -122,7 +122,7 @@ tutor,private lessons,coach,music,sport,exam,online,parents,schedule,education,H
 Full description (English, for the en-US localization if you add one):
 
 ```text
-Leenk connects students and parents with private tutors and coaches for school subjects, music and sport. The app is in Hebrew, right to left.
+Comen connects students and parents with private tutors and coaches for school subjects, music and sport. The app is in Hebrew, right to left.
 
 Search
 • By field, subject, level, lesson format, price and town (chosen from a list).
@@ -154,7 +154,7 @@ No ads and no tracking. The town is picked from a list, with no access to the de
 What's New, version 1.0 (English):
 
 ```text
-First release of Leenk.
+First release of Comen.
 • Search tutors, coaches and music teachers by field, subject, level, format, price and town.
 • Book a lesson in a free slot from the pro's calendar.
 • Manage the family's student profiles in one place.
@@ -237,7 +237,7 @@ Sizes:
 Paste into App Review Information, "Notes" and "Sign-in required". Fill the placeholders from the private repo only.
 
 ```text
-Leenk connects students and parents with private tutors and coaches in Israel. The interface is Hebrew, right to left. There is no password: sign-in is a phone number plus a 6-digit SMS code.
+Comen connects students and parents with private tutors and coaches in Israel. The interface is Hebrew, right to left. There is no password: sign-in is a phone number plus a 6-digit SMS code.
 
 Sign-in is required to test accounts.
 Student test account phone: <STUDENT_TEST_PHONE>

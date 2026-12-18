@@ -15,7 +15,7 @@ function plugin(name: string): Record<string, unknown> {
 
 describe('app.json', () => {
   it('has the store ids, scheme and versions', () => {
-    assert.equal(expo.name, 'Leenk');
+    assert.equal(expo.name, 'Comen');
     assert.equal(expo.slug, 'mifgash');
     assert.equal(expo.scheme, 'mifgash');
     assert.equal(expo.ios.bundleIdentifier, 'com.mifgash.app');
@@ -30,8 +30,8 @@ describe('app.json', () => {
 
   it('shows the Hebrew name and forces RTL', () => {
     const he = JSON.parse(readFileSync(new URL(expo.locales.he, root), 'utf8'));
-    assert.equal(he.ios.CFBundleDisplayName, 'Leenk');
-    assert.equal(he.android.app_name, 'Leenk');
+    assert.equal(he.ios.CFBundleDisplayName, 'Comen');
+    assert.equal(he.android.app_name, 'Comen');
     assert.equal(expo.ios.infoPlist.CFBundleAllowMixedLocalizations, true);
     assert.deepEqual(plugin('expo-localization'), { supportsRTL: true, forcesRTL: true });
   });
@@ -150,6 +150,6 @@ describe('web icons', () => {
     assert.match(html, /rel="icon" href=\{`\$\{BASE\}\/favicon\.ico\?v=3`\}/);
     assert.match(html, /rel="manifest" href=\{`\$\{BASE\}\/manifest\.webmanifest\?v=3`\}/);
     assert.match(html, /content=\{OG_IMAGE\}/);
-    assert.equal(pngSize('public/og-leenk.png'), '1200x630');
+    assert.equal(pngSize('public/og-comen.png'), '1200x630');
   });
 });

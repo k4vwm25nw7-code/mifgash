@@ -544,10 +544,10 @@ export function rulesOverlap(rules: HoursPreset['rules']): boolean {
   );
 }
 
-// "שלום! אפשר לקבוע איתי אימון ב־Leenk: <url>"
+// "שלום! אפשר לקבוע איתי אימון ב־Comen: <url>"
 export function shareMessage(domain: Domain | undefined, url: string): string {
   const { session } = domainTerms(domain);
-  return `שלום! אפשר לראות את הפרופיל שלי ולקבוע ${session} ב־Leenk: ${url}`;
+  return `שלום! אפשר לראות את הפרופיל שלי ולקבוע ${session} ב־Comen: ${url}`;
 }
 
 // Short line shared with a booking link from a client's card. The link itself

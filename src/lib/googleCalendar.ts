@@ -286,7 +286,7 @@ export function buildCalendarEvent(input: {
   const location = lessonLocation(input);
   const event: CalendarEventBody = {
     summary: lessonSummary(input.lessonName, input.studentName),
-    description: ['שיעור ב-Leenk', location, input.bookingUrl].filter(Boolean).join('\n'),
+    description: ['שיעור ב-Comen', location, input.bookingUrl].filter(Boolean).join('\n'),
     location,
     start: { dateTime: start, timeZone: 'Asia/Jerusalem' },
     end: { dateTime: end, timeZone: 'Asia/Jerusalem' },

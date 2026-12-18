@@ -1,6 +1,6 @@
-// Renders public/og-leenk.png (1200x630), the default link preview image: the intact
+// Renders public/og-comen.png (1200x630), the default link preview image: the intact
 // logo from assets/brand/logo-source.jpg (only scaled, never recoloured or cropped)
-// beside the Leenk name and tagline on the brand's deep purple.
+// beside the Comen name and tagline on the brand's deep purple.
 // Usage: node scripts/make-og-leenk.mjs   (needs the dev dependency @playwright/test and Google Chrome)
 import { chromium } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -22,7 +22,7 @@ img { width: 400px; height: 400px; display: block; }
 .tag { margin-top: 28px; font-size: 46px; font-weight: 500; line-height: 1.2; }
 </style></head><body>
 <img src="data:image/jpeg;base64,${b64('assets/brand/logo-source.jpg')}" alt="">
-<div><div class="name">Leenk</div><div class="tag">מוצאים מורה פרטי. בקליק.</div></div>
+<div><div class="name">Comen</div><div class="tag">מוצאים מורה פרטי. בקליק.</div></div>
 </body></html>`;
 
 const browser = await chromium.launch({ channel: 'chrome' });
@@ -30,8 +30,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
   await page.setContent(html);
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: path('public/og-leenk.png'), type: 'png' });
-  console.log('public/og-leenk.png written');
+  await page.screenshot({ path: path('public/og-comen.png'), type: 'png' });
+  console.log('public/og-comen.png written');
 } finally {
   await browser.close();
 }

@@ -132,7 +132,7 @@ Deno.serve(async (req) => {
     const transport = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user, pass } });
     const signedIn = userId !== null;
     await transport.sendMail({
-      from: `Leenk <${user}>`,
+      from: `Comen <${user}>`,
       to,
       subject: contactSubject(category),
       text: contactBody({ category, message, replyEmail, signedIn }),
