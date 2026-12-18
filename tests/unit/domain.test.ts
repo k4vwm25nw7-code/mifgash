@@ -19,6 +19,7 @@ import {
   fromPriceLabel,
   bookingApprovalLine,
   accountDisplayName,
+  ownStudentProfileId,
   pruneBagrutUnits,
   busyWindow,
   canReview,
@@ -1587,10 +1588,27 @@ describe('student search and profile copy', () => {
   });
 
   it('shows the entered name and ignores the placeholder', () => {
-    assert.equal(accountDisplayName({ me: { name: 'נועה' }, profiles: [{ name: 'נועה' }] }), 'נועה');
-    assert.equal(accountDisplayName({ me: { name: 'תלמיד/ה' }, profiles: [{ name: 'דנה' }] }), 'דנה');
-    assert.equal(accountDisplayName({ me: { name: 'תלמיד/ה' }, profiles: [{ name: 'תלמיד/ה' }, { name: 'דנה' }] }), null);
+    const me = (name: string, linked: string | null = null) => ({ name, student_profile_id: linked });
+    assert.equal(accountDisplayName({ me: me('נועה'), profiles: [{ id: 'a', name: 'נועה' }] }), 'נועה');
+    assert.equal(accountDisplayName({ me: me('תלמיד/ה'), profiles: [{ id: 'a', name: 'דנה' }] }), 'דנה');
+    assert.equal(
+      accountDisplayName({ me: me('תלמיד/ה'), profiles: [{ id: 'a', name: 'תלמיד/ה' }, { id: 'b', name: 'דנה' }] }),
+      null,
+    );
+    assert.equal(
+      accountDisplayName({ me: me('', 'b'), profiles: [{ id: 'a', name: 'רון' }, { id: 'b', name: 'דנה' }] }),
+      'דנה',
+    );
     assert.equal(accountDisplayName(null), null);
+  });
+
+  it('picks the login own student profile', () => {
+    const profiles = [{ id: 'a' }, { id: 'b' }];
+    assert.equal(ownStudentProfileId({ me: { student_profile_id: null }, profiles }), 'a');
+    assert.equal(ownStudentProfileId({ me: { student_profile_id: 'b' }, profiles }), 'b');
+    assert.equal(ownStudentProfileId({ me: { student_profile_id: 'gone' }, profiles }), 'a');
+    assert.equal(ownStudentProfileId({ me: null, profiles }), 'a');
+    assert.equal(ownStudentProfileId({ me: null, profiles: [] }), null);
   });
 
   it('adds תיכון to the level checks without touching policies', () => {

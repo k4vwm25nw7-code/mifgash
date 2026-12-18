@@ -9,7 +9,6 @@ const root = join(import.meta.dirname, '..', '..');
 const SCREENS = [
   'src/app/(tabs)/favorites.tsx',
   'src/app/(tabs)/my-bookings.tsx',
-  'src/app/join.tsx',
   'src/app/login.tsx',
   'src/app/book.tsx',
   'src/app/+not-found.tsx',

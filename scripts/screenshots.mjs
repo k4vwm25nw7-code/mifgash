@@ -1,12 +1,12 @@
 // Captures 390x844 @2x screenshots of the main screens (plus my-bookings with
-// lessons, empty and loading, the tab bar per viewer, favorites and the family
-// screens) with headless Chrome over raw CDP (Node's
+// lessons, empty and loading, the tab bar per viewer, favorites and the tutor
+// dashboard) with headless Chrome over raw CDP (Node's
 // built-in WebSocket). Signed-in screens use fixture
 // users: unsigned local sessions, injected only into trusted origins, that the
 // live API would reject. Browser REST and RPC calls (role lookups included) are
 // answered locally: real demo tutors with their real lesson types and hours,
 // plus fixtures (users, their families, the screenshot tutor and its calendar,
-// bookings, busy ranges, reviews, an invite) generated relative to now. Avatar images are served from
+// bookings, busy ranges, reviews) generated relative to now. Avatar images are served from
 // scripts/assets, matched by their ?v= file hash. Browser auth calls are blocked.
 // The script only reads demo tutors with the anon key; nothing is written to
 // the live database. Chrome is cleaned up on completion or interruption.
@@ -591,13 +591,6 @@ function buildFixtures(demos, demoCalendar, { tutor, student: studentUser }, lea
     bookings,
     studentBookings,
     busy,
-    invite: {
-      kind: 'child',
-      student_name: 'נועה',
-      inviter_name: FAMILY_PARENT_NAME,
-      expires_at: new Date(now.getTime() + 7 * 86_400_000).toISOString(),
-      status: 'open',
-    },
     bookStart: bookable[0].toISOString(),
     bookType: firstType,
     // The first Sunday-Thursday after today (demo tutors work then), and the
@@ -846,7 +839,6 @@ async function serveFixtures(cdp, demos, fx, users) {
       if (pathname === '/rest/v1/rpc/my_reviews') rows = fx.myReviews;
       if (pathname === '/rest/v1/rpc/tutor_stats') rows = fx.tutorStats.slice(offset, offset + Number(params.get('limit') ?? 1000));
       // peekInvite asks for a single object.
-      if (pathname === '/rest/v1/rpc/peek_family_invite') rows = fx.invite;
     }
     if (!rows) {
       await cdp.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' });
@@ -1207,17 +1199,6 @@ try {
     path: 'my-bookings',
     session: student.session,
     waitFor: ['השיעורים שלי', 'אין שיעורים קרובים.', 'חיפוש בעלי מקצוע'],
-  });
-  await shoot(cdp, 'v6-family', {
-    path: 'family',
-    session: parent.session,
-    waitFor: ['המשפחה', 'התלמידים במשפחה', 'בני המשפחה', 'אבי כהן', 'תלמיד: נועה', 'הזמנת ילד'],
-    fullHeight: true,
-  });
-  await shoot(cdp, 'v6-join', {
-    path: 'join?token=screenshot',
-    session: student.session,
-    waitFor: [`הזמנה מאת ${FAMILY_PARENT_NAME} להצטרף למשפחה`, 'עם הפרופיל של נועה', 'הצטרפות למשפחה'],
   });
   // The tutor's pending lessons: whom each is with, and the parent who booked it.
   await shoot(cdp, 'v6-family-dashboard', {

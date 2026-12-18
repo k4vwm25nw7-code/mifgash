@@ -24,7 +24,7 @@ import {
   recoverFromChunkError,
   setChunkFailedHandler,
 } from '@/lib/chunkRecovery';
-import { FamilyProvider } from '@/lib/family';
+import { AccountProvider } from '@/lib/account';
 import { FavoritesProvider } from '@/lib/favoritesContext';
 import { modalStackAnimation } from '@/lib/modalMotion';
 
@@ -168,7 +168,7 @@ export default function RootLayout() {
   return (
     <WebChunkRecovery>
       <AuthProvider>
-        <FamilyProvider>
+        <AccountProvider>
           <FavoritesProvider>
             <StatusBar style="light" />
             <TutorLanding />
@@ -186,7 +186,6 @@ export default function RootLayout() {
                 <Stack.Screen name="t" />
                 <Stack.Screen name="book" options={{ presentation: 'modal', animation: modalAnimation }} />
                 <Stack.Screen name="login" options={{ presentation: 'modal', animation: modalAnimation }} />
-                <Stack.Screen name="family" />
                 <Stack.Screen name="join" />
                 <Stack.Screen name="become-tutor" />
                 <Stack.Screen name="become-pro" />
@@ -203,7 +202,7 @@ export default function RootLayout() {
               <IntroAnimation />
             </View>
           </FavoritesProvider>
-        </FamilyProvider>
+        </AccountProvider>
       </AuthProvider>
     </WebChunkRecovery>
   );

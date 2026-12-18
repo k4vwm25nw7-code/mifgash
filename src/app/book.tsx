@@ -14,13 +14,12 @@ import { SignInPrompt } from '@/components/SignInPrompt';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { FindProButton } from '@/components/FindProButton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
-import { StudentSwitcher } from '@/components/StudentSwitcher';
 import { LessonReminderOffer } from '@/components/LessonReminderOffer';
 import { SuccessBurst } from '@/components/SuccessBurst';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
 import { blockRelation, bookSlot, getLessonType, getTutor, type BookingResult } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useFamily } from '@/lib/family';
+import { useAccount } from '@/lib/account';
 import {
   bookingAwaitingApproval,
   bookingConfirmedLine,
@@ -139,7 +138,7 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<BookingResult | null>(null);
-  const family = useFamily();
+  const account = useAccount();
 
   useEffect(() => {
     let active = true;
@@ -268,7 +267,7 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
         setError(CONTACT_FORBIDDEN_MESSAGE);
         return;
       }
-      setResult(await bookSlot(lessonType.id, start, note, family.selectedId ?? undefined));
+      setResult(await bookSlot(lessonType.id, start, note, account.profileId ?? undefined));
     } catch (e) {
       haptic('error');
       const message = e instanceof Error ? e.message : '';
@@ -321,12 +320,6 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
       </Enter>
       <Enter index={2}>
         <Section>
-          <StudentSwitcher
-            label="השיעור בשביל"
-            profiles={family.profiles}
-            selectedId={family.selectedId}
-            onSelect={family.select}
-          />
           <Field
             label={bookingNoteLabel(tutor.subjects)}
             value={note}

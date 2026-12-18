@@ -9,12 +9,12 @@ function assertOk({ error }, what) {
   if (error) throw new Error(`${what}: ${error.message}`);
 }
 
-test('the last login sees its profile names and the lesson count', async ({ browser }) => {
+test('the last login sees the upcoming lesson count', async ({ browser }) => {
   const state = readState();
   const admin = adminClient();
   const file = process.env.E2E_STATE_FILE;
-  const tutor = await createUser(admin, state, file);
-  const user = await createUser(admin, state, file);
+  const tutor = await createUser(admin, state, file, 'e2e760');
+  const user = await createUser(admin, state, file, 'e2e760');
 
   assertOk(
     await admin.from('tutors').insert({
@@ -52,8 +52,6 @@ test('the last login sees its profile names and the lesson count', async ({ brow
   const { client } = await signInAsWithBackoff(admin, user.email);
   const { data: member } = await admin.from('family_members').select('family_id').eq('user_id', user.id).single();
   const { data: own } = await admin.from('student_profiles').select('id').eq('family_id', member.family_id).single();
-  assertOk(await client.from('student_profiles').update({ name: 'מיכל' }).eq('id', own.id), 'rename');
-  assertOk(await client.from('student_profiles').insert({ family_id: member.family_id, name: 'דן' }), 'add profile');
   const startsAt = zonedToUtc(addDays(jerusalemDay(new Date()), 4), 10 * 60).toISOString();
   assertOk(
     await client
@@ -66,11 +64,8 @@ test('the last login sees its profile names and the lesson count', async ({ brow
   try {
     const page = await context.newPage();
     await page.goto('delete-account');
-    await expect(page.getByText('פרופילי התלמידים שיימחקו')).toBeVisible();
-    await expect(page.getByText('• מיכל', { exact: true })).toBeVisible();
-    await expect(page.getByText('• דן', { exact: true })).toBeVisible();
     await expect(page.getByText('שיעור עתידי אחד יבוטל')).toBeVisible();
-    await expect(page.getByText(/המשפחה נשארת/)).toHaveCount(0);
+    await expect(page.getByText(/משפחה/)).toHaveCount(0);
   } finally {
     await context.close();
   }
@@ -79,7 +74,7 @@ test('the last login sees its profile names and the lesson count', async ({ brow
 test('profile delete-account flow removes the auth user', async ({ browser }) => {
   const state = readState();
   const admin = adminClient();
-  const user = await createUser(admin, state, process.env.E2E_STATE_FILE);
+  const user = await createUser(admin, state, process.env.E2E_STATE_FILE, 'e2e760');
   const context = await signedInContext(browser, await sessionFor(admin, user.email));
   try {
     const page = await context.newPage();
@@ -87,7 +82,7 @@ test('profile delete-account flow removes the auth user', async ({ browser }) =>
     await expect(page.getByRole('button', { name: 'מחיקת חשבון' })).toBeVisible();
     await page.getByRole('button', { name: 'מחיקת חשבון' }).click();
     await expect(page.getByRole('heading', { name: 'מחיקת חשבון' })).toBeVisible();
-    await page.getByLabel('אישור').fill('מחק');
+    await page.getByRole('textbox', { name: 'אישור' }).fill('מחק');
     await expect(page.getByRole('button', { name: 'מחיקת החשבון לצמיתות' })).toBeEnabled();
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'מחיקת החשבון לצמיתות' }).click();

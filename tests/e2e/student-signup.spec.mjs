@@ -1,11 +1,11 @@
-// A new login becomes the parent of a family of one, with the default student
-// profile. The code request is answered locally; the code comes from admin
+// A new login is a regular user with one default student profile (stored as
+// the server's family of one; the app shows no family). The code request is answered locally; the code comes from admin
 // generateLink, so no email is sent.
 import { expect, test } from '@playwright/test';
 
 import { adminClient, createUser, readState, withBackoff } from './lib.mjs';
 
-test('a new student signs in with an email code and lands in a family of one', async ({ page }) => {
+test('a new student signs in with an email code and lands on its own lessons', async ({ page }) => {
   const state = readState();
   const admin = adminClient();
   const user = await createUser(admin, state, process.env.E2E_STATE_FILE, 'e2e070');
@@ -19,7 +19,7 @@ test('a new student signs in with an email code and lands in a family of one', a
     },
   );
 
-  await page.goto('login?next=/family');
+  await page.goto('login?next=/my-bookings');
   await page.getByLabel('מייל').fill(user.email);
   await page.getByRole('button', { name: 'שליחת קוד התחברות' }).click();
   await expect(page.getByLabel('קוד')).toBeVisible();
@@ -34,12 +34,8 @@ test('a new student signs in with an email code and lands in a family of one', a
   await page.getByLabel('קוד').fill(data.properties.email_otp);
   await page.getByRole('button', { name: 'התחברות', exact: true }).click();
 
-  await expect(page).toHaveURL(/\/family$/);
-  await expect(page.getByRole('heading', { name: 'המשפחה', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'התלמידים במשפחה', exact: true })).toBeVisible();
-  await expect(page.getByText('הורה (אני)', { exact: true })).toBeVisible();
-  // The stored default is the anonymous placeholder, so the field starts blank.
-  await expect(page.getByLabel('שם התלמיד')).toHaveValue('');
+  await expect(page).toHaveURL(/\/my-bookings$/);
+  await expect(page.getByText('השיעורים של')).toHaveCount(0);
 
   const member = await admin.from('family_members').select('role, family_id').eq('user_id', user.id).single();
   if (member.error) throw new Error(member.error.message);
