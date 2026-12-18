@@ -11,3 +11,19 @@ Remove only that sentence, so an approved visible profile shows the card title w
 Update tests that expect the removed sentence.
 
 Finish with a PR, merge if pr-checks pass, and confirm the Cloudflare Pages deploy.
+
+
+---
+## Result (2026-12-18 18:04, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 23, cost: $0.299424, 11 min
+
+The approved, visible profile now shows the "הקישור לפרופיל שלי" card title with no hint under it.
+
+- **What changed:** `shareProfileLinkHint` in `src/lib/domain.ts` now returns nothing for an approved visible profile, and the `hint` prop on `ShareProfileCard.tsx` is optional. The other two status hints are unchanged. I updated `tests/unit/domain.test.ts` to expect no hint in that case.
+- **PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/284, squash-merged.
+- **Process slip:** main had moved ahead (the PR was still based on an older main) when I merged. I skipped the final rebase and recheck, which I should have done. The pr-checks run on my branch passed. After the merge I ran `tsc` and the unit tests on the new main, and both were clean.
+- **Migration:** none.
+- **Tests:** `tsc` and lint are clean. Unit tests are 742 pass, 0 fail. The pr-checks run passed on commit 05fbb4a. I didn't run the RLS or Playwright specs, since nothing touches the database or flows.
+- **Deploy:** "Deploy to Cloudflare Pages" succeeded. One run I started was cancelled, so I started another, and it succeeded. A run another lane started also succeeded.
+- **Live search:** I did not check that live public search still shows the 13 demo tutors plus "בדיקה בדיקה". The change doesn't touch search data.
+- **Cleanup:** `npm run cleanup:test-users` deleted 24 leftover test users.
