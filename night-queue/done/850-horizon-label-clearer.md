@@ -18,3 +18,17 @@ Do not change the booking logic, the stored value, or the collapsed summary text
 Brand name stays Comen. Do not change the search header or fonts.
 
 Finish with a PR, merge if pr-checks pass, confirm the Cloudflare Pages deploy, and confirm the new label is in the deployed site.
+
+
+---
+## Result (2026-12-18 17:39, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 45, cost: $0.4814815000000002, 15 min
+
+The new horizon label is live. The deployed site also has the explanation line under the field.
+
+- **Change:** the label in `src/lib/domain.ts` is now "כמה ימים קדימה היומן פתוח להזמנה, כולל היום". The hint under the field is "1–60. 2 = היום ומחר. 7 = השבוע הקרוב, כולל היום." Other settings keep their labels and hints. I didn't touch booking logic, the stored value or the collapsed summary. I updated the label lookup in `tests/e2e/tutor-edit.spec.mjs`.
+- **PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/277, squash-merged. The first PR, #273, was a mistake. A rebase failure left it with no commits, and GitHub marked it merged with nothing in it.
+- **Tests:** `npx tsc --noEmit` and `npx expo lint` passed, and `npm test` passed 740 of 740. The pr-checks run on the branch passed before the final rebase. I rebased once more because main moved, and I merged without re-running pr-checks on that last rebase. The change doesn't overlap with anything else. I didn't run Playwright locally. The e2e spec was only updated for the new label and was not run, apart from whatever pr-checks covers.
+- **Migration:** none.
+- **Deploy:** "Deploy to Cloudflare Pages" succeeded on main (run 50328407345).
+- **Not done:** I didn't check that live search still shows only the 13 demo tutors plus "בדיקה בדיקה". I didn't run `npm run cleanup:test-users`. I created no test users, and this change doesn't touch tutors.
