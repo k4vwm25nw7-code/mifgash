@@ -56,7 +56,8 @@ npm run cleanup:test-users  # deletes test-e2e-*/test-<role>-* users left by kil
 bash scripts/check-secrets.sh --self-test
 node scripts/make-admin.mjs <phone|email>   # a phone must have signed in once by SMS
 node scripts/screenshots.mjs --url http://localhost:3000/   # 23 PNGs (3 v1 names + 5 v2-* + v3-tutor-edit + v4-browse-music + v5-my-bookings + 3 v6-tabs-* + v6-family-dashboard + 3 v7-favorites* + v8-sort-sheet/-reviews/-review-form + states-empty/-loading) to /workspace/apps/mifgash-screens/
-node scripts/screenshots.mjs --url http://localhost:3000/ --store [--out DIR]   # 5 store-size PNGs each in ios-6.7/ (1290x2796) and android-phone/ (1080x1920)
+node scripts/screenshots.mjs --url http://localhost:3000/ --store [--out DIR]   # 7 store-size PNGs each in ios-6.7/ (1290x2796) and android-phone/ (1080x1920); the Android set is committed in store/screenshots/android/
+node scripts/make-feature-graphic.mjs   # store/screenshots/feature-graphic.png (1024x500 Play feature graphic: handshake logo + COMEN wordmark; needs Google Chrome)
 npm run check:store-assets   # icon 1024 RGB, adaptive layers 1024, splash present
 node scripts/build-icon-font.mjs   # subset MifgashIcons.ttf + glyph map in Icon.tsx (needs fonttools/pyftsubset)
 node scripts/make-bg-tile.mjs      # regenerate assets/images/bg/w1.webp, the contour tile behind the home list (needs Google Chrome)
