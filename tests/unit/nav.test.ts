@@ -68,7 +68,7 @@ describe('navItems', () => {
   });
 
   it('gives tutors search and their lessons, which are not tabs for them', () => {
-    assert.deepEqual(labels(navItems(as('tutor'))), ['חיפוש בעלי מקצוע', 'השיעורים שלי', 'הפרופיל המקצועי שלי']);
+    assert.deepEqual(labels(navItems(as('tutor'))), ['חיפוש בעלי מקצוע', 'השיעורים שלי']);
   });
 
   it('shows the admin page for admins', () => {
@@ -80,7 +80,6 @@ describe('navItems', () => {
     assert.deepEqual(labels(navItems(tutorAdmin)), [
       'חיפוש בעלי מקצוע',
       'השיעורים שלי',
-      'הפרופיל המקצועי שלי',
       'ניהול',
     ]);
     assert.deepEqual(labels(tabItems(tutorAdmin)), labels(tabItems(as('tutor'))));
