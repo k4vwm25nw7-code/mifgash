@@ -175,23 +175,22 @@ describe('studentLessons', () => {
 });
 
 describe('tutorStudentError', () => {
-  const base = { name: ' נועה ', phone: '', parent_name: '', parent_phone: '' };
+  const base = { name: ' נועה ', phone: '' };
 
   it('trims, keeps empty phones null and normalizes Israeli mobiles', () => {
     assert.deepEqual(tutorStudentError(base), {
-      fields: { name: 'נועה', phone: null, parent_name: '', parent_phone: null },
+      fields: { name: 'נועה', phone: null },
     });
-    const out = tutorStudentError({ ...base, phone: '050-123 4567', parent_name: ' דנה', parent_phone: '+972521234567' });
+    const out = tutorStudentError({ ...base, phone: '050-123 4567' });
     assert.deepEqual(out, {
-      fields: { name: 'נועה', phone: '+972501234567', parent_name: 'דנה', parent_phone: '+972521234567' },
+      fields: { name: 'נועה', phone: '+972501234567' },
     });
   });
 
   it('rejects an empty or long name and a bad phone, naming the field', () => {
     assert.equal((tutorStudentError({ ...base, name: '  ' }) as { field: string }).field, 'name');
     assert.equal((tutorStudentError({ ...base, name: 'א'.repeat(61) }) as { field: string }).field, 'name');
-    assert.equal((tutorStudentError({ ...base, parent_name: 'א'.repeat(61) }) as { field: string }).field, 'parent_name');
-    assert.equal((tutorStudentError({ ...base, parent_phone: '03-1234567' }) as { field: string }).field, 'parent_phone');
+    assert.equal((tutorStudentError({ ...base, phone: '03-1234567' }) as { field: string }).field, 'phone');
   });
 
   it('maps server errors to Hebrew', () => {

@@ -31,8 +31,6 @@ export function TutorStudentSheet({ open, onClose, tutorId, student, onSaved }: 
   const [form, setForm] = useState<TutorStudentInput>({
     name: student?.name ?? '',
     phone: phoneText(student?.phone ?? null),
-    parent_name: student?.parent_name ?? '',
-    parent_phone: phoneText(student?.parent_phone ?? null),
   });
   const [invalid, setInvalid] = useState<{ field: keyof TutorStudentInput; error: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -90,23 +88,6 @@ export function TutorStudentSheet({ open, onClose, tutorId, student, onSaved }: 
           keyboardType="phone-pad"
           placeholder="050-1234567"
           error={errorOf('phone')}
-        />
-        <Field
-          label="שם ההורה (לא חובה)"
-          value={form.parent_name}
-          onChangeText={set('parent_name')}
-          maxLength={STUDENT_NAME_MAX}
-          autoComplete="off"
-          error={errorOf('parent_name')}
-        />
-        <Field
-          label="טלפון של ההורה (לא חובה)"
-          value={form.parent_phone}
-          onChangeText={set('parent_phone')}
-          inputMode="tel"
-          keyboardType="phone-pad"
-          placeholder="050-1234567"
-          error={errorOf('parent_phone')}
         />
         <Text style={ui.muted}>הפרטים גלויים רק לך ונועדו לעזור לך בניהול האישי. המערכת לא שולחת הודעות לתלמידים ברשימה הזו.</Text>
         {error ? <Banner tone="danger" message={error} /> : null}
