@@ -25,7 +25,7 @@ export const GCAL_COPY = {
   disconnectYes: 'ניתוק',
   cancel: 'ביטול',
   bannerConnected: 'היומן חובר. כל שיעור שתאשר יתווסף אליו.',
-  bannerConnectedStudent: 'היומן חובר. כל שיעור שיאושר יתווסף אליו.',
+  bannerConnectedStudent: 'היומן חובר. כל שיעור שיאושר יתווסף אליו אוטומטית.',
   bannerError: 'לא הצלחנו לחבר את היומן. נסו שוב.',
   notConfigured: 'חיבור היומן עדיין לא הוגדר. זה יתווסף בקרוב.',
   loadError: 'לא ניתן לטעון את חיבור היומן.',

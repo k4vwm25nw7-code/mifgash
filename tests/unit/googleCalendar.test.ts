@@ -533,8 +533,9 @@ describe('student calendar', () => {
   it('says a confirmed lesson is added, keeps the pro copy, and wires the audience through', () => {
     assert.equal(gcalBannerText('connected'), GCAL_COPY.bannerConnected);
     assert.equal(gcalBannerText('connected', 'tutor'), GCAL_COPY.bannerConnected);
-    assert.equal(gcalBannerText('connected', 'student'), 'היומן חובר. כל שיעור שיאושר יתווסף אליו.');
+    assert.equal(gcalBannerText('connected', 'student'), 'היומן חובר. כל שיעור שיאושר יתווסף אליו אוטומטית.');
     assert.equal(gcalBannerText('connected', 'student').includes('שתאשר'), false);
+    assert.match(gcalBannerText('connected', 'student'), /אוטומטית/);
     assert.equal(gcalBannerText('unconfigured', 'student'), GCAL_COPY.notConfigured);
     const api = readFileSync('src/lib/api.ts', 'utf8');
     assert.match(api, /rpc\('book_slot'[\s\S]*booking_status === 'confirmed'[\s\S]*syncGoogleCalendarBooking\(result\.booking_id\)/);

@@ -89,7 +89,8 @@ test('a student sees the Google Calendar card and the student return banner', as
     await page.goto('profile');
     await expect(page.getByRole('heading', { name: 'יומן גוגל' })).toBeVisible();
     await page.goto('profile?gcal=connected');
-    await expect(page.getByRole('alert').filter({ hasText: 'היומן חובר. כל שיעור שיאושר יתווסף אליו.' })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'היומן חובר. כל שיעור שיאושר יתווסף אליו אוטומטית.' })).toBeVisible();
+    await expect(page.getByText('שיעור שתאשר')).toHaveCount(0);
     await page.goto('profile?gcal=unconfigured');
     await expect(page.getByRole('alert').filter({ hasText: 'חיבור היומן עדיין לא הוגדר' })).toBeVisible();
   } finally {
