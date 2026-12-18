@@ -7,14 +7,22 @@ import {
   blockReviewAuthor,
   blockUser,
   submitReport,
+  unblockBookingCounterparty,
+  unblockReviewAuthor,
+  unblockUser,
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
+  BLOCK_BUTTON_LABEL,
+  BLOCKED_BUTTON_LABEL,
+  BLOCKED_HINT,
   mapBlockError,
   mapReportError,
   REPORT_REASONS,
   REPORT_SENT_MESSAGE,
   reportTargetLabel,
+  UNBLOCK_BUTTON_LABEL,
+  UNBLOCK_FAILED_MESSAGE,
   validateReportDetails,
   type ReportReason,
   type ReportTargetType,
@@ -39,6 +47,8 @@ export function ContentActions({
   block,
   returnTo,
   onBlocked,
+  onUnblocked,
+  initiallyBlocked = false,
   leading,
   equal,
 }: {
@@ -46,6 +56,9 @@ export function ContentActions({
   block?: BlockTarget | null;
   returnTo: string;
   onBlocked?: () => void;
+  onUnblocked?: () => void;
+  // Already known to the screen. No extra lookup when it is omitted.
+  initiallyBlocked?: boolean;
   // A button that shares the row with report and block, all three the same size.
   leading?: ReactNode;
   // Report and block split the row into two equal halves.
@@ -59,7 +72,9 @@ export function ContentActions({
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [blockError, setBlockError] = useState<string | null>(null);
-  const [blocked, setBlocked] = useState(false);
+  // Null until the person presses. A later known value can still fill in.
+  const [override, setOverride] = useState<boolean | null>(null);
+  const blocked = override ?? initiallyBlocked;
 
   if (!report && !block && !leading) return null;
 
@@ -88,18 +103,31 @@ export function ContentActions({
     }
   }
 
+  async function unblockNow() {
+    if (!block) return;
+    if (block.kind === 'user') await unblockUser(block.userId);
+    else if (block.kind === 'review') await unblockReviewAuthor(block.reviewId);
+    else await unblockBookingCounterparty(block.bookingId);
+  }
+
   async function blockNow() {
-    if (!block || !requireSignIn() || blocked) return;
+    if (!block || !requireSignIn()) return;
     setBlockError(null);
     setBusy(true);
     try {
+      if (blocked) {
+        await unblockNow();
+        setOverride(false);
+        onUnblocked?.();
+        return;
+      }
       if (block.kind === 'user') await blockUser(block.userId, block.label);
       else if (block.kind === 'review') await blockReviewAuthor(block.reviewId);
       else await blockBookingCounterparty(block.bookingId);
-      setBlocked(true);
+      setOverride(true);
       onBlocked?.();
     } catch (e) {
-      setBlockError(mapBlockError(e instanceof Error ? e.message : ''));
+      setBlockError(blocked ? UNBLOCK_FAILED_MESSAGE : mapBlockError(e instanceof Error ? e.message : ''));
     } finally {
       setBusy(false);
     }
@@ -114,11 +142,11 @@ export function ContentActions({
         ) : null}
         {block ? (
           <Button
-            title={blocked ? 'נחסם' : 'חסימה'}
+            title={blocked ? BLOCKED_BUTTON_LABEL : BLOCK_BUTTON_LABEL}
+            accessibilityLabel={blocked ? UNBLOCK_BUTTON_LABEL : undefined}
             variant="secondary"
             grow={equalSize}
             onPress={() => void blockNow()}
-            disabled={blocked}
             busy={busy && !open}
           />
         ) : null}
@@ -128,7 +156,7 @@ export function ContentActions({
           {blockError}
         </Text>
       ) : null}
-      {blocked ? <Text style={ui.muted}>המשתמש נחסם. אפשר לבטל את החסימה בפרופיל.</Text> : null}
+      {blocked ? <Text style={ui.muted}>{BLOCKED_HINT}</Text> : null}
       {report ? (
         <BottomSheet open={open} onClose={() => setOpen(false)} title={`דיווח על ${reportTargetLabel(report.targetType)}`}>
           {sent ? (

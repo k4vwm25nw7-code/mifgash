@@ -1334,3 +1334,13 @@ export async function blockReviewAuthor(reviewId: string): Promise<void> {
 export async function blockBookingCounterparty(bookingId: string): Promise<void> {
   check(await getSupabase().rpc('block_booking_counterparty', { p_booking: bookingId }));
 }
+
+// Deletes only the caller's block of the review author. The author id stays on the server.
+export async function unblockReviewAuthor(reviewId: string): Promise<void> {
+  check(await getSupabase().rpc('unblock_review_author', { p_review: reviewId }));
+}
+
+// Deletes only the caller's block of the other party. That id stays on the server.
+export async function unblockBookingCounterparty(bookingId: string): Promise<void> {
+  check(await getSupabase().rpc('unblock_booking_counterparty', { p_booking: bookingId }));
+}

@@ -89,8 +89,9 @@ type Data = {
   payments: Record<string, TutorPrivate>;
   // This profile's reviews.
   reviews: MyReview[];
-  // Tutors the caller blocked, or who blocked the caller.
-  quietTutorIds: ReadonlySet<string>;
+  // Tutors the caller blocked. Separate from people who blocked the caller.
+  blockedTutorIds: ReadonlySet<string>;
+  blockedByTutorIds: ReadonlySet<string>;
 };
 
 async function fetchData(profileId: string | null): Promise<Data> {
@@ -110,7 +111,8 @@ async function fetchData(profileId: string | null): Promise<Data> {
     bookings,
     payments: Object.fromEntries(privs.map((p) => [p.tutor_id, p])),
     reviews: reviews.filter((r) => r.student_profile_id === profileId),
-    quietTutorIds: new Set([...blocked, ...blockedBy]),
+    blockedTutorIds: new Set(blocked),
+    blockedByTutorIds: new Set(blockedBy),
   };
 }
 
@@ -484,7 +486,18 @@ function StudentBookings() {
     );
   }
 
-  const { bookings, payments, reviews, quietTutorIds } = data;
+  const { bookings, payments, reviews, blockedTutorIds, blockedByTutorIds } = data;
+  const quietTutorIds = new Set([...blockedTutorIds, ...blockedByTutorIds]);
+
+  function setTutorBlocked(tutorId: string, blocked: boolean) {
+    setData((d) => {
+      if (!d) return d;
+      const next = new Set(d.blockedTutorIds);
+      if (blocked) next.add(tutorId);
+      else next.delete(tutorId);
+      return { ...d, blockedTutorIds: next };
+    });
+  }
   const byId = new Map(bookings.map((b) => [b.id, b]));
   const movedTo = (b: Booking) => (b.rescheduled_to ? byId.get(b.rescheduled_to) : undefined);
   const isUpcoming = (b: Booking) => ACTIVE_STATUSES.includes(b.status) && Date.parse(b.ends_at) > now.getTime();
@@ -539,7 +552,14 @@ function StudentBookings() {
         <ContentActions
           report={b.note.trim() ? { targetType: 'booking', targetId: b.id } : null}
           block={b.tutor_id ? { kind: 'booking', bookingId: b.id } : null}
+          initiallyBlocked={b.tutor_id !== null && blockedTutorIds.has(b.tutor_id)}
           returnTo="/my-bookings"
+          onBlocked={() => {
+            if (b.tutor_id) setTutorBlocked(b.tutor_id, true);
+          }}
+          onUnblocked={() => {
+            if (b.tutor_id) setTutorBlocked(b.tutor_id, false);
+          }}
         />
       </BookingCard>
     );
@@ -576,7 +596,14 @@ function StudentBookings() {
         <ContentActions
           report={b.note.trim() ? { targetType: 'booking', targetId: b.id } : null}
           block={b.tutor_id ? { kind: 'booking', bookingId: b.id } : null}
+          initiallyBlocked={b.tutor_id !== null && blockedTutorIds.has(b.tutor_id)}
           returnTo="/my-bookings"
+          onBlocked={() => {
+            if (b.tutor_id) setTutorBlocked(b.tutor_id, true);
+          }}
+          onUnblocked={() => {
+            if (b.tutor_id) setTutorBlocked(b.tutor_id, false);
+          }}
         />
         {target ? (
           <ReviewForm
