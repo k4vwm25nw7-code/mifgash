@@ -13,16 +13,11 @@ import { accountLabel } from '@/lib/domain';
 import { internalPath } from '@/lib/nav';
 import { useMagicLinkCallback } from '@/lib/useMagicLinkCallback';
 
-function loginSubtitle(): string {
-  return 'קוד ב-SMS, בלי סיסמה';
-}
-
 // The magic link's landing page (`emailRedirectTo`); the form also lives in the profile tab.
 export default function Login() {
   const { session, loading } = useAuth();
   const { next } = useLocalSearchParams<{ next?: string | string[] }>();
   const callbackError = useMagicLinkCallback();
-  const subtitle = loginSubtitle();
 
   const target = internalPath(next);
   const nameHold = useSignupNameHold(session?.user.id ?? null);
@@ -34,7 +29,7 @@ export default function Login() {
 
   if (loading || redirecting) {
     return (
-      <ScreenShell title="התחברות" subtitle={subtitle}>
+      <ScreenShell title="התחברות">
         <LoadingState label="טוענים" sections={1} />
       </ScreenShell>
     );
@@ -52,7 +47,7 @@ export default function Login() {
   }
 
   return (
-    <ScreenShell title="התחברות" subtitle={subtitle}>
+    <ScreenShell title="התחברות">
       {callbackError ? <Banner tone="danger" message={callbackError} /> : null}
       <LoginForm />
       <LegalLinks />

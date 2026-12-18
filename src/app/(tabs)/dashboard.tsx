@@ -83,7 +83,6 @@ import {
   type LessonSeries,
   type Occurrence,
   tutorDomains,
-  tutorTerms,
   type Tutor,
   type TutorStudent,
 } from '@/lib/domain';
@@ -281,7 +280,6 @@ function TutorDashboard({ userId }: { userId: string }) {
       <Shell>
         <EmptyState
           title="עדיין אין לך פרופיל מקצועי."
-          hint="ממלאים פרופיל, ואחרי אישור מנהל תלמידים יכולים לקבוע אצלך שיעורים."
           action={{ title: 'הצטרפות כבעלי מקצוע', onPress: toJoin, primary: true }}
         />
       </Shell>
@@ -709,7 +707,6 @@ function TutorDashboard({ userId }: { userId: string }) {
   const readiness = { lessonTypes: calendar.lessonTypes.length > 0, hours: calendar.rules.length > 0 };
   const hidden = hiddenFromSearch(tutor.status, readiness);
   const setupTitle = availabilitySetupTitle(readiness);
-  const terms = tutorTerms(tutor.subjects);
 
   return (
     <Shell subtitle={hidden ? HIDDEN_SUBTITLE : tutor.status === 'approved' ? undefined : STATUS_COPY[tutor.status]} onRefresh={silentReload}>
@@ -735,7 +732,6 @@ function TutorDashboard({ userId }: { userId: string }) {
       {setupTitle ? (
         <LinkCard
           title={setupTitle}
-          hint={`בלי אלה אי אפשר לקבוע אצלך ${terms.session}`}
           onPress={() => router.push('/availability')}
         />
       ) : null}
@@ -746,7 +742,6 @@ function TutorDashboard({ userId }: { userId: string }) {
       />
       <LinkCard
         title="הקבועים שלי"
-        hint={`לקוחות קבועים, ${terms.sessions} שבועיים והערות`}
         onPress={() => router.push('/tutor-students')}
       />
       {shareUrl ? (
@@ -788,16 +783,14 @@ function TutorDashboard({ userId }: { userId: string }) {
         </AutoHideNotice>
       ) : null}
       {tomorrowLessons.length > 0 ? (
-        <Section title="מחר" hint="טיוטה לוואטסאפ. ההודעה נפתחת מוכנה, והשליחה נשארת אצלך.">
+        <Section title="מחר">
           {tomorrowLessons.map((item) => (
             <WhatsAppDraftRow key={item.key} draft={item.draft} phone={phoneFor(item.studentId)} />
           ))}
         </Section>
       ) : null}
       {draftFollowUp ? (
-        <Section
-          title={draftFollowUp.draft.kind === 'cancel' ? 'הודעה על הביטול' : 'הודעה על ההעברה'}
-          hint="הטיוטה מוכנה. השליחה נשארת אצלך.">
+        <Section title={draftFollowUp.draft.kind === 'cancel' ? 'הודעה על הביטול' : 'הודעה על ההעברה'}>
           <WhatsAppDraftRow draft={draftFollowUp.draft} phone={phoneFor(draftFollowUp.studentId)} />
         </Section>
       ) : null}

@@ -78,7 +78,7 @@ export function WhatsappConsentPrompt() {
   }
 
   return (
-    <Section title="עדכונים בווטסאפ" hint="אפשר לקבל עדכונים על מפגשים בווטסאפ למספר המאומת. בלי אישור העדכונים נשארים באפליקציה.">
+    <Section title="עדכונים בווטסאפ">
       <View style={styles.row}>
         <Button title="אישור עדכונים" onPress={() => answer(true)} busy={pending === 'yes'} disabled={pending !== null} />
         <Button title="לא עכשיו" variant="secondary" onPress={() => answer(false)} busy={pending === 'no'} disabled={pending !== null} />

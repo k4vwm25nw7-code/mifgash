@@ -120,7 +120,6 @@ function SavedTutors() {
       {saved.length === 0 ? (
         <EmptyState
           title="עוד לא שמרת בעלי מקצוע."
-          hint="לוחצים על הלב בכרטיס של בעל מקצוע, והוא יחכה לך כאן."
           action={<FindProButton />}
         />
       ) : null}

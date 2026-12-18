@@ -53,7 +53,6 @@ async function fetchAdminData() {
   return { pending, approved, rejected, upcoming, readiness, reports };
 }
 
-const SUBTITLE = 'אישור מורים, הסרה מהחיפוש, ביטול שיעורים ודיווחים';
 
 function AdminSkeleton() {
   return (
@@ -71,21 +70,21 @@ export default function Admin() {
   const { session, sessionVersion, isAdmin, role, roleLoading, loading } = useAuth();
   if (loading || (session && roleLoading)) {
     return (
-      <ScreenShell title="ניהול" subtitle={SUBTITLE} back={menuBack(role)}>
+      <ScreenShell title="ניהול" back={menuBack(role)}>
         <AdminSkeleton />
       </ScreenShell>
     );
   }
   if (!session) {
     return (
-      <ScreenShell title="ניהול" subtitle={SUBTITLE} back={menuBack(role)}>
+      <ScreenShell title="ניהול" back={menuBack(role)}>
         <SignInPrompt message="עמוד הניהול דורש התחברות." next="/admin" />
       </ScreenShell>
     );
   }
   if (!isAdmin) {
     return (
-      <ScreenShell title="ניהול" subtitle={SUBTITLE} back={menuBack(role)}>
+      <ScreenShell title="ניהול" back={menuBack(role)}>
         <EmptyState title="אין לך הרשאה לעמוד זה." />
       </ScreenShell>
     );
@@ -298,7 +297,7 @@ function AdminPanel() {
   }
 
   return (
-    <ScreenShell title="ניהול" subtitle={SUBTITLE} back={menuBack(role)}>
+    <ScreenShell title="ניהול" back={menuBack(role)}>
       {error ? <ErrorState message={error} onRetry={pending ? undefined : retry} /> : null}
       {!pending && !error ? <AdminSkeleton /> : null}
       {pending ? (

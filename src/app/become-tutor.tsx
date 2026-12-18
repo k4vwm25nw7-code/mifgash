@@ -481,7 +481,7 @@ function TutorForm({ userId }: { userId: string }) {
         </Section>
       </Enter>
       <Enter index={1}>
-        <Section title="במה עוסקים" hint="אפשר לבחור מכמה תחומים.">
+        <Section title="במה עוסקים">
           <SubjectGroup
             title="לימודים"
             count={valuesIn(form.subjects, SUBJECTS).length}
@@ -558,7 +558,7 @@ function TutorForm({ userId }: { userId: string }) {
         </Section>
       </Enter>
       <Enter index={2}>
-        <Section title={`איפה ה${terms.sessions}`} hint={`${terms.clients} מוצאים אותך לפי היישוב שלהם.`}>
+        <Section title={`איפה ה${terms.sessions}`}>
           <LocalityCoverage
             value={form}
             onChange={patch}
@@ -568,7 +568,7 @@ function TutorForm({ userId }: { userId: string }) {
         </Section>
       </Enter>
       <Enter index={3}>
-        <Section title="פרטי קשר (יוצגו לכולם אחרי האישור)" hint="יש להזין לפחות טלפון או מייל.">
+        <Section title="פרטי קשר (יוצגו לכולם אחרי האישור)">
           <Field
             label="טלפון נייד"
             value={form.phone}
@@ -607,7 +607,7 @@ function TutorForm({ userId }: { userId: string }) {
         </Section>
       </Enter>
       <Enter index={4}>
-        <Section title="קבלת תשלום (לא חובה)" hint={`יוצג רק ל${terms.clients} שה${terms.session} שלהם אושר.`}>
+        <Section title="קבלת תשלום (לא חובה)">
           <Checkbox label="Bit" value={form.accepts_bit} onChange={update('accepts_bit')} />
           <Checkbox label="PayBox" value={form.accepts_paybox} onChange={update('accepts_paybox')} />
           <Checkbox label="מזומן" value={form.accepts_cash} onChange={update('accepts_cash')} />

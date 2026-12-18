@@ -10,7 +10,6 @@ export function SignInPrompt({ message, next }: { message: string; next?: string
   return (
     <EmptyState
       title={message}
-      hint="נשלח אליך קוד התחברות ב-SMS, בלי סיסמה."
       action={{
         title: 'להתחברות',
         onPress: () => router.push(target ? { pathname: '/login', params: { next: target } } : '/login'),

@@ -399,7 +399,6 @@ describe('profile card', () => {
     assert.equal(gcalQueryFeedback('nope'), null);
     assert.equal(gcalBannerText('unconfigured'), GCAL_COPY.notConfigured);
     for (const text of Object.values(GCAL_COPY)) assert.equal(text.includes('/'), false);
-    assert.match(GCAL_COPY.hint, /כל שיעור שתאשר יתווסף אוטומטית ליומן גוגל שלך/);
     assert.equal(GCAL_COPY.connect, 'חיבור ליומן גוגל');
     assert.equal(GCAL_COPY.connected, 'מחובר');
     assert.equal(GCAL_COPY.disconnect, 'ניתוק יומן');

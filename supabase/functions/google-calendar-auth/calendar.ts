@@ -18,7 +18,6 @@ const EVENT_ID_RE = /^[A-Za-z0-9_-]{1,1024}$/;
 
 export const GCAL_COPY = {
   title: 'יומן גוגל',
-  hint: 'כל שיעור שתאשר יתווסף אוטומטית ליומן גוגל שלך, וביטול יסיר אותו.',
   connect: 'חיבור ליומן גוגל',
   connected: 'מחובר',
   disconnect: 'ניתוק יומן',

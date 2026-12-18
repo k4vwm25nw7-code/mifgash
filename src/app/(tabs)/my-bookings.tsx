@@ -646,13 +646,11 @@ function StudentBookings() {
         tab === 'upcoming' ? (
           <EmptyState
             title="אין שיעורים קרובים."
-            hint="בוחרים בעל מקצוע, רואים מועדים פנויים וקובעים שיעור בכמה הקשות."
             action={<FindProButton />}
           />
         ) : (
           <EmptyState
             title="אין עדיין שיעורים קודמים."
-            hint="שיעורים שהסתיימו או בוטלו יופיעו כאן."
             action={<FindProButton />}
           />
         )

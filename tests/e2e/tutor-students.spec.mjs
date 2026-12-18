@@ -237,8 +237,6 @@ test('tutor keeps a manual punch card on the student card', async () => {
 
   const page = await context.newPage();
   await page.goto(`tutor-student?id=${student.id}`);
-  await expect(page.getByText('מונה ידני, בלי הורדה אוטומטית.')).toBeVisible();
-  await expect(page.getByText('התשלום נעשה ישירות בין הלקוח לבעל המקצוע.')).toBeVisible();
   await expect(page.getByText('כרטיסייה של 10 ב-\u2066₪1,600\u2069')).toBeVisible();
   const size = page.getByLabel('מספר מפגשים');
   await expect(size).toHaveValue('10');

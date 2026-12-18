@@ -355,7 +355,7 @@ function StudentCard({ tutorId, id }: { tutorId: string; id: string }) {
         onRemove={() => setConfirmPunch(mount(null))}
       />
 
-      <Section title="שיעורים קבועים" hint="השעות האלה לא מוצעות להזמנה באפליקציה.">
+      <Section title="שיעורים קבועים">
         {running.length === 0 ? <Text style={ui.muted}>אין שיעור קבוע כרגע.</Text> : null}
         {running.map((s) => (
           <View key={s.id} style={styles.series}>

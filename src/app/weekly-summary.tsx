@@ -150,7 +150,7 @@ function Summary({ tutorId }: { tutorId: string }) {
       {summary.days.map((day, i) => (
         <DayCard key={day.day} day={day} today={i === 0} />
       ))}
-      <Section title="הסיכום בכל יום ראשון" hint="אפשר לקבל אותו בוואטסאפ או במייל ביום ראשון בבוקר. ההגדרה בפרופיל, והיא כבויה עד שמפעילים אותה.">
+      <Section title="הסיכום בכל יום ראשון">
         <Button title="להגדרה בפרופיל" variant="secondary" onPress={() => router.push('/profile')} />
       </Section>
     </Shell>

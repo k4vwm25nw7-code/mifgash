@@ -57,7 +57,6 @@ import {
   SETTINGS_LIMITS,
   digitsOnly,
   formatPrice,
-  PACKAGE_PAYMENT_NOTE,
   packageColumns,
   packageLabel,
   parsePackage,
@@ -83,7 +82,7 @@ function lessonMeta(t: LessonType): string {
 
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <ScreenShell title="זמינות ויומן" subtitle="כל השעות לפי שעון ישראל." back={null}>
+    <ScreenShell title="זמינות ויומן" back={null}>
       {children}
     </ScreenShell>
   );
@@ -248,7 +247,6 @@ function Availability({ userId }: { userId: string }) {
       <Shell>
         <EmptyState
           title="עדיין אין לך פרופיל מקצועי."
-          hint="אחרי שממלאים פרופיל מגדירים כאן שעות פעילות וסוגי שיעורים."
           action={{ title: 'הצטרפות כבעלי מקצוע', onPress: () => router.push('/become-pro'), primary: true }}
         />
       </Shell>
@@ -371,7 +369,6 @@ function WeeklyHours({ userId, calendar, run, busy, open, onToggle }: SectionPro
     <CollapsibleSection
       title="שעות פעילות שבועיות"
       summary={weeklyHoursSummary(calendar.rules)}
-      hint="אפשר כמה טווחים ביום; הזמן שביניהם הוא הפסקה."
       open={open}
       onToggle={onToggle}>
       <View>
@@ -497,7 +494,6 @@ function LessonTypes({ userId, subjects, calendar, run, busy, open, onToggle }: 
     <CollapsibleSection
       title="סוגי שיעורים ומחירים"
       summary={lessonTypesSummary(calendar.lessonTypes)}
-      hint={`כרטיסייה היא לתצוגה בלבד. ${PACKAGE_PAYMENT_NOTE}`}
       open={open}
       onToggle={onToggle}>
       {calendar.lessonTypes.length === 0 ? (
@@ -578,7 +574,6 @@ function DaysOff({ userId, calendar, run, busy, open, onToggle }: SectionProps) 
     <CollapsibleSection
       title="ימי חופש"
       summary={daysOffSummary(calendar.timeOff)}
-      hint="בימים האלה לא יוצעו מועדים."
       open={open}
       onToggle={onToggle}>
       {calendar.timeOff.length === 0 ? <EmptyState title="אין ימי חופש מתוכננים." /> : null}

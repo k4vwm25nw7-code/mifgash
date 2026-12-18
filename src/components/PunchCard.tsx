@@ -3,7 +3,6 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import {
   formatPackage,
-  PACKAGE_PAYMENT_NOTE,
   parsePunchSize,
   punchHint,
   punchLine,
@@ -49,7 +48,7 @@ export function PunchCard({ punch, suggested, busy, onOpen, onAdjust, onRenew, o
   }
 
   return (
-    <Section title="כרטיסייה" hint={`מונה ידני, בלי הורדה אוטומטית. ${PACKAGE_PAYMENT_NOTE}`}>
+    <Section title="כרטיסייה">
       {punch ? (
         <View style={styles.open}>
           <Text style={styles.line} accessibilityLiveRegion="polite">

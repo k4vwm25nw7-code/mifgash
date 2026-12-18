@@ -261,7 +261,6 @@ test('b. become-pro: four steps from the fitness template create the profile, se
     await expect(page.getByText('יש לתת שם לשירות').first()).toBeVisible();
     await expect(page.getByText('125 דקות · ₪200', { exact: true })).toBeVisible();
     await expect(page.getByText(/60 דקות · ₪180 · כרטיסייה של 10 ב-/)).toBeVisible();
-    await expect(page.getByText('כרטיסייה היא לתצוגה בלבד. התשלום נעשה ישירות בין הלקוח לבעל המקצוע.')).toBeVisible();
     await page.getByRole('button', { name: 'עריכת אימון אישי' }).click();
     await expect(page.getByLabel('מפגשים בכרטיסייה (לא חובה)')).toHaveValue('10');
     await page.getByLabel('מפגשים בכרטיסייה (לא חובה)').fill('');
