@@ -1,0 +1,26 @@
+name: Deploy public-origin edge functions
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Deploy functions that allow both Pages origins
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          supabase functions deploy contact --no-verify-jwt --project-ref splafkvueovbfavyllfd
+          supabase functions deploy google-calendar-auth --no-verify-jwt --project-ref splafkvueovbfavyllfd
+          supabase functions deploy google-calendar-sync --project-ref splafkvueovbfavyllfd
+          supabase functions deploy unsubscribe-tutor-alert --no-verify-jwt --project-ref splafkvueovbfavyllfd
+          supabase functions deploy send-tutor-notices --no-verify-jwt --project-ref splafkvueovbfavyllfd
