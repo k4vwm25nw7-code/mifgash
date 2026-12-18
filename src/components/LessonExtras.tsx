@@ -129,7 +129,7 @@ type CalendarBooking = Pick<Booking, 'id' | 'starts_at' | 'ends_at' | 'note' | '
 
 // An .ics file for a lesson: a download on the web, the share sheet on native.
 // Rendered only after the client has loaded, so the public origin is known.
-export function AddToCalendar({ booking, viewer }: { booking: CalendarBooking; viewer: Viewer }) {
+export function AddToCalendar({ booking, viewer, block }: { booking: CalendarBooking; viewer: Viewer; block?: boolean }) {
   const origin = usePublicOrigin();
   const [failed, setFailed] = useState(false);
   if (!origin) return null;
@@ -153,8 +153,12 @@ export function AddToCalendar({ booking, viewer }: { booking: CalendarBooking; v
   }
 
   return (
-    <View style={styles.calendar}>
-      <PressableScale accessibilityRole="button" accessibilityLabel="הוספה ליומן" onPress={() => void save()} style={styles.calendarLink}>
+    <View style={[styles.calendar, block && styles.calendarBlock]}>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel="הוספה ליומן"
+        onPress={() => void save()}
+        style={[styles.calendarLink, block && styles.calendarLinkBlock]}>
         <Text style={styles.calendarLinkText}>הוספה ליומן</Text>
       </PressableScale>
       {failed ? (
@@ -310,6 +314,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
   },
+  calendarBlock: { alignItems: 'stretch' },
+  calendarLinkBlock: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   calendarLinkText: { ...type.label, fontWeight: fonts.bold, color: colors.primary },
   month: { gap: space.md },
   monthTitle: { ...type.heading, color: colors.text, textAlign: 'center' },

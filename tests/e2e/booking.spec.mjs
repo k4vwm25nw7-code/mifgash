@@ -62,6 +62,11 @@ test('d. a student requests a lesson from the booking sheet', async () => {
   await expect(page).toHaveURL(/\/book\?/);
   await page.getByRole('button', { name: 'הזמנת השיעור' }).click();
   await expect(page.getByText('ההזמנה נשלחה וממתינה לאישור המורה.')).toBeVisible();
+  const calendarBox = await page.getByRole('button', { name: 'הוספה ליומן' }).boundingBox();
+  const myLessonsBox = await page.getByRole('button', { name: 'לשיעורים שלי' }).boundingBox();
+  expect(Math.abs(calendarBox.width - myLessonsBox.width)).toBeLessThan(1);
+  expect(Math.abs(calendarBox.x - myLessonsBox.x)).toBeLessThan(1);
+  expect(Math.abs(calendarBox.height - myLessonsBox.height)).toBeLessThan(1);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'הוספה ליומן' }).click(),
