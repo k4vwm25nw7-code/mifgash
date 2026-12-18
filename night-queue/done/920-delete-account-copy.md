@@ -12,3 +12,23 @@ TASK: Copy change from Gilad on the delete account screen (src/app/delete-accoun
 Do not change the confirmation field or the delete button. Update any test that looks for the old headings.
 
 Finish with a PR, merge if pr-checks pass, and confirm the Cloudflare Pages deploy.
+
+
+---
+## Result (2026-12-18 17:46, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 14, cost: $0.2165254, 4 min
+
+The copy change is merged and live, and the Cloudflare Pages deploy succeeded.
+
+- **What changed:** I made both edits in `src/app/delete-account.tsx`.
+  - The "מה יישאר" section and its bullet list are gone.
+  - "מה יימחק" is now "דברים שיתרחשו לאחר המחיקה". Its bullets are unchanged, including the upcoming-lessons line.
+  - I removed the `kept` copy for the three signed-in cases, since nothing uses it any more. The confirmation field and delete button are untouched.
+  - No test looked for the old headings, so I changed none.
+- **Signed-out page:** the public deletion page for signed-out visitors has its own "מה נמחק" and "מה נשמר" sections. I left them as they were because the brief only names the signed-in screen. Tell me if you want them to match.
+- **PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/280
+- **Merged:** yes, squash-merged after the manual `pr-checks.yml` run on the rebased branch passed.
+- **Migration:** none.
+- **Tests:** `tsc` and lint were clean. Unit tests came to 740 pass, 0 fail. I didn't run the Playwright or RLS tests, because no test references this screen's headings and there's no database change.
+- **Deploy:** the manual `deploy.yml` run on main succeeded.
+- **Not done:** I didn't re-check the live search for the 13 demo tutors and Gilad's profile, because the change is copy only. I didn't run the test-user cleanup either, since nothing here creates test users.
