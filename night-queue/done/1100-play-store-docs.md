@@ -14,3 +14,36 @@ Update docs/STORE-SUBMISSION-PACK.md, docs/store-listing.md and store/listing.md
 - Add a short Play checklist for tomorrow: repo private first, rotate the store-review login codes only after the repo is private, closed testing needs 12 testers for 14 days, and the Android build. Do not put secrets or real reviewer codes in the docs.
 
 Docs only unless a test asserts the old listing text. Squash-merge only if pr-checks.yml passes.
+
+
+---
+## Result (2026-12-18 22:30, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 41, cost: $1.9462587999999996, 13 min
+
+gle Play.
+
+**What changed** (docs only; no app code or URLs touched):
+- **`docs/store-listing.md`**:
+  - Took the family wording out of the full description and the age and privacy tables.
+  - Rebuilt the Play Data safety answers from the current code: phone sign-in (required), name, bookings, WhatsApp updates only after the user agrees (email or in-app otherwise), no ads, no tracking.
+  - It also notes Google Calendar sync: on the website only, it writes lessons into the user's calendar and never reads it.
+  - Deleted the "פער מול מדיניות הפרטיות" section, because `src/app/privacy.tsx` already describes the phone and WhatsApp updates.
+  - Added a section saying which URLs load.
+- **`docs/STORE-SUBMISSION-PACK.md`**:
+  - New short checklist for Dec 19: make the repo private first, rotate the store-review login codes only after that, build for Android, then closed testing with 12 testers for 14 days.
+  - New URL table.
+  - Removed the family-switcher screenshot, so the shot list is now the 5 screens the screenshot script makes.
+  - Removed the family lines from the Hebrew and English copy.
+- **`store/listing.md`**: rewritten. It still described email magic-link sign-in and contained the reviewer test phone numbers. It is now a short summary that points to the other two docs, with no numbers and no codes.
+
+**URLs:** PR #300 merged while I was working, so on main the app links now point to https://comen-il.pages.dev. I changed the docs to say so. Today `/privacy`, `/terms`, `/contact` and `/delete-account` load the same build on both hosts. The redirect from mifgash-il waits until the Google branding verification on Dec 19, 2026 at 18:48 Israel time. The docs recommend pasting the comen-il URLs into the store forms. `/delete-account` works signed out, so it can be the Play account-deletion URL.
+
+**Results:**
+- **PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/317, squash-merged.
+- **Checks:** pr-checks passed after each of three rebases. Locally: typecheck and lint clean, unit tests 768 passed and 0 failed, secret scan clean.
+- **Migration:** none.
+- **Deploy:** the "Deploy to Cloudflare Pages" run passed for both projects.
+- **Live search:** 13 demo tutors plus "בדיקה בדיקה" and nothing else.
+- **Test users:** `cleanup:test-users` deleted 0.
+
+**Still open:** `STORE.md` was not in this brief and still has family wording and the reviewer test phone numbers (050-9990040 and 050-9990041). These are better removed before the repo goes private or soon after.
