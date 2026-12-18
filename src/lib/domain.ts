@@ -2327,14 +2327,12 @@ export function availabilitySetupTitle(flags: TutorReadinessFlags): string | nul
   return 'עוד לא הגדרת סוגי שיעורים ושעות';
 }
 
-/** Hint under the tutor dashboard share-profile card. */
-export function shareProfileLinkHint(status: TutorStatus, hidden: boolean): string {
+/** Status hint under the tutor dashboard share-profile card; none when approved and visible. */
+export function shareProfileLinkHint(status: TutorStatus, hidden: boolean): string | undefined {
   if (status === 'approved' && hidden) {
     return 'הקישור מוביל לפרופיל שלך. קביעת שיעור תתאפשר אחרי שהפרופיל יוצג בחיפוש.';
   }
-  if (status === 'approved') {
-    return 'תלמידים שמקבלים את הקישור יכולים לקבוע שיעור איתך';
-  }
+  if (status === 'approved') return undefined;
   return 'הקישור יעבוד אחרי שהפרופיל יאושר.';
 }
 

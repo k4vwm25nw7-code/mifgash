@@ -926,21 +926,22 @@ describe('coverCrop', () => {
 
 describe('shareProfileLinkHint', () => {
   it('uses neutral copy when approved but hidden from search', () => {
-    const hidden = shareProfileLinkHint('approved', true);
+    const hidden = shareProfileLinkHint('approved', true) ?? '';
     assert.match(hidden, /יוצג בחיפוש/);
     assert.doesNotMatch(hidden, /יכולים לקבוע/);
   });
-  it('promises booking only for listed approved tutors', () => {
-    assert.match(shareProfileLinkHint('approved', false), /יכולים לקבוע/);
-    assert.match(shareProfileLinkHint('pending', false), /יאושר/);
+  it('shows no hint for an approved visible profile', () => {
+    assert.equal(shareProfileLinkHint('approved', false), undefined);
+  });
+  it('states the status otherwise', () => {
+    assert.match(shareProfileLinkHint('pending', false) ?? '', /יאושר/);
     assert.equal(shareProfileLinkHint('rejected', false), shareProfileLinkHint('pending', true));
     for (const hint of [
-      shareProfileLinkHint('approved', false),
       shareProfileLinkHint('approved', true),
       shareProfileLinkHint('pending', false),
       shareProfileLinkHint('rejected', false),
     ]) {
-      assert.equal(hint.includes('/'), false, hint);
+      assert.equal(hint?.includes('/'), false, hint);
     }
   });
 });
