@@ -11,6 +11,7 @@ import { Field } from '@/components/Field';
 import { LegalLinks } from '@/components/LegalPage';
 import { LoginForm } from '@/components/LoginForm';
 import { ScreenShell } from '@/components/ScreenShell';
+import { InAppNotices } from '@/components/InAppNotices';
 import { Section } from '@/components/Section';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
@@ -658,6 +659,7 @@ export default function Profile() {
   const showAddEmail = !session.user.email;
   return (
     <ScreenShell title={displayName ?? 'פרופיל'} back={null}>
+      <InAppNotices />
       <Section>
         <View style={styles.account}>
           <View style={styles.accountIcon}>
