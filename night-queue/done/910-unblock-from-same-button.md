@@ -19,3 +19,20 @@ Do this:
 9. Add or update a test: block, then press the same button, and the person is unblocked.
 
 Finish with a PR, merge if pr-checks pass, and confirm the Cloudflare Pages deploy.
+
+
+---
+## Result (2026-12-18 20:03, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 61 min
+
+I'll start by reading the block-button flow and the phase 2 notes so the same control can unblock without changing existing permissions.The block control stays on screen after a block, but it cannot undo a booking or a review without a new call that deletes only the caller’s own row. I’ll add that and keep the profile unblock as it is.Blocked reviews should stay hidden on the next visit. The card stays up only long enough for the same button to undo the block.The block button stays enabled after a block and undoes it when pressed again. The profile unblock is unchanged.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/303  
+**Merged:** yes (squash). Migration `0087_unblock_from_content_actions` is additive: two new functions that delete only the caller’s own block and do not return the other person’s id.  
+**Migration applied:** yes (recorded; a second `db:apply` applied nothing).  
+**Deploy:** success — [Deploy to Cloudflare Pages](https://github.com/k4vwm25nw7-code/mifgash/actions/runs/50355561629) on main.
+
+Pressing "נחסם" calls the same removal the profile uses. For a lesson or a review, the new functions resolve the other person on the server. The hint is "המשתמש נחסם. אפשר לבטל את החסימה בלחיצה נוספת על הכפתור או בפרופיל." The blocked button’s accessibility name is "ביטול חסימה". On my lessons, a tutor already in the loaded block list opens as blocked. A review stays on the current screen so the same button can undo it; the next visit still hides it.
+
+**Tests:** `tsc`, lint, and `npm test` passed (755 unit tests). RLS: 257 passed, 0 failed, 1 skipped. Playwright unblock spec: 1 passed. `report-block` still fails in its setup because a lane test tutor no longer queues an admin notice (0 rows); that spec was not part of this change.  
+**Search:** 14 approved profiles — 13 demos plus "בדיקה בדיקה" (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`). Cleanup deleted 0 leftover test users.The live RLS suite and the web export both finished successfully. Those results were already included in the merge: the unblock change is on main, migration 0087 is applied, and the Cloudflare Pages deploy succeeded.
