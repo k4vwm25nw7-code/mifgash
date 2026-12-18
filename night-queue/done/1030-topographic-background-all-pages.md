@@ -16,3 +16,24 @@ Do:
 - Do not change copy, layout, or features.
 
 Done when every route shows the contour lines on the light background, home looks as it does now, and checks pass. Include a screenshot check of availability and one student page if you can render them; if not, say so.
+
+
+---
+## Result (2026-12-18 18:43, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 21 min
+
+I'll put the topographic contour background on every screen from one shared place, matching the home look. First I'm reading how `AmbientBackground` is used today and where screens are laid out.The contour tile already sits in the home sheet. I'll place that same background in the shared screen shell and the few screens that draw their own sheet, so it stays under the purple header and off the content.The contour layer stops short of the tab bar and leaves a plain white band. I'll extend the sheet to the bottom of the screen and keep the content clear of the bar.The topographic contour background is now the light-page background on every route. It is merged and live.
+
+**What changed.** The same faint drifting tile (`AmbientBackground`, `assets/images/bg/w1.webp`) sits on the light sheet under the purple header. `ScreenShell` draws it once, so tabs and stack screens get it automatically. Home keeps its own sheet and the same tile. The tutor profile, the short `/t` link, and the chunk-load error use the same component. The layer ignores touches and is hidden from assistive tech. Reduced motion still holds it still.
+
+**PR.** https://github.com/k4vwm25nw7-code/mifgash/pull/294  
+**Merged:** yes (squash). No migration, and nothing in existing RLS, auth, or permissions.  
+**Migration applied:** no.
+
+**Tests.** `npx tsc --noEmit` and `npx expo lint` passed. `npm test`: 746 passed, 0 failed. Playwright `tests/e2e/ambient-background.spec.mjs` (`--workers=1`, `E2E_PORT=8081`, system Chrome): 3 passed. `pr-checks.yml` on the branch passed after the rebase onto latest `main` (run `50340238479`). No RLS run, because there is no migration.
+
+**Screenshots.** Availability, my lessons, home, login, and Gilad’s public profile all show the contours on the light sheet, with the purple header clear and the sign-in button still opening login.
+
+**Deploy.** “Deploy to Cloudflare Pages” on `main` succeeded (run `50340581175`, commit `c39dbcd`).  
+**Public search:** 13 demo tutors plus “בדיקה בדיקה” (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`) and nothing else.  
+**Cleanup:** `npm run cleanup:test-users` deleted 0 users. That profile was not modified.The local preview server on port 8081 has stopped. It was only used to screenshot the contour background, and the change is already merged and deployed.
