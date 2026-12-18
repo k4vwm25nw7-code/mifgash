@@ -27,18 +27,22 @@ function requiredEnv() {
   });
 }
 
-async function listContent(auth: string): Promise<Map<string, string>> {
-  const byName = new Map<string, string>();
+type ExistingContent = { sid: string; body: string | null };
+
+async function listContent(auth: string): Promise<Map<string, ExistingContent>> {
+  const byName = new Map<string, ExistingContent>();
   let url: string | null = 'https://content.twilio.com/v1/Content?PageSize=100';
   while (url) {
     const res = await fetch(url, { headers: { Authorization: auth } });
     if (!res.ok) throw new Error(`list content HTTP ${res.status}`);
     const json = (await res.json()) as {
-      contents?: { sid?: string; friendly_name?: string }[];
+      contents?: { sid?: string; friendly_name?: string; types?: { 'twilio/text'?: { body?: string } } }[];
       meta?: { next_page_url?: string | null };
     };
     for (const item of json.contents ?? []) {
-      if (item.sid && item.friendly_name) byName.set(item.friendly_name, item.sid);
+      if (item.sid && item.friendly_name) {
+        byName.set(item.friendly_name, { sid: item.sid, body: item.types?.['twilio/text']?.body ?? null });
+      }
     }
     url = json.meta?.next_page_url ?? null;
   }
@@ -109,8 +113,13 @@ if (problem) throw new Error(`whatsapp-templates.json: ${problem}`);
 
 const auth = basicAuthHeader(config.apiKeySid, config.apiKeySecret);
 const existing = await listContent(auth);
+// A Twilio name keeps its first body; a changed body needs a new name.
 for (const template of catalog.templates) {
-  const sid = existing.get(template.name) ?? (await createContent(auth, template));
+  const found = existing.get(template.name);
+  if (found && found.body !== template.body) throw new Error(`${template.name} exists with another body; use a new name`);
+}
+for (const template of catalog.templates) {
+  const sid = existing.get(template.name)?.sid ?? (await createContent(auth, template));
   template.content_sid = sid;
   await submitApproval(auth, template, sid);
   console.log(`twilio-create-templates: ${template.name} ready`);
