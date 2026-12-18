@@ -4,6 +4,8 @@ import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { keyboardLift, keyboardPlatform } from '@/lib/keyboardLift';
+import type { Role } from '@/lib/api';
+import { menuBackFallback } from '@/lib/nav';
 import { useKeyboardInset } from '@/lib/useKeyboardInset';
 
 import { Glass } from './Glass';
@@ -21,10 +23,16 @@ export type Back = { label: string; onPress: () => void };
 export const backToBrowse: Back = { label: 'חזרה לחיפוש בעלי מקצוע', onPress: () => router.dismissTo('/') };
 
 // Back to the previous screen, or to `fallback` when the screen was opened directly.
-export const backTo = (fallback: '/' | '/dashboard'): Back => ({
+export const backTo = (fallback: '/' | '/dashboard' | '/profile'): Back => ({
   label: 'חזרה',
   onPress: () => (router.canGoBack() ? router.back() : router.replace(fallback)),
 });
+
+// Screens in the profile menu: a pro goes back to where they came from, everyone else to search.
+export const menuBack = (role: Role | null): Back => {
+  const fallback = menuBackFallback(role);
+  return fallback ? backTo(fallback) : backToBrowse;
+};
 
 type Props = {
   // Unknown until the query params are read (they differ from the static HTML).

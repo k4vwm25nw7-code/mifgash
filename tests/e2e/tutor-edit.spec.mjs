@@ -117,6 +117,27 @@ test('the profile rows and tabs show placeholders, not student items, until the 
 });
 
 
+test('back on the pro profile returns to the previous screen, never to search', async ({ browser }) => {
+  const { tutor } = readState().users;
+  const context = await signedInContext(browser, tutor.session);
+  try {
+    const page = await context.newPage();
+    await page.goto('profile');
+    await page.getByText('הפרופיל המקצועי שלי').click();
+    await expect(page).toHaveURL(/\/become-tutor$/);
+    await page.getByRole('button', { name: 'חזרה', exact: true }).click();
+    await expect(page).toHaveURL(/\/profile$/);
+
+    // Opened directly, with no history: the profile tab, not the search home.
+    await page.goto('become-tutor');
+    await expect(page.getByRole('button', { name: 'שמירה', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'חזרה', exact: true }).click();
+    await expect(page).toHaveURL(/\/profile$/);
+  } finally {
+    await context.close();
+  }
+});
+
 test('a failed dashboard load offers a retry', async ({ browser }) => {
   const { tutor } = readState().users;
   const context = await signedInContext(browser, tutor.session);

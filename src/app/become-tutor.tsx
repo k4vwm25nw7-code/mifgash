@@ -10,7 +10,7 @@ import { Field } from '@/components/Field';
 import { GenderChoice } from '@/components/GenderChoice';
 import { LocalityCoverage, type Coverage } from '@/components/LocalityCoverage';
 import { PressableScale } from '@/components/PressableScale';
-import { ScreenShell } from '@/components/ScreenShell';
+import { backTo, ScreenShell } from '@/components/ScreenShell';
 import { AutoHideNotice } from '@/components/AutoHideNotice';
 import { Banner, GroupLabel, Section } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
@@ -290,7 +290,7 @@ function BagrutUnitsPicker({
 // (/become-pro), so every new pro gets the same steps.
 function Shell({ footer, children }: { footer?: ReactNode; children: ReactNode }) {
   return (
-    <ScreenShell title="הפרופיל המקצועי שלי" footer={footer}>
+    <ScreenShell title="הפרופיל המקצועי שלי" back={backTo('/profile')} footer={footer}>
       {children}
     </ScreenShell>
   );

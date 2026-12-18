@@ -11,7 +11,7 @@ import { ConfirmUnlistSheet } from '@/components/ConfirmUnlistSheet';
 import { Enter } from '@/components/Enter';
 import { ListItem } from '@/components/ListItem';
 import { PressableScale } from '@/components/PressableScale';
-import { ScreenShell } from '@/components/ScreenShell';
+import { menuBack, ScreenShell } from '@/components/ScreenShell';
 import { SectionHeader } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
@@ -68,24 +68,24 @@ function AdminSkeleton() {
 }
 
 export default function Admin() {
-  const { session, sessionVersion, isAdmin, roleLoading, loading } = useAuth();
+  const { session, sessionVersion, isAdmin, role, roleLoading, loading } = useAuth();
   if (loading || (session && roleLoading)) {
     return (
-      <ScreenShell title="ניהול" subtitle={SUBTITLE}>
+      <ScreenShell title="ניהול" subtitle={SUBTITLE} back={menuBack(role)}>
         <AdminSkeleton />
       </ScreenShell>
     );
   }
   if (!session) {
     return (
-      <ScreenShell title="ניהול" subtitle={SUBTITLE}>
+      <ScreenShell title="ניהול" subtitle={SUBTITLE} back={menuBack(role)}>
         <SignInPrompt message="עמוד הניהול דורש התחברות." next="/admin" />
       </ScreenShell>
     );
   }
   if (!isAdmin) {
     return (
-      <ScreenShell title="ניהול" subtitle={SUBTITLE}>
+      <ScreenShell title="ניהול" subtitle={SUBTITLE} back={menuBack(role)}>
         <EmptyState title="אין לך הרשאה לעמוד זה." />
       </ScreenShell>
     );
@@ -125,6 +125,7 @@ const APPROVAL_ERRORS: Record<string, string> = {
 type SheetMount<T> = { item: T; open: boolean; session: number };
 
 function AdminPanel() {
+  const { role } = useAuth();
   const [pending, setPending] = useState<Tutor[] | null>(null);
   const [approved, setApproved] = useState<Tutor[]>([]);
   const [rejected, setRejected] = useState<Tutor[]>([]);
@@ -297,7 +298,7 @@ function AdminPanel() {
   }
 
   return (
-    <ScreenShell title="ניהול" subtitle={SUBTITLE}>
+    <ScreenShell title="ניהול" subtitle={SUBTITLE} back={menuBack(role)}>
       {error ? <ErrorState message={error} onRetry={pending ? undefined : retry} /> : null}
       {!pending && !error ? <AdminSkeleton /> : null}
       {pending ? (
