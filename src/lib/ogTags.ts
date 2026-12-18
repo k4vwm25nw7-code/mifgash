@@ -4,7 +4,7 @@
 
 export const SITE_URL = 'https://mifgash-il.pages.dev/';
 export const DEFAULT_OG_IMAGE = `${SITE_URL}og-comen.png`;
-export const DEFAULT_OG_TITLE = 'Comen – מורים פרטיים';
+export const DEFAULT_OG_TITLE = 'Comen';
 export const DEFAULT_OG_DESCRIPTION =
   'Comen מחברת תלמידים והורים למורים פרטיים בכל הארץ: מחפשים לפי מקצוע, יישוב ומחיר, ושולחים בקשה לשיעור בכמה הקשות.';
 export const DEFAULT_OG_IMAGE_ALT = 'Comen – מורים פרטיים בישראל';
