@@ -26,6 +26,8 @@ export const PRO275_LANE_TEST_EMAIL = /^test-pro275-[0-9a-f-]{36}@example\.com$/
 export const W640_LANE_TEST_EMAIL = /^test-w640-[0-9a-f-]{36}@example\.com$/;
 // Tutor with the admin flag (brief 310). Kept off the cron pattern so a parallel cleanup does not delete it.
 export const ADM310_LANE_TEST_EMAIL = /^test-adm310-[0-9a-f-]{36}@example\.com$/;
+// Google Calendar lane (brief 680). Kept off the cron pattern so a parallel cleanup does not delete it.
+export const GCAL680_LANE_TEST_EMAIL = /^test-gcal680-[0-9a-f-]{36}@example\.com$/;
 // WhatsApp notice RLS users. Kept off the cron pattern so a parallel cleanup does not delete them.
 export const WA_LANE_TEST_EMAIL = /^test-wa020-[0-9a-f-]{36}@example\.com$/;
 // Promised-flow e2e users. Not the shared throwaway pattern, so the cron skips
@@ -82,6 +84,7 @@ export function isStaleTestUser(user, cutoffMs) {
     !PRO275_LANE_TEST_EMAIL.test(email) &&
     !W640_LANE_TEST_EMAIL.test(email) &&
     !ADM310_LANE_TEST_EMAIL.test(email) &&
+    !GCAL680_LANE_TEST_EMAIL.test(email) &&
     !WA_LANE_TEST_EMAIL.test(email) &&
     !E2E070_LANE_TEST_EMAIL.test(email) &&
     !E2E210_LANE_TEST_EMAIL.test(email) &&

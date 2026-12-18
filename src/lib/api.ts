@@ -37,6 +37,8 @@ import {
   type ReportTargetType,
 } from './moderation';
 import { hasAdminAccess } from './nav';
+import { shouldSyncBookingStatus } from './googleCalendar';
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config';
 import { getSupabase } from './supabase';
 import { fetchAll } from './paging';
 
@@ -456,6 +458,7 @@ export async function getBooking(id: string): Promise<Booking | null> {
 
 export async function setBookingStatus(id: string, status: BookingStatus): Promise<void> {
   check(await getSupabase().rpc('set_booking_status', { p_booking: id, p_status: status }));
+  if (shouldSyncBookingStatus(status)) void syncGoogleCalendarBooking(id).catch(() => {});
 }
 
 // Only the booking's tutor, on a confirmed booking. Null clears the mark.
@@ -609,11 +612,77 @@ export async function bookSlot(
 }
 
 export async function rescheduleBooking(bookingId: string, startsAt: string): Promise<BookingResult> {
-  return check(
+  const result = check(
     await getSupabase()
       .rpc('reschedule_booking', { p_booking: bookingId, p_starts_at: startsAt })
       .single<BookingResult>(),
   );
+  // The old row is cancelled and a new one takes its place. Delete first, then
+  // create, and never block the move on the calendar.
+  void (async () => {
+    try {
+      await syncGoogleCalendarBooking(bookingId);
+    } catch {
+      // The lesson is already moved.
+    }
+    try {
+      await syncGoogleCalendarBooking(result.booking_id);
+    } catch {
+      // The lesson is already moved.
+    }
+  })();
+  return result;
+}
+
+export function googleCalendarAuthUrl(): string {
+  return `${SUPABASE_URL}/functions/v1/google-calendar-auth`;
+}
+
+export type GoogleCalendarStatus = {
+  connected: boolean;
+  google_email: string | null;
+  connected_at: string | null;
+};
+
+export async function getGoogleCalendarStatus(): Promise<GoogleCalendarStatus> {
+  const row = check(
+    await getSupabase().rpc('my_google_calendar_status').maybeSingle<GoogleCalendarStatus>(),
+  );
+  return {
+    connected: row?.connected === true,
+    google_email: row?.google_email ?? null,
+    connected_at: row?.connected_at ?? null,
+  };
+}
+
+export async function googleCalendarConnectForm(): Promise<{ action: string; accessToken: string }> {
+  const { data, error } = await getSupabase().auth.getSession();
+  if (error || !data.session) throw new Error('not signed in');
+  return { action: googleCalendarAuthUrl(), accessToken: data.session.access_token };
+}
+
+export async function disconnectGoogleCalendar(): Promise<void> {
+  const { data, error } = await getSupabase().auth.getSession();
+  if (error || !data.session) throw new Error('not signed in');
+  const res = await fetch(googleCalendarAuthUrl(), {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${data.session.access_token}`,
+      apikey: SUPABASE_ANON_KEY,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ action: 'disconnect' }),
+  });
+  if (!res.ok) throw new Error('disconnect failed');
+}
+
+// Fire-and-forget from confirm, cancel, and reschedule. A missing function or
+// a Google error must not undo the booking change.
+export async function syncGoogleCalendarBooking(bookingId: string): Promise<void> {
+  const { error } = await getSupabase().functions.invoke('google-calendar-sync', {
+    body: { booking_id: bookingId },
+  });
+  if (error) throw new Error('calendar sync failed');
 }
 
 // IDs of approved tutors with at least one free slot on the day ("YYYY-MM-DD").
