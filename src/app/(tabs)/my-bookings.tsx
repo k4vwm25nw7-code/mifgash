@@ -506,13 +506,14 @@ function StudentBookings() {
         onToggle={() => toggle(b.id)}
         persistent={
           <>
-            {b.status === 'confirmed' ? <AddToCalendar booking={b} viewer="student" /> : null}
-            <View style={ui.row}>
+            <View style={styles.actions}>
+              {b.status === 'confirmed' ? <AddToCalendar grow booking={b} viewer="student" /> : null}
               {b.lesson_type_id ? (
                 <Button
                   title="שינוי מועד"
                   accessibilityLabel="שינוי מועד"
                   variant="secondary"
+                  grow
                   onPress={() => openMove(b)}
                   disabled={!changeable}
                 />
@@ -521,6 +522,7 @@ function StudentBookings() {
                 title="ביטול"
                 accessibilityLabel="ביטול השיעור"
                 variant="destructive"
+                grow
                 onPress={() => {
                   setSuccessBanner(null);
                   setCancel({ booking: b, open: true, session: ++sheetSession.current });
@@ -713,6 +715,7 @@ function StudentBookings() {
 }
 
 const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', alignItems: 'stretch', gap: space.sm },
   next: {
     minHeight: 72,
     paddingHorizontal: space.lg,
