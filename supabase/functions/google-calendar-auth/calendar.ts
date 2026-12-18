@@ -6,7 +6,7 @@
 export const GOOGLE_CALENDAR_SCOPE =
   'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/userinfo.email';
 
-export const PROFILE_RETURN_ORIGIN = 'https://mifgash-il.pages.dev';
+export const PROFILE_RETURN_ORIGIN = 'https://comen-il.pages.dev';
 export const OAUTH_COOKIE = 'gcal_oauth';
 export const STATE_TTL_MS = 10 * 60 * 1000;
 

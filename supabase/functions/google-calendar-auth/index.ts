@@ -24,15 +24,10 @@ import {
   type CalendarAudience,
   type GcalBanner,
 } from './calendar.ts';
+import { originAllowed } from '../publicOrigins.ts';
 
 const MAX_BODY_BYTES = 8 * 1024;
-const ALLOWED_ORIGIN = 'https://mifgash-il.pages.dev';
-const LOCALHOST = /^http:\/\/localhost(:\d+)?$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function originAllowed(origin: string | null): boolean {
-  return origin === null || origin === ALLOWED_ORIGIN || LOCALHOST.test(origin);
-}
 
 function corsHeaders(origin: string | null): Record<string, string> {
   return {

@@ -830,12 +830,12 @@ describe('countLabel', () => {
 describe('tutorShareUrl', () => {
   it('builds a static-hosting link with the base path', () => {
     assert.equal(
-      tutorShareUrl('https://mifgash-il.pages.dev', '', 'abc-123'),
-      'https://mifgash-il.pages.dev/tutor?id=abc-123',
+      tutorShareUrl('https://comen-il.pages.dev', '', 'abc-123'),
+      'https://comen-il.pages.dev/tutor?id=abc-123',
     );
     assert.equal(
-      tutorShareUrl('https://mifgash-il.pages.dev', '', 'id with space'),
-      'https://mifgash-il.pages.dev/tutor?id=id%20with%20space',
+      tutorShareUrl('https://comen-il.pages.dev', '', 'id with space'),
+      'https://comen-il.pages.dev/tutor?id=id%20with%20space',
     );
   });
 });
@@ -1186,8 +1186,8 @@ describe('short tutor links', () => {
   it('builds the short URL under the base path', () => {
     assert.equal(shortTutorUrl('https://x.netlify.app', '', ids[0]), `https://x.netlify.app/t?id=${'A'.repeat(22)}`);
     assert.equal(
-      shortTutorUrl('https://mifgash-il.pages.dev', '/app', ids[2]),
-      `https://mifgash-il.pages.dev/app/t?id=${shortTutorId(ids[2])}`,
+      shortTutorUrl('https://comen-il.pages.dev', '/app', ids[2]),
+      `https://comen-il.pages.dev/app/t?id=${shortTutorId(ids[2])}`,
     );
   });
 });

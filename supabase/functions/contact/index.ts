@@ -7,18 +7,12 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6';
 
+import { originAllowed } from '../publicOrigins.ts';
 import { contactBody, contactBodyHtml, contactSubject, MIN_FILL_MS, rateLimitKey, validateContact } from './contact.ts';
 
 const MAX_BODY_BYTES = 8 * 1024;
 const RATE_LIMIT = 5;
 const HOUR_MS = 3600 * 1000;
-const ALLOWED_ORIGIN = 'https://mifgash-il.pages.dev';
-const LOCALHOST = /^http:\/\/localhost(:\d+)?$/;
-
-// No Origin: the native app (and server-side callers).
-function originAllowed(origin: string | null): boolean {
-  return origin === null || origin === ALLOWED_ORIGIN || LOCALHOST.test(origin);
-}
 
 function corsHeaders(origin: string | null): Record<string, string> {
   return {

@@ -1,6 +1,6 @@
 // Token and redirect helpers for unsubscribe-tutor-alert. Import-free for tests.
 
-export const APP_UNSUBSCRIBE_URL = 'https://mifgash-il.pages.dev/unsubscribe';
+export const APP_UNSUBSCRIBE_URL = 'https://comen-il.pages.dev/unsubscribe';
 
 export function unsubscribeRedirectUrl(token?: string | null): string {
   const trimmed = typeof token === 'string' ? token.trim() : '';

@@ -93,11 +93,11 @@
 
 | שדה | כתובת |
 |-----|--------|
-| Support URL | `https://mifgash-il.pages.dev/` |
-| Support | in-app contact form (`https://mifgash-il.pages.dev/contact`, also linked from /privacy and /terms) |
-| Marketing URL | `https://mifgash-il.pages.dev/` |
-| Privacy Policy URL | `https://mifgash-il.pages.dev/privacy` (verify: נטען לפני הגשה) |
-| Terms of Use URL | `https://mifgash-il.pages.dev/terms` (verify: נטען לפני הגשה) |
+| Support URL | `https://comen-il.pages.dev/` |
+| Support | in-app contact form (`https://comen-il.pages.dev/contact`, also linked from /privacy and /terms) |
+| Marketing URL | `https://comen-il.pages.dev/` |
+| Privacy Policy URL | `https://comen-il.pages.dev/privacy` (verify: נטען לפני הגשה) |
+| Terms of Use URL | `https://comen-il.pages.dev/terms` (verify: נטען לפני הגשה) |
 
 ---
 
@@ -200,7 +200,7 @@
 
 **חובת Apple:** אפליקציות עם יצירת חשבון חייבות לאפשר **מחיקת חשבון מתוך האפליקציה**.
 
-**סטטוס Comen:** מחיקת חשבון in-app: **פרופיל → מחיקת חשבון** (אישור בהקלדת «מחק» ואז אישור סופי). מדיניות פרטיות: `https://mifgash-il.pages.dev/privacy` (סעיף «מחיקת חשבון»).
+**סטטוס Comen:** מחיקת חשבון in-app: **פרופיל → מחיקת חשבון** (אישור בהקלדת «מחק» ואז אישור סופי). מדיניות פרטיות: `https://comen-il.pages.dev/privacy` (סעיף «מחיקת חשבון»).
 
 (verify דרישות Google Play לדיווח דומות בעדכון 2024+.)
 

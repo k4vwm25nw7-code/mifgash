@@ -23,7 +23,7 @@
         "CFBundleDevelopmentRegion": "he",
         "NSPhotoLibraryUsageDescription": "Comen צריך גישה לתמונות כדי לבחור תמונת פרופיל."
       },
-      "associatedDomains": ["applinks:mifgash-il.pages.dev"]
+      "associatedDomains": ["applinks:comen-il.pages.dev"]
     },
     "android": {
       "package": "com.mifgash.app",
@@ -42,7 +42,7 @@
           "data": [
             {
               "scheme": "https",
-              "host": "mifgash-il.pages.dev",
+              "host": "comen-il.pages.dev",
               "pathPrefix": "/"
             }
           ],

@@ -7,13 +7,7 @@ import {
   tokenFromSearchParams,
   unsubscribeRedirectUrl,
 } from './unsubscribe.ts';
-
-const ALLOWED_ORIGIN = 'https://mifgash-il.pages.dev';
-const LOCALHOST = /^http:\/\/localhost(:\d+)?$/;
-
-function originAllowed(origin: string | null): boolean {
-  return origin === null || origin === ALLOWED_ORIGIN || LOCALHOST.test(origin ?? '');
-}
+import { originAllowed } from '../publicOrigins.ts';
 
 function corsHeaders(origin: string | null): Record<string, string> {
   return {

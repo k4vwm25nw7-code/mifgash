@@ -2,7 +2,7 @@
 // in functions/t.ts, which rewrites them for shared pro profile links.
 // Import-free so `node --test` and the Pages Function bundle can load it.
 
-export const SITE_URL = 'https://mifgash-il.pages.dev/';
+export const SITE_URL = 'https://comen-il.pages.dev/';
 export const DEFAULT_OG_IMAGE = `${SITE_URL}og-comen.png`;
 export const DEFAULT_OG_TITLE = 'Comen';
 export const DEFAULT_OG_DESCRIPTION =

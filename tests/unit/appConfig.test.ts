@@ -47,12 +47,12 @@ describe('app.json', () => {
   });
 
   it('prepares universal links for the public site without an Apple Team ID', () => {
-    assert.deepEqual(expo.ios.associatedDomains, ['applinks:mifgash-il.pages.dev']);
+    assert.deepEqual(expo.ios.associatedDomains, ['applinks:comen-il.pages.dev']);
     const filter = expo.android.intentFilters[0];
     assert.equal(filter.action, 'VIEW');
     assert.equal(filter.autoVerify, true);
     assert.deepEqual(filter.category, ['BROWSABLE', 'DEFAULT']);
-    assert.deepEqual(filter.data, [{ scheme: 'https', host: 'mifgash-il.pages.dev', pathPrefix: '/' }]);
+    assert.deepEqual(filter.data, [{ scheme: 'https', host: 'comen-il.pages.dev', pathPrefix: '/' }]);
     assert.equal(expo.android.softwareKeyboardLayoutMode, 'resize');
   });
 

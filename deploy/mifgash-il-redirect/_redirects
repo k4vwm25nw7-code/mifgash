@@ -1,0 +1,5 @@
+# Old Pages host. Every path goes to the same path on the current site.
+# Cloudflare Pages keeps the query string. Do not copy this file into the
+# comen-il build: that host serves the app.
+/ https://comen-il.pages.dev/ 301
+/* https://comen-il.pages.dev/:splat 301

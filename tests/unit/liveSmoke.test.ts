@@ -18,20 +18,20 @@ const SAMPLE_CONFIG = readPublicConfig(`
 export const SUPABASE_URL = 'https://example.supabase.co';
 export const SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiJ9';
-export const PUBLIC_WEB_URL = 'https://mifgash-il.pages.dev';
+export const PUBLIC_WEB_URL = 'https://comen-il.pages.dev';
 `);
 
 describe('readPublicConfig', () => {
   it('parses url, anon key and public web base', () => {
     assert.equal(SAMPLE_CONFIG.supabaseUrl, 'https://example.supabase.co');
     assert.equal(SAMPLE_CONFIG.supabaseAnonKey, 'eyJhbGciOiJIUzI1NiJ9');
-    assert.equal(SAMPLE_CONFIG.publicWebUrl, 'https://mifgash-il.pages.dev');
+    assert.equal(SAMPLE_CONFIG.publicWebUrl, 'https://comen-il.pages.dev');
   });
 });
 
 describe('liveAppUrl', () => {
   it('points at the site root', () => {
-    assert.equal(liveAppUrl(SAMPLE_CONFIG), 'https://mifgash-il.pages.dev/');
+    assert.equal(liveAppUrl(SAMPLE_CONFIG), 'https://comen-il.pages.dev/');
   });
 });
 
@@ -40,8 +40,8 @@ describe('findMainScriptSrc', () => {
     const html =
       '<html><body><script src="/_expo/static/js/web/entry-abc123.js" defer></script></body></html>';
     assert.equal(
-      findMainScriptSrc(html, 'https://mifgash-il.pages.dev/'),
-      'https://mifgash-il.pages.dev/_expo/static/js/web/entry-abc123.js',
+      findMainScriptSrc(html, 'https://comen-il.pages.dev/'),
+      'https://comen-il.pages.dev/_expo/static/js/web/entry-abc123.js',
     );
   });
 });

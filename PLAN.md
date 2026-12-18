@@ -8,7 +8,7 @@ Gate `send-lesson-reminders` on `NOTIFY_PUSH_ENABLED=true`. Unset means off. Do 
 
 ## PR 2 — store config and native fixes
 
-- `app.json`: Hebrew photo permission in `infoPlist`, RTL already forced, `associatedDomains` and an Android https intent filter for `mifgash-il.pages.dev`. No `apple-app-site-association` file (needs the Team ID).
+- `app.json`: Hebrew photo permission in `infoPlist`, RTL already forced, `associatedDomains` and an Android https intent filter for `comen-il.pages.dev`. No `apple-app-site-association` file (needs the Team ID).
 - Sheets and the sticky screen footer move with the keyboard. Android full screens keep relying on `softwareKeyboardLayoutMode: resize` so the inset is not applied twice. A brand-colored strip stays under the status icons when a `ScreenShell` page scrolls.
 - `STORE.md`: device-test checklist, and what stays blocked on Apple (Team ID, APNs key, AASA, TestFlight).
 

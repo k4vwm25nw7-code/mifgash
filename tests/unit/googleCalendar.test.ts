@@ -47,7 +47,7 @@ function booking(patch: Partial<SyncBooking> = {}): SyncBooking {
     inPerson: false,
     atHome: false,
     regions: [],
-    bookingUrl: 'https://mifgash-il.pages.dev/dashboard',
+    bookingUrl: 'https://comen-il.pages.dev/dashboard',
     ...patch,
   };
 }
@@ -124,9 +124,9 @@ describe('Google config and consent URL', () => {
     assert.equal(url.searchParams.get('prompt'), 'consent');
     assert.equal(url.searchParams.get('scope'), 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/userinfo.email');
     assert.equal(url.searchParams.get('state'), 'abc.def');
-    assert.equal(profileReturnUrl('connected'), 'https://mifgash-il.pages.dev/profile?gcal=connected');
-    assert.equal(profileReturnUrl('error'), 'https://mifgash-il.pages.dev/profile?gcal=error');
-    assert.equal(profileReturnUrl('unconfigured'), 'https://mifgash-il.pages.dev/profile?gcal=unconfigured');
+    assert.equal(profileReturnUrl('connected'), 'https://comen-il.pages.dev/profile?gcal=connected');
+    assert.equal(profileReturnUrl('error'), 'https://comen-il.pages.dev/profile?gcal=error');
+    assert.equal(profileReturnUrl('unconfigured'), 'https://comen-il.pages.dev/profile?gcal=unconfigured');
   });
 });
 
@@ -142,7 +142,7 @@ describe('event payload in Asia/Jerusalem', () => {
     assert.equal(winter.end.timeZone, 'Asia/Jerusalem');
     assert.equal(winter.summary, 'אימון · נועה');
     assert.equal(winter.location, 'אונליין');
-    assert.match(winter.description, /https:\/\/mifgash-il\.pages\.dev\/dashboard/);
+    assert.match(winter.description, /https:\/\/comen-il\.pages\.dev\/dashboard/);
     const summer = buildCalendarEvent(
       booking({
         startsAt: '2026-07-15T07:00:00.000Z',

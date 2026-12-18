@@ -20,13 +20,17 @@ No secret belongs in this repo. The anon key already in `src/lib/config.ts` is p
 
    `https://splafkvueovbfavyllfd.supabase.co/functions/v1/google-calendar-auth`
 
-6. Authorized JavaScript origin:
+6. Authorized JavaScript origins. Add the current site and leave the previous host until old links are gone:
+
+   `https://comen-il.pages.dev`
 
    `https://mifgash-il.pages.dev`
 
+   The Cloud Console client may still list only `https://mifgash-il.pages.dev`. Add `https://comen-il.pages.dev` there. This repository does not change the Google Cloud client.
+
 7. Copy the client id and client secret into the Supabase secrets in the next section. Do not paste them into the app, a migration, or this file.
 
-The connect button on the web profile is a full-page POST so the browser can keep a first-party cookie on the function host. The callback checks that cookie against the signed `state` and a one-time nonce, then redirects to `https://mifgash-il.pages.dev/profile?gcal=connected` or `?gcal=error`. Missing secrets redirect to `?gcal=unconfigured`, and a JSON client receives HTTP 503 `{ "error": "not_configured" }`.
+The connect button on the web profile is a full-page POST so the browser can keep a first-party cookie on the function host. The callback checks that cookie against the signed `state` and a one-time nonce, then redirects to `https://comen-il.pages.dev/profile?gcal=connected` or `?gcal=error`. Missing secrets redirect to `?gcal=unconfigured`, and a JSON client receives HTTP 503 `{ "error": "not_configured" }`. CORS on the function accepts both Pages origins and localhost.
 
 ## Supabase secrets
 

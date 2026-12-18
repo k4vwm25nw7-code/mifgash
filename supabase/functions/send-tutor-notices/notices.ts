@@ -191,7 +191,7 @@ export function deliverable(email: string | null | undefined): boolean {
   return address.includes('@') && !address.endsWith('@example.com');
 }
 
-export const PUBLIC_APP_BASE = 'https://mifgash-il.pages.dev';
+export const PUBLIC_APP_BASE = 'https://comen-il.pages.dev';
 
 /** The in-app weekly summary (src/app/weekly-summary.tsx). */
 export const WEEKLY_SUMMARY_URL = `${PUBLIC_APP_BASE}/weekly-summary`;

@@ -93,10 +93,10 @@ App Store בלבד. עד 100 תווים, מופרדות בפסיק בלי רוו
 
 | שדה | כתובת |
 | --- | --- |
-| מדיניות פרטיות | `https://mifgash-il.pages.dev/privacy` |
-| תנאי שימוש | `https://mifgash-il.pages.dev/terms` |
-| תמיכה | `https://mifgash-il.pages.dev/contact` |
-| שיווק | `https://mifgash-il.pages.dev/` |
+| מדיניות פרטיות | `https://comen-il.pages.dev/privacy` |
+| תנאי שימוש | `https://comen-il.pages.dev/terms` |
+| תמיכה | `https://comen-il.pages.dev/contact` |
+| שיווק | `https://comen-il.pages.dev/` |
 
 ראיה: `src/lib/config.ts` (`PUBLIC_WEB_URL`), `src/app/privacy.tsx`, `src/app/terms.tsx`, `src/lib/contact.ts`.
 

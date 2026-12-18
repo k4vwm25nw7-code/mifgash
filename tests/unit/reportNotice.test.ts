@@ -23,7 +23,7 @@ describe('buildContentReportEmail', () => {
     assert.ok(text.includes(`${RLM}סיבה: הטרדה`));
     assert.ok(text.includes('שורה <script>'));
     assert.ok(text.includes('abc-1'));
-    assert.ok(text.includes('mifgash-il.pages.dev/admin'));
+    assert.ok(text.includes('comen-il.pages.dev/admin'));
     assert.ok(html.includes('dir="rtl"'));
     assert.ok(html.includes(escapeHtml('שורה <script>')));
     assert.doesNotMatch(`${subject}\n${text}`, /מורה\/|תלמיד\/|\/ה/);

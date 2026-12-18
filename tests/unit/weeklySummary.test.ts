@@ -216,7 +216,7 @@ describe('weekly digest delivery', () => {
     assert.match(template?.content_sid ?? '', /^HX[0-9a-f]{32}$/);
     assert.equal(template?.category, 'UTILITY');
     assert.deepEqual(variables, { '1': 'דנה', '2': '3', '3': WEEKLY_SUMMARY_URL });
-    assert.equal(WEEKLY_SUMMARY_URL, 'https://mifgash-il.pages.dev/weekly-summary');
+    assert.equal(WEEKLY_SUMMARY_URL, 'https://comen-il.pages.dev/weekly-summary');
     assert.equal(whatsappVariables('tutor_weekly_digest', { tutorName: '' })['1'], 'וברכה');
     assert.equal(whatsappVariables('tutor_weekly_digest', {})['2'], '0');
   });
