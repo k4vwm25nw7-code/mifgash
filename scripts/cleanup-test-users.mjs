@@ -10,7 +10,8 @@
 // test-pro275-<uuid>@example.com, test-w640-<uuid>@example.com, test-adm310-<uuid>@example.com
 // and test-gcal680-<uuid>@example.com, test-gcal1010-<uuid>@example.com,
 // test-e2e700-<uuid>@example.com, test-e2e760-<uuid>@example.com,
-// test-e2e990-<uuid>@example.com, test-dr900-<uuid>@example.com.
+// test-e2e990-<uuid>@example.com, test-dr900-<uuid>@example.com,
+// test-e2e999-<uuid>@example.com.
 // Demo tutors, the store-review logins (scripts/lib/store-review.mjs) and real
 // accounts never match.
 // Usage: node scripts/cleanup-test-users.mjs [--min-age-minutes 15] [--dry-run]

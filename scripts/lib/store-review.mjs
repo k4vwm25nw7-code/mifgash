@@ -63,6 +63,8 @@ export const P290_LANE_TEST_EMAIL = /^test-p290-[0-9a-f-]{36}@example\.com$/;
 export const P295_LANE_TEST_EMAIL = /^test-p295-[0-9a-f-]{36}@example\.com$/;
 // Decline-reason lane (brief 900). Kept off the cron pattern so a parallel cleanup does not delete them.
 export const DR900_LANE_TEST_EMAIL = /^test-dr900-[0-9a-f-]{36}@example\.com$/;
+// In-app notice fallback lane (brief 999). Kept off the cron pattern so a parallel cleanup does not delete them.
+export const E2E999_LANE_TEST_EMAIL = /^test-e2e999-[0-9a-f-]{36}@example\.com$/;
 
 const OTP_MAP = /^([0-9]{1,15}=[0-9]+,?)*$/;
 
@@ -110,7 +112,8 @@ export function isStaleTestUser(user, cutoffMs) {
     !DB450_LANE_TEST_EMAIL.test(email) &&
     !P290_LANE_TEST_EMAIL.test(email) &&
     !P295_LANE_TEST_EMAIL.test(email) &&
-    !DR900_LANE_TEST_EMAIL.test(email)
+    !DR900_LANE_TEST_EMAIL.test(email) &&
+    !E2E999_LANE_TEST_EMAIL.test(email)
   ) {
     return false;
   }
