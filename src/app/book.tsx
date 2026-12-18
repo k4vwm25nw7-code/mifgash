@@ -327,7 +327,6 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
             onChangeText={setNote}
             multiline
             maxLength={NOTE_MAX}
-            placeholder="נושא השיעור, כיתה, מה חשוב לך"
             hint={`${note.trim().length}/${NOTE_MAX}`}
           />
         </Section>
