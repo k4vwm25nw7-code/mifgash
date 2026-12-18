@@ -1,5 +1,5 @@
 import { Icon } from '@/components/Icon';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, type TextStyle, View } from 'react-native';
 
@@ -171,13 +171,18 @@ type ShareLink =
   | { kind: 'ready'; tutor: Tutor; hidden: boolean };
 
 // The public profile link, with the same actions as before it moved here.
+// Reloaded on focus so the hint follows approval and calendar changes.
 // The hint stays empty for an approved profile that already appears in search.
 function TutorShareLink({ userId }: { userId: string }) {
+  const [attempt, setAttempt] = useState(0);
+  return <TutorShareBody key={attempt} userId={userId} onRetry={() => setAttempt((n) => n + 1)} />;
+}
+
+function TutorShareBody({ userId, onRetry }: { userId: string; onRetry: () => void }) {
   const origin = usePublicOrigin();
   const [state, setState] = useState<ShareLink>({ kind: 'loading' });
-  const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     let active = true;
     void (async () => {
       try {
@@ -198,24 +203,18 @@ function TutorShareLink({ userId }: { userId: string }) {
           }),
         });
       } catch {
-        if (active) setState({ kind: 'error' });
+        if (!active) return;
+        setState((prev) => (prev.kind === 'ready' ? prev : { kind: 'error' }));
       }
     })();
     return () => {
       active = false;
     };
-  }, [userId, attempt]);
+  }, [userId]);
+  useFocusEffect(load);
 
   if (state.kind === 'error') {
-    return (
-      <ErrorState
-        message="לא הצלחנו לטעון את הקישור לפרופיל."
-        onRetry={() => {
-          setState({ kind: 'loading' });
-          setAttempt((n) => n + 1);
-        }}
-      />
-    );
+    return <ErrorState message="לא הצלחנו לטעון את הקישור לפרופיל." onRetry={onRetry} />;
   }
   if (state.kind !== 'ready' || !origin) return null;
   const url = shortTutorUrl(origin, publicBase(), state.tutor.id);
