@@ -562,7 +562,13 @@ function GoogleCalendarSection() {
   return (
     <Section title={GCAL_COPY.title}>
       {banner ? (
-        <Text role="alert" style={[styles.alertError, banner === 'error' ? styles.danger : styles.bannerOk]}>
+        <Text
+          role="alert"
+          style={[
+            styles.alertError,
+            styles.flush,
+            banner === 'error' ? styles.danger : styles.bannerOk,
+          ]}>
           {gcalBannerText(banner)}
         </Text>
       ) : null}
