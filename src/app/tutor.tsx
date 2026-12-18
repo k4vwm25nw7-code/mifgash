@@ -498,10 +498,8 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
   const [hiddenState, setHiddenState] = useState<{
     userId: string;
     tutorId: string;
-    attempt: number;
     ids: ReadonlySet<string>;
   } | null>(null);
-  const [reviewHideAttempt, setReviewHideAttempt] = useState(0);
   const [unblockBusy, setUnblockBusy] = useState(false);
   const [unblockError, setUnblockError] = useState<string | null>(null);
 
@@ -573,7 +571,7 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
     return 'loading';
   })();
   const hiddenReviewIds =
-    sessionId && id && hiddenState?.userId === sessionId && hiddenState.tutorId === id && hiddenState.attempt === reviewHideAttempt
+    sessionId && id && hiddenState?.userId === sessionId && hiddenState.tutorId === id
       ? hiddenState.ids
       : new Set<string>();
 
@@ -593,16 +591,15 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
   useEffect(() => {
     if (!sessionId || !id || !isUuid(id)) return;
     const tutorId = id;
-    const attempt = reviewHideAttempt;
     let active = true;
     listHiddenReviewIds(tutorId).then(
-      (ids) => active && setHiddenState({ userId: sessionId, tutorId, attempt, ids: new Set(ids) }),
-      () => active && setHiddenState({ userId: sessionId, tutorId, attempt, ids: new Set() }),
+      (ids) => active && setHiddenState({ userId: sessionId, tutorId, ids: new Set(ids) }),
+      () => active && setHiddenState({ userId: sessionId, tutorId, ids: new Set() }),
     );
     return () => {
       active = false;
     };
-  }, [sessionId, id, reviewHideAttempt]);
+  }, [sessionId, id]);
 
   const listedThisWeek = useListedThisWeek(data?.tutor.status === 'approved' ? data.tutor.id : undefined);
 
@@ -970,9 +967,9 @@ function TutorProfile({ id, repeatType, repeatSlot }: { id?: string; repeatType?
                 {reviewError ? <Text style={ui.error}>{reviewError}</Text> : null}
                 <ReviewList
                   reviews={data.reviews.filter((review) => !hiddenReviewIds.has(review.id))}
+                  blockedReviewIds={hiddenReviewIds}
                   onDelete={isAdmin ? removeReview : undefined}
                   returnTo={`/tutor?id=${data.tutor.id}`}
-                  onAuthorBlocked={() => setReviewHideAttempt((n) => n + 1)}
                 />
                 {data.tutor.status === 'approved' ? <TutorFavoriteButton tutorId={data.tutor.id} /> : null}
               </Animated.View>

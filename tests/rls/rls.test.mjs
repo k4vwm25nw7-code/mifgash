@@ -6459,3 +6459,187 @@ describe('booking decline reason', () => {
     assert.equal((await readReason(student, id))[0].decline_reason.length, 500);
   });
 });
+
+// Brief 910. test-e2e910- is this lane's prefix, so parallel cleanups do not
+// delete these users. The functions only delete the caller's own block.
+describe('unblock from the same booking or review', () => {
+  const made = [];
+  const PROTECTED = '502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa';
+
+  async function laneUser(kind) {
+    const email = `test-e2e910-${randomUUID()}@example.com`;
+    const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
+    assert.ifError(error);
+    const id = data.user.id;
+    assert.notEqual(id, PROTECTED);
+    made.push(id);
+    let client;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        ({ client } = await signInAs(admin, email));
+        break;
+      } catch (signInError) {
+        if (signInError?.status !== 429 || attempt >= 8) throw signInError;
+        await new Promise((resolve) => setTimeout(resolve, 30_000));
+      }
+    }
+    if (kind === 'tutor') {
+      assert.ifError((await client.from('tutors').insert({ id, ...DEFAULT_TUTOR, display_name: 'בדיקת ביטול' })).error);
+      const flagged = await admin.from('tutors').update({ is_test: true }).eq('id', id).select('is_test').single();
+      assert.ifError(flagged.error);
+      assert.equal(flagged.data.is_test, true);
+    }
+    return { id, email, client };
+  }
+
+  after(async () => {
+    const failures = [];
+    for (const id of made) {
+      if (id === PROTECTED) failures.push('refusing to delete the protected tutor');
+      const { error } = await admin.auth.admin.deleteUser(id);
+      if (error && error.status !== 404) failures.push(`${id}: ${error.message}`);
+    }
+    if (failures.length) throw new Error(failures.join('\n'));
+  });
+
+  it('lets the blocker undo their own booking or review block and nobody else', async (t) => {
+    const [ready] = await managementQuery(
+      `select to_regprocedure('public.unblock_booking_counterparty(uuid)') is not null
+         and to_regprocedure('public.unblock_review_author(uuid)') is not null as ok`,
+    );
+    if (!ready.ok) return t.skip('migration 0087 not applied');
+
+    const [student, tutor, stranger] = await Promise.all([
+      laneUser('student'),
+      laneUser('tutor'),
+      laneUser('student'),
+    ]);
+    const day = addDays(today, 11);
+    assert.ifError(
+      (
+        await admin.from('tutors').update({ min_notice_hours: 1, horizon_days: 21, cancel_window_hours: 0 }).eq('id', tutor.id)
+      ).error,
+    );
+    assert.ifError(
+      (
+        await tutor.client.from('lesson_types').insert({ tutor_id: tutor.id, name: 'שיעור', minutes: 60, price_ils: 100 })
+      ).error,
+    );
+    const types = await tutor.client.from('lesson_types').select('id').eq('tutor_id', tutor.id);
+    assert.ifError(types.error);
+    assert.ifError(
+      (
+        await tutor.client.from('availability_rules').insert({
+          tutor_id: tutor.id,
+          weekday: weekdayOf(day),
+          start_min: 9 * 60,
+          end_min: 13 * 60,
+        })
+      ).error,
+    );
+    assert.ifError((await admin.from('tutors').update({ status: 'approved', is_test: true }).eq('id', tutor.id)).error);
+
+    const booked = await student.client
+      .rpc('book_slot', { p_lesson_type: types.data[0].id, p_starts_at: at(day, '10:00'), p_note: 'בדיקת ביטול' })
+      .single();
+    assert.ifError(booked.error);
+    const bookingId = booked.data.booking_id;
+
+    assert.equal(
+      (await anon.rpc('unblock_booking_counterparty', { p_booking: bookingId })).error?.code,
+      '42501',
+    );
+    assert.equal(
+      (await stranger.client.rpc('unblock_booking_counterparty', { p_booking: bookingId })).error?.code,
+      '42501',
+    );
+    assert.equal(
+      (await student.client.rpc('unblock_booking_counterparty', { p_booking: randomUUID() })).error?.code,
+      '22023',
+    );
+
+    assert.ifError((await tutor.client.rpc('block_booking_counterparty', { p_booking: bookingId })).error);
+    const tutorView = await tutor.client.rpc('my_blocks');
+    assert.ifError(tutorView.error);
+    assert.equal(tutorView.data[0].blocked_id, null, 'a student login id is never returned');
+    assert.ok((await tutor.client.from('user_blocks').select('blocked_id')).error);
+    const tutorStored = await admin.from('user_blocks').select('blocked_id').eq('blocker_id', tutor.id);
+    assert.ifError(tutorStored.error);
+    assert.deepEqual(tutorStored.data.map((row) => row.blocked_id), [student.id]);
+
+    // The student can undo only their own block of the tutor, not the tutor's block.
+    assert.ifError((await student.client.rpc('unblock_booking_counterparty', { p_booking: bookingId })).error);
+    const tutorStill = await admin.from('user_blocks').select('blocked_id').eq('blocker_id', tutor.id);
+    assert.deepEqual(tutorStill.data.map((row) => row.blocked_id), [student.id]);
+
+    const undone = await tutor.client.rpc('unblock_booking_counterparty', { p_booking: bookingId });
+    assert.ifError(undone.error);
+    assert.equal(JSON.stringify(undone.data ?? null).includes(student.id), false);
+    assert.deepEqual((await admin.from('user_blocks').select('blocked_id').eq('blocker_id', tutor.id)).data, []);
+    assert.ifError((await tutor.client.rpc('unblock_booking_counterparty', { p_booking: bookingId })).error);
+
+    assert.ifError((await student.client.rpc('block_booking_counterparty', { p_booking: bookingId })).error);
+    assert.ifError((await student.client.rpc('unblock_booking_counterparty', { p_booking: bookingId })).error);
+    assert.deepEqual((await admin.from('user_blocks').select('blocked_id').eq('blocker_id', student.id)).data, []);
+
+    const { data: profile } = await admin
+      .from('family_members')
+      .select('family_id, student_profile_id')
+      .eq('user_id', stranger.id)
+      .single();
+    let profileId = profile.student_profile_id;
+    if (!profileId) {
+      const { data: profiles, error } = await admin
+        .from('student_profiles')
+        .select('id')
+        .eq('family_id', profile.family_id)
+        .limit(1);
+      assert.ifError(error);
+      profileId = profiles[0].id;
+    }
+    const review = await admin
+      .from('reviews')
+      .insert({
+        tutor_id: tutor.id,
+        student_id: stranger.id,
+        student_profile_id: profileId,
+        rating: 5,
+        body: 'בדיקה',
+        student_first_name: 'בדיקה',
+      })
+      .select('id')
+      .single();
+    assert.ifError(review.error);
+    assert.ifError((await tutor.client.rpc('block_booking_counterparty', { p_booking: bookingId })).error);
+    assert.ifError((await student.client.rpc('block_review_author', { p_review: review.data.id })).error);
+    const hidden = await student.client.rpc('hidden_review_ids', { p_tutor: tutor.id });
+    assert.ifError(hidden.error);
+    assert.ok(hidden.data.includes(review.data.id));
+    const mine = await student.client.rpc('my_blocks');
+    assert.ifError(mine.error);
+    assert.ok(!mine.data.some((row) => row.blocked_id === stranger.id), 'the review author id stays hidden');
+
+    assert.equal((await anon.rpc('unblock_review_author', { p_review: review.data.id })).error?.code, '42501');
+    const cleared = await student.client.rpc('unblock_review_author', { p_review: review.data.id });
+    assert.ifError(cleared.error);
+    assert.equal(JSON.stringify(cleared.data ?? null).includes(stranger.id), false);
+    assert.deepEqual((await student.client.rpc('hidden_review_ids', { p_tutor: tutor.id })).data, []);
+    assert.deepEqual((await admin.from('user_blocks').select('blocked_id').eq('blocker_id', student.id)).data, []);
+    const tutorKept = await admin.from('user_blocks').select('blocked_id').eq('blocker_id', tutor.id);
+    assert.deepEqual(tutorKept.data.map((row) => row.blocked_id), [student.id]);
+
+    const grants = await managementQuery(`
+      select f, r, has_function_privilege(r, f, 'execute') as ok
+      from unnest(array['public.unblock_booking_counterparty(uuid)', 'public.unblock_review_author(uuid)']) f,
+           unnest(array['anon', 'authenticated']) r`);
+    const can = (f, r) => grants.find((row) => row.f === f && row.r === r).ok;
+    assert.equal(can('public.unblock_booking_counterparty(uuid)', 'anon'), false);
+    assert.equal(can('public.unblock_booking_counterparty(uuid)', 'authenticated'), true);
+    assert.equal(can('public.unblock_review_author(uuid)', 'anon'), false);
+    assert.equal(can('public.unblock_review_author(uuid)', 'authenticated'), true);
+    const [col] = await managementQuery(
+      "select has_column_privilege('authenticated', 'public.user_blocks', 'blocked_id', 'select') as ok",
+    );
+    assert.equal(col.ok, false);
+  });
+});

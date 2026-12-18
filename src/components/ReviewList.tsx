@@ -19,12 +19,13 @@ export function ReviewList({
   reviews,
   onDelete,
   returnTo = '/tutor',
-  onAuthorBlocked,
+  blockedReviewIds,
 }: {
   reviews: Review[];
   onDelete?: (id: string) => void;
   returnTo?: string;
-  onAuthorBlocked?: () => void;
+  // Review ids whose author this person already blocked. Already loaded; no extra lookup.
+  blockedReviewIds?: ReadonlySet<string>;
 }) {
   const average = averageRating(reviews.map((r) => r.rating));
 
@@ -56,7 +57,7 @@ export function ReviewList({
             report={{ targetType: 'review', targetId: r.id }}
             block={{ kind: 'review', reviewId: r.id }}
             returnTo={returnTo}
-            onBlocked={onAuthorBlocked}
+            initiallyBlocked={blockedReviewIds?.has(r.id) ?? false}
           />
           {onDelete ? (
             <View style={styles.actions}>

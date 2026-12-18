@@ -131,3 +131,9 @@ export const REPORT_FAILED_MESSAGE = 'שליחת הדיווח נכשלה. נסו
 export const CONTACT_FORBIDDEN_MESSAGE = 'אי אפשר לקבוע מפגש או ליצור קשר עם המשתמש הזה.';
 export const BLOCKED_PROFILE_TITLE = 'המשתמש חסום';
 export const BLOCK_CHECK_FAILED_MESSAGE = 'לא הצלחנו לטעון את פרטי הקשר וההזמנה.';
+export const BLOCK_BUTTON_LABEL = 'חסימה';
+export const BLOCKED_BUTTON_LABEL = 'נחסם';
+export const UNBLOCK_BUTTON_LABEL = 'ביטול חסימה';
+export const BLOCKED_HINT =
+  'המשתמש נחסם. אפשר לבטל את החסימה בלחיצה נוספת על הכפתור או בפרופיל.';
+export const UNBLOCK_FAILED_MESSAGE = 'לא ניתן לבטל את החסימה. נסו שוב.';

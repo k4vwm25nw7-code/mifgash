@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  BLOCK_BUTTON_LABEL,
+  BLOCKED_BUTTON_LABEL,
+  BLOCKED_HINT,
   BLOCKED_PROFILE_TITLE,
   blockedBookingMessage,
   blockedUserIds,
@@ -24,6 +27,8 @@ import {
   reportReasonLabel,
   reportTargetLabel,
   settleBlockCheck,
+  UNBLOCK_BUTTON_LABEL,
+  UNBLOCK_FAILED_MESSAGE,
   validateReportDetails,
 } from '../../src/lib/moderation.ts';
 import { REPORT_REASON_LABELS as MAIL_REASONS, REPORT_TARGET_LABELS as MAIL_TARGETS } from '../../supabase/functions/send-tutor-notices/reportNotice.ts';
@@ -32,6 +37,11 @@ const HEBREW = [
   ...Object.values(REPORT_REASON_LABELS),
   ...Object.values(REPORT_TARGET_LABELS),
   ...REPORT_REASONS.map((reason) => reason.label),
+  BLOCK_BUTTON_LABEL,
+  BLOCKED_BUTTON_LABEL,
+  BLOCKED_HINT,
+  UNBLOCK_BUTTON_LABEL,
+  UNBLOCK_FAILED_MESSAGE,
   BLOCKED_PROFILE_TITLE,
   CONTACT_FORBIDDEN_MESSAGE,
   REPORT_SENT_MESSAGE,
@@ -54,6 +64,17 @@ describe('moderation copy and filters', () => {
     assert.equal(reportReasonLabel('nope'), 'אחר');
     assert.equal(reportTargetLabel('booking'), 'הודעה');
     assert.equal(reportTargetLabel('nope'), 'תוכן');
+  });
+
+  it('tells the person the same button undoes a block', () => {
+    assert.equal(BLOCK_BUTTON_LABEL, 'חסימה');
+    assert.equal(BLOCKED_BUTTON_LABEL, 'נחסם');
+    assert.equal(UNBLOCK_BUTTON_LABEL, 'ביטול חסימה');
+    assert.equal(
+      BLOCKED_HINT,
+      'המשתמש נחסם. אפשר לבטל את החסימה בלחיצה נוספת על הכפתור או בפרופיל.',
+    );
+    assert.equal(UNBLOCK_FAILED_MESSAGE, 'לא ניתן לבטל את החסימה. נסו שוב.');
   });
 
   it('has no slash gender form', () => {
