@@ -448,7 +448,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
 
   return (
     <Shell
-      subtitle={`צעד ${step + 1} מתוך ${STEPS.length}: ${STEPS[step]}`}
+      subtitle={`צעד ${step + 1} מתוך ${STEPS.length}`}
       footer={
         <View style={styles.footer}>
           {step > 0 ? <Button title="הקודם" variant="ghost" onPress={back} /> : null}
