@@ -37,7 +37,7 @@ const TITLE = 'הסיכום השבועי';
 
 function Shell({ subtitle, children }: { subtitle?: string; children: ReactNode }) {
   return (
-    <ScreenShell title={TITLE} subtitle={subtitle ?? 'השבוע שעבר והשבוע הקרוב: שיעורים, הכנסה ושעות פנויות'} back={backTo('/dashboard')}>
+    <ScreenShell title={TITLE} subtitle={subtitle} back={backTo('/dashboard')}>
       {children}
     </ScreenShell>
   );

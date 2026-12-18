@@ -290,7 +290,7 @@ function BagrutUnitsPicker({
 // (/become-pro), so every new pro gets the same steps.
 function Shell({ footer, children }: { footer?: ReactNode; children: ReactNode }) {
   return (
-    <ScreenShell title="הפרופיל המקצועי שלי" subtitle="הפרטים שלקוחות רואים בחיפוש ובפרופיל" footer={footer}>
+    <ScreenShell title="הפרופיל המקצועי שלי" footer={footer}>
       {children}
     </ScreenShell>
   );

@@ -172,7 +172,7 @@ export default function BecomePro() {
 
 function Shell({ subtitle, footer, children }: { subtitle?: string; footer?: ReactNode; children: ReactNode }) {
   return (
-    <ScreenShell title="הצטרפות בעלי מקצוע" subtitle={subtitle ?? 'ארבעה צעדים קצרים, ומתחילים לקבל הזמנות'} footer={footer}>
+    <ScreenShell title="הצטרפות בעלי מקצוע" subtitle={subtitle} footer={footer}>
       {children}
     </ScreenShell>
   );
