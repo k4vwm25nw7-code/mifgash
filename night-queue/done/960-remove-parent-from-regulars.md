@@ -14,3 +14,22 @@ TASK: Request from Gilad: remove everything related to a parent (הורה) from 
 6. Update tests that fill or expect the parent fields.
 
 Finish with a PR, merge if pr-checks pass, and confirm the Cloudflare Pages deploy.
+
+
+---
+## Result (2026-12-18 17:54, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 20, cost: $0.32878680000000016, 6 min
+
+The parent fields are gone from "הקבועים שלי", the PR is merged, and the Cloudflare Pages deploy succeeded.
+
+- **What changed:**
+  - The add/edit sheet no longer has "שם ההורה" or "טלפון של ההורה", and the student detail page no longer has the "הורה" and "טלפון של ההורה" rows. I found no other mention of הורה on `tutor-students.tsx` or the detail page.
+  - Saving an edit sends only name and phone, so stored `parent_name` and `parent_phone` values stay untouched. The columns and RLS are unchanged.
+  - `contactPhone` in `whatsappDraft.ts` now uses the student's own phone only. A student with just a stored parent phone gets no WhatsApp number.
+  - I updated the unit tests that filled or expected the parent fields.
+- **PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/283
+- **Merged:** yes, squash-merged after the `pr-checks.yml` run I dispatched on the branch passed.
+- **Migration:** none, so none applied.
+- **Tests:** `npm test` passed 741 of 741. `tsc` and lint were clean. I didn't run the Playwright or RLS suites, because nothing in them touches these fields.
+- **Deploy:** "Deploy to Cloudflare Pages" (run 50331481187) finished successfully.
+- **Not done:** I did not check live public search for the 13 demo tutors plus the real profile. `npm run cleanup:test-users` deleted 0 users.

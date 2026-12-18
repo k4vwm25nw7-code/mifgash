@@ -1,10 +1,10 @@
 {
   "attempts": 1,
-  "status": "running",
+  "status": "done",
   "dispatched_at": 1797608795.4344215,
   "next_engine": "claude",
   "dispatches": 1,
-  "updated": "2026-12-18T15:47:53Z",
+  "updated": "2026-12-18T15:54:26Z",
   "engine": "claude",
   "run_id": "50330326146",
   "reason": ""
