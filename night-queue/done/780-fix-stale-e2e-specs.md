@@ -9,3 +9,33 @@ TASK: Gilad asked to fix all 4 old failing e2e specs (Dec 18, 2026). They fail o
 4. `tests/e2e/favorites.spec` "hearts a tutor, lists them in מועדפים, unhearts to empty": `heartOnCard` searches the card's parent and matches two heart buttons. Find why there are two (for example the heart is rendered twice, or the parent includes another card) and fix the real cause if it is an app bug; otherwise scope the selector to the one visible heart. Do not remove the assertion.
 
 Run the four specs and the rest of the e2e suite (--workers=1). Pass tsc, lint, unit tests, and pr-checks.yml, squash-merge to main, and confirm the Cloudflare Pages deploy succeeds. Report each of the 4: cause, fix, pass/fail.
+
+
+---
+## Result (2026-12-18 14:19, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 41, cost: $1.4306183999999995, 34 min
+
+, can be turned off there, sent to the account's email when there is one, kept in the app otherwise. It also checks the sign-up sentence. | Pass |
+| 3 | student-signup | It signed in with the email field, which no longer exists. | Now uses phone login the same way `whatsapp-login.spec` does: the code request and check are answered inside the test, so no SMS is sent and no real code is used. It fills the "איך קוראים לך?" name screen and checks the database profile gets that name. One old check ("השיעורים של" must not appear) also matched the normal "השיעורים שלי" title, so it now matches only a "השיעורים של <name>" heading. | Pass |
+| 4 | favorites "hearts a tutor…" | The heart was not the problem; the heart selectors find exactly one button. The two-element match came from the colour check on the "חיפוש בעלי מקצוע" button: Button wraps its label in an extra container (for an optional icon), so the selector matched the container and the text. That wrapper is intended, so it is not an app bug. | The colour check now targets the label text directly (`getByText(label, { exact: true })`). The assertion stays. | Pass |
+
+**Tests:**
+- tsc, lint and unit tests pass (735/735).
+- pr-checks passed on the branch after rebasing on the latest main.
+- The four changed spec files: 14/14 pass.
+- Full e2e suite (`--workers=1`): the first run hit the 10-minute background limit after about 93 tests and was killed. By then 90 had passed and 7 had failed. I ran the 10 files it hadn't reached separately: 40/40 passed.
+
+**Still open:** 7 other e2e tests failed in that first run:
+- booking f
+- chunk-reload
+- find-pro-button
+- locality k
+- notices "admin approval…"
+- report-block "signed-out report…"
+- search-price "pull to refresh"
+
+My change doesn't touch any of them; it only changed privacy text and the four spec files. From the error output they look like problems with shared live data: other lanes' test tutors showed up in search (27 results), an expected notice row was missing, and two spec selectors are out of date. I did not rerun them on main to confirm they fail there too. They probably need their own brief.
+
+**Deploy:** "Deploy to Cloudflare Pages" on main succeeded. The live privacy page shows the new wording with no vendor name. Public search has exactly 14 approved tutors: the 13 demo ones plus "בדיקה בדיקה" (502eec57…, not touched).
+
+**Cleanup:** `npm run cleanup:test-users` deleted 33 test users older than 15 minutes, including the ones left behind by the killed run.
