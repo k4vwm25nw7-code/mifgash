@@ -552,7 +552,7 @@ function GoogleCalendarSection() {
   );
 }
 
-function BlockedUsersSection() {
+function BlockedUsersSection({ hideWhenEmpty }: { hideWhenEmpty: boolean }) {
   const [blocks, setBlocks] = useState<UserBlock[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -582,6 +582,11 @@ function BlockedUsersSection() {
       setBusyId(null);
     }
   };
+
+  // A student sees the section only while there is a block to undo. While
+  // loading it stays hidden; a failed load shows the error so a block is
+  // never stuck without a way to undo it.
+  if (hideWhenEmpty && !loadFailed && (blocks === null || blocks.length === 0)) return null;
 
   return (
     <Section title="חסימות" hint="משתמש חסום לא מופיע בחיפוש וברשימות. אי אפשר לקבוע מפגש או ליצור קשר בין החשבונות.">
@@ -684,7 +689,7 @@ export default function Profile() {
       {showAddPhone ? <AddContactSection channel="phone" /> : null}
       {showAddEmail ? <AddContactSection channel="email" /> : null}
       {role === 'tutor' ? null : <TutorAlertsSection />}
-      <BlockedUsersSection />
+      {roleLoading ? null : <BlockedUsersSection hideWhenEmpty={role !== 'tutor'} />}
       <View style={styles.list}>
         {links.map((item) => (
           <Row key={item.key} label={item.label} onPress={() => router.push(item.href)} />
