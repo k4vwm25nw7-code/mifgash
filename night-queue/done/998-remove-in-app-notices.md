@@ -16,3 +16,20 @@ The "הודעות" block (src/components/InAppNotices.tsx) is now shown on the p
 6. Update tests that expect the "הודעות" block.
 
 Finish with a PR, merge if pr-checks pass, and confirm the Cloudflare Pages deploy.
+
+
+---
+## Result (2026-12-18 18:20, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 7 min
+
+I'll remove the in-app notices block from the app while leaving the database, WhatsApp, and email delivery unchanged. First I'm reading the brief and locating every place the notices UI is used.The notices block looks already removed on main. I'll check that commit and whether decline reasons still show on the student's lessons without the notices UI.The in-app notices block is already gone from the app, and the change is on main.
+
+**What changed.** `InAppNotices` is no longer rendered on the profile (or anywhere else), and the component plus `listInAppNotices` / `markInAppNoticeRead` are removed. The `in_app_notices` table, its rows, and its RLS are unchanged. WhatsApp and email delivery still run, including inserts into that table when there is no WhatsApp send and no deliverable email. Action banners such as "השיעור בוטל" stay. A declined lesson still shows its status and cancel reason on "השיעורים שלי" through `BookingCard`. No test asserted the "הודעות" block.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/292  
+**Merged:** yes (squash, `481c530`). Independent `pr-checks.yml` on `lane/998-remove-in-app-notices-pr` passed.  
+**Migration:** no.  
+**Tests:** `tsc` and `expo lint` passed; `npm test` 742 passed, 0 failed. No migration, so no RLS run for this change.  
+**Deploy:** "Deploy to Cloudflare Pages" on main succeeded (run [50335861269](https://github.com/k4vwm25nw7-code/mifgash/actions/runs/50335861269), head `481c530`).  
+**Live search:** 13 demo tutors plus "בדיקה בדיקה" (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`) and nothing else. `npm run cleanup:test-users` deleted 51 stale test users.  
+**Open:** nothing for this brief.Live public search shows the 13 demo tutors plus "בדיקה בדיקה" and no one else. Cleanup removed 51 stale test users.
