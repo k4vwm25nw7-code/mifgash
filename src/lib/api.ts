@@ -26,7 +26,6 @@ import {
   type TutorStats,
   type TutorStatus,
 } from './domain';
-import { invitePeekFromRpc, type InvitePeekRow } from './invitePeek';
 import {
   blockedUserIds,
   isReportReason,
@@ -945,7 +944,7 @@ export async function getTutorRejectionReason(tutorId: string): Promise<string |
   return row?.reason ?? null;
 }
 
-// Family -----------------------------------------------------------------------
+// Account ----------------------------------------------------------------------
 
 export type FamilyRole = 'parent' | 'child';
 
@@ -959,13 +958,11 @@ export type FamilyMember = {
   name: string;
 };
 
-// What RLS lets the caller see: a parent gets every profile and member, a
-// child its own profile, itself and the parents.
-export type Family = { me: FamilyMember | null; profiles: StudentProfile[]; members: FamilyMember[] };
+// The login's member row, the other member rows and the student profiles RLS
+// shows it. Older accounts may still see more than one.
+export type Account = { me: FamilyMember | null; profiles: StudentProfile[]; members: FamilyMember[] };
 
-export type InvitePreview = InvitePeekRow;
-
-export async function getMyFamily(userId: string): Promise<Family> {
+export async function getMyAccount(userId: string): Promise<Account> {
   const db = getSupabase();
   const [profiles, members] = await Promise.all([
     db
@@ -985,57 +982,12 @@ export async function getMyFamily(userId: string): Promise<Family> {
   return { me: all.find((m) => m.user_id === userId) ?? null, profiles: check(profiles), members: all };
 }
 
-export async function addStudent(familyId: string, name: string): Promise<void> {
-  check(await getSupabase().from('student_profiles').insert({ family_id: familyId, name: name.trim() }));
-}
-
 export async function renameStudent(id: string, name: string): Promise<void> {
   check(await getSupabase().from('student_profiles').update({ name: name.trim() }).eq('id', id));
 }
 
 export async function setMyName(userId: string, name: string): Promise<void> {
   check(await getSupabase().from('family_members').update({ name: name.trim() }).eq('user_id', userId));
-}
-
-// Returns the invite token; only its hash is stored.
-export async function createInvite(input: {
-  kind: FamilyRole;
-  studentProfileId?: string;
-  newStudentName?: string;
-  inviterIsChild?: boolean;
-}): Promise<string> {
-  return check<string>(
-    await getSupabase().rpc('create_family_invite', {
-      p_kind: input.kind,
-      p_student: input.studentProfileId ?? null,
-      p_new_student_name: input.newStudentName?.trim() || null,
-      p_inviter_is_child: input.inviterIsChild ?? false,
-    }),
-  );
-}
-
-export async function peekInvite(token: string): Promise<InvitePreview | null> {
-  const { data, error } = await getSupabase()
-    .rpc('peek_family_invite', { p_token: token })
-    .maybeSingle<InvitePreview>();
-  return invitePeekFromRpc(data, error);
-}
-
-// Returns the joined family's id.
-export async function acceptInvite(token: string, name: string): Promise<string> {
-  return check<string>(await getSupabase().rpc('accept_family_invite', { p_token: token, p_name: name.trim() }));
-}
-
-// The caller moves to a family of its own (with its profile if it is a child).
-export async function leaveFamily(): Promise<void> {
-  const { error } = await getSupabase().rpc('leave_family');
-  if (error) throw new Error(error.message);
-}
-
-// Moves another login of the caller's family to a family of its own.
-export async function removeFamilyMember(userId: string): Promise<void> {
-  const { error } = await getSupabase().rpc('remove_family_member', { p_user: userId });
-  if (error) throw new Error(error.message);
 }
 
 export type ContactRequest = {

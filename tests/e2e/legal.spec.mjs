@@ -11,9 +11,10 @@ test('privacy and terms open as direct URLs', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'מה השירות', exact: true })).toBeVisible();
 });
 
-test('privacy describes family data and how reviews are shown', async ({ page }) => {
+test('privacy has no family section and shows how reviews are shown', async ({ page }) => {
   await page.goto('privacy');
-  await expect(page.getByRole('heading', { name: 'ילדים ובני משפחה', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'ילדים ובני משפחה', exact: true })).toHaveCount(0);
+  await expect(page.getByText('פרופילי התלמידים במשפחה', { exact: false })).toHaveCount(0);
   await expect(page.getByText('ביקורות מוצגות עם השם הפרטי של הכותב בלבד', { exact: false })).toBeVisible();
   await expect(page.getByText('מספר להודעות', { exact: false })).toBeVisible();
   await expect(page.getByText('וואטסאפ')).toHaveCount(0);

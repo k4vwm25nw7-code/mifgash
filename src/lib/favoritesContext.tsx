@@ -1,14 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { addFavorite, listFavoriteIds, removeFavorite } from './api';
+import { useAccount } from './account';
 import { useAuth } from './auth';
-import { useFamily } from './family';
 import { toggleFavorite } from './favorites';
 import { clearPendingFavorite, readPendingFavorite } from './pendingFavorite';
 
 type FavoritesState = {
   ids: ReadonlySet<string>;
-  // The selected profile's saved ids are loaded (always false when signed out).
+  // The user's saved ids are loaded (always false when signed out).
   ready: boolean;
   // The ids fetch for this session failed (distinct from still loading).
   idsLoadFailed: boolean;
@@ -35,13 +35,13 @@ type Loaded = { key: string; ids: Set<string> | null };
 
 export function FavoritesProvider({ children }: { children: ReactNode }) {
   const { session, sessionVersion, role, roleLoading, loading } = useAuth();
-  const family = useFamily();
+  const account = useAccount();
   const userId = session?.user.id ?? null;
-  const selectedId = family.selectedId;
-  const familyReady = !!userId && !family.loading && !family.failed && !!selectedId;
-  const enabled = familyReady && !loading && !roleLoading && role !== 'tutor';
-  // Keyed by user, session version and selected profile so sign-out, account
-  // switch or profile switch drops stale ids and in-flight responses.
+  const selectedId = account.profileId;
+  const accountReady = !!userId && !account.loading && !account.failed && !!selectedId;
+  const enabled = accountReady && !loading && !roleLoading && role !== 'tutor';
+  // Keyed by user, session version and profile so sign-out or an account
+  // switch drops stale ids and in-flight responses.
   const key = enabled ? `${userId}:${sessionVersion}:${selectedId}` : null;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [undo, setUndo] = useState<{ tutorId: string; key: string } | null>(null);
@@ -181,12 +181,12 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
         if (loading) return false;
         if (!userId) return true;
         if (roleLoading || role === 'tutor' || tutorId === userId) return false;
-        return familyReady;
+        return accountReady;
       },
       signedIn: !!userId,
       reload,
     }),
-    [ids, current, idsLoadFailed, toggle, undo, key, undoFavorite, dismissFavoriteUndo, loading, userId, roleLoading, role, familyReady, reload],
+    [ids, current, idsLoadFailed, toggle, undo, key, undoFavorite, dismissFavoriteUndo, loading, userId, roleLoading, role, accountReady, reload],
   );
 
   return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>;

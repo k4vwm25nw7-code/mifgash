@@ -19,21 +19,12 @@ import { deleteTutorAlert, disconnectGoogleCalendar, fetchLocalities, getGoogleC
 import { useAuth } from '@/lib/auth';
 import { isEmail, isSixDigitCode, otpErrorMessage, RESEND_SECONDS } from '@/lib/authFlow';
 import { accountDisplayName, accountLabel, formatIsraeliPhone, normalizeIsraeliPhone, type Locality } from '@/lib/domain';
-import { useFamily } from '@/lib/family';
+import { useAccount } from '@/lib/account';
 import { addContact, verifyAddContact, type Channel } from '@/lib/otp';
 import { navItems, type NavLink } from '@/lib/nav';
 import { GCAL_COPY, gcalBannerText, gcalCardState, gcalQueryFeedback, type GcalBanner } from '@/lib/googleCalendar';
 import { alertSummary } from '@/lib/tutorAlerts';
 import { formatDate } from '@/lib/format';
-
-const FAMILY_LINK: NavLink = { key: 'family', href: '/family', label: 'המשפחה' };
-
-function withFamily(links: NavLink[], role: 'student' | 'tutor' | 'admin' | null) {
-  if (role === 'tutor') return links;
-  const out = links.flatMap((item) => (item.href === '/my-bookings' ? [item, FAMILY_LINK] : [item]));
-  if (!out.some((item) => item.href === '/family')) out.unshift(FAMILY_LINK);
-  return out;
-}
 
 // Placeholder rows shaped like the account card's rows.
 function SkeletonRows({ count }: { count: number }) {
@@ -635,8 +626,7 @@ function BlockedUsersSection({ hideWhenEmpty }: { hideWhenEmpty: boolean }) {
 
 export default function Profile() {
   const { session, loading, role, isAdmin, roleLoading, signOut } = useAuth();
-  const family = useFamily();
-  const displayName = accountDisplayName(family.family);
+  const displayName = accountDisplayName(useAccount().account);
 
   if (loading) {
     return (
@@ -661,8 +651,7 @@ export default function Profile() {
   }
 
   const items = navItems({ signedIn: true, role, roleLoading, isAdmin });
-  const navLinks = items.filter((item): item is NavLink => !('skeleton' in item));
-  const links = roleLoading ? navLinks : withFamily(navLinks, role);
+  const links = items.filter((item): item is NavLink => !('skeleton' in item));
   const skeletons = items.length - links.length;
   const showTutorJoin = !roleLoading && role !== 'tutor';
   const showAddPhone = !session.user.phone_confirmed_at;

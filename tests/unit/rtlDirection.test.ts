@@ -8,7 +8,6 @@ import { describe, it } from 'node:test';
 const LTR_FIELDS = new Set([
   'src/app/become-pro.tsx',
   'src/app/become-tutor.tsx',
-  'src/app/family.tsx',
   'src/app/(tabs)/availability.tsx',
   'src/app/book.tsx',
   'src/components/CodeStep.tsx',

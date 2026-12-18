@@ -53,7 +53,7 @@ import {
   type Domain,
   type TutorGender,
 } from '@/lib/domain';
-import { useFamily } from '@/lib/family';
+import { useAccount } from '@/lib/account';
 import { backStaysInWizard } from '@/lib/tutorJoin';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 
@@ -200,7 +200,7 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
   // A link like /become-pro?c=fitness starts on that category.
   const linkDomain = parseDomain(c);
   // The name given at sign-up is the display name until edited, so it is not asked twice.
-  const accountName = accountDisplayName(useFamily().family);
+  const accountName = accountDisplayName(useAccount().account);
   const [nameEdited, setNameEdited] = useState(false);
 
   usePreventRemove(backStaysInWizard(Platform.OS, phase, step), () => {

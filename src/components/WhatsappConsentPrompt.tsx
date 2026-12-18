@@ -14,7 +14,7 @@ import { colors, space, type as textType } from './theme';
 // A "לא עכשיו" in this tab stays dismissed even if the card remounts before the write returns.
 const dismissedForSession = new Set<string>();
 
-const ONBOARDING = new Set(['/become-pro', '/become-tutor', '/join']);
+const ONBOARDING = new Set(['/become-pro', '/become-tutor']);
 
 // Shown once after sign-in, until the person approves WhatsApp notices or skips.
 // Default stays off. A failed load hides the prompt; the profile toggle remains.

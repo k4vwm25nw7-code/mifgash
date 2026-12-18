@@ -62,7 +62,7 @@ describe('navItems', () => {
     assert.deepEqual(labels(items), ['skeleton', 'skeleton']);
   });
 
-  it('shows no student menu rows besides family on the profile tab', () => {
+  it('shows no student menu rows on the profile tab', () => {
     assert.deepEqual(labels(navItems(as('student'))), []);
     assert.deepEqual(labels(navItems(as(null))), []);
   });
@@ -103,7 +103,7 @@ describe('navItems', () => {
 
 describe('internalPath', () => {
   it('accepts paths inside the app', () => {
-    assert.equal(internalPath('/family'), '/family');
+    assert.equal(internalPath('/my-bookings'), '/my-bookings');
     assert.equal(internalPath('/tutor?id=1'), '/tutor?id=1');
     assert.equal(internalPath('/weekly-summary'), '/weekly-summary');
     assert.equal(internalPath('  /my-bookings  '), '/my-bookings');
@@ -138,8 +138,8 @@ describe('internalPath', () => {
   });
 
   it('uses the first value of a repeated param', () => {
-    assert.equal(internalPath(['/family', '//evil.example']), '/family');
-    assert.equal(internalPath(['//evil.example', '/family']), null);
+    assert.equal(internalPath(['/my-bookings', '//evil.example']), '/my-bookings');
+    assert.equal(internalPath(['//evil.example', '/my-bookings']), null);
     assert.equal(internalPath([]), null);
   });
 });

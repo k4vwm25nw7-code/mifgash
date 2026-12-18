@@ -2665,26 +2665,32 @@ export function accountNameError(name: string): string | null {
   return null;
 }
 
-// A parent alone, with one student profile: booking for themselves.
-// The name the person entered, for the profile screen. A placeholder is not a name.
-export function accountDisplayName(
-  family: { me: { name: string } | null; profiles: readonly { name: string }[] } | null | undefined,
-): string | null {
-  if (!family) return null;
-  const mine = family.me?.name.trim() ?? '';
-  if (!isPlaceholderName(mine)) return mine;
-  if (family.profiles.length === 1) {
-    const student = family.profiles[0].name.trim();
-    if (!isPlaceholderName(student)) return student;
-  }
-  return null;
+// The login's own student profile: the profile a linked login was given,
+// else the oldest profile it can see (the one made at sign-up).
+export function ownStudentProfileId(account: {
+  me: { student_profile_id: string | null } | null;
+  profiles: readonly { id: string }[];
+}): string | null {
+  const linked = account.me?.student_profile_id;
+  return account.profiles.find((p) => p.id === linked)?.id ?? account.profiles[0]?.id ?? null;
 }
 
-export function isSoloSelfFamily(family: {
-  members: readonly { role: string }[];
-  profiles: readonly unknown[];
-}): boolean {
-  return family.members.length === 1 && family.members[0]?.role === 'parent' && family.profiles.length === 1;
+// The name the person entered, for the profile screen: the login's own name,
+// else its own profile's name. A placeholder is not a name.
+export function accountDisplayName(
+  account:
+    | {
+        me: { name: string; student_profile_id: string | null } | null;
+        profiles: readonly { id: string; name: string }[];
+      }
+    | null
+    | undefined,
+): string | null {
+  if (!account) return null;
+  const mine = account.me?.name.trim() ?? '';
+  if (!isPlaceholderName(mine)) return mine;
+  const own = account.profiles.find((p) => p.id === ownStudentProfileId(account))?.name.trim() ?? '';
+  return isPlaceholderName(own) ? null : own;
 }
 
 // Active students whose card has PUNCH_LOW_REMAINING or fewer meetings left.
@@ -2741,26 +2747,6 @@ export function bookingStudentName(name: string): string {
 // Standalone display label; 'ללא שם' when the name is missing or the stored anonymous placeholder.
 export function bookingStudentLabel(name: string): string {
   return bookingStudentName(name) || ANONYMOUS_STUDENT_LABEL;
-}
-
-// Family leave/remove guards; `members` is what RLS shows the caller (a child
-// sees itself and the parents, so a second login is always visible). The
-// server refuses the family's only login with 'only member'.
-type FamilyLogin = { user_id: string; family_id: string; role: 'parent' | 'child' };
-
-export function canLeaveFamily(members: readonly Pick<FamilyLogin, 'user_id' | 'family_id'>[]): boolean {
-  return members.length > 1;
-}
-
-// Only a parent may remove another login of its own family; a child login
-// never removes anyone (it may still leave). The server enforces the same.
-export function canRemoveMember(me: FamilyLogin, target: FamilyLogin, members: readonly FamilyLogin[]): boolean {
-  return (
-    me.role === 'parent' &&
-    target.user_id !== me.user_id &&
-    target.family_id === me.family_id &&
-    canLeaveFamily(members)
-  );
 }
 
 // Short profile links: the 16 bytes of the tutor's UUID as 22 base64url

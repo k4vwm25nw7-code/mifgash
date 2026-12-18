@@ -23,7 +23,6 @@ import { SignInPrompt } from '@/components/SignInPrompt';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { FindProButton } from '@/components/FindProButton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
-import { StudentSwitcher } from '@/components/StudentSwitcher';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
 import {
   getCalendar,
@@ -57,7 +56,7 @@ import {
   type PaymentLines,
   type Tutor,
 } from '@/lib/domain';
-import { useFamily } from '@/lib/family';
+import { useAccount } from '@/lib/account';
 import { formatDayLabel, formatTime, formatTimeRange } from '@/lib/format';
 import { CONTACT_FORBIDDEN_MESSAGE } from '@/lib/moderation';
 import { copyText, type ShareResult } from '@/lib/share';
@@ -297,12 +296,12 @@ function NextLesson({ next, onPress }: { next: Booking | undefined; onPress: () 
 }
 
 function StudentBookings() {
-  const family = useFamily();
-  const profileId = family.selectedId;
-  const familyReady = !family.loading && !family.failed;
+  const account = useAccount();
+  const profileId = account.profileId;
+  const accountReady = !account.loading && !account.failed;
   const [loaded, setData] = useState<Data | null>(null);
-  // Bookings of another profile are not shown while the selected one loads.
-  const data = familyReady && loaded?.profileId === profileId ? loaded : null;
+  // Bookings loaded for another account are never shown.
+  const data = accountReady && loaded?.profileId === profileId ? loaded : null;
   // Fetch failures (retryable via reload) apart from failed actions.
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -337,7 +336,7 @@ function StudentBookings() {
   // Refetch on every focus without clearing the list; open sheets close.
   useFocusEffect(
     useCallback(() => {
-      if (!familyReady) return;
+      if (!accountReady) return;
       const request = ++latest.current;
       setMoving((m) => (m ? { ...m, open: false } : null));
       setMoveLoad(null);
@@ -353,7 +352,7 @@ function StudentBookings() {
       return () => {
         latest.current++;
       };
-    }, [familyReady, profileId]),
+    }, [accountReady, profileId]),
   );
 
   async function reload() {
@@ -453,8 +452,8 @@ function StudentBookings() {
     setExpandedId((open) => (open === id ? null : id));
   }
 
-  const loadErrorState = family.failed ? (
-    <ErrorState message="לא הצלחנו לטעון את פרטי המשפחה" onRetry={() => void family.refresh()} />
+  const loadErrorState = account.failed ? (
+    <ErrorState message="לא הצלחנו לטעון את פרטי החשבון" onRetry={() => void account.refresh()} />
   ) : loadError ? (
     <ErrorState
       message={loadError}
@@ -465,17 +464,6 @@ function StudentBookings() {
     />
   ) : null;
 
-  const switcher = (
-    <StudentSwitcher
-      label="השיעורים של"
-      profiles={family.profiles}
-      selectedId={profileId}
-      onSelect={(id) => {
-        setExpandedId(null);
-        family.select(id);
-      }}
-    />
-  );
 
   const moveMinutes =
     moving && moveLoad
@@ -485,7 +473,6 @@ function StudentBookings() {
   if (!data || !now) {
     return (
       <Screen summary={loadErrorState ? undefined : <NextLessonSkeleton />}>
-        {familyReady ? switcher : null}
         {loadErrorState ?? (
           <View role="progressbar" aria-label="טוענים את השיעורים" style={styles.list}>
             {[0, 1, 2].map((i) => (
@@ -616,7 +603,6 @@ function StudentBookings() {
           }}
         />
       }>
-      {switcher}
       {reminder ? (
         <LessonReminder
           booking={reminder}

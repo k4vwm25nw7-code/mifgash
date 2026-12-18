@@ -9,7 +9,6 @@ import {
   filterChipKeys,
   isFreshSignup,
   isPlaceholderName,
-  isSoloSelfFamily,
   defaultSeriesStart,
   mainService,
   PENDING_NAME_HINT,
@@ -136,14 +135,6 @@ describe('wizard hour chips', () => {
         assert.doesNotMatch(bare, /\d/, preset.label);
       }
     }
-  });
-});
-
-describe('solo family', () => {
-  it('is a parent alone with one profile', () => {
-    assert.equal(isSoloSelfFamily({ members: [{ role: 'parent' }], profiles: [{}] }), true);
-    assert.equal(isSoloSelfFamily({ members: [{ role: 'parent' }, { role: 'child' }], profiles: [{}] }), false);
-    assert.equal(isSoloSelfFamily({ members: [{ role: 'child' }], profiles: [{}] }), false);
   });
 });
 

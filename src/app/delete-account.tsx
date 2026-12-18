@@ -13,54 +13,43 @@ import { space, type, ui } from '@/components/theme';
 import { countUpcomingLessons, deleteMyAccount } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { finalConfirm } from '@/lib/confirm';
-import { deleteAccountConfirmOk, studentDisplayName } from '@/lib/domain';
-import { useFamily } from '@/lib/family';
+import { useAccount } from '@/lib/account';
+import { deleteAccountConfirmOk } from '@/lib/domain';
 
-type Situation = 'tutor' | 'solo_family' | 'shared_family' | 'child';
+type Situation = 'tutor' | 'student' | 'linked';
 
-function situation(role: string | null, familyRole: string | null, memberCount: number): Situation {
+// 'linked': an older account whose login shares its data with another login;
+// deleting it removes only this login.
+function situation(role: string | null, memberCount: number): Situation {
   if (role === 'tutor') return 'tutor';
-  if (memberCount > 1) return familyRole === 'child' ? 'child' : 'shared_family';
-  return 'solo_family';
+  return memberCount > 1 ? 'linked' : 'student';
 }
 
-const FAMILY_STAYS = 'המשפחה נשארת; שום דבר של המשפחה לא נמחק.';
-
 function bullets(s: Situation): { deleted: string[]; kept: string[] } {
-  const future = (who: string) => `שיעורים עתידיים במצב ממתין או מאושר יבוטלו; ${who} אותם כ«בוטל».`;
   switch (s) {
     case 'tutor':
       return {
         deleted: [
           'הפרופיל המקצועי, התמונה, סוגי השיעורים, היומן והקישור לתשלום.',
           'החשבון וההתחברות (הטלפון).',
-          future('התלמידים יראו'),
+          'שיעורים עתידיים במצב ממתין או מאושר יבוטלו; התלמידים יראו אותם כ«בוטל».',
         ],
         kept: ['שיעורים שהתקיימו נשארים ברשומות התלמידים, בלי שמכם.'],
       };
-    case 'solo_family':
+    case 'student':
       return {
         deleted: [
-          'החשבון, המשפחה וכל פרופילי התלמידים שלה.',
-          'מועדפים והזמנות למשפחה.',
+          'החשבון וההתחברות (הטלפון).',
+          'הפרופיל, המועדפים וההתראות.',
           'שיעורים עתידיים במצב ממתין או מאושר יבוטלו ויופיעו ביומן בעל המקצוע כ«בוטל».',
         ],
         kept: ['רשומות שיעורים לעבר ביומן בעל המקצוע, בלי שם (מופיעות כ«ללא שם»).'],
       };
-    case 'shared_family':
+    case 'linked':
       return {
-        deleted: ['ההתחברות שלכם בלבד (הטלפון).', 'השם שלכם יוסר מהשיעורים שהזמנתם.'],
+        deleted: ['ההתחברות שלכם בלבד (הטלפון).', 'השם שלכם יוסר מהשיעורים שקבעתם.'],
         kept: [
-          FAMILY_STAYS,
-          'פרופילי התלמידים, השיעורים העתידיים והמועדפים של המשפחה — נשארים לשאר ההתחברויות.',
-        ],
-      };
-    case 'child':
-      return {
-        deleted: ['ההתחברות שלכם (הטלפון).'],
-        kept: [
-          FAMILY_STAYS,
-          'פרופיל התלמיד, השיעורים והמועדפים — נשארים להורים ולשאר המשפחה.',
+          'החשבון מקושר להתחברות נוספת: השיעורים והמועדפים נשארים לה.',
           'מחיקת החשבון לא מבטלת שיעורים עתידיים.',
         ],
       };
@@ -76,13 +65,12 @@ const SIGNED_OUT = {
   deleted: [
     'החשבון וההתחברות.',
     'פרופיל מקצועי, אם יש: התמונה, סוגי השיעורים, היומן ופרטי התשלום.',
-    'אם זו ההתחברות האחרונה במשפחה: פרופילי התלמידים, המועדפים וההתראות.',
-    'שיעורים עתידיים של פרופיל מקצועי, או של משפחה כשזו ההתחברות האחרונה בה, מתבטלים והצד השני מקבל הודעה.',
+    'המועדפים וההתראות.',
+    'שיעורים עתידיים מתבטלים והצד השני מקבל הודעה.',
   ],
   kept: [
     'שיעורים שכבר התקיימו נשארים אצל הצד השני, בלי פרטים מזהים.',
     'ביקורות שנכתבו נשארות בלי שם.',
-    'אם נשארות במשפחה התחברויות אחרות, המשפחה ונתוניה נשארים להן.',
   ],
 };
 
@@ -101,18 +89,18 @@ function BulletList({ items }: { items: string[] }) {
 
 export default function DeleteAccountScreen() {
   const { session, loading, role, roleLoading, signOut } = useAuth();
-  const family = useFamily();
+  const account = useAccount();
   const [confirmText, setConfirmText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const memberCount = family.family?.members.length ?? 0;
-  const kind = useMemo(
-    () => situation(role, family.role, memberCount),
-  [role, family.role, memberCount]);
+  const memberCount = account.account?.members.length ?? 0;
+  const kind = situation(role, memberCount);
   const copy = useMemo(() => bullets(kind), [kind]);
-  const soloProfiles = kind === 'solo_family' ? family.profiles : [];
-  const idsKey = soloProfiles.map((p) => p.id).join(',');
+  // Deleting the account's last login cancels the upcoming lessons of every
+  // profile it can see, so all of them are counted.
+  const counted = kind === 'student' ? account.account?.profiles ?? [] : [];
+  const idsKey = counted.map((p) => p.id).join(',');
   // Tagged with the profile ids it counts, so a stale count never shows.
   const [upcoming, setUpcoming] = useState<{ key: string; count: number } | null>(null);
   useEffect(() => {
@@ -129,7 +117,7 @@ export default function DeleteAccountScreen() {
     };
   }, [idsKey]);
 
-  if (loading || roleLoading || (session && family.loading)) {
+  if (loading || roleLoading || (session && account.loading)) {
     return (
       <ScreenShell title="מחיקת חשבון" subtitle="לא ניתן לשחזר" back={menuBack(role)}>
         <LoadingState label="טוענים" sections={2} />
@@ -180,15 +168,10 @@ export default function DeleteAccountScreen() {
     <ScreenShell title="מחיקת חשבון" subtitle="לא ניתן לשחזר" back={menuBack(role)}>
       <Section title="מה יימחק">
         <BulletList items={copy.deleted} />
+        {idsKey && upcoming?.key === idsKey && upcoming.count > 0 ? (
+          <Text style={styles.item}>{upcoming.count === 1 ? 'שיעור עתידי אחד יבוטל' : `${upcoming.count} שיעורים עתידיים יבוטלו`}</Text>
+        ) : null}
       </Section>
-      {soloProfiles.length > 0 ? (
-        <Section title="פרופילי התלמידים שיימחקו">
-          <BulletList items={soloProfiles.map((p) => studentDisplayName(p.name))} />
-          {upcoming?.key === idsKey ? (
-            <Text style={styles.item}>{upcoming.count === 1 ? 'שיעור עתידי אחד יבוטל' : `${upcoming.count} שיעורים עתידיים יבוטלו`}</Text>
-          ) : null}
-        </Section>
-      ) : null}
       <Section title="מה יישאר">
         <BulletList items={copy.kept} />
       </Section>

@@ -2,10 +2,10 @@ import { usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useAccount } from '@/lib/account';
 import { renameStudent, setMyName } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { accountNameError, isPlaceholderName, signupNameHint } from '@/lib/domain';
-import { useFamily } from '@/lib/family';
 import { clearSignupName } from '@/lib/signupName';
 
 import { Button } from './Button';
@@ -23,8 +23,8 @@ export function SignupNameGate() {
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
   const hold = useSignupNameHold(userId);
-  const family = useFamily();
-  const profile = family.family?.profiles[0] ?? null;
+  const account = useAccount();
+  const profile = account.account?.profiles.find((p) => p.id === account.profileId) ?? null;
   const hint = signupNameHint(usePathname());
   const named = !!profile && !isPlaceholderName(profile.name);
 
@@ -36,13 +36,13 @@ export function SignupNameGate() {
 
   return (
     <View style={styles.cover}>
-      {family.loading || hold === true && !family.family && !family.failed ? (
+      {account.loading || hold === true && !account.account && !account.failed ? (
         <ScreenShell title="איך קוראים לך?" subtitle="השם נדרש לפני שממשיכים" back={null}>
           <LoadingState label="טוענים את החשבון" />
         </ScreenShell>
-      ) : family.failed || !profile ? (
+      ) : account.failed || !profile ? (
         <ScreenShell title="איך קוראים לך?" subtitle="השם נדרש לפני שממשיכים" back={null}>
-          <ErrorState message="לא הצלחנו לטעון את החשבון" onRetry={() => void family.refresh()} />
+          <ErrorState message="לא הצלחנו לטעון את החשבון" onRetry={() => void account.refresh()} />
         </ScreenShell>
       ) : (
         <NameForm
@@ -50,7 +50,7 @@ export function SignupNameGate() {
           userId={userId}
           profileId={profile.id}
           onSaved={async () => {
-            await family.refresh();
+            await account.refresh();
             clearSignupName();
           }}
         />

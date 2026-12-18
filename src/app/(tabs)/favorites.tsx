@@ -5,7 +5,6 @@ import { StyleSheet, View } from 'react-native';
 import { ListItem } from '@/components/ListItem';
 import { ScreenShell } from '@/components/ScreenShell';
 import { SignInPrompt } from '@/components/SignInPrompt';
-import { StudentSwitcher } from '@/components/StudentSwitcher';
 import { FindProButton } from '@/components/FindProButton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { TutorCard, TutorCardSkeleton } from '@/components/TutorCard';
@@ -14,7 +13,7 @@ import { listBlockedIds, listFavoriteTutors } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { Tutor } from '@/lib/domain';
 import { excludeBlocked } from '@/lib/moderation';
-import { useFamily } from '@/lib/family';
+import { useAccount } from '@/lib/account';
 import { useFavorites } from '@/lib/favoritesContext';
 
 function Screen({ children }: { children?: ReactNode }) {
@@ -37,7 +36,7 @@ function Loading() {
 
 export default function Favorites() {
   const { session, loading, role, roleLoading } = useAuth();
-  const family = useFamily();
+  const account = useAccount();
   if (loading || roleLoading) {
     return (
       <Screen>
@@ -59,14 +58,14 @@ export default function Favorites() {
       </Screen>
     );
   }
-  // Keyed by user and profile so account or student switch drops the previous list.
-  return <SavedTutors key={`${session.user.id}:${family.selectedId ?? ''}`} />;
+  // Keyed by user and profile so an account switch drops the previous list.
+  return <SavedTutors key={`${session.user.id}:${account.profileId ?? ''}`} />;
 }
 
 function SavedTutors() {
-  const family = useFamily();
-  const profileId = family.selectedId;
-  const familyReady = !family.loading && !family.failed;
+  const account = useAccount();
+  const profileId = account.profileId;
+  const accountReady = !account.loading && !account.failed;
   const { ids, ready, idsLoadFailed, reload } = useFavorites();
   const [tutors, setTutors] = useState<Tutor[] | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -74,7 +73,7 @@ function SavedTutors() {
   const latest = useRef(0);
 
   const load = useCallback(() => {
-    if (!familyReady || !profileId) return () => undefined;
+    if (!accountReady || !profileId) return () => undefined;
     const request = ++latest.current;
     setLoadError(false);
     Promise.all([listFavoriteTutors(profileId), reload(), listBlockedIds()]).then(
@@ -87,22 +86,13 @@ function SavedTutors() {
     return () => {
       latest.current++;
     };
-  }, [familyReady, profileId, reload]);
+  }, [accountReady, profileId, reload]);
 
   // Refetch on every focus: tutors saved on other screens (or devices) since.
   useFocusEffect(load);
 
-  const switcher = (
-    <StudentSwitcher
-      label="מועדפים של"
-      profiles={family.profiles}
-      selectedId={profileId}
-      onSelect={(id) => family.select(id)}
-    />
-  );
-
-  const loadErrorState = family.failed ? (
-    <ErrorState message="לא הצלחנו לטעון את פרטי המשפחה" onRetry={() => void family.refresh()} />
+  const loadErrorState = account.failed ? (
+    <ErrorState message="לא הצלחנו לטעון את פרטי החשבון" onRetry={() => void account.refresh()} />
   ) : loadError || idsLoadFailed ? (
     <ErrorState message="לא הצלחנו לטעון את המועדפים" onRetry={load} />
   ) : null;
@@ -110,7 +100,6 @@ function SavedTutors() {
   if (loadErrorState) {
     return (
       <Screen>
-        {familyReady ? switcher : null}
         {loadErrorState}
       </Screen>
     );
@@ -118,18 +107,16 @@ function SavedTutors() {
   // Without a student profile nothing is loaded and nothing can be saved.
   // Unsaving here removes the card at once; a failed unsave brings it back.
   const saved =
-    familyReady && !profileId ? [] : tutors && ready && familyReady ? tutors.filter((t) => ids.has(t.id)) : null;
+    accountReady && !profileId ? [] : tutors && ready && accountReady ? tutors.filter((t) => ids.has(t.id)) : null;
   if (!saved) {
     return (
       <Screen>
-        {familyReady ? switcher : null}
         <Loading />
       </Screen>
     );
   }
   return (
     <Screen>
-      {switcher}
       {saved.length === 0 ? (
         <EmptyState
           title="עוד לא שמרת בעלי מקצוע."

@@ -40,7 +40,7 @@ test('w1. SMS code: invalid number, wrong code, then signs in and returns to nex
     return json(route, 200, session);
   });
 
-  await page.goto('login?next=/family');
+  await page.goto('login?next=/my-bookings');
   await expect(page.getByRole('heading', { name: 'כניסה עם מספר טלפון נייד' })).toBeVisible();
   await expect(page.getByText('נשלח קוד התחברות ב-SMS לנייד. אין צורך בסיסמה.')).toHaveCount(0);
 
@@ -74,7 +74,7 @@ test('w1. SMS code: invalid number, wrong code, then signs in and returns to nex
   await expect(page.getByRole('heading', { name: 'איך קוראים לך?' })).toBeVisible();
   await page.getByLabel('שם', { exact: true }).fill('נועה בדיקה');
   await page.getByRole('button', { name: 'המשך' }).click();
-  await expect(page).toHaveURL(/\/family$/);
+  await expect(page).toHaveURL(/\/my-bookings$/);
   expect(verified.at(-1)).toMatchObject({ phone: '+972501234567', token: '222222', type: 'sms' });
 });
 
