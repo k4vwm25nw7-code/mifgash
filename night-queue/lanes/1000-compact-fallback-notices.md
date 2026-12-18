@@ -1,20 +1,23 @@
 Common rules: read AGENTS.md first. Phase 2 spec is in /workspace/apps/mifgash-proposals/recurring-proposal.md (read the phase 2 parts and the TutorFilters/migration notes). Copy rules: Hebrew UI, no slash gender forms (e.g. never "מורה/ה"), never require a payment method (payment is directly between pro and client), no vendor names on privacy/terms pages. Engineering: small focused change, no new dependencies, no unused code. Tests: write tests for new logic; run npx tsc --noEmit, npx expo lint, npm test, the relevant Playwright specs (--workers=1, E2E_PORT=8081; WebKit needs GIO_EXTRA_MODULES=/workspace/webkit-libs/gio) and the RLS/DB tests for any migration. Then self-review the full diff in a fresh pass (bugs, security, RLS, data correctness) and fix blocking issues. Ship: branch from latest origin/main, commit with git -c user.name="k4vwm25nw7-code" -c user.email="k4vwm25nw7@private.icloud.com", push, open PR with gh. MERGE RULE: squash-merge only if all checks pass AND any migration is purely additive (new nullable columns/tables with RLS matching existing patterns, no changes to existing RLS policies, auth, permissions, and no data deletion). Apply migrations to live only at merge and record them in schema_migrations as db:apply does; confirm "Deploy to Cloudflare Pages" on main succeeds; live public search must show the 13 demo tutors plus Gilad's real approved profile "בדיקה בדיקה" (tutor id 502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa, never modify or delete it) and nothing else; run npm run cleanup:test-users. If the change touches existing RLS/auth/permissions or deletes data, leave the PR open and explain why. Never print secrets; never force-push main. Report (short): what changed, PR URL, merged yes/no (+why if not), migration applied yes/no, test pass/fail counts, deploy status, anything open.
 PARALLEL LANE NOTE: This brief runs in parallel with other lanes. Before merging: rebase on latest origin/main; renumber any new migration to the next free number in supabase/migrations on latest main; pr-checks.yml must pass on the branch after the rebase. Tests clean up their own test users (use a unique email prefix for this brief); never touch tutor profile 502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa. Merge only if green and migrations are purely additive; changes to existing RLS/auth/permissions stay open PRs.
 PARALLEL LANE NOTE: This brief runs in parallel with other lanes. Before merging: rebase on latest origin/main; renumber any new migration to the next free number in supabase/migrations on latest main; pr-checks.yml must pass on the branch after the rebase. Tests clean up their own test users (use a unique email prefix for this brief); never touch tutor profile 502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa. Merge only if green and migrations are purely additive; changes to existing RLS/auth/permissions stay open PRs.
+PARALLEL LANE NOTE: This brief runs in parallel with other lanes. Before merging: rebase on latest origin/main; renumber any new migration to the next free number in supabase/migrations on latest main; pr-checks.yml must pass on the branch after the rebase. Tests clean up their own test users (use a unique email prefix for this brief); never touch tutor profile 502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa. Merge only if green and migrations are purely additive; changes to existing RLS/auth/permissions stay open PRs.
 ENGINE: claude
-TASK: Feature from Gilad: give students the same automatic Google Calendar feature that professionals have.
+MODEL: sonnet
+AFTER: 999-keep-in-app-notice-fallback
+TASK: Request from Gilad: make the in-app fallback notices more purposeful and take less physical space on the screen.
 
-Today only a tutor sees "יומן גוגל" on the profile (src/app/(tabs)/profile.tsx, role === 'tutor'). Copy says an approved lesson is added automatically to the tutor's Google Calendar, and a cancellation removes it. The connect flow is limited to users who have a tutors row (supabase/functions/google-calendar-auth/index.ts), and tokens live in tutor_google_calendar_tokens keyed by tutor_id (supabase/migrations/0082_google_calendar.sql).
+These notices appear only on the profile, and only when WhatsApp was not sent and there is no email. Today each one is a large card: section title "הודעות", the email subject, then the full email body, including "שלום,", the explanation, the link "לצפייה בשיעורים", the signature "Comen", and a "הבנתי" button on its own line.
 
-Do this:
-1. A signed-in student (not a tutor) can connect and disconnect Google Calendar from the profile, with the same states as the tutor card.
-2. When that student's booking is confirmed, add it to the student's Google Calendar. When it is cancelled, declined, or moved, update or remove the student's event the same way the tutor sync does.
-3. Student copy should say a confirmed lesson is added automatically, not "שיעור שתאשר". Do not add an explanation under the title beyond what the tutor card already has, and follow Gilad's rule against extra explanations under titles if the hint is only explanatory.
-4. Keep tutor behavior unchanged.
-5. Store student tokens safely. Prefer an additive migration. Do not weaken existing RLS, and do not expose tokens to clients. If supporting students requires changing existing RLS or permissions, leave the PR open and explain why.
-6. If Google OAuth is not configured, show the same "not configured" state tutors see. Do not ask for new paid credentials.
-7. Tests for student connect permission and for syncing a confirmed and a cancelled student booking.
+Make each notice a compact row:
+1. Remove the section heading "הודעות".
+2. Show one short line with the point of the notice, for example "הבקשה לשיעור לא אושרה" or "השיעור אושר", plus the lesson name, day and time when those are in the stored text.
+3. Do not show the greeting, the signature, the bookings link, or repeated sentences.
+4. Put dismiss on the same row, as a small "הבנתי" or a close control, not a separate line under the text.
+5. Keep dismiss marking the notice read.
+6. If several unread fallback notices exist, stack compact rows with a small gap.
+7. Do not change WhatsApp or email content.
 
-This is auth and token work, so review it carefully before merge.
+Add a unit test for turning a stored email-style body into the short line.
 
-Finish with a PR, merge only if pr-checks pass and any migration is purely additive, and confirm the Cloudflare Pages deploy.
+Finish with a PR, merge if pr-checks pass, and confirm the Cloudflare Pages deploy.
