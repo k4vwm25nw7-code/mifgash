@@ -161,7 +161,7 @@ function Shell({
   );
 }
 
-// Same footprint as the weekly-summary link, a pending card and the week grid.
+// Link-sized row, a lesson card and the week grid while the dashboard loads.
 function DashboardSkeleton() {
   const shimmer = useShimmer();
   return (
@@ -747,11 +747,6 @@ function TutorDashboard({ userId }: { userId: string }) {
           onPress={() => router.push('/availability')}
         />
       ) : null}
-      <LinkCard
-        title="הסיכום השבועי"
-        hint={weeklySummaryHint(weekSummary, weekMoney.past)}
-        onPress={() => router.push('/weekly-summary')}
-      />
       <MonthStats
         month={summaryMonth}
         stats={monthStats}
@@ -884,6 +879,11 @@ function TutorDashboard({ userId }: { userId: string }) {
           ))}
       </View>
       ) : null}
+      <LinkCard
+        title="הסיכום השבועי"
+        hint={weeklySummaryHint(weekSummary, weekMoney.past)}
+        onPress={() => router.push('/weekly-summary')}
+      />
       {moving ? (
         <MoveLessonSheet
           key={moving.session}

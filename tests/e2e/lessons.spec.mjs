@@ -165,6 +165,22 @@ test('tutor monthly stats on the dashboard and share link on the profile', async
   await summary.getByRole('button', { name: 'חודש שאחרי' }).click();
   await expect(summary.getByRole('button', { name: 'חודש שאחרי' })).toBeDisabled();
   await expect(page.getByRole('heading', { name: 'הקישור לפרופיל שלי' })).toHaveCount(0);
+  const place = await page.evaluate(() => {
+    const top = (el) => (el ? el.getBoundingClientRect().top + window.scrollY : null);
+    const month = document.querySelector('[aria-label="סיכום החודש"]');
+    const calendar = [...document.querySelectorAll('[role="button"]')].find((el) =>
+      (el.getAttribute('aria-label') ?? '').endsWith(', היום'),
+    );
+    const weekly = [...document.querySelectorAll('[role="link"]')].find((el) =>
+      (el.getAttribute('aria-label') ?? '').startsWith('הסיכום השבועי'),
+    );
+    return { month: top(month), calendar: top(calendar), weekly: top(weekly) };
+  });
+  expect(place.month).not.toBeNull();
+  expect(place.calendar).not.toBeNull();
+  expect(place.weekly).not.toBeNull();
+  expect(place.month).toBeLessThan(place.calendar);
+  expect(place.calendar).toBeLessThan(place.weekly);
 
   await page.goto('profile');
   await expect(page.getByRole('link', { name: 'הקבועים שלי', exact: true })).toBeVisible();
