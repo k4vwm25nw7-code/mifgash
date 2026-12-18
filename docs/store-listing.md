@@ -1,6 +1,6 @@
 # חומרי רישום לחנויות
 
-נבדק מול הקוד ומול `src/app/privacy.tsx` ב-16 בדצמבר 2026. הבלוקים בתוך `text` מיועדים להדבקה. אין בהם שמות ספקים, אין צורות עם לוכסן (כמו צירוף מגדרי), ואין קודים או סיסמאות.
+נבדק מול הקוד ומול `src/app/privacy.tsx` ב-18 בדצמבר 2026, אחרי הסרת חשבונות המשפחה (כל התחברות היא משתמש רגיל אחד). הבלוקים בתוך `text` מיועדים להדבקה. אין בהם שמות ספקים, אין צורות עם לוכסן (כמו צירוף מגדרי), ואין קודים או סיסמאות.
 
 שם על מסך הבית הוא «Comen» (`locales/he.json`). שם החנות ארוך יותר, ורק אותו מדביקים בטופס.
 
@@ -52,13 +52,16 @@ Comen מחברת בין תלמידים והורים לבין מורים פרטי
 קביעת מפגש
 • בפרופיל שאושר: תיאור, מקצועות, מחירים, שעות ופרטי קשר שפורסמו.
 • בוחרים סוג מפגש, יום ושעה פנויה. שעה תפוסה לא מוצעת.
-• ההורים מנהלים את פרופילי התלמידים במשפחה. חשבון של ילד מצטרף רק בהזמנה, ורואה רק את הפרופיל שלו.
+• במסך «השיעורים שלי» רואים כל מפגש, ומבטלים או מעבירים מועד עד חלון הביטול של בעל המקצוע.
 
 לבעלי המקצוע
 • יומן לאישור בקשות, לדחייה, לביטול ולהעברת מועד.
 • רשימה פרטית של תלמידים קבועים, מפגשים שבועיים והערות.
+• סיכום שבועי של המפגשים והשעות הפנויות.
+
+עדכונים
 • תזכורת במכשיר, למי שאישר התראות.
-• עדכונים על מפגש ועל חיפוש שנשמר אפשר לקבל למספר טלפון מאומת, ואפשר לכבות זאת. בלי מספר, או אחרי כיבוי, הם נשלחים במייל.
+• עדכוני מפגש נשלחים בהודעה למספר הטלפון המאומת רק אחרי אישור, ואפשר לכבות זאת בפרופיל. בלי אישור הם נשלחים במייל, אם הוסיפו מייל, או מופיעים באפליקציה.
 
 אחרי המפגש
 • דירוג קצר, עם השם הפרטי בלבד.
@@ -91,14 +94,19 @@ App Store בלבד. עד 100 תווים, מופרדות בפסיק בלי רוו
 
 ## כתובות לטופס
 
-| שדה | כתובת |
+| שדה | נתיב |
 | --- | --- |
-| מדיניות פרטיות | `https://comen-il.pages.dev/privacy` |
-| תנאי שימוש | `https://comen-il.pages.dev/terms` |
-| תמיכה | `https://comen-il.pages.dev/contact` |
-| שיווק | `https://comen-il.pages.dev/` |
+| מדיניות פרטיות | `/privacy` |
+| תנאי שימוש | `/terms` |
+| תמיכה | `/contact` |
+| מחיקת חשבון (Play) | `/delete-account` |
+| שיווק | `/` |
 
-ראיה: `src/lib/config.ts` (`PUBLIC_WEB_URL`), `src/app/privacy.tsx`, `src/app/terms.tsx`, `src/lib/contact.ts`.
+מצב הכתובות ב-18 בדצמבר 2026: כל ארבעת הנתיבים נטענים עם HTTP 200 ועם אותה גרסה גם ב-`https://mifgash-il.pages.dev` וגם ב-`https://comen-il.pages.dev`. הגרסה שעדיין רצה באוויר מקשרת ל-`https://mifgash-il.pages.dev`. PR #300 מוזג ב-18 בדצמבר 2026, ומהפריסה הבאה הקישורים בתוך האפליקציה מצביעים על `https://comen-il.pages.dev` (`src/lib/config.ts`, `PUBLIC_WEB_URL`; `app.json`, associated domains). ההפניה מ-mifgash-il ל-comen-il מחכה לאימות המיתוג של Google ב-19 בדצמבר 2026 בשעה 18:48 שעון ישראל; עד אז mifgash-il ממשיך להגיש את האפליקציה עצמה (`.github/workflows/deploy.yml`).
+
+בטופס החנות מדביקים את `https://comen-il.pages.dev` עם הנתיב: זו הכתובת שנשארת, והיא כבר נטענת. אחרי ההפניה גם הכתובת הישנה תמשיך להגיע לאותו דף.
+
+`/delete-account` הוא דף ציבורי: בלי התחברות הוא מסביר איך מוחקים ומה נמחק, ומפנה ליצירת קשר. ראיה: `src/app/delete-account.tsx`, `src/app/privacy.tsx`, `src/app/terms.tsx`, `src/lib/contact.ts`.
 
 ## שאלון גיל, App Store
 
@@ -108,8 +116,8 @@ App Store בלבד. עד 100 תווים, מופרדות בפסיק בלי רוו
 
 | נושא | תשובה | ראיה |
 | --- | --- | --- |
-| Parental Controls | לא | ניהול משפחה הוא ניהול פרופילים, לא סינון תוכן ולא הגבלת זמן. `src/app/privacy.tsx` (ילדים ובני משפחה), `src/lib/family.tsx` |
-| Age Assurance | לא | אין אימות גיל ואין קריאת טווח גיל. חשבון של ילד נוצר רק מהזמנת הורה. `supabase/migrations/0017_families.sql` |
+| Parental Controls | לא | אין בקרת הורים, סינון תוכן או הגבלת זמן. כל התחברות היא משתמש אחד. `src/lib/account.tsx` |
+| Age Assurance | לא | אין אימות גיל ואין קריאת טווח גיל. `src/lib/otp.ts` |
 | Unrestricted Web Access | לא | אין דפדפן פתוח. קישורים נפתחים רק ליעד שהמשתמש לחץ עליו. `src/lib/calendar.ts`, `src/components/ContactBlock.tsx` |
 | User-Generated Content | כן | פרופיל פומבי (טקסט ותמונה) וביקורות מופצים לכל מי שגולש. `src/app/privacy.tsx`, `supabase/migrations/0003_calendar.sql` (reviews) |
 | Social Media | לא | אין פיד, לייקים, תגובות או שיתוף שמפיצים תוכן. ביקורת יושבת על הפרופיל. `src/components/ReviewList.tsx` |
@@ -152,7 +160,7 @@ App Store בלבד. עד 100 תווים, מופרדות בפסיק בלי רוו
 | שיתוף המיקום הנוכחי עם משתמשים אחרים | לא | `app.json`, `src/lib/studentLocality.native.ts` |
 | רכישת מוצרים דיגיטליים | לא | אין רכישה בתוך האפליקציה. `src/app/terms.tsx`, `src/app/privacy.tsx` |
 | גישה חופשית לרשת מתוך האפליקציה | לא | קישורים ליעד שנבחר בלחיצה בלבד |
-| מיועד לילדים או לתוכנית המשפחות | לא | ילד נכנס רק בהזמנת הורה. אין אימות גיל. `supabase/migrations/0017_families.sql` |
+| מיועד לילדים או לתוכנית המשפחות | לא | קהל היעד הורים, תלמידים ובעלי מקצוע. אין אימות גיל. `src/app/privacy.tsx` |
 
 קהל היעד בפועל: הורים, תלמידים ובעלי מקצוע. לא לסמן שהאפליקציה מיועדת לילדים. סימון גילאי 13 ומטה בטופס קהל היעד מפעיל כללי משפחות; אין בקוד את הבקרות שהכללים האלה דורשים.
 
@@ -166,13 +174,13 @@ App Store בלבד. עד 100 תווים, מופרדות בפסיק בלי רוו
 
 | סוג בטופס | נאסף | מקושר | מעקב | פירוט | ראיה |
 | --- | --- | --- | --- | --- | --- |
-| Name | כן | כן | לא | שם חשבון, שם תצוגה, שמות פרופילים במשפחה כולל ילדים, שם על שיעור, שם פרטי בביקורת, שם ברשימה הפרטית | `src/app/privacy.tsx`, `supabase/migrations/0001_init.sql`, `supabase/migrations/0017_families.sql`, `supabase/migrations/0052_tutor_students.sql` |
-| Email Address | כן | כן | לא | אופציונלי. חשבון יכול להיות בלי מייל אם יש מספר מאומת. גם כתובת שפורסמה בפרופיל, ומייל לתשובה בפנייה | `src/app/privacy.tsx`, `src/lib/otp.ts` |
-| Phone Number | כן | כן | לא | אופציונלי. מספר לחשבון, מספר שפורסם בפרופיל, מספר ברשימה פרטית, מספר לתשלום אם סומן אמצעי שדורש מספר | `src/lib/otp.ts`, `src/lib/domain.ts`, `supabase/migrations/0032_payment_methods.sql`, `supabase/migrations/0047_tutor_contact_required.sql`, `supabase/migrations/0052_tutor_students.sql` |
+| Name | כן | כן | לא | שם המשתמש, שם תצוגה של בעל מקצוע, שם על שיעור, שם פרטי בביקורת, שם ברשימה הפרטית | `src/app/privacy.tsx`, `src/lib/account.tsx`, `supabase/migrations/0001_init.sql`, `supabase/migrations/0052_tutor_students.sql` |
+| Email Address | כן | כן | לא | אופציונלי. ההתחברות בטלפון, ומייל מוסיפים מהפרופיל. גם כתובת שפורסמה בפרופיל, מייל לתשובה בפנייה, וכתובת חשבון Google של מי שחיבר יומן (בגרסת הדפדפן בלבד) | `src/app/privacy.tsx`, `src/lib/otp.ts`, `supabase/migrations/0082_google_calendar.sql` |
+| Phone Number | כן | כן | לא | חובה להתחברות. גם מספר שפורסם בפרופיל, מספר ברשימה פרטית, מספר לתשלום אם סומן אמצעי שדורש מספר | `src/lib/otp.ts`, `src/lib/domain.ts`, `supabase/migrations/0032_payment_methods.sql`, `supabase/migrations/0047_tutor_contact_required.sql`, `supabase/migrations/0052_tutor_students.sql`, `supabase/migrations/0073_auth_users_require_phone.sql` |
 | Coarse Location | כן | כן | לא | יישוב מתוך רשימה, לא מיקום המכשיר. נשמר באזור השירות ובחיפוש שנשמר. בחירה לחיפוש שלא נשמרת נשלחת רק כדי להחזיר תוצאות; העותק במכשיר לא יוצא מעבר לזה | `app.json`, `src/lib/studentLocality.ts`, `src/lib/studentLocality.native.ts`, `supabase/migrations/0013_localities.sql`, `supabase/migrations/0030_tutor_alerts.sql` |
 | Photos or Videos | כן | כן | לא | תמונת פרופיל בלבד, אופציונלית, מהגלריה, בלי מצלמה | `src/lib/avatar.native.ts`, `app.json` |
 | Customer Support | כן | כן | לא | נושא, הודעה ומייל לתשובה בטופס יצירת קשר. מצורף גיבוב של כתובת הרשת למגבלת קצב, בלי לגזור ממנו מיקום | `src/lib/contact.ts`, `supabase/functions/contact/index.ts`, `supabase/migrations/0027_contact_messages.sql` |
-| Other User Content | כן | כן | לא | תיאור בפרופיל, ביקורת, הערה לשיעור, הערות ברשימה הפרטית, מועדפים, פירוט דיווח | `src/app/privacy.tsx`, `supabase/migrations/0018_favorites.sql`, `supabase/migrations/0052_tutor_students.sql`, `src/lib/moderation.ts` |
+| Other User Content | כן | כן | לא | תיאור בפרופיל, שיעורים שנקבעו (מועד, סוג, הערה), ביקורת, הערות ברשימה הפרטית, מועדפים, פירוט דיווח | `src/app/privacy.tsx`, `supabase/migrations/0018_favorites.sql`, `supabase/migrations/0052_tutor_students.sql`, `src/lib/moderation.ts` |
 | Search History | כן | כן | לא | רק חיפוש שהמשתמש שמר כהתראה. חיפוש שלא נשמר לא נרשם כהיסטוריה | `supabase/migrations/0030_tutor_alerts.sql`, `src/app/(tabs)/index.tsx` |
 | User ID | כן | כן | לא | מזהה החשבון | `supabase/migrations/0001_init.sql` |
 | Device ID | כן | כן | לא | אסימון התראות בלבד, אם המשתמש אישר התראות. לא מזהה פרסום. נמחק בהתנתקות מהמכשיר. נשלח לספק ששולח את ההתראה, כמעבד מטעמנו | `src/lib/push.native.ts`, `supabase/migrations/0015_push_tokens.sql`, `src/app/privacy.tsx` |
@@ -188,40 +196,40 @@ App Store בלבד. עד 100 תווים, מופרדות בפסיק בלי רוו
 
 ## Data safety, Play
 
-אוספים נתונים: כן. משתפים עם צד שלישי: לא, לכל הסוגים למטה.
+נבדק מול הקוד ב-18 בדצמבר 2026. אוספים נתונים: כן. משתפים עם צד שלישי: לא, לכל הסוגים למטה. אין פרסומות, אין מעקב, אין ערכת ניתוח או דיווח קריסות, ואין מזהה פרסום. ראיה: `package.json`, `app.json`, `src/app/privacy.tsx`.
 
-«שיתוף» בטופס הוא העברה לצד שלישי לשימוש שלו. ספק שמעבד רק מטעמנו (אחסון, דואר, שליחת התראה, שליחת הודעת שירות למספר מאומת) אינו שיתוף. גם לא: פתיחת קישור שהמשתמש לחץ עליו, והצגה למשתמשים אחרים של אותה אפליקציה. אין מכירה של מידע.
+«שיתוף» בטופס הוא העברה לצד שלישי לשימוש שלו. ספק שמעבד רק מטעמנו (אחסון, דואר, שליחת קוד התחברות, שליחת התראה, שליחת עדכון למספר מאומת) אינו שיתוף. גם לא: פתיחת קישור שהמשתמש לחץ עליו, הוספת שיעור ליומן שהמשתמש חיבר בעצמו, והצגה למשתמשים אחרים של אותה אפליקציה. אין מכירה של מידע.
 
 הצפנה במעבר: כן, לכל מה שיוצא מהמכשיר. ראיה: `src/lib/config.ts`.
 
-מחיקה לפי בקשה: כן. באפליקציה (פרופיל, מחיקת חשבון) וגם דרך יצירת קשר. ראיה: `src/app/delete-account.tsx`, `src/app/privacy.tsx`. ביקורת ישנה נשארת בלי שם מזהה.
+מחיקה לפי בקשה: כן. באפליקציה (פרופיל, מחיקת חשבון), בדף הציבורי `/delete-account`, וגם דרך יצירת קשר. ראיה: `src/app/delete-account.tsx`, `src/app/privacy.tsx`. ביקורת ישנה נשארת בלי שם מזהה.
 
 אין סקירת אבטחה חיצונית עצמאית. לא לסמן שיש.
 
-לא לסמן: Precise location, Address, User payment info, Purchase history, Credit score, Health info, Fitness info, Emails (תוכן תיבה), SMS or MMS, Other in-app messages, Videos, Audio, Files and docs, Calendar, Contacts, App interactions, Installed apps, Web browsing, Crash logs, Diagnostics, Other app performance data. אין מזהה פרסום. אם הקונסולה שואלת על הרשאת מזהה פרסום: האפליקציה לא משתמשת בו. ראיה: `package.json`, `app.json`.
+יצירת חשבון: מספר טלפון וקוד חד-פעמי ב-SMS, בלי סיסמה. כל משתמש חדש חייב מספר. ראיה: `src/lib/otp.ts`, `src/components/LoginForm.tsx`, `supabase/migrations/0073_auth_users_require_phone.sql`.
 
-| סוג | נאסף | משותף | חולף | חובה או בחירה | מטרות | ראיה |
-| --- | --- | --- | --- | --- | --- | --- |
-| Name | כן | לא | לא | חובה (לפרופיל תלמיד או לפרופיל מקצועי יש שם) | App functionality, Account management | `src/app/privacy.tsx`, `supabase/migrations/0001_init.sql`, `supabase/migrations/0017_families.sql` |
-| Email address | כן | לא | לא | בחירה (אפשר חשבון עם מספר בלי מייל) | App functionality, Account management | `src/lib/otp.ts`, `src/app/privacy.tsx` |
-| User IDs | כן | לא | לא | חובה | App functionality, Account management | `supabase/migrations/0001_init.sql` |
-| Phone number | כן | לא | לא | חובה (התחברות במספר) | App functionality, Account management | `src/lib/otp.ts`, `src/components/LoginForm.tsx`, `supabase/migrations/0067_whatsapp_notices.sql` |
-| Other info | כן | לא | לא | בחירה (מגדר בפרופיל ספורט, או בלי לציין) | App functionality | `supabase/migrations/0056_tutor_gender.sql` |
-| Approximate location | כן | לא | לא | בחירה (יישוב מתוך רשימה, לא מהמכשיר) | App functionality | `supabase/migrations/0013_localities.sql`, `src/lib/studentLocality.native.ts`, `app.json` |
-| Other financial info | כן | לא | לא | בחירה (קישור, סימון אמצעי, סימון תשלום על מפגש) | App functionality | `supabase/migrations/0032_payment_methods.sql`, `supabase/migrations/0061_lesson_marks.sql`, `src/app/privacy.tsx` |
-| Photos | כן | לא | לא | בחירה | App functionality | `src/lib/avatar.native.ts`, `app.json` |
-| In-app search history | כן | לא | לא | בחירה (רק התראה שנשמרה) | App functionality | `supabase/migrations/0030_tutor_alerts.sql` |
-| Other user-generated content | כן | לא | לא | בחירה (תיאור, ביקורת, הערות, פנייה, דיווח) | App functionality, Fraud prevention, security, and compliance | `src/app/privacy.tsx`, `src/lib/contact.ts`, `supabase/functions/contact/index.ts`, `src/lib/moderation.ts` |
-| Other actions | כן | לא | לא | בחירה (מועדפים) | App functionality | `supabase/migrations/0018_favorites.sql`, `src/lib/favorites.ts` |
-| Device or other IDs | כן | לא | לא | בחירה (אסימון התראות אחרי אישור) | App functionality | `src/lib/push.native.ts`, `supabase/migrations/0015_push_tokens.sql` |
+לא לסמן: Precise location, Address, User payment info, Purchase history, Credit score, Health info, Fitness info, Emails (תוכן תיבה), SMS or MMS, Other in-app messages, Videos, Audio, Files and docs, Calendar, Contacts, App interactions, Installed apps, Web browsing, Crash logs, Diagnostics, Other app performance data, Advertising ID. אם הקונסולה שואלת על הרשאת מזהה פרסום: האפליקציה לא משתמשת בו.
 
-מספר מאומת משמש גם למשלוח עדכוני מפגש רק אחרי אישור (`profiles.whatsapp_opt_in`, ברירת מחדל כבויה) ורק כשדגל השליחה בשרת דולק. בלי אישור העדכון נשמר באפליקציה, או נשלח למייל אם יש מייל. לא נקראות הודעות מהמכשיר, ולכן לא מסמנים SMS or MMS. ראיה: `supabase/migrations/0072_phone_first_auth.sql`, `supabase/functions/send-tutor-notices/whatsapp.ts` (`chooseNoticeChannel`), `src/components/WhatsappConsentPrompt.tsx`, `src/app/(tabs)/profile.tsx`.
+| סוג | נאסף | משותף | חולף | חובה או בחירה | מטרות | מה בפועל | ראיה |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Name | כן | לא | לא | חובה | App functionality, Account management | שם המשתמש, שם על שיעור, שם תצוגה של בעל מקצוע, שם פרטי בביקורת | `src/app/privacy.tsx`, `src/lib/account.tsx`, `supabase/migrations/0001_init.sql` |
+| Phone number | כן | לא | לא | חובה | App functionality, Account management | מספר ההתחברות; עדכוני מפגש אליו רק אחרי אישור. גם מספר שבעל מקצוע פרסם או הזין ברשימה הפרטית | `src/lib/otp.ts`, `supabase/migrations/0072_phone_first_auth.sql`, `supabase/migrations/0052_tutor_students.sql` |
+| Email address | כן | לא | לא | בחירה | App functionality, Account management | מייל שהמשתמש הוסיף לעדכונים, מייל שפורסם בפרופיל, מייל לתשובה בפנייה, כתובת חשבון Google של יומן מחובר | `src/lib/otp.ts`, `src/lib/contact.ts`, `supabase/migrations/0082_google_calendar.sql` |
+| User IDs | כן | לא | לא | חובה | App functionality, Account management | מזהה החשבון | `supabase/migrations/0001_init.sql` |
+| Other actions | כן | לא | לא | בחירה | App functionality | שיעורים שנקבעו (מועד, סוג, סטטוס, סיבת ביטול או דחייה), מועדפים | `src/lib/api.ts`, `supabase/migrations/0018_favorites.sql`, `supabase/migrations/0084_booking_decline_reason.sql` |
+| Other user-generated content | כן | לא | לא | בחירה | App functionality, Fraud prevention, security, and compliance | תיאור בפרופיל, הערה לשיעור, ביקורת, הערות ברשימה הפרטית, פנייה, דיווח | `src/app/privacy.tsx`, `src/lib/contact.ts`, `src/lib/moderation.ts` |
+| Photos | כן | לא | לא | בחירה | App functionality | תמונת פרופיל מהגלריה, בלי מצלמה | `src/lib/avatar.native.ts`, `app.json` |
+| Approximate location | כן | לא | לא | בחירה | App functionality | יישוב מרשימה, לא מהמכשיר | `supabase/migrations/0013_localities.sql`, `src/lib/studentLocality.native.ts`, `app.json` |
+| In-app search history | כן | לא | לא | בחירה | App functionality | רק חיפוש שנשמר כהתראה | `supabase/migrations/0030_tutor_alerts.sql` |
+| Other financial info | כן | לא | לא | בחירה | App functionality | קישור תשלום, אמצעים שבעל מקצוע מקבל, סימון ששיעור שולם. אין כרטיס ואין חשבון בנק | `supabase/migrations/0032_payment_methods.sql`, `supabase/migrations/0061_lesson_marks.sql` |
+| Other info | כן | לא | לא | בחירה | App functionality | מגדר בפרופיל ספורט, או בלי לציין | `supabase/migrations/0056_tutor_gender.sql` |
+| Device or other IDs | כן | לא | לא | בחירה | App functionality | אסימון התראות אחרי אישור; נמחק בהתנתקות | `src/lib/push.native.ts`, `supabase/migrations/0015_push_tokens.sql` |
+
+עדכונים: אישור, דחייה, ביטול ותזכורת למפגש, וסיכום שבועי למי שהפעיל אותו. ההודעה למספר המאומת נשלחת רק אחרי אישור (`profiles.whatsapp_opt_in`, ברירת מחדל כבויה) ואפשר לכבות אותה בפרופיל. בלי אישור העדכון נשלח במייל, אם יש מייל, ואחרת נשמר באפליקציה. האפליקציה לא קוראת הודעות מהמכשיר, ולכן לא מסמנים SMS or MMS. ראיה: `supabase/functions/send-tutor-notices/whatsapp.ts` (`chooseNoticeChannel`), `src/components/WhatsappConsentPrompt.tsx`, `src/app/(tabs)/profile.tsx`, `supabase/migrations/0071_pro_automations.sql`.
+
+יומן Google: חיבור אופציונלי, רק בגרסת הדפדפן (באפליקציה לטלפון הכפתור מסביר שזה לא זמין). נשמרים כתובת החשבון ואסימון גישה, ומאושרים שיעורים נכתבים ליומן של המשתמש. לא קוראים אירועים מהיומן, ולכן לא מסמנים Calendar. ראיה: `src/lib/googleCalendar.ts`, `supabase/migrations/0082_google_calendar.sql`, `supabase/migrations/0085_student_google_calendar.sql`.
 
 גיבוב כתובת הרשת נשמר עם פניית יצירת קשר בלבד, למגבלת קצב, ולא משמש לגזירת מיקום. אין לו סוג נפרד בטופס; הוא כלול בשורת התוכן שנוצר ובמטרת מניעת הונאה. ראיה: `supabase/functions/contact/index.ts`, `supabase/migrations/0027_contact_messages.sql`.
-
-## פער מול מדיניות הפרטיות
-
-התשובות כאן עוקבות אחרי הקוד. `src/app/privacy.tsx` עדיין מתארת עדכונים כמייל בלבד וספקי דואר בלבד, ולא מזכירה עדכון למספר מאומת ואת מתג הכיבוי. לפני הגשה לחנות כדאי ליישר את הדף עם הקוד, בלי שמות ספקים.
 
 ## הערות לביקורת
 

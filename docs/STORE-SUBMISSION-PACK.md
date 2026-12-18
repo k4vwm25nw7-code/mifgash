@@ -1,10 +1,21 @@
 # Store submission pack: Comen (App Store and Google Play)
 
-Complements `docs/store-listing.md` (Hebrew listing copy, age questionnaires, and the evidence tables for the privacy answers, each row with a source file). This file adds the audit summary, English copy, promo text, release notes, a short privacy cheat-sheet, the screenshot shot-list, the reviewer-notes template and the launch-day checklist.
+Complements `docs/store-listing.md` (Hebrew listing copy, age questionnaires, and the evidence tables for the privacy answers, each row with a source file). This file adds the Google Play checklist for 19 December 2026, the audit summary, English copy, promo text, release notes, a short privacy cheat-sheet, the screenshot shot-list, the reviewer-notes template and the launch-day checklist.
 
 This repo is public. Nothing here is a secret. Every private value is a `<PLACEHOLDER>` that you fill in on the day, from the private repo `k4vwm25nw7-code/mifgash-private` (`docs/store-review-login.md`) or from your own accounts. Never paste a real code, password or phone number into this repo.
 
-Audited against `app.json`, `eas.json`, `package.json`, `src/` and a local `expo prebuild` on 17 December 2026 (version `1.0.0`).
+Audited against `app.json`, `eas.json`, `package.json`, `src/` and a local `expo prebuild` on 17 December 2026 (version `1.0.0`), and re-checked on 18 December 2026 after the family feature was removed: every login is one regular user, with no family invites, parent and child roles or profile switching.
+
+## 0. Google Play, 19 December 2026
+
+Short order for the day. Nothing here submits by itself; each step is done by hand. No codes or secrets go into this repo.
+
+- [ ] Make this repo private first (GitHub, Settings, General, "Change visibility"). Then check that the deploy workflow and `pr-checks.yml` still run.
+- [ ] Only after the repo is private: rotate the store-review login codes (new codes in the auth SMS test settings, update `docs/store-review-login.md` in the private repo `k4vwm25nw7-code/mifgash-private`). Rotating earlier would put the new codes in place while the repo is still public.
+- [ ] Android build: `npm run check:store-assets`, `npx expo-doctor`, then `npx eas-cli@latest build --platform android --profile production` (an `.aab`; EAS increments `versionCode`). Smoke-test it on a real Android phone: SMS sign-in, search, booking, notification prompt, photo picker, account deletion on a throwaway login, RTL.
+- [ ] Play Console: listing from section 2, screenshots from section 4, URLs from "Public URLs", Data safety from 3.2, IARC and target audience from `docs/store-listing.md`, App access from section 5.
+- [ ] Closed testing: a new personal developer account needs at least 12 testers opted in for 14 continuous days before it can apply for production. Upload the `.aab` to a closed track, add the testers, and write the start date in the private repo.
+- [ ] After 18:48 Israel time, when Google branding verification is done and the mifgash-il redirect is live, open the four URLs again on both hosts.
 
 ## 1. Audit summary
 
@@ -18,10 +29,11 @@ Audited against `app.json`, `eas.json`, `package.json`, `src/` and a local `expo
 | Tablets | Not supported (`supportsTablet: false`); portrait only; light UI only | `app.json` |
 | Language | Hebrew only, forced RTL; default region `he` | `app.json` (`expo-localization`, `locales`) |
 | Icon / splash | `assets/images/icon.png` (1024, no alpha); Android adaptive layers (foreground, background, monochrome) with background `#35136A`; splash `splash-icon.png` on `#34116B`. Run `npm run check:store-assets` before building | `app.json` |
-| Deep links | iOS associated domain `applinks:comen-il.pages.dev`; Android https intent filter with `autoVerify` for the same host; scheme `mifgash` | `app.json` |
-| Privacy policy | `https://comen-il.pages.dev/privacy` | `src/app/privacy.tsx` |
-| Terms | `https://comen-il.pages.dev/terms` | `src/app/terms.tsx` |
-| Support | `https://comen-il.pages.dev/contact` | `src/app/contact.tsx` |
+| Deep links | iOS associated domain `applinks:comen-il.pages.dev`; Android https intent filter with `autoVerify` for the same host; scheme `mifgash` (internal id, stays) | `app.json` |
+| Privacy policy | `/privacy` (see "Public URLs" below) | `src/app/privacy.tsx` |
+| Terms | `/terms` | `src/app/terms.tsx` |
+| Support | `/contact` | `src/app/contact.tsx` |
+| Account deletion page | `/delete-account`; signed out it explains the steps and what is deleted, signed in it deletes | `src/app/delete-account.tsx` |
 | Export compliance | `usesNonExemptEncryption: false` (HTTPS only) | `app.json` |
 | iOS permission strings | Only `NSPhotoLibraryUsageDescription` ("Comen צריך גישה לתמונות כדי לבחור תמונת פרופיל."). No camera, microphone, location, contacts or tracking (ATT) strings | `app.json` |
 | Android permissions | Manifest after prebuild: `INTERNET`, `VIBRATE` (haptics). `POST_NOTIFICATIONS` comes from the notifications library when the app asks for it. Removed on purpose: `CAMERA`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`, `READ_MEDIA_*`, `RECORD_AUDIO`, `RECEIVE_BOOT_COMPLETED`, `SYSTEM_ALERT_WINDOW`. The photo picker needs no storage permission | `app.json` (`blockedPermissions`), prebuild output |
@@ -32,11 +44,26 @@ Audited against `app.json`, `eas.json`, `package.json`, `src/` and a local `expo
 | Payments | None in the app. Payment is directly between the pro and the client, never required. No in-app purchases | `src/app/terms.tsx` |
 | EAS submit | `submit.production.ios` still has `REPLACE_WITH_APPLE_ID`, `REPLACE_WITH_ASC_APP_ID`, `REPLACE_WITH_APPLE_TEAM_ID`; Android track `internal`, draft | `eas.json` |
 
+### Public URLs
+
+Checked on 18 December 2026. All four paths return HTTP 200 and the same build on both hosts:
+
+| Page | Loads today | In-app link (main) | Paste into the store forms |
+| --- | --- | --- | --- |
+| Privacy | `https://mifgash-il.pages.dev/privacy` and `https://comen-il.pages.dev/privacy` | comen-il | `https://comen-il.pages.dev/privacy` |
+| Terms | `https://mifgash-il.pages.dev/terms` and `https://comen-il.pages.dev/terms` | comen-il | `https://comen-il.pages.dev/terms` |
+| Contact / support | `https://mifgash-il.pages.dev/contact` and `https://comen-il.pages.dev/contact` | comen-il | `https://comen-il.pages.dev/contact` |
+| Account deletion | `https://mifgash-il.pages.dev/delete-account` and `https://comen-il.pages.dev/delete-account` | comen-il | `https://comen-il.pages.dev/delete-account` |
+
+- PR #300 merged on 18 December 2026: on `main` the app links to `https://comen-il.pages.dev` (`PUBLIC_WEB_URL` in `src/lib/config.ts`, associated domains in `app.json`). A build or deploy made before that merge still links to mifgash-il. This pack does not change app URLs.
+- The deploy workflow publishes the same build to both Pages projects (`.github/workflows/deploy.yml`). The redirect from mifgash-il to comen-il waits until Google branding verification on 19 December 2026 at 18:48 Israel time; until then mifgash-il keeps serving the app itself.
+- Use the comen-il URLs in the store forms: they load now and stay the final host. After the redirect the mifgash-il paths reach the same pages.
+
 Open items found by the audit (none blocks this pack):
 
 1. `eas.json` placeholders above must be filled locally at submit time (do not commit real Apple IDs to this public repo; pass them with `eas submit` prompts or a local-only file).
-2. `docs/store-listing.md` still has a section "פער מול מדיניות הפרטיות" claiming the privacy page omits phone/WhatsApp updates. `src/app/privacy.tsx` now describes them, so re-read the page once and delete that section if it matches.
-3. The EAS project is owned by `giladaloni` (`app.json`). Submit from that account.
+2. The EAS project is owned by `giladaloni` (`app.json`). Submit from that account.
+3. The privacy page (`src/app/privacy.tsx`) already describes phone sign-in, the opt-in updates to the verified number, email and in-app fallback, so the old "פער מול מדיניות הפרטיות" section was removed from `docs/store-listing.md`.
 
 ## 2. Listing copy
 
@@ -82,7 +109,7 @@ What's New, version 1.0:
 הגרסה הראשונה של Comen.
 • חיפוש מורים, מאמנים ומורים למוזיקה לפי תחום, מקצוע, רמה, אופן המפגש, מחיר ויישוב.
 • קביעת מפגש בשעה פנויה מתוך היומן של בעל המקצוע.
-• ניהול פרופילי התלמידים של המשפחה במקום אחד.
+• «השיעורים שלי»: ביטול או העברת מועד עד חלון הביטול.
 • יומן, רשימת תלמידים קבועים וסיכום שבועי לבעלי מקצוע.
 • התחברות בקוד חד-פעמי, ומחיקת חשבון מתוך האפליקציה.
 ```
@@ -133,13 +160,16 @@ Search
 Book a lesson
 • Each approved profile shows a description, subjects, prices, hours and the contact details the pro published.
 • Choose a lesson type, a day and a free slot. Taken slots are not offered.
-• Parents manage all the student profiles of the family. A child's login joins by invitation only and sees only its own profile.
+• "My lessons" lists every lesson; cancel or move it until the pro's cancellation window.
 
 For pros
 • A calendar to confirm, decline, cancel or move lessons.
 • A private list of regular students, weekly lessons and notes.
+• A weekly summary of lessons and free hours.
+
+Updates
 • On-device reminders for those who allow notifications.
-• Lesson and saved-search updates can go to a verified phone number, and you can turn that off. Without a number, or once turned off, they are sent by email.
+• Lesson updates go to your verified phone number only after you agree, and you can turn that off in the profile. Otherwise they are sent by email, if you added one, or shown in the app.
 
 After the lesson
 • A short rating, shown with a first name only.
@@ -157,7 +187,7 @@ What's New, version 1.0 (English):
 First release of Comen.
 • Search tutors, coaches and music teachers by field, subject, level, format, price and town.
 • Book a lesson in a free slot from the pro's calendar.
-• Manage the family's student profiles in one place.
+• "My lessons": cancel or move a lesson until the cancellation window.
 • A calendar, a regular-students list and a weekly summary for pros.
 • One-time-code sign-in, and account deletion inside the app.
 ```
@@ -174,13 +204,13 @@ The full tables with a source file per row are in `docs/store-listing.md` ("תו
 
 | Data type | Collected | Notes |
 | --- | --- | --- |
-| Name | Yes | Account, family profile, lesson and review first name |
+| Name | Yes | User's name, pro display name, name on a lesson, review first name |
 | Email Address | Yes | Optional |
-| Phone Number | Yes | Sign-in number; also the optional published number |
+| Phone Number | Yes | Sign-in number (required); also the optional published number |
 | Coarse Location | Yes | Town picked from a list; no device location |
 | Photos or Videos | Yes | Optional profile photo from the gallery |
 | Customer Support | Yes | Contact form message |
-| Other User Content | Yes | Profile text, reviews, lesson notes, favorites, reports |
+| Other User Content | Yes | Profile text, booked lessons and notes, reviews, favorites, reports |
 | Search History | Yes | Only a search the user saves as an alert |
 | User ID | Yes | Account id |
 | Device ID | Yes | Push token only, after permission |
@@ -190,29 +220,33 @@ Not collected: precise location, health, fitness, purchases, contacts, audio, br
 
 ### 3.2 Google Play Data safety
 
-- Collects data: Yes. Shares data with third parties: No (service providers acting for the app are not sharing). Encrypted in transit: Yes. Deletion on request: Yes (in the app and via the contact page). Independent security review: No.
-- Account creation: phone number plus one-time code. Account deletion URL: `https://comen-il.pages.dev/delete-account` is an in-app screen, so for the console's web-URL field use `https://comen-il.pages.dev/contact` and describe the in-app path (Profile, delete account) in the text box.
+Refreshed from the code on 18 December 2026. The table with a source file per row is "Data safety, Play" in `docs/store-listing.md`.
 
-| Type | Collected | Shared | Optional | Purpose |
-| --- | --- | --- | --- | --- |
-| Name | Yes | No | Required | App functionality, Account management |
-| Email address | Yes | No | Optional | App functionality, Account management |
-| User IDs | Yes | No | Required | App functionality, Account management |
-| Phone number | Yes | No | Required | App functionality, Account management |
-| Other info (optional gender on a sport profile) | Yes | No | Optional | App functionality |
-| Approximate location | Yes | No | Optional | App functionality |
-| Other financial info | Yes | No | Optional | App functionality |
-| Photos | Yes | No | Optional | App functionality |
-| In-app search history | Yes | No | Optional | App functionality |
-| Other user-generated content | Yes | No | Optional | App functionality, Fraud prevention, security and compliance |
-| Other actions (favorites) | Yes | No | Optional | App functionality |
-| Device or other IDs (push token) | Yes | No | Optional | App functionality |
+- Collects data: Yes. Shares data with third parties: No (service providers acting for the app are not sharing). Encrypted in transit: Yes. Deletion on request: Yes (in the app, on the public deletion page and via the contact page). Independent security review: No.
+- Ads: No. Tracking, analytics or crash SDKs: none. Advertising ID: not used.
+- Account creation: phone number plus a one-time SMS code; no password; every account has a phone.
+- Account deletion URL: `https://comen-il.pages.dev/delete-account` (public page: steps, what is deleted, contact link). In the app: Profile, then delete account.
 
-WhatsApp and SMS: the app sends the sign-in code by SMS and, only after the user opts in, lesson updates by WhatsApp. It never reads device messages, so do not tick "SMS or MMS". Content rating: use the IARC answers in `docs/store-listing.md`. Target audience: parents, students and pros; do not select the children's program.
+| Type | Collected | Shared | Optional | Purpose | What it is |
+| --- | --- | --- | --- | --- | --- |
+| Name | Yes | No | Required | App functionality, Account management | User's name, name on a lesson, pro display name, review first name |
+| Phone number | Yes | No | Required | App functionality, Account management | Sign-in number; lesson updates to it only after opt-in; numbers a pro publishes or adds to the private list |
+| Email address | Yes | No | Optional | App functionality, Account management | Email added for updates, published contact, contact-form reply address, connected Google Calendar account (web only) |
+| User IDs | Yes | No | Required | App functionality, Account management | Account id |
+| Other actions | Yes | No | Optional | App functionality | Booked lessons (time, type, status, cancel or decline reason), favorites |
+| Other user-generated content | Yes | No | Optional | App functionality, Fraud prevention, security and compliance | Profile text, lesson notes, reviews, private-list notes, contact messages, reports |
+| Photos | Yes | No | Optional | App functionality | Profile photo from the gallery |
+| Approximate location | Yes | No | Optional | App functionality | Town picked from a list; no device location |
+| In-app search history | Yes | No | Optional | App functionality | Only a search saved as an alert |
+| Other financial info | Yes | No | Optional | App functionality | Payment link, methods a pro accepts, paid mark on a lesson; no card or bank data |
+| Other info | Yes | No | Optional | App functionality | Optional gender on a sport profile |
+| Device or other IDs | Yes | No | Optional | App functionality | Push token after permission; removed on sign-out |
+
+Updates (confirm, decline, cancel, reminder, opt-in weekly summary): sent as a message to the verified phone only after the user opts in (default off, can be turned off in the profile); otherwise by email if the account has one, else kept in the app. The app never reads device messages, so do not tick "SMS or MMS". Google Calendar writes confirmed lessons into a calendar the user connected and never reads events, so do not tick "Calendar". Content rating: use the IARC answers in `docs/store-listing.md`. Target audience: parents, students and pros; do not select the children's program.
 
 ## 4. Screenshot shot-list
 
-Six screens, same order on every device. Capture from the web build against the demo fixtures (no real users): `node scripts/screenshots.mjs --url http://localhost:3000/ --store --out <DIR>`. The script writes `ios-6.7/` (1290x2796) and `android-phone/` (1080x1920) and covers the first five rows. Row 6 is a manual capture from a development build.
+Five screens, same order on every device. Capture from the web build against the demo fixtures (no real users): `node scripts/screenshots.mjs --url http://localhost:3000/ --store --out <DIR>`. The script writes `ios-6.7/` (1290x2796) and `android-phone/` (1080x1920) and covers all five rows.
 
 | # | Screen | Show | Caption (Hebrew) |
 | --- | --- | --- | --- |
@@ -221,7 +255,6 @@ Six screens, same order on every device. Capture from the web build against the 
 | 3 | Slot picker | Lesson type, day, free hours | בוחרים שעה פנויה |
 | 4 | My lessons | Next lesson, confirmed status | כל השיעורים במקום אחד |
 | 5 | Pro availability | Weekly hours, lesson types, booking rules | יומן שבועי לבעלי מקצוע |
-| 6 | Family switcher | Two student profiles in one family | פרופיל לכל ילד, חשבון אחד |
 
 Sizes:
 
@@ -265,14 +298,14 @@ Do these in order. Tick each one; do not skip the private-repo and secret steps.
 Before anything else
 
 - [ ] `main` is green: `npx tsc --noEmit && npx expo lint && npm test`, and the latest "Deploy to Cloudflare Pages" run succeeded.
-- [ ] `https://comen-il.pages.dev/privacy`, `/terms` and `/contact` load and show the current copy. Re-read `/privacy` against section 3 and fix any gap (see open item 2).
+- [ ] The privacy, terms, contact and delete-account URLs from "Public URLs" load and show the current copy. Re-read `/privacy` against section 3 and fix any gap.
 - [ ] Live public search shows only the expected demo and approved profiles.
 
 Accounts and secrets
 
 - [ ] Make this repo private first: GitHub, Settings, General, Danger Zone, "Change visibility". Check that Cloudflare Pages and the GitHub Actions secrets still work afterwards (the deploy workflow, `pr-checks.yml`).
 - [ ] Create or refresh the store-review logins with `npm run seed:store-review` (reads local secrets; prints no codes). Keep the output in the private repo's `docs/store-review-login.md`, never here.
-- [ ] Rotate the `sms_test_otp` map: give each store-review phone a new random 6-digit code in the auth SMS provider settings, update the private document, and confirm a real phone still receives a real code. Do it again after Apple and Google finish review, by removing the reviewer phones from the map.
+- [ ] Only after the repo is private, rotate the `sms_test_otp` map: give each store-review phone a new random 6-digit code in the auth SMS provider settings, update the private document, and confirm a real phone still receives a real code. Do it again after Apple and Google finish review, by removing the reviewer phones from the map.
 - [ ] Confirm the Supabase function secrets exist (`CRON_SECRET`, `SMTP_USER`, `SMTP_PASS`, `CONTACT_TO`, `NOTICE_EMAIL_ENABLED`, and the WhatsApp send flag, if used). Do not print them.
 
 Builds
