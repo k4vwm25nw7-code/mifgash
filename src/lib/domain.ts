@@ -1479,7 +1479,7 @@ export type TutorSettings = {
 
 export const SETTINGS_LIMITS = {
   buffer_min: { min: 0, max: 60, label: 'הפסקה בין שיעורים (דקות)' },
-  horizon_days: { min: 1, max: 60, label: 'כמה ימים מראש אפשר להזמין' },
+  horizon_days: { min: 1, max: 60, label: 'כמה ימים קדימה היומן פתוח להזמנה, כולל היום' },
   min_notice_hours: { min: 0, max: 72, label: 'התראה מינימלית (שעות)' },
   cancel_window_hours: { min: 0, max: 72, label: 'ביטול עד (שעות לפני השיעור)' },
 } as const;
