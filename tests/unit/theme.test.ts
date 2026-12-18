@@ -76,8 +76,8 @@ describe('theme contrast (WCAG AA, 4.5:1)', () => {
     }
   });
 
-  it('background is white', () => {
-    assert.equal(colors.background, '#FFFFFF');
+  it('background is the light cream shade', () => {
+    assert.equal(colors.background, '#FCF9F2');
     assert.equal(colors.onPrimary, '#FFFFFF');
   });
 
