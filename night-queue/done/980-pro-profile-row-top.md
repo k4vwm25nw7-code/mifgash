@@ -16,3 +16,21 @@ He wants that row at the top of the profile content, above the "עדכונים" 
 6. Update tests that find this row by its place in the menu.
 
 Finish with a PR, merge if pr-checks pass, and confirm the Cloudflare Pages deploy.
+
+
+---
+## Result (2026-12-18 18:01, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 11, cost: $0.22292620000000002, 5 min
+
+The "הפרופיל המקצועי שלי" row now sits at the top of the profile tab for pros. PR #286 is squash-merged to main and the Cloudflare Pages deploy succeeded.
+
+- **Change:** I removed the row from the bottom menu list in `src/lib/nav.ts` and render it in `src/app/(tabs)/profile.tsx`. It sits directly under the account card, above `LessonReminderOffer` and the "עדכונים" section. It still opens `/become-tutor`. It uses the same `Row` component as the other profile rows, so the chevron matches.
+- **Who sees it:** only the `tutor` role. Students and signed-out users don't get it. The other menu rows keep their order.
+- **Tests:** I updated the two `navItems` expectations in `tests/unit/nav.test.ts`. The e2e specs find the row by its text, so they didn't need changes, and I didn't run them locally.
+- **Results:** `npx tsc --noEmit`, `npx expo lint` and `npm test` all passed (741 pass, 0 fail). `pr-checks.yml` passed on the branch after the rebase, and "Deploy to Cloudflare Pages" passed on main.
+- **Migration:** none.
+- **Not done:**
+  - I did not run `test:rls`, because nothing touches the database.
+  - I did not run the live public-search check (13 demo tutors plus the real profile) or `npm run cleanup:test-users`.
+
+Nothing else is open.
