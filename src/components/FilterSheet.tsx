@@ -485,6 +485,9 @@ type Props = {
   today: string | null;
   // Live result count for the current query; null while it is being counted.
   count: number | null;
+  // False when this sheet is not waiting on a result list (the profile alert
+  // sheet). Omitted means a null count is still loading, as on search.
+  countLoading?: boolean;
   failed: boolean;
   // The chosen locality's row once the locality list has loaded.
   locality: Locality | null;
@@ -509,6 +512,7 @@ export function FilterSheet({
   onChange,
   today,
   count,
+  countLoading,
   failed,
   locality,
   onPickLocality,
@@ -541,7 +545,7 @@ export function FilterSheet({
   const pickUnit = (token: string) =>
     onChange((prev) => ({ ...prev, units: toggleBagrutUnit(prev.units, token) }));
   const { domain } = query;
-  const counting = count === null && !failed;
+  const counting = countLoading ?? (count === null && !failed);
   const anyFilter = hasActiveFilters(query);
   const storableAlert = hasStorableAlertPayload(query);
   const modeTitle = domain === 'fitness' ? 'איפה מתאמנים' : 'אופן הלימוד';

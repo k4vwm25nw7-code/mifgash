@@ -45,6 +45,16 @@ describe('manual price cap', () => {
   });
 });
 
+describe('profile alert sheet', () => {
+  it('does not treat a missing result list as a load, and names the five-alert limit', () => {
+    const sheet = readFileSync(new URL('../../src/components/FilterSheet.tsx', import.meta.url), 'utf8');
+    const profile = readFileSync(new URL('../../src/app/(tabs)/profile.tsx', import.meta.url), 'utf8');
+    assert.match(sheet, /const counting = countLoading \?\? \(count === null && !failed\)/);
+    assert.match(profile, /countLoading=\{false\}/);
+    assert.match(profile, /e\.message === 'alert_limit' \? ALERT_LIMIT_MESSAGE/);
+  });
+});
+
 describe('PriceFilter', () => {
   it('offers no limit or a typed number, with a numeric keyboard', () => {
     const source = readFileSync(new URL('../../src/components/FilterSheet.tsx', import.meta.url), 'utf8');

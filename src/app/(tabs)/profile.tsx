@@ -26,7 +26,7 @@ import { useAccount } from '@/lib/account';
 import { addContact, verifyAddContact, type Channel } from '@/lib/otp';
 import { navItems, type NavLink } from '@/lib/nav';
 import { GCAL_COPY, gcalBannerText, gcalCardState, gcalQueryFeedback, type CalendarAudience, type GcalBanner } from '@/lib/googleCalendar';
-import { alertSummary, browseQueryToAlertPayload } from '@/lib/tutorAlerts';
+import { ALERT_LIMIT_MESSAGE, alertSummary, browseQueryToAlertPayload } from '@/lib/tutorAlerts';
 import { useToday } from '@/lib/useToday';
 import { formatDate } from '@/lib/format';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
@@ -306,8 +306,10 @@ function TutorAlertsSection() {
       setSheetOpen(false);
       setQuery({});
       setAttempt((n) => n + 1);
-    } catch {
-      setCreateError('לא ניתן ליצור את ההתראה. נסו שוב.');
+    } catch (e) {
+      setCreateError(
+        e instanceof Error && e.message === 'alert_limit' ? ALERT_LIMIT_MESSAGE : 'לא ניתן ליצור את ההתראה. נסו שוב.',
+      );
     } finally {
       setAlertBusy(false);
     }
@@ -369,6 +371,7 @@ function TutorAlertsSection() {
         onChange={setQuery}
         today={today}
         count={null}
+        countLoading={false}
         failed={false}
         locality={query.locality !== undefined ? (localities?.find((l) => l.id === query.locality) ?? null) : null}
         onPickLocality={(locality) => setQuery((prev) => ({ ...prev, locality: locality.id }))}
