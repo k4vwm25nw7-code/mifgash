@@ -20,3 +20,21 @@ Do not move updates, weekly summary, Google Calendar, or blocks. Gilad cancelled
 Update tests that open these from the dashboard so they open them from the profile.
 
 Finish with a PR, merge if pr-checks pass, and confirm the Cloudflare Pages deploy.
+
+
+---
+## Result (2026-12-18 18:34, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 28 min
+
+I'll move the regulars link and the profile-share card from the tutor dashboard onto the profile tab, under the professional profile row. First I'm reading the current screens, the related tests, and the phase 2 notes.The share card and the regulars row both live on the dashboard today. I'll put them on the profile, under the professional-profile row, and point the tests at that screen.The share card should refresh when the profile is opened again, and the regulars screen should fall back to the profile. I'll add both, then publish the branch.The regulars row and the profile share card now live on the profile tab, under "הפרופיל המקצועי שלי". Both are gone from the dashboard.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/293  
+**Merged:** yes (squash). No migration, and the change does not touch existing RLS, auth, or permissions.  
+**Migration applied:** no  
+**Deploy:** "Deploy to Cloudflare Pages" on main succeeded (run 50338933994).  
+**Public search:** 13 demo tutors plus Gilad's approved profile "בדיקה בדיקה".  
+**Cleanup:** `npm run cleanup:test-users` deleted 0 users.
+
+**Tests:** `tsc` and `expo lint` passed. `npm test` 742/742. Playwright `lessons`, `tutor-edit`, and `tutor-students` 25/25. `pr-checks.yml` on the branch passed. No RLS run, because there is no migration.
+
+"הקבועים שלי" is a closed row that opens `/tutor-students`. "הקישור לפרופיל שלי" keeps WhatsApp, copy, share, and QR, including the not-live-yet hints, and still shows no hint when the profile is approved and visible. A direct open of the regulars page falls back to the profile. Updates, weekly summary, Google Calendar, and blocks are unchanged.
