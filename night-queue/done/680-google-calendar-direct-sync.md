@@ -19,3 +19,25 @@ Implementation requirements:
 4. Wire booking confirm and booking cancel flows (in src/lib/api.ts or server-side trigger/RPC/edge call) so confirming a booking triggers sync-create and canceling triggers sync-delete automatically when the tutor has Google Calendar connected.
 5. Document the exact Google Cloud Console setup steps (authorized redirect URI, scopes, required Supabase secrets GOOGLE_CALENDAR_CLIENT_ID, GOOGLE_CALENDAR_CLIENT_SECRET, GOOGLE_CALENDAR_STATE_SECRET) in docs/google-calendar-setup.md (no secrets in repo!).
 6. Write thorough unit tests (OAuth state verification, event payload builder in Asia/Jerusalem, token refresh logic, confirm/cancel sync behavior including 404/410 idempotency and non-blocking error handling, UI card states). Pass tsc, lint, unit tests, relevant e2e specs, and pr-checks.yml. Squash-merge to main if purely additive, apply migration, deploy edge functions if Supabase CLI auth is available (note clearly in report), and confirm Cloudflare Pages deploy succeeds.
+
+
+---
+## Result (2026-12-18 02:28, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 26 min
+
+I'll start from the phase 2 spec and the current profile, booking, and Edge Function patterns so the Google Calendar sync stays additive and matches the app.The proposal’s phase 2 is about filters and packages, not calendar sync. I’ll follow the brief and match the existing profile, booking, and Edge Function patterns.The sync will be additive: tokens stay server-only, booking confirm and cancel stay non-blocking, and the profile card is the only new UI. I'll add the migration, the pure calendar logic, and the two Edge Functions next.Pros can connect Google Calendar from their profile. Confirming a lesson creates the event, cancelling removes it, and moving a lesson replaces it. The booking still succeeds when Google is unavailable or the pro is not connected. Refresh tokens are stored for the server only.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/259  
+**Merged:** yes (squash). The migration only adds tables, a nullable column, and a status function.  
+**Migration:** yes. `0082_google_calendar` is recorded. A second `db:apply` applied nothing.  
+**Edge functions:** deployed (`google-calendar-auth` with JWT verification off, `google-calendar-sync` with it on).
+
+**Tests**
+- `tsc`, lint, and `npm test`: pass (746 unit tests).
+- Playwright (`--workers=1`, `E2E_PORT=8081`): 5 passed (`google-calendar` and `weekly-digest`).
+- RLS: 1 passed after the migration was applied.
+- `pr-checks.yml` on the branch: pass. Deploy to Cloudflare Pages on main: pass (run 50192325507).
+
+Public search shows 13 demo tutors plus "בדיקה בדיקה" (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`) and nothing else. `cleanup:test-users` deleted 0 users.
+
+**Still open:** the three Google secrets are not set, so connect currently returns to the profile with "חיבור היומן עדיין לא הוגדר". The operator steps are in `docs/google-calendar-setup.md`. Disconnect does not delete events already on the calendar, and deleting an account does not call Google.
