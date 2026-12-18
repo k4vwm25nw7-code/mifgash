@@ -7,6 +7,8 @@ import {
   GCAL_COPY,
   accessTokenUsable,
   buildCalendarEvent,
+  calendarAudience,
+  calendarTables,
   exchangeAuthCode,
   gcalBannerText,
   gcalCardState,
@@ -15,12 +17,15 @@ import {
   googleConsentUrl,
   googleRedirectUri,
   jerusalemDateTime,
+  mayConnectCalendar,
   planCalendarSync,
   profileReturnUrl,
   refreshAccessToken,
   revokeGoogleToken,
   runCalendarSync,
   signOAuthState,
+  studentCalendarUserIds,
+  studentSyncBooking,
   verifyOAuthState,
   type StoredTokens,
   type SyncBooking,
@@ -423,7 +428,7 @@ describe('wiring and migration shape', () => {
     assert.match(sync, /runCalendarSync/);
     assert.doesNotMatch(auth, /console\.(log|error|info)\([^)\n]*refresh_token/);
     assert.doesNotMatch(sync, /console\.(log|error|info)\([^)\n]*(refresh_token|access_token|google_email)/);
-    const files = readdirSync('supabase/migrations').filter((name) => name.includes('google_calendar'));
+    const files = readdirSync('supabase/migrations').filter((name) => /^\d+_google_calendar\.sql$/.test(name));
     assert.equal(files.length, 1);
     const sql = readFileSync(`supabase/migrations/${files[0]}`, 'utf8');
     assert.match(sql, /create table public\.tutor_google_calendar_tokens/);
@@ -433,5 +438,121 @@ describe('wiring and migration shape', () => {
     assert.doesNotMatch(sql, /grant\s+(select|insert|update|delete)[^;]*tutor_google_calendar_tokens/i);
     assert.doesNotMatch(sql, /drop policy|create policy|alter policy/i);
     assert.doesNotMatch(sql, /create or replace function public\.(set_booking_status|book_slot|reschedule_booking|delete_my_account)/);
+  });
+});
+
+describe('student calendar', () => {
+  it('lets a student connect only with a family membership and keeps the pro rule', () => {
+    assert.equal(calendarAudience('student'), 'student');
+    assert.equal(calendarAudience('tutor'), 'tutor');
+    assert.equal(calendarAudience(undefined), 'tutor');
+    assert.equal(calendarAudience(null), 'tutor');
+    assert.equal(calendarAudience(['student']), 'tutor');
+    assert.equal(mayConnectCalendar('student', { hasTutorRow: false, hasFamilyRow: true }), true);
+    assert.equal(mayConnectCalendar('student', { hasTutorRow: false, hasFamilyRow: false }), false);
+    assert.equal(mayConnectCalendar('student', { hasTutorRow: true, hasFamilyRow: false }), false);
+    assert.equal(mayConnectCalendar('tutor', { hasTutorRow: true, hasFamilyRow: false }), true);
+    assert.equal(mayConnectCalendar('tutor', { hasTutorRow: false, hasFamilyRow: true }), false);
+    assert.deepEqual(calendarTables('tutor'), {
+      tokens: 'tutor_google_calendar_tokens',
+      states: 'tutor_google_oauth_states',
+      key: 'tutor_id',
+    });
+    assert.deepEqual(calendarTables('student'), {
+      tokens: 'student_google_calendar_tokens',
+      states: 'student_google_oauth_states',
+      key: 'user_id',
+    });
+  });
+
+  it('sends a booking to the parents and the linked child, never a sibling', () => {
+    const members = [
+      { user_id: 'parent', role: 'parent', student_profile_id: null },
+      { user_id: 'child-a', role: 'child', student_profile_id: 'profile-a' },
+      { user_id: 'child-b', role: 'child', student_profile_id: 'profile-b' },
+    ];
+    assert.deepEqual(studentCalendarUserIds(members, 'profile-a'), ['parent', 'child-a']);
+    assert.deepEqual(studentCalendarUserIds([], 'profile-a'), []);
+  });
+
+  it('adds a confirmed student booking with the pro name and the my lessons link', async () => {
+    const calls: { url: string; method: string; body: { summary: string; description: string } }[] = [];
+    const result = await runCalendarSync({
+      booking: studentSyncBooking(booking({ eventId: 'tutorEvent1' }), 'דנה', null),
+      tokens: tokens(),
+      config: { clientId: 'client-id', clientSecret: 'client-secret' },
+      nowMs: NOW,
+      fetchImpl: async (input, init) => {
+        calls.push({ url: String(input), method: init?.method ?? 'GET', body: JSON.parse(String(init?.body)) });
+        return jsonResponse(200, { id: 'studentEvent1' });
+      },
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.eventId, 'studentEvent1');
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].method, 'POST');
+    assert.match(calls[0].url, /\/calendars\/primary\/events$/);
+    assert.equal(calls[0].body.summary, 'אימון · דנה');
+    assert.match(calls[0].body.description, /\/my-bookings$/);
+    assert.equal(calls[0].body.description.includes('/dashboard'), false);
+  });
+
+  it('removes a cancelled or declined student booking by the student event, not the pro event', async () => {
+    for (const status of ['cancelled', 'declined']) {
+      const calls: { url: string; method: string }[] = [];
+      const result = await runCalendarSync({
+        booking: studentSyncBooking(booking({ status, eventId: 'tutorEvent1' }), 'דנה', 'studentEvent1'),
+        tokens: tokens(),
+        config: { clientId: 'client-id', clientSecret: 'client-secret' },
+        nowMs: NOW,
+        fetchImpl: async (input, init) => {
+          calls.push({ url: String(input), method: init?.method ?? 'GET' });
+          return new Response(null, { status: 204 });
+        },
+      });
+      assert.equal(result.ok, true);
+      assert.equal(result.clearEventId, true);
+      assert.deepEqual(
+        calls.map((call) => call.method),
+        ['DELETE'],
+      );
+      assert.match(calls[0].url, /\/events\/studentEvent1$/);
+    }
+    const untouched = await runCalendarSync({
+      booking: studentSyncBooking(booking({ status: 'cancelled', eventId: 'tutorEvent1' }), 'דנה', null),
+      tokens: tokens(),
+      config: { clientId: 'client-id', clientSecret: 'client-secret' },
+      nowMs: NOW,
+      fetchImpl: async () => {
+        throw new Error('should not be called');
+      },
+    });
+    assert.equal(untouched.skipped, 'no_event');
+  });
+
+  it('says a confirmed lesson is added, keeps the pro copy, and wires the audience through', () => {
+    assert.equal(gcalBannerText('connected'), GCAL_COPY.bannerConnected);
+    assert.equal(gcalBannerText('connected', 'tutor'), GCAL_COPY.bannerConnected);
+    assert.equal(gcalBannerText('connected', 'student'), 'היומן חובר. כל שיעור שיאושר יתווסף אליו אוטומטית.');
+    assert.equal(gcalBannerText('connected', 'student').includes('שתאשר'), false);
+    assert.match(gcalBannerText('connected', 'student'), /אוטומטית/);
+    assert.equal(gcalBannerText('unconfigured', 'student'), GCAL_COPY.notConfigured);
+    const api = readFileSync('src/lib/api.ts', 'utf8');
+    assert.match(api, /rpc\('book_slot'[\s\S]*booking_status === 'confirmed'[\s\S]*syncGoogleCalendarBooking\(result\.booking_id\)/);
+    assert.match(api, /my_student_google_calendar_status/);
+    const auth = readFileSync('supabase/functions/google-calendar-auth/index.ts', 'utf8');
+    assert.match(auth, /mayConnectCalendar\(audience/);
+    const sync = readFileSync('supabase/functions/google-calendar-sync/index.ts', 'utf8');
+    assert.match(sync, /studentCalendarUserIds/);
+    assert.doesNotMatch(sync, /console\.(log|error|info)\([^)\n]*(refresh_token|access_token|google_email|event_id)/);
+    const files = readdirSync('supabase/migrations').filter((name) => /^\d+_student_google_calendar\.sql$/.test(name));
+    assert.equal(files.length, 1);
+    const sql = readFileSync(`supabase/migrations/${files[0]}`, 'utf8');
+    for (const table of ['student_google_calendar_tokens', 'student_google_oauth_states', 'student_google_calendar_events']) {
+      assert.match(sql, new RegExp(`alter table public\\.${table} enable row level security`));
+      assert.match(sql, new RegExp(`revoke all on public\\.${table} from public, anon, authenticated`));
+    }
+    assert.doesNotMatch(sql, /grant\s+(select|insert|update|delete)/i);
+    assert.doesNotMatch(sql, /drop |create policy|alter policy|create or replace|alter table public\.(bookings|tutors|profiles)/i);
   });
 });

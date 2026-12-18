@@ -23,7 +23,7 @@ import { accountDisplayName, accountLabel, formatIsraeliPhone, hiddenFromSearch,
 import { useAccount } from '@/lib/account';
 import { addContact, verifyAddContact, type Channel } from '@/lib/otp';
 import { navItems, type NavLink } from '@/lib/nav';
-import { GCAL_COPY, gcalBannerText, gcalCardState, gcalQueryFeedback, type GcalBanner } from '@/lib/googleCalendar';
+import { GCAL_COPY, gcalBannerText, gcalCardState, gcalQueryFeedback, type CalendarAudience, type GcalBanner } from '@/lib/googleCalendar';
 import { alertSummary } from '@/lib/tutorAlerts';
 import { formatDate } from '@/lib/format';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
@@ -458,7 +458,7 @@ function WeeklyDigestSection({ userId }: { userId: string }) {
   );
 }
 
-function GoogleCalendarSection() {
+function GoogleCalendarSection({ audience }: { audience: CalendarAudience }) {
   const params = useLocalSearchParams<{ gcal?: string | string[] }>();
   const [banner, setBanner] = useState<GcalBanner | null>(null);
   const [status, setStatus] = useState<Awaited<ReturnType<typeof getGoogleCalendarStatus>> | null>(null);
@@ -492,7 +492,7 @@ function GoogleCalendarSection() {
 
   useEffect(() => {
     let active = true;
-    getGoogleCalendarStatus().then(
+    getGoogleCalendarStatus(audience).then(
       (row) => {
         if (!active) return;
         setStatus(row);
@@ -508,7 +508,7 @@ function GoogleCalendarSection() {
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [attempt, audience]);
 
   const card = gcalCardState({ loading, loadError, notConfigured, status });
 
@@ -524,10 +524,12 @@ function GoogleCalendarSection() {
       const node = document.createElement('form');
       node.method = 'POST';
       node.action = form.action;
-      for (const [name, value] of [
+      const fields: [string, string][] = [
         ['action', 'start'],
         ['access_token', form.accessToken],
-      ] as const) {
+      ];
+      if (audience === 'student') fields.push(['audience', 'student']);
+      for (const [name, value] of fields) {
         const input = document.createElement('input');
         input.type = 'hidden';
         input.name = name;
@@ -547,7 +549,7 @@ function GoogleCalendarSection() {
     setBusy(true);
     setActionError(null);
     try {
-      await disconnectGoogleCalendar();
+      await disconnectGoogleCalendar(audience);
       setStatus({ connected: false, google_email: null, connected_at: null });
       setConfirming(false);
       setNotConfigured(false);
@@ -569,7 +571,7 @@ function GoogleCalendarSection() {
             styles.flush,
             banner === 'error' ? styles.danger : styles.bannerOk,
           ]}>
-          {gcalBannerText(banner)}
+          {gcalBannerText(banner, audience)}
         </Text>
       ) : null}
       {card.kind === 'loading' ? (
@@ -760,7 +762,7 @@ export default function Profile() {
       <LessonReminderOffer moment="profile" />
       <WhatsappNoticesSection userId={session.user.id} />
       {role === 'tutor' ? <WeeklyDigestSection userId={session.user.id} /> : null}
-      {role === 'tutor' ? <GoogleCalendarSection /> : null}
+      {role ? <GoogleCalendarSection key={role} audience={role === 'tutor' ? 'tutor' : 'student'} /> : null}
       {showTutorJoin ? <BecomeTutorCard /> : null}
       {showAddPhone ? <AddContactSection channel="phone" /> : null}
       {showAddEmail ? <AddContactSection channel="email" /> : null}

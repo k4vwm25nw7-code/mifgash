@@ -1,4 +1,4 @@
-// Google Calendar OAuth for pros. Deployed with --no-verify-jwt: Google's
+// Google Calendar OAuth for pros and students. Deployed with --no-verify-jwt: Google's
 // browser redirect cannot send a user JWT. POST checks the session itself.
 // GET is the consent callback. Tokens are written with the service role.
 // Logs are fixed strings: never a token, a code, a state, or an email.
@@ -7,17 +7,21 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import {
   OAUTH_COOKIE,
   STATE_TTL_MS,
+  calendarAudience,
+  calendarTables,
   constantTimeEqual,
   exchangeAuthCode,
   googleAccountEmail,
   googleCalendarConfig,
   googleConsentUrl,
   googleRedirectUri,
+  mayConnectCalendar,
   profileReturnUrl,
   readCookie,
   revokeGoogleToken,
   signOAuthState,
   verifyOAuthState,
+  type CalendarAudience,
   type GcalBanner,
 } from './calendar.ts';
 
@@ -84,14 +88,25 @@ Deno.serve(async (req) => {
     if (!cookie || !constantTimeEqual(cookie, state)) return redirect('error');
     const verified = await verifyOAuthState(state, config.stateSecret, Date.now());
     if (!verified) return redirect('error', { 'Set-Cookie': cookieHeader('', 0) });
-    const { data: consumed, error: consumeError } = await db
-      .from('tutor_google_oauth_states')
-      .delete()
-      .eq('nonce', verified.nonce)
-      .eq('tutor_id', verified.tutorId)
-      .gt('expires_at', new Date().toISOString())
-      .select('tutor_id');
-    if (consumeError || !consumed?.length) return redirect('error', { 'Set-Cookie': cookieHeader('', 0) });
+    // The nonce row says whose connection this is: a pro's, else a student's.
+    let audience: CalendarAudience | null = null;
+    for (const candidate of ['tutor', 'student'] as const) {
+      const states = calendarTables(candidate);
+      const { data: consumed, error: consumeError } = await db
+        .from(states.states)
+        .delete()
+        .eq('nonce', verified.nonce)
+        .eq(states.key, verified.tutorId)
+        .gt('expires_at', new Date().toISOString())
+        .select('nonce');
+      if (consumeError) return redirect('error', { 'Set-Cookie': cookieHeader('', 0) });
+      if (consumed?.length) {
+        audience = candidate;
+        break;
+      }
+    }
+    if (!audience) return redirect('error', { 'Set-Cookie': cookieHeader('', 0) });
+    const tables = calendarTables(audience);
     const exchanged = await exchangeAuthCode({
       fetchImpl: fetch,
       clientId: config.clientId,
@@ -107,9 +122,9 @@ Deno.serve(async (req) => {
     let refreshToken = exchanged.update.refreshToken;
     if (!refreshToken) {
       const existing = await db
-        .from('tutor_google_calendar_tokens')
+        .from(tables.tokens)
         .select('refresh_token')
-        .eq('tutor_id', verified.tutorId)
+        .eq(tables.key, verified.tutorId)
         .maybeSingle();
       refreshToken = existing.data?.refresh_token ?? null;
     }
@@ -118,8 +133,8 @@ Deno.serve(async (req) => {
       return redirect('error', { 'Set-Cookie': cookieHeader('', 0) });
     }
     const email = await googleAccountEmail(fetch, exchanged.update.accessToken);
-    const { error: saveError } = await db.from('tutor_google_calendar_tokens').upsert({
-      tutor_id: verified.tutorId,
+    const { error: saveError } = await db.from(tables.tokens).upsert({
+      [tables.key]: verified.tutorId,
       refresh_token: refreshToken,
       access_token: exchanged.update.accessToken,
       access_token_expires_at: exchanged.update.expiresAt,
@@ -147,15 +162,18 @@ Deno.serve(async (req) => {
   }
 
   let action = req.method === 'DELETE' ? 'disconnect' : '';
+  let audience: CalendarAudience = 'tutor';
   let accessToken = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
   if (formPost) {
     const params = new URLSearchParams(text);
     action = params.get('action') ?? '';
+    audience = calendarAudience(params.get('audience'));
     accessToken = params.get('access_token') ?? '';
   } else if (text) {
     try {
-      const parsed = JSON.parse(text) as { action?: unknown };
+      const parsed = JSON.parse(text) as { action?: unknown; audience?: unknown };
       if (typeof parsed.action === 'string') action = parsed.action;
+      audience = calendarAudience(parsed.audience);
     } catch {
       return json(400, { error: 'bad_request' });
     }
@@ -166,20 +184,28 @@ Deno.serve(async (req) => {
   const { data: userData, error: userError } = await db.auth.getUser(accessToken);
   const userId = !userError ? userData.user?.id ?? null : null;
   if (!userId || !UUID_RE.test(userId)) return formPost ? redirect('error') : json(401, { error: 'unauthorized' });
-  const { data: tutor, error: tutorError } = await db.from('tutors').select('id').eq('id', userId).maybeSingle();
-  if (tutorError || !tutor) return formPost ? redirect('error') : json(403, { error: 'forbidden' });
+  const [tutor, member] = await Promise.all([
+    db.from('tutors').select('id').eq('id', userId).maybeSingle(),
+    db.from('family_members').select('user_id').eq('user_id', userId).maybeSingle(),
+  ]);
+  const allowed =
+    !tutor.error &&
+    !member.error &&
+    mayConnectCalendar(audience, { hasTutorRow: tutor.data !== null, hasFamilyRow: member.data !== null });
+  if (!allowed) return formPost ? redirect('error') : json(403, { error: 'forbidden' });
+  const tables = calendarTables(audience);
 
   if (action === 'disconnect') {
     const { data: row } = await db
-      .from('tutor_google_calendar_tokens')
+      .from(tables.tokens)
       .select('refresh_token')
-      .eq('tutor_id', userId)
+      .eq(tables.key, userId)
       .maybeSingle();
     if (row?.refresh_token) {
       const revoked = await revokeGoogleToken(fetch, row.refresh_token);
       if (!revoked) console.error('google-calendar-auth: revoke failed');
     }
-    const { error: deleteError } = await db.from('tutor_google_calendar_tokens').delete().eq('tutor_id', userId);
+    const { error: deleteError } = await db.from(tables.tokens).delete().eq(tables.key, userId);
     if (deleteError) {
       console.error('google-calendar-auth: disconnect failed');
       return json(500, { error: 'server' });
@@ -194,10 +220,10 @@ Deno.serve(async (req) => {
   const state = await signOAuthState({ tutorId: userId, exp }, config.stateSecret);
   const verified = state ? await verifyOAuthState(state, config.stateSecret, Date.now()) : null;
   if (!state || !verified) return formPost ? redirect('error') : json(500, { error: 'server' });
-  await db.from('tutor_google_oauth_states').delete().lt('expires_at', new Date().toISOString());
-  const { error: nonceError } = await db.from('tutor_google_oauth_states').insert({
+  await db.from(tables.states).delete().lt('expires_at', new Date().toISOString());
+  const { error: nonceError } = await db.from(tables.states).insert({
     nonce: verified.nonce,
-    tutor_id: userId,
+    [tables.key]: userId,
     expires_at: new Date(exp).toISOString(),
   });
   if (nonceError) {
