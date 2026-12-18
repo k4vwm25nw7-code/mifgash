@@ -90,7 +90,7 @@ test('an unread notice is on the profile, not other screens, and הבנתי dism
     await expect(page.getByText(READ_TITLE)).toHaveCount(0);
     const noticeBox = await declined.boundingBox();
     const otherBox = await approved.boundingBox();
-    const account = await page.getByText('התחברת עם').boundingBox();
+    const account = await page.getByText(user.email).boundingBox();
     expect(noticeBox?.y ?? 0).toBeLessThan(account?.y ?? 0);
     expect(otherBox?.y ?? 0).toBeLessThan(account?.y ?? 0);
     const dismiss = page.getByRole('button', { name: `הבנתי: ${TITLE}` });
