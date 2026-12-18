@@ -16,16 +16,16 @@
     },
     {
       "key": "tutor_booking_confirmed",
-      "name": "mifgash_tutor_booking_confirmed",
+      "name": "leenk_tutor_booking_confirmed_v2",
       "language": "he",
       "category": "UTILITY",
-      "body": "נקבע שיעור {{1}} בתאריך {{2}} בשעה {{3}}.",
+      "body": "נקבע ביומן שלך ב־Leenk שיעור {{1}} בתאריך {{2}} בשעה {{3}}. את פרטי השיעור אפשר לראות בלוח הניהול.",
       "samples": {
         "1": "עם נועה",
         "2": "יום חמישי 15 בינואר",
         "3": "16:00"
       },
-      "content_sid": "HX277d8e85bc64b71ed305ee80e17dd11d"
+      "content_sid": "HX03394e9a1280e8e4325f92c5767ab0f6"
     },
     {
       "key": "tutor_cancel_student",
@@ -88,17 +88,17 @@
     },
     {
       "key": "family_confirmed",
-      "name": "mifgash_family_confirmed",
+      "name": "leenk_family_confirmed_v2",
       "language": "he",
       "category": "UTILITY",
-      "body": "השיעור עם {{1}} {{2}} אושר. המועד הוא {{3}} בשעה {{4}}.",
+      "body": "השיעור עם {{1}} שנקבע {{2}} אושר. המועד הוא {{3}} בשעה {{4}}. את כל פרטי השיעור אפשר לראות בעמוד השיעורים שלי ב־Leenk.",
       "samples": {
         "1": "דנה",
         "2": "עבור נועה",
         "3": "יום חמישי 15 בינואר",
         "4": "16:00"
       },
-      "content_sid": "HXbb4496295c01031ed0eebf41008259fa"
+      "content_sid": "HXeffb8b2146d154ede29eeb039ab8b272"
     },
     {
       "key": "family_declined",
@@ -116,17 +116,17 @@
     },
     {
       "key": "family_auto_declined",
-      "name": "mifgash_family_auto_declined",
+      "name": "leenk_family_auto_declined_v2",
       "language": "he",
       "category": "UTILITY",
-      "body": "הבקשה לשיעור {{1}} עם {{2}} נסגרה כי לא התקבלה תשובה בזמן. המועד היה {{3}} בשעה {{4}}.",
+      "body": "הבקשה לשיעור {{1}} עם {{2}} נסגרה כי לא התקבלה תשובה בזמן. המועד היה {{3}} בשעה {{4}}. אפשר לבחור מועד אחר ב־Leenk.",
       "samples": {
         "1": "עבור נועה",
         "2": "דנה",
         "3": "יום חמישי 15 בינואר",
         "4": "16:00"
       },
-      "content_sid": "HXa7d2a845c15b23b082e903549807b8b9"
+      "content_sid": "HXcd1e5fe2a1fe35f7dc5a231ce57fc3f1"
     },
     {
       "key": "family_tutor_cancelled",
@@ -144,17 +144,17 @@
     },
     {
       "key": "family_tutor_rescheduled",
-      "name": "mifgash_family_tutor_rescheduled",
+      "name": "leenk_family_tutor_rescheduled_v2",
       "language": "he",
       "category": "UTILITY",
-      "body": "השיעור עם {{1}} {{2}} הועבר למועד חדש: {{3}} בשעה {{4}}.",
+      "body": "השיעור עם {{1}} שנקבע {{2}} הועבר למועד חדש: {{3}} בשעה {{4}}. את כל פרטי השיעור אפשר לראות בעמוד השיעורים שלי ב־Leenk.",
       "samples": {
         "1": "דנה",
         "2": "עבור נועה",
         "3": "יום שישי 16 בינואר",
         "4": "16:00"
       },
-      "content_sid": "HX8679be125b446bc8fec2054c918b5a09"
+      "content_sid": "HX2666573a9d8baa7614e97151667190fb"
     },
     {
       "key": "family_tutor_account_deleted",
@@ -207,7 +207,8 @@
         "1": "עם נועה",
         "2": "יום חמישי 15 בינואר",
         "3": "16:00"
-      }
+      },
+      "content_sid": "HX391c48475a9a574dfb92c3a1738841ef"
     },
     {
       "key": "tutor_weekly_digest",
@@ -224,10 +225,10 @@
     },
     {
       "key": "tutor_weekly_digest_v2",
-      "name": "leenk_tutor_weekly_digest_v2",
+      "name": "leenk_tutor_weekly_digest_v3",
       "language": "he",
       "category": "UTILITY",
-      "body": "שלום {{1}}, הסיכום השבועי שלך ב־Leenk. שבוע שעבר: {{2}}, הכנסה {{3}} שקלים. שבוע קרוב: {{4}}, צפי {{5}} שקלים. {{6}} לסיכום המלא: {{7}} אפשר לכבות את הסיכום השבועי בפרופיל.",
+      "body": "שלום {{1}}, הסיכום השבועי שלך ב־Leenk מוכן. בשבוע שעבר: {{2}}, עם הכנסה של {{3}} שקלים. בשבוע הקרוב: {{4}}, עם צפי הכנסה של {{5}} שקלים. {{6}} את הסיכום המלא, עם השיעורים והשעות הפנויות, אפשר לראות כאן: {{7}} אפשר לכבות את הסיכום השבועי בפרופיל.",
       "samples": {
         "1": "דנה",
         "2": "4 שיעורים שהתקיימו",
@@ -236,7 +237,8 @@
         "5": "480",
         "6": "בהצלחה.",
         "7": "https://mifgash-il.pages.dev/weekly-summary"
-      }
+      },
+      "content_sid": "HX03b09e000f03176fce65794365791158"
     },
     {
       "key": "admin_new_tutor",

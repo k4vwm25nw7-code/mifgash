@@ -314,8 +314,15 @@ export function validateTemplateCatalog(templates: WhatsAppTemplateDef[]): strin
     if (template.language !== 'he') return `${template.key} language`;
     if (!/^[a-z0-9_]+$/.test(template.name)) return `${template.key} name`;
     if (template.body.includes('/')) return `${template.key} slash`;
-    if (/^\s*\{\{/.test(template.body) || /\}\}\s*$/.test(template.body)) return `${template.key} edge variable`;
+    // Meta rejects a variable at either end, even when only punctuation follows it.
+    if (/^[\s.,:;!?]*\{\{/.test(template.body) || /\}\}[\s.,:;!?]*$/.test(template.body)) {
+      return `${template.key} edge variable`;
+    }
     const indexes = placeholderIndexes(template.body);
+    // Meta also rejects bodies with too little fixed text for their variables
+    // (4 fixed words for 3 variables and 6 for 4 were refused; 10 for 4 passed).
+    const fixedWords = template.body.replace(/\{\{\d+\}\}/g, ' ').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
+    if (fixedWords.length < 2 * indexes.length + 2) return `${template.key} too many variables`;
     const expected = indexes.map((_, i) => String(i + 1));
     if (indexes.join() !== expected.join()) return `${template.key} placeholders`;
     if (Object.keys(template.samples).sort().join() !== expected.join()) return `${template.key} samples`;

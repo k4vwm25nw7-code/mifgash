@@ -109,6 +109,7 @@ describe('whatsapp channel', () => {
 
   it('keeps the catalog aligned with the migration', () => {
     assert.equal(validateTemplateCatalog(catalog.templates), null);
+    for (const template of catalog.templates) assert.match(template.content_sid ?? '', /^HX[0-9a-f]{32}$/, template.key);
     // 0067 inserts every body; later migrations replace some by key, in file order.
     const dir = new URL('../../supabase/migrations/', import.meta.url);
     const files = readdirSync(dir).filter((name) => /^\d{4}_.*\.sql$/.test(name)).sort();
@@ -128,6 +129,16 @@ describe('whatsapp channel', () => {
       .map((name) => readFileSync(new URL(name, dir), 'utf8'))
       .join('\n');
     for (const key of WHATSAPP_TEMPLATE_KEYS) assert.match(sqlFrom, new RegExp(`'${key}'`));
+  });
+
+  it('refuses bodies Meta rejects: an edge variable or too little fixed text', () => {
+    const base = catalog.templates.find((item) => item.key === 'tutor_booking_confirmed');
+    assert.ok(base);
+    const withBody = (body: string) =>
+      validateTemplateCatalog(catalog.templates.map((t) => (t === base ? { ...t, body } : t)));
+    assert.equal(withBody('נקבע שיעור {{1}} בתאריך {{2}} בשעה {{3}}.'), 'tutor_booking_confirmed edge variable');
+    assert.equal(withBody('{{1}} נקבע שיעור בתאריך {{2}} בשעה {{3}} ביומן שלך.'), 'tutor_booking_confirmed edge variable');
+    assert.equal(withBody('נקבע שיעור {{1}} בתאריך {{2}} בשעה {{3}} ביומן.'), 'tutor_booking_confirmed too many variables');
   });
 
   it('names the product Leenk in the nine branded templates', () => {

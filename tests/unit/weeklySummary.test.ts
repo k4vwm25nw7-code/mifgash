@@ -221,12 +221,12 @@ describe('weekly digest delivery', () => {
     assert.equal(whatsappVariables('tutor_weekly_digest', {})['2'], '0');
   });
 
-  it('keeps the approved template until the past-and-upcoming template has a SID', () => {
+  it('switches to the past-and-upcoming template once it has a SID', () => {
     const v2 = catalog.templates.find((item) => item.key === 'tutor_weekly_digest_v2');
     assert.equal(v2?.category, 'UTILITY');
-    assert.equal(v2?.content_sid ?? null, null);
+    assert.match(v2?.content_sid ?? '', /^HX[0-9a-f]{32}$/);
     assert.match(v2?.body ?? '', /שבוע שעבר/);
-    assert.match(v2?.body ?? '', /שבוע קרוב/);
+    assert.match(v2?.body ?? '', /שבוע הקרוב/);
     assert.match(v2?.body ?? '', /Leenk/);
     assert.equal(digestWhatsAppKey(false), 'tutor_weekly_digest');
     assert.equal(digestWhatsAppKey(true), 'tutor_weekly_digest_v2');
