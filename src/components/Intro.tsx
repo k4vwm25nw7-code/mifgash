@@ -27,7 +27,6 @@ import { colors } from './theme';
 
 // The coded logo motion, played when the video cannot play.
 const hands = require('@/assets/brand/intro/hands.png');
-const glow = require('@/assets/brand/intro/glow.png');
 const sparkImages = [
   require('@/assets/brand/intro/spark-1.png'),
   require('@/assets/brand/intro/spark-2.png'),
@@ -128,11 +127,9 @@ export function Intro() {
     return { opacity: 1 - introPose(clock.value).exit };
   });
   const glowStyle = useAnimatedStyle(() => {
+    // Even glow across the whole screen, not a bloom from the center.
     const bloom = Math.min(1, fade.value / 0.48);
-    return {
-      opacity: phase === 'exit' ? Math.min(1, bloom * 1.3) : 0,
-      transform: [{ scale: 0.16 + bloom * 0.72 }],
-    };
+    return { opacity: phase === 'exit' ? bloom : 0 };
   });
   const logoStyle = useAnimatedStyle(() => {
     const { logo } = introPose(clock.value);
@@ -175,9 +172,7 @@ export function Intro() {
           ))}
         </Animated.View>
       ) : null}
-      <Animated.View pointerEvents="none" testID="intro-glow" style={[styles.glow, glowStyle]}>
-        <Image source={glow} resizeMode="stretch" accessible={false} style={styles.fill} />
-      </Animated.View>
+      <Animated.View pointerEvents="none" testID="intro-glow" style={[styles.glow, glowStyle]} />
       <Pressable
         testID="intro-skip"
         accessibilityRole="button"
@@ -201,15 +196,7 @@ const styles = StyleSheet.create({
   // Full width on a phone, like the logo on the splash.
   mark: { width: '100%', maxWidth: 560, aspectRatio: 1 },
   layer: { position: 'absolute' },
-  glow: {
-    position: 'absolute',
-    width: '150%',
-    aspectRatio: 1,
-    left: '50%',
-    top: '50%',
-    marginLeft: '-75%',
-    marginTop: '-75%',
-  },
+  glow: { ...StyleSheet.absoluteFill, backgroundColor: '#C4A2FF' },
   // Web sizes an Image to its file unless width and height are given.
   fill: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
 });
