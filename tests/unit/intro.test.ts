@@ -145,7 +145,8 @@ describe('intro video', () => {
     assert.deepEqual(run('play', 'failed'), { phase: 'logo', face: 'logo' });
     // A late error or end from the dropped video changes nothing.
     assert.deepEqual(run('play', 'failed', 'failed', 'ended'), { phase: 'logo', face: 'logo' });
-    assert.equal(run('play', 'failed', 'done').phase, 'off');
+    assert.deepEqual(run('play', 'failed', 'done'), { phase: 'exit', face: 'logo' });
+    assert.equal(run('play', 'failed', 'done', 'done').phase, 'off');
     // Once the clip has ended, an error no longer starts the logo motion.
     assert.equal(run('play', 'ended', 'failed').phase, 'exit');
   });

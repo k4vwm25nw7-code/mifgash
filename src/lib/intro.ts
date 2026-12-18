@@ -15,6 +15,8 @@ export const introMotion = {
   sparkFrom: 0.6,
   exitAtMs: 1770,
   exitMs: 300,
+  // Purple glow that replaces the fade into the app.
+  glowMs: 780,
   skipMs: 140,
 } as const;
 
@@ -99,6 +101,10 @@ export function nextIntro(state: IntroState, event: IntroEvent): IntroState {
     case 'video':
       if (event === 'ended') return { phase: 'exit', face };
       if (event === 'failed') return { phase: 'logo', face: 'logo' };
+      return state;
+    case 'logo':
+      // The coded motion ends on the full logo; the glow exit follows.
+      if (event === 'done') return { phase: 'exit', face: 'logo' };
       return state;
     default:
       return event === 'done' ? { phase: 'off', face } : state;

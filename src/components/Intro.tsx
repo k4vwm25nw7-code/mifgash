@@ -14,7 +14,6 @@ import { scheduleOnRN } from 'react-native-worklets';
 import {
   INTRO_LAYER_BOXES,
   INTRO_LOGO_SIZE,
-  introDurationMs,
   introMotion,
   introPose,
   introStart,
@@ -28,6 +27,7 @@ import { colors } from './theme';
 
 // The coded logo motion, played when the video cannot play.
 const hands = require('@/assets/brand/intro/hands.png');
+const glow = require('@/assets/brand/intro/glow.png');
 const sparkImages = [
   require('@/assets/brand/intro/spark-1.png'),
   require('@/assets/brand/intro/spark-2.png'),
@@ -98,14 +98,16 @@ export function Intro() {
     }
     if (phase === 'logo') {
       clock.value = 0;
-      clock.value = withTiming(introDurationMs, { duration: introDurationMs, easing: Easing.linear }, done);
-      const safety = setTimeout(() => send('done'), introDurationMs + 800);
+      // Stop on the full logo. The glow exit that follows replaces the old fade.
+      clock.value = withTiming(introMotion.exitAtMs, { duration: introMotion.exitAtMs, easing: Easing.linear }, done);
+      const safety = setTimeout(() => send('done'), introMotion.exitAtMs + 800);
       return () => clearTimeout(safety);
     }
     if (phase === 'exit' || phase === 'skip') {
       cancelAnimation(clock);
-      const ms = phase === 'exit' ? introMotion.exitMs : introMotion.skipMs;
-      const ease = phase === 'exit' ? Easing.in(Easing.quad) : Easing.out(Easing.quad);
+      const ms = phase === 'exit' ? introMotion.glowMs : introMotion.skipMs;
+      const ease = phase === 'exit' ? Easing.inOut(Easing.quad) : Easing.out(Easing.quad);
+      fade.value = 0;
       fade.value = withTiming(1, { duration: ms, easing: ease }, done);
       const safety = setTimeout(() => send('done'), ms + 800);
       return () => clearTimeout(safety);
@@ -116,9 +118,22 @@ export function Intro() {
     size.value = e.nativeEvent.layout.width;
   };
 
-  const plateStyle = useAnimatedStyle(() => ({
-    opacity: 1 - Math.max(introPose(clock.value).exit, fade.value),
-  }));
+  const plateStyle = useAnimatedStyle(() => {
+    if (phase === 'skip') return { opacity: 1 - fade.value };
+    if (phase === 'exit') {
+      // Hold the plate until the glow has bloomed, then dissolve the glow into the app.
+      const reveal = Math.min(1, Math.max(0, (fade.value - 0.5) / 0.5));
+      return { opacity: 1 - reveal };
+    }
+    return { opacity: 1 - introPose(clock.value).exit };
+  });
+  const glowStyle = useAnimatedStyle(() => {
+    const bloom = Math.min(1, fade.value / 0.48);
+    return {
+      opacity: phase === 'exit' ? Math.min(1, bloom * 1.3) : 0,
+      transform: [{ scale: 0.16 + bloom * 0.72 }],
+    };
+  });
   const logoStyle = useAnimatedStyle(() => {
     const { logo } = introPose(clock.value);
     return { opacity: size.value > 0 ? logo.opacity : 0, transform: [{ scale: logo.scale }] };
@@ -160,6 +175,9 @@ export function Intro() {
           ))}
         </Animated.View>
       ) : null}
+      <Animated.View pointerEvents="none" testID="intro-glow" style={[styles.glow, glowStyle]}>
+        <Image source={glow} resizeMode="stretch" accessible={false} style={styles.fill} />
+      </Animated.View>
       <Pressable
         testID="intro-skip"
         accessibilityRole="button"
@@ -183,6 +201,15 @@ const styles = StyleSheet.create({
   // Full width on a phone, like the logo on the splash.
   mark: { width: '100%', maxWidth: 560, aspectRatio: 1 },
   layer: { position: 'absolute' },
+  glow: {
+    position: 'absolute',
+    width: '150%',
+    aspectRatio: 1,
+    left: '50%',
+    top: '50%',
+    marginLeft: '-75%',
+    marginTop: '-75%',
+  },
   // Web sizes an Image to its file unless width and height are given.
   fill: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
 });
