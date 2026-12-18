@@ -12,3 +12,29 @@ Do:
 4. Do NOT turn on the redirect from mifgash-il to comen-il. Google branding verification is scheduled for Dec 19, 2026 at 18:48 Israel time, and the old host must keep serving the app until then. Leave deploy/mifgash-il-redirect unwired.
 5. Merge PR #300 only if pr-checks.yml passes, comen-il serves the app, mifgash-il still serves the app (no redirect), and requests from comen-il are accepted by the functions the app calls from the browser. If any of those is not true, leave the PR open and say exactly what is missing.
 6. Do not change Google Cloud settings. If the Calendar JavaScript origin still needs https://comen-il.pages.dev, list that as a manual step for Gilad.
+
+
+---
+## Result (2026-12-18 22:24, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 28, cost: $0.8492203999999998, 7 min
+
+-il still serves the full app with no redirect.
+
+- **Branch update:** I merged the latest origin/main into `lane/1060-move-public-url-to-comen`. There were no conflicts, so nothing from today's profile, signup or calendar work was dropped. The only extra change is one e2e test file (`tests/e2e/in-app-notices.spec.mjs`): its sample notice text now uses the comen-il link.
+- **Both hosts:** `deploy.yml` on main already publishes the app to both `comen-il` and `mifgash-il`. After the post-merge deploy, both return 200 with the app. Their link previews already point at comen-il.
+- **Redirect:** not turned on. `deploy/mifgash-il-redirect/` is in the repo but not wired into `deploy.yml`, so mifgash-il keeps serving the app through the Google branding check on Dec 19 at 18:48.
+- **Edge functions:** before this, the four browser-facing functions refused requests from comen-il (403); only mifgash-il was accepted. Deploying them was part of this PR, so I deployed them from the branch with the existing `deploy-public-origin-functions.yml` workflow; that run included `send-tutor-notices`. Now contact, google-calendar-auth, google-calendar-sync and unsubscribe-tutor-alert all accept both comen-il and mifgash-il and refuse any other origin. Unsubscribe links now send people to comen-il.
+- **Auth redirect allow-list:** it already included comen-il and still keeps mifgash-il and `mifgash://`, so I changed nothing. The main site address in the auth settings is still the old host.
+- **Checks:** typecheck and lint are clean, and all 768 unit tests passed. `pr-checks.yml` passed twice: after the merge from main, and again after a second update that only touched queue files. I didn't run the Playwright tests locally.
+- **Deploy:** "Deploy to Cloudflare Pages" on main (run 50380921780) succeeded.
+- **Live search:** shows the 13 demo tutors plus בדיקה בדיקה (502eec57-…) and nothing else.
+- **Cleanup:** `cleanup:test-users` deleted 0 users.
+- **Migration:** none.
+
+PR: https://github.com/k4vwm25nw7-code/mifgash/pull/300
+
+**Manual steps for Gilad:**
+1. In the Google Cloud OAuth client, add `https://comen-il.pages.dev` to the Authorized JavaScript origins, next to `https://mifgash-il.pages.dev`. I didn't change any Google Cloud settings.
+2. After connecting Google Calendar, tutors now come back to comen-il. A tutor who starts on mifgash-il therefore lands on the other host and may have to sign in again there.
+
+The redirect stays off until someone wires it in after the branding check.
