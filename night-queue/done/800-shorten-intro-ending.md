@@ -11,3 +11,25 @@ Keep: plays once per cold start, tap skips, reduced motion skips, fallback to th
 Update tests that assert the old video length or the 420 ms exit fade. Verify npx tsc --noEmit, npx expo lint, npm test, intro e2e specs, and pr-checks.yml. Squash-merge if green and confirm the Cloudflare Pages deploy succeeds. Confirm the live site serves the shorter video.
 
 Report: what changed, PR URL, merged yes/no, test results, deploy status.
+
+
+---
+## Result (2026-12-18 15:18, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 18, cost: $0.6003346000000002, 7 min
+
+The intro now plays the shorter approved clip, and the fade into the app is 300 ms instead of 420 ms. Both are merged and live.
+
+**What changed**
+- **Video:** web and native now play `assets/brand/intro/intro-portrait-short.mp4` exactly as committed, with no re-encode. Nothing else used the old `intro-portrait.mp4`, so I removed it.
+- **Fade:** `exitMs` in `src/lib/intro.ts` went from 420 to 300. The tap-skip fade (140 ms) and the fallback logo motion timings are unchanged.
+- **Tests:** the unit test now expects the fallback logo motion to last 2070 ms (it was 2190) and checks the video cutoff against the 1.67 s clip. The intro e2e test now also checks that the clip is 1.5–1.8 s long.
+- The rest of the intro behaves as before: it plays once per cold start, a tap skips it, reduced motion skips it, and the logo motion plays if the video can't load. The e2e specs cover all four.
+
+**Results**
+- **PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/269
+- **Merged:** yes, squash-merged. The branch was up to date with main and there is no migration.
+- **Local tests:** `npx tsc --noEmit` and `npx expo lint` are clean, `npm test` passed 740 of 740, and the intro e2e spec passed 5 of 5 in Chrome. The iOS bundle export includes the new clip byte for byte; I did not run the Android export.
+- **pr-checks.yml:** passed (run 50302593743).
+- **Deploy:** "Deploy to Cloudflare Pages" on main succeeded (run 50302998535).
+- **Live check:** https://mifgash-il.pages.dev now plays `intro-portrait-short.…mp4`, which is identical to the committed file and lasts 1.67 s.
+- **Test users:** `cleanup:test-users` deleted 0 users, and nothing is still open.
