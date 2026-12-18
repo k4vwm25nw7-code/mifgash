@@ -35,7 +35,7 @@ describe('buildAdminNewTutorEmail', () => {
     assert.ok(text.includes('דנה <script>'), text);
     assert.ok(text.includes('מתמטיקה, א&ב'), text);
     assert.ok(text.includes('החל מ-₪150 לשיעור'), text);
-    assert.ok(text.includes('mifgash-il.pages.dev/admin'), text);
+    assert.ok(text.includes('comen-il.pages.dev/admin'), text);
     assertRtlTableInBody(html);
     assert.ok(html.includes(escapeHtml('דנה <script>')));
     assert.ok(html.includes('א&amp;ב'));

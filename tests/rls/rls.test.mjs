@@ -4108,7 +4108,7 @@ describe('tutor rejection reason and resubmit (migration 0050)', () => {
 });
 
 describe('test tutors hidden from the live site (migration 0034)', () => {
-  const LIVE = 'https://mifgash-il.pages.dev';
+  const LIVE = 'https://comen-il.pages.dev';
   const withOrigin = (origin) =>
     createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -4154,7 +4154,7 @@ describe('test tutors hidden from the live site (migration 0034)', () => {
 });
 
 describe('signed-in throwaway test logins see test tutors (migration 0036)', () => {
-  const LIVE = 'https://mifgash-il.pages.dev';
+  const LIVE = 'https://comen-il.pages.dev';
   const asStudent = async (origin) => {
     const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -5977,7 +5977,7 @@ describe('lane test tutors do not notify admins (0077)', () => {
 // delete these users. The tutor is a lane login, so it is is_test. The admin is
 // not a 0036 throwaway login, so off localhost it is a real admin to RLS.
 describe('is_test tutors hidden from admins in RLS (0078)', () => {
-  const LIVE = 'https://mifgash-il.pages.dev';
+  const LIVE = 'https://comen-il.pages.dev';
   const PROTECTED = '502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa';
   const made = [];
   let ready = false;
@@ -6127,7 +6127,7 @@ describe('is_test tutors hidden from admins in RLS (0078)', () => {
 // localhost the admin and the student are real logins to RLS; .client sends
 // the localhost Origin of the test runner.
 describe('child rows of is_test tutors hidden (0079)', () => {
-  const LIVE = 'https://mifgash-il.pages.dev';
+  const LIVE = 'https://comen-il.pages.dev';
   const PROTECTED = '502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa';
   const made = [];
   let ready = false;

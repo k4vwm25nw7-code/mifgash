@@ -165,7 +165,7 @@ describe('buildNewTutorAlertEmail', () => {
     assert.ok(text.includes('פרופיל בעל מקצוע חדש שמתאים לסינון ששמרת: דנה <script> (מתמטיקה, א&ב).'), text);
     assert.ok(text.includes('החל מ-₪150 לשיעור'));
     assert.ok(html.includes('החל מ-<bdi dir="ltr">₪150</bdi> לשיעור'));
-    assert.ok(text.includes('mifgash-il.pages.dev/tutor?id=t1'));
+    assert.ok(text.includes('comen-il.pages.dev/tutor?id=t1'));
     assertRtlTableInBody(html);
     assert.ok(html.includes(escapeHtml('דנה <script>')));
     assert.ok(html.includes('example.test/u?token=ab&amp;c=1'));

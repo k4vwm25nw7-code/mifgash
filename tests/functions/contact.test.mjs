@@ -84,11 +84,13 @@ describe('contact function: rejected requests', () => {
     await expectError(await send({ ...valid('big'), message: 'א'.repeat(5000) }), 413);
   });
 
-  it('403 for a foreign Origin; CORS preflight from the app origin is 204', async () => {
+  it('403 for a foreign Origin; CORS preflight from either Pages origin is 204', async () => {
     await expectError(await send(valid('origin'), { headers: { Origin: 'https://evil.example' } }), 403, 'forbidden');
-    const pre = await fetch(FUNCTION_URL, { method: 'OPTIONS', headers: { Origin: 'https://mifgash-il.pages.dev' } });
-    assert.equal(pre.status, 204);
-    assert.equal(pre.headers.get('access-control-allow-origin'), 'https://mifgash-il.pages.dev');
+    for (const origin of ['https://comen-il.pages.dev', 'https://mifgash-il.pages.dev']) {
+      const pre = await fetch(FUNCTION_URL, { method: 'OPTIONS', headers: { Origin: origin } });
+      assert.equal(pre.status, 204, origin);
+      assert.equal(pre.headers.get('access-control-allow-origin'), origin);
+    }
   });
 
   it('400 with the validation code for a short message and a bad email', async () => {

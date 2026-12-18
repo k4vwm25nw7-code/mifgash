@@ -41,6 +41,7 @@ const TRUSTED_ORIGINS = [
   'http://localhost:8081',
   'http://localhost:8124',
   'http://localhost:8141',
+  'https://comen-il.pages.dev',
   'https://mifgash-il.pages.dev',
 ];
 const ORIGIN = new URL(BASE).origin;

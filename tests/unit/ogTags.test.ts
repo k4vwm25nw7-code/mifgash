@@ -19,7 +19,7 @@ import {
 const SB = 'https://splafkvueovbfavyllfd.supabase.co';
 const ID = '502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa';
 const AVATAR = `${SB}/storage/v1/object/public/avatars/${ID}/avatar.jpg?v=abc123`;
-const URL_ = 'https://mifgash-il.pages.dev/t?id=x';
+const URL_ = 'https://comen-il.pages.dev/t?id=x';
 
 const row = (over: Record<string, unknown> = {}) => ({
   display_name: 'דנה כהן',

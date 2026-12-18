@@ -18,10 +18,10 @@ Audited against `app.json`, `eas.json`, `package.json`, `src/` and a local `expo
 | Tablets | Not supported (`supportsTablet: false`); portrait only; light UI only | `app.json` |
 | Language | Hebrew only, forced RTL; default region `he` | `app.json` (`expo-localization`, `locales`) |
 | Icon / splash | `assets/images/icon.png` (1024, no alpha); Android adaptive layers (foreground, background, monochrome) with background `#35136A`; splash `splash-icon.png` on `#34116B`. Run `npm run check:store-assets` before building | `app.json` |
-| Deep links | iOS associated domain `applinks:mifgash-il.pages.dev`; Android https intent filter with `autoVerify` for the same host; scheme `mifgash` | `app.json` |
-| Privacy policy | `https://mifgash-il.pages.dev/privacy` | `src/app/privacy.tsx` |
-| Terms | `https://mifgash-il.pages.dev/terms` | `src/app/terms.tsx` |
-| Support | `https://mifgash-il.pages.dev/contact` | `src/app/contact.tsx` |
+| Deep links | iOS associated domain `applinks:comen-il.pages.dev`; Android https intent filter with `autoVerify` for the same host; scheme `mifgash` | `app.json` |
+| Privacy policy | `https://comen-il.pages.dev/privacy` | `src/app/privacy.tsx` |
+| Terms | `https://comen-il.pages.dev/terms` | `src/app/terms.tsx` |
+| Support | `https://comen-il.pages.dev/contact` | `src/app/contact.tsx` |
 | Export compliance | `usesNonExemptEncryption: false` (HTTPS only) | `app.json` |
 | iOS permission strings | Only `NSPhotoLibraryUsageDescription` ("Comen צריך גישה לתמונות כדי לבחור תמונת פרופיל."). No camera, microphone, location, contacts or tracking (ATT) strings | `app.json` |
 | Android permissions | Manifest after prebuild: `INTERNET`, `VIBRATE` (haptics). `POST_NOTIFICATIONS` comes from the notifications library when the app asks for it. Removed on purpose: `CAMERA`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`, `READ_MEDIA_*`, `RECORD_AUDIO`, `RECEIVE_BOOT_COMPLETED`, `SYSTEM_ALERT_WINDOW`. The photo picker needs no storage permission | `app.json` (`blockedPermissions`), prebuild output |
@@ -191,7 +191,7 @@ Not collected: precise location, health, fitness, purchases, contacts, audio, br
 ### 3.2 Google Play Data safety
 
 - Collects data: Yes. Shares data with third parties: No (service providers acting for the app are not sharing). Encrypted in transit: Yes. Deletion on request: Yes (in the app and via the contact page). Independent security review: No.
-- Account creation: phone number plus one-time code. Account deletion URL: `https://mifgash-il.pages.dev/delete-account` is an in-app screen, so for the console's web-URL field use `https://mifgash-il.pages.dev/contact` and describe the in-app path (Profile, delete account) in the text box.
+- Account creation: phone number plus one-time code. Account deletion URL: `https://comen-il.pages.dev/delete-account` is an in-app screen, so for the console's web-URL field use `https://comen-il.pages.dev/contact` and describe the in-app path (Profile, delete account) in the text box.
 
 | Type | Collected | Shared | Optional | Purpose |
 | --- | --- | --- | --- | --- |
@@ -265,7 +265,7 @@ Do these in order. Tick each one; do not skip the private-repo and secret steps.
 Before anything else
 
 - [ ] `main` is green: `npx tsc --noEmit && npx expo lint && npm test`, and the latest "Deploy to Cloudflare Pages" run succeeded.
-- [ ] `https://mifgash-il.pages.dev/privacy`, `/terms` and `/contact` load and show the current copy. Re-read `/privacy` against section 3 and fix any gap (see open item 2).
+- [ ] `https://comen-il.pages.dev/privacy`, `/terms` and `/contact` load and show the current copy. Re-read `/privacy` against section 3 and fix any gap (see open item 2).
 - [ ] Live public search shows only the expected demo and approved profiles.
 
 Accounts and secrets

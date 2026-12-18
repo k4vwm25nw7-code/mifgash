@@ -17,7 +17,7 @@
 | שפה | `CFBundleAllowMixedLocalizations`, ו-`CFBundleDevelopmentRegion: he` (נוסף) |
 | הצפנה | `usesNonExemptEncryption: false` |
 | הרשאות iOS | רק `NSPhotoLibraryUsageDescription` בעברית (בחירת תמונת פרופיל), גם ב-`infoPlist` וגם בתוסף התמונות. מצלמה ומיקרופון כבויים. להתראות אין מחרוזת שימוש ב-Info.plist (דיאלוג המערכת). `NSLocalNetworkUsageDescription` של dev-client מוסר אוטומטית בבניית Release כל עוד הנוסח נשאר ברירת המחדל של Expo |
-| קישורים | `associatedDomains`: `applinks:mifgash-il.pages.dev`. אנדרואיד: intent filter ל-`https://mifgash-il.pages.dev` עם `autoVerify`. קובץ האימות של אפל עדיין לא באתר (ראו למטה) |
+| קישורים | `associatedDomains`: `applinks:comen-il.pages.dev`. אנדרואיד: intent filter ל-`https://comen-il.pages.dev` עם `autoVerify`. קובץ האימות של אפל עדיין לא באתר (ראו למטה) |
 | הרשאות Android | INTERNET, ACCESS_NETWORK_STATE (טעינת תמונות), VIBRATE, POST_NOTIFICATIONS. חסום ב-`blockedPermissions`: CAMERA, RECORD_AUDIO, אחסון חיצוני ו-READ_MEDIA_*, SYSTEM_ALERT_WINDOW, RECEIVE_BOOT_COMPLETED (אין התראות מקומיות מתוזמנות) |
 | תיקיות native | אין בריפו (managed). נבדק עם `expo prebuild --no-install` בתיקייה זמנית |
 
@@ -69,11 +69,11 @@ Comen מחברת בין תלמידים והורים לבין מורים פרטי
 
 | שדה | כתובת | סטטוס |
 |-----|-------|-------|
-| Support URL | https://mifgash-il.pages.dev/contact | 200 |
-| Marketing URL | https://mifgash-il.pages.dev/ | 200 |
-| Privacy Policy URL | https://mifgash-il.pages.dev/privacy | 200 |
-| Terms | https://mifgash-il.pages.dev/terms | 200 |
-| Account deletion URL (Google Play) | https://mifgash-il.pages.dev/delete-account | 200 (דורש התחברות כדי למחוק) |
+| Support URL | https://comen-il.pages.dev/contact | 200 |
+| Marketing URL | https://comen-il.pages.dev/ | 200 |
+| Privacy Policy URL | https://comen-il.pages.dev/privacy | 200 |
+| Terms | https://comen-il.pages.dev/terms | 200 |
+| Account deletion URL (Google Play) | https://comen-il.pages.dev/delete-account | 200 (דורש התחברות כדי למחוק) |
 
 הערה: הכתובות על חשבון אישי. אם רוצים דומיין משלהם, זו עלות שדורשת אישור.
 
@@ -183,7 +183,7 @@ Tracking: לא. Data used to track you: אין.
 
 - [ ] **Team ID.** בלי המזהה אי אפשר לחתום, אי אפשר Associated Domains אמיתי, ואי אפשר את קובץ האימות.
 - [ ] **מפתח APNs (קובץ .p8).** ההתראות בקוד כבויות: `NOTIFY_PUSH_ENABLED` לא מוגדר, ולכן פונקציה שנפרסת מהעץ הזה מחזירה 204 ולא שולחת. העותק שרץ היום עדיין קורא את `PUSH_SENDER_ENABLED`. לא לפרוס מחדש את `send-lesson-reminders` לפני שהמפתח הועלה ל-EAS. אין מפתח FCM נפרד במשימה הזו; גם הוא ממתין לחשבון החתימה.
-- [ ] **apple-app-site-association.** לא נוסף לריפו ולא לאתר. אחרי שיש Team ID, לפרסם ב-`https://mifgash-il.pages.dev/.well-known/apple-app-site-association` (בלי סיומת, `Content-Type: application/json`) את:
+- [ ] **apple-app-site-association.** לא נוסף לריפו ולא לאתר. אחרי שיש Team ID, לפרסם ב-`https://comen-il.pages.dev/.well-known/apple-app-site-association` (בלי סיומת, `Content-Type: application/json`) את:
 
 ```json
 {
@@ -199,8 +199,8 @@ Tracking: לא. Data used to track you: אין.
 }
 ```
 
-החלפת `TEAMID` במזהה האמיתי. `app.json` כבר מכיל `applinks:mifgash-il.pages.dev`.
-- [ ] **assetlinks.json לאנדרואיד.** ה-intent filter מוכן עם `autoVerify`, אבל `https://mifgash-il.pages.dev/.well-known/assetlinks.json` צריך את טביעת ה-SHA-256 של מפתח החתימה של Play. בלי הקובץ הקישור לא נפתח אוטומטית באפליקציה.
+החלפת `TEAMID` במזהה האמיתי. `app.json` כבר מכיל `applinks:comen-il.pages.dev`.
+- [ ] **assetlinks.json לאנדרואיד.** ה-intent filter מוכן עם `autoVerify`, אבל `https://comen-il.pages.dev/.well-known/assetlinks.json` צריך את טביעת ה-SHA-256 של מפתח החתימה של Play. בלי הקובץ הקישור לא נפתח אוטומטית באפליקציה.
 - [ ] **TestFlight.** דורש את החשבון, תעודות, פרופיל חתימה, ובנייה ראשונה. לא מריצים `eas build` לפני ההעלאה.
 - [ ] **תעודות ומפתח העלאה** (certificates / profiles) ו-Apple ID עם אימות דו-שלבי.
 
@@ -213,7 +213,7 @@ Tracking: לא. Data used to track you: אין.
 - [ ] אזור בטוח: במסך בית ובפרופיל מורה הפס העליון נשאר כהה בגלילה. במסכי `ScreenShell` הגיבור גולל החוצה, ואייקוני הסטטוס הבהירים עלולים להיעלם על הרקע הלבן. לא תוקן כאן כי פס קבוע לא יושב על הגרדיאנט. פס הטאבים לא אמור לכסות את השורה האחרונה או את פס הבית.
 - [ ] מקלדת: בהתחברות, בטופס הצטרפות, בהזמנת שיעור (הכפתור בתחתית עולה מעל המקלדת ב-iOS), ובגליונות (סינון, סדרה, תלמיד, יישוב) השדה הפעיל לא נשאר מתחת למקלדת. באנדרואיד מסך מלא משנה גודל ולא קופץ פעמיים.
 - [ ] חזרה: החלקה מהקצה ב-iOS חוזרת ממסך מורה, הזמנה והתחברות. כפתור החזרה של אנדרואיד סוגר גליון ואז יוצא מהמסך.
-- [ ] קישורים החוצה: טלפון, מייל, וואטסאפ, קישור תשלום ויומן נפתחים באפליקציה הנכונה. שיתוף פרופיל מעתיק כתובת `https://mifgash-il.pages.dev`.
+- [ ] קישורים החוצה: טלפון, מייל, וואטסאפ, קישור תשלום ויומן נפתחים באפליקציה הנכונה. שיתוף פרופיל מעתיק כתובת `https://comen-il.pages.dev`.
 - [ ] בחירת תמונה: הדיאלוג בעברית, בלי מצלמה, חיתוך מרובע, העלאה, והתצוגה ב-RTL.
 - [ ] תאריך: שדה `DD/MM/YYYY` עם מקלדת מספרים נשאר משמאל לימין בתוך מסך RTL (סוף סדרה, ימי חופש). לא להחליף לבורר התאריכים של המערכת לפני בדיקה כזו.
-- [ ] אחרי פרסום AASA ו-assetlinks: `https://mifgash-il.pages.dev/tutor?id=` ו-`/join?token=` נפתחים באפליקציה המותקנת. עד אז הם נשארים באתר.
+- [ ] אחרי פרסום AASA ו-assetlinks: `https://comen-il.pages.dev/tutor?id=` ו-`/join?token=` נפתחים באפליקציה המותקנת. עד אז הם נשארים באתר.

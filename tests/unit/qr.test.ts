@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 
 import { qrDataCodewords, qrMatrix, qrSvg, qrVersionFor, rsEcc, svgDataUri } from '../../src/lib/qr.ts';
 
-const LINK = 'https://mifgash-il.pages.dev/t?id=AbCdEfGhIjKlMnOpQrStUv';
+const LINK = 'https://comen-il.pages.dev/t?id=AbCdEfGhIjKlMnOpQrStUv';
 
 describe('qr encoder', () => {
   it('computes Reed-Solomon codewords of the ISO 18004 example (1-M, "01234567")', () => {
@@ -64,7 +64,7 @@ describe('qr encoder', () => {
     const digest = createHash('sha256')
       .update(m.map((r) => r.map((d) => (d ? '1' : '0')).join('')).join('\n'))
       .digest('hex');
-    assert.equal(digest, 'e2566d49bbb24a03657a70a3c453c5e625190eac0c3a97c2881c279b81373383');
+    assert.equal(digest, '0c7ca9789504a93025cd1443faf3a30dede58b3668834d464a031562138c30ad');
   });
 
   it('renders an SVG with a quiet zone and the given colours', () => {
