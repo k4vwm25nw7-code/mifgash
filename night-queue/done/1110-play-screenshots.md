@@ -10,3 +10,42 @@ Use scripts/screenshots.mjs (including --store if that flag produces store sizes
 Save the images under store/screenshots/android/ and add a one-line index in store/screenshots/README.md naming each file and screen. If a Play feature graphic (1024x500) can be made from the existing handshake icon and the COMEN wordmark without inventing a new logo, add store/screenshots/feature-graphic.png. Do not change app UI.
 
 Do not upload to Google Play. Commit the images through a PR and squash-merge only if pr-checks.yml passes.
+
+
+---
+## Result (2026-12-18 22:36, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 83, cost: $2.7092427999999997, 19 min
+
+fgash/pull/318, squash-merged after the PR checks passed twice (before and after the last rebase on main).
+- **Migration:** none.
+- **Tests:** typecheck and lint clean, unit tests 765 passed and 0 failed. No Playwright or database tests were run, since the app and database are unchanged.
+- **Deploy:** "Deploy to Cloudflare Pages" on main succeeded. Live search shows 14 approved pros: the 13 demo tutors plus Gilad's profile (502eec57…).
+- **Test-user cleanup:** ran it; it deleted 0 users.
+
+**What's in `store/screenshots/`:**
+- `android/` holds seven 1080x1920 shots:
+  - home with the COMEN header and no logo
+  - the search filter sheet
+  - a pro's profile
+  - booking (picking the day and time)
+  - "השיעורים שלי"; the run checks that "הוספה ליומן" is not on screen
+  - the pro dashboard
+  - the profile with "ההתראות שלי" and the "צור" button
+
+  There is no family switcher anywhere.
+- `feature-graphic.png` is 1024x500: the existing handshake logo, unchanged, next to the COMEN wordmark in the app's header font, on the logo's purple. A new `scripts/make-feature-graphic.mjs` regenerates it.
+- `README.md` has one line per file.
+
+**Changes to `scripts/screenshots.mjs --store`:** no app UI changed, but the script had fallen behind the app. It waited for "Comen" while the header now says "COMEN", the opening handshake animation covered the screen, and several newer data requests had no local test data. It now:
+- waits for "COMEN";
+- turns on reduced motion so the opening animation is skipped;
+- answers those newer requests (blocks, the WhatsApp prompt, Google Calendar status, in-app notices, the pro's student list) with empty local data.
+
+AGENTS.md is updated to match.
+
+**Choices to check before uploading:**
+- **Demo pros are shown as bookable.** The real app doesn't let anyone book a demo pro, so without this there would be no booking screen to capture. Their names still carry "(דמו)", so the shots stay honest. All of this is local fake data; nothing was written to the live site.
+- **The dashboard and lessons shots use a made-up pro name, "מיכל שגיא".** The usual placeholder name reads "מורה לצילום מסך" (screenshot tutor), which would look wrong in a store listing.
+- **The "booked via a parent" line from the family feature is left off the dashboard shot.**
+
+**Still open:** the regular (non-store) 23-screenshot run fails on its second image. Its expected text says "מורים" where the app now says "בעלי מקצוע". That was broken before this brief and I didn't fix it here.
