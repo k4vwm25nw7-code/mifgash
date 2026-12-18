@@ -24,6 +24,7 @@ import {
 } from '@/lib/domain';
 import { formatDayLabel, formatTimeRange } from '@/lib/format';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
+import { Button } from './Button';
 import { Chip, ChoiceRow } from './Chip';
 import { PressableScale } from './PressableScale';
 import { colors, fonts, radius, space, type, ui } from './theme';
@@ -129,7 +130,8 @@ type CalendarBooking = Pick<Booking, 'id' | 'starts_at' | 'ends_at' | 'note' | '
 
 // An .ics file for a lesson: a download on the web, the share sheet on native.
 // Rendered only after the client has loaded, so the public origin is known.
-export function AddToCalendar({ booking, viewer, block }: { booking: CalendarBooking; viewer: Viewer; block?: boolean }) {
+// `grow` renders the same button as its row siblings and shares the row equally.
+export function AddToCalendar({ booking, viewer, block, grow }: { booking: CalendarBooking; viewer: Viewer; block?: boolean; grow?: boolean }) {
   const origin = usePublicOrigin();
   const [failed, setFailed] = useState(false);
   if (!origin) return null;
@@ -153,7 +155,10 @@ export function AddToCalendar({ booking, viewer, block }: { booking: CalendarBoo
   }
 
   return (
-    <View style={[styles.calendar, block && styles.calendarBlock]}>
+    <View style={[styles.calendar, block && styles.calendarBlock, grow && styles.calendarGrow]}>
+      {grow ? (
+        <Button title="הוספה ליומן" variant="secondary" block onPress={() => void save()} />
+      ) : (
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel="הוספה ליומן"
@@ -161,6 +166,7 @@ export function AddToCalendar({ booking, viewer, block }: { booking: CalendarBoo
         style={[styles.calendarLink, block && styles.calendarLinkBlock]}>
         <Text style={styles.calendarLinkText}>הוספה ליומן</Text>
       </PressableScale>
+      )}
       {failed ? (
         <Text role="alert" accessibilityLiveRegion="polite" style={ui.error}>
           לא הצלחנו להוסיף ליומן. נסו שוב.
@@ -314,6 +320,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
   },
+  calendarGrow: { flex: 1, minWidth: 0, alignItems: 'stretch' },
   calendarBlock: { alignItems: 'stretch' },
   calendarLinkBlock: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   calendarLinkText: { ...type.label, fontWeight: fonts.bold, color: colors.primary },
