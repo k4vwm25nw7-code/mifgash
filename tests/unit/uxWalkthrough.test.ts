@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 
 import {
   accountNameError,
+  FULL_NAME_REQUIRED,
   activeFilterCount,
   approvalUpdateMessage,
   canApproveStudent,
@@ -14,7 +15,6 @@ import {
   PENDING_NAME_HINT,
   profilePrice,
   servicePriceSummary,
-  signupNameHint,
   CATEGORY_TEMPLATES,
 } from '../../src/lib/domain.ts';
 
@@ -30,9 +30,8 @@ describe('sign-up name', () => {
   });
 
   it('requires a real name, and only for a fresh sign-up', () => {
-    assert.equal(accountNameError(''), 'יש להזין שם');
-    assert.equal(accountNameError('ללא שם'), 'יש להזין שם');
-    assert.equal(accountNameError('נועה'), null);
+    assert.equal(accountNameError(''), FULL_NAME_REQUIRED);
+    assert.equal(accountNameError('נועה לוי'), null);
     const now = Date.parse('2026-06-01T12:00:00Z');
     assert.equal(isFreshSignup('2026-06-01T11:50:00Z', now), true);
     assert.equal(isFreshSignup('2026-05-01T12:00:00Z', now), false);
@@ -96,11 +95,17 @@ describe('pending request without a name', () => {
   });
 });
 
-describe('sign-up name hint', () => {
-  it('speaks to a pro on the join screens and to a client elsewhere', () => {
-    assert.match(signupNameHint('/become-pro'), /ללקוחות/);
-    assert.match(signupNameHint('/become-tutor'), /ללקוחות/);
-    assert.equal(signupNameHint('/'), 'כך יופיע השם בשיעורים ובפנייה לבעל המקצוע.');
+describe('sign-up full name', () => {
+  it('rejects one word, a placeholder and a word without letters', () => {
+    assert.equal(accountNameError('גלעד'), FULL_NAME_REQUIRED);
+    assert.equal(accountNameError('ללא שם'), FULL_NAME_REQUIRED);
+    assert.equal(accountNameError('גלעד 123'), FULL_NAME_REQUIRED);
+    assert.equal(accountNameError('א'.repeat(61) + ' כהן'), FULL_NAME_REQUIRED);
+  });
+
+  it('accepts first and family name, with extra spaces', () => {
+    assert.equal(accountNameError('גלעד כהן'), null);
+    assert.equal(accountNameError('  גלעד   כהן  '), null);
   });
 });
 
