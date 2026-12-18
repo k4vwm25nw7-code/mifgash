@@ -77,7 +77,7 @@ const STATUS_TONE = { pending: 'warning', approved: 'success', rejected: 'danger
 
 const STATUS_COPY: Record<TutorStatus, string> = {
   pending: 'הפרופיל ממתין לאישור מנהל. לאחר האישור יישלח עדכון.',
-  approved: 'הפרופיל אושר ומוצג בחיפוש.',
+  approved: 'הפרופיל אושר ומוצג לכולם',
   rejected: 'הפרופיל לא אושר. לפרטים ניתן לפנות למנהל האתר.',
 };
 
