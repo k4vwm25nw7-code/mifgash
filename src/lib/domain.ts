@@ -2650,18 +2650,14 @@ export function isFreshSignup(createdAt: string | null | undefined, now: number)
   return age >= -60_000 && age < SIGNUP_NAME_WINDOW_MS;
 }
 
-const PRO_JOIN_PATHS = ['/become-pro', '/become-tutor'];
+export const FULL_NAME_REQUIRED = 'יש להזין שם מלא (שם פרטי ושם משפחה)';
 
-// Under the sign-up name: a pro joining gives the name clients will see.
-export function signupNameHint(pathname: string): string {
-  return PRO_JOIN_PATHS.includes(pathname)
-    ? 'השם שיופיע ללקוחות בפרופיל שלך. אפשר לשנות אותו אחר כך.'
-    : 'כך יופיע השם בשיעורים ובפנייה לבעל המקצוע.';
-}
-
+// A full name: at least two words, each with a letter.
 export function accountNameError(name: string): string | null {
   const trimmed = name.trim();
-  if (trimmed.length < 1 || trimmed.length > ACCOUNT_NAME_MAX || isPlaceholderName(trimmed)) return 'יש להזין שם';
+  if (trimmed.length > ACCOUNT_NAME_MAX || isPlaceholderName(trimmed)) return FULL_NAME_REQUIRED;
+  const words = trimmed.split(/\s+/);
+  if (words.length < 2 || !words.every((w) => /\p{L}/u.test(w))) return FULL_NAME_REQUIRED;
   return null;
 }
 

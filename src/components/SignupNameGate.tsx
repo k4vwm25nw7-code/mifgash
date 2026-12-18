@@ -1,11 +1,10 @@
-import { usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useAccount } from '@/lib/account';
 import { renameStudent, setMyName } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { accountNameError, isPlaceholderName, signupNameHint } from '@/lib/domain';
+import { accountNameError, isPlaceholderName } from '@/lib/domain';
 import { clearSignupName } from '@/lib/signupName';
 
 import { Button } from './Button';
@@ -25,7 +24,6 @@ export function SignupNameGate() {
   const hold = useSignupNameHold(userId);
   const account = useAccount();
   const profile = account.account?.profiles.find((p) => p.id === account.profileId) ?? null;
-  const hint = signupNameHint(usePathname());
   const named = !!profile && !isPlaceholderName(profile.name);
 
   useEffect(() => {
@@ -37,16 +35,15 @@ export function SignupNameGate() {
   return (
     <View style={styles.cover}>
       {account.loading || hold === true && !account.account && !account.failed ? (
-        <ScreenShell title="איך קוראים לך?" subtitle="השם נדרש לפני שממשיכים" back={null}>
+        <ScreenShell title="איך קוראים לך?" back={null}>
           <LoadingState label="טוענים את החשבון" />
         </ScreenShell>
       ) : account.failed || !profile ? (
-        <ScreenShell title="איך קוראים לך?" subtitle="השם נדרש לפני שממשיכים" back={null}>
+        <ScreenShell title="איך קוראים לך?" back={null}>
           <ErrorState message="לא הצלחנו לטעון את החשבון" onRetry={() => void account.refresh()} />
         </ScreenShell>
       ) : (
         <NameForm
-          hint={hint}
           userId={userId}
           profileId={profile.id}
           onSaved={async () => {
@@ -60,12 +57,10 @@ export function SignupNameGate() {
 }
 
 function NameForm({
-  hint,
   userId,
   profileId,
   onSaved,
 }: {
-  hint: string;
   userId: string;
   profileId: string;
   onSaved: () => Promise<void>;
@@ -95,8 +90,8 @@ function NameForm({
   }
 
   return (
-    <ScreenShell title="איך קוראים לך?" subtitle="השם נדרש לפני שממשיכים" back={null}>
-      <Section hint={hint}>
+    <ScreenShell title="איך קוראים לך?" back={null}>
+      <Section>
         <Field label="שם" value={name} onChangeText={setName} maxLength={60} error={error ?? undefined} />
         <Button title="המשך" onPress={() => void save()} busy={busy} block />
       </Section>
