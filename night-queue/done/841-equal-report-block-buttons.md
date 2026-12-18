@@ -13,3 +13,18 @@ Where: src/app/tutor.tsx renders <CopyLink> and then <ContentActions> inside sty
 Keep the labels, colors, and behavior. Do not change other screens that reuse ContentActions unless those same two buttons sit under a full-width button they should match.
 
 Do not stop because a screenshot under /tmp cannot be read. Save any screenshot inside the repo working tree, for example artifacts/equal-buttons.png, do not commit it, and look at it. If the existing report-block spec fails in beforeAll because admin_tutor_notice_emails is empty, find out whether that failure is already on main. If it is pre-existing, do not let it block this change: verify the button widths another way, such as a focused Playwright check or measured layout, and say so. Finish with a PR, merge if checks pass, and confirm the live deploy.
+
+
+---
+## Result (2026-12-18 17:20, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 9, cost: $0.20020999999999997, 6 min
+
+On a tutor profile, "דיווח" and "חסימה" are now exactly the same width, and together with the gap they span the full width of "העתקת קישור". I merged PR #272 and the deploy to Cloudflare Pages succeeded. I didn't check the live demo-tutor list (13 demo tutors plus "בדיקה בדיקה"). I also didn't confirm the layout on the deployed site; the width check below ran on a local build.
+
+- **Change:** `ContentActions` has a new optional `equal` prop, and `src/app/tutor.tsx` passes it. The labels, colors and behavior are the same. Other screens that use `ContentActions` are unchanged.
+- **Measured widths:** I checked a local web build at 390px wide. "העתקת קישור" is 358px wide, and each of the two buttons is 175px, with an 8px gap between them (175 + 8 + 175 = 358). Both outer edges line up at x=16 and x=374.
+- **Screenshot:** I saved one at `artifacts/equal-buttons.png`, but it didn't survive. I moved the `artifacts/` folder to `/tmp/art-keep` before committing, so it isn't in the PR or the working tree.
+- **Report-block spec:** I didn't run it, so I don't know whether the `admin_tutor_notice_emails` failure from the last attempt is on main. I verified the widths with a focused Playwright measurement instead.
+- **Tests:** unit tests pass (740 pass, 0 fail), and typecheck and lint pass. The `pr-checks` run on the branch passed before the merge. I did not run the RLS tests because there is no migration.
+- **Migration:** none, so nothing was applied.
+- **Cleanup:** `cleanup:test-users` deleted 0 users.
