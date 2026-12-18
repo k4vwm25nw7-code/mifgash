@@ -1,8 +1,11 @@
 {
- "attempts": 0,
- "status": "dispatched",
- "dispatched_at": 1797607571.2710748,
- "next_engine": "claude",
- "dispatches": 1,
- "updated": "2026-12-18T15:26:14Z"
+  "attempts": 1,
+  "status": "running",
+  "dispatched_at": 1797607571.2710748,
+  "next_engine": "claude",
+  "dispatches": 1,
+  "updated": "2026-12-18T15:27:28Z",
+  "engine": "claude",
+  "run_id": "50326411509",
+  "reason": ""
 }
