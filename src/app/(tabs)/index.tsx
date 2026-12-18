@@ -815,7 +815,7 @@ export default function Browse() {
               accessible={false}
               importantForAccessibility="no"
             />
-            <Text style={styles.wordmark}>Comen</Text>
+            <Text style={styles.wordmark}>COMEN</Text>
           </View>
           <View style={styles.barActions}>
             <Animated.View
@@ -1060,7 +1060,7 @@ const styles = StyleSheet.create({
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   logo: { width: 30, height: 30 },
-  wordmark: { ...type.heading, fontSize: 22, lineHeight: 28, color: colors.onPrimary },
+  wordmark: { ...type.heading, fontFamily: 'Rowdies', fontWeight: '400', fontSize: 22, lineHeight: 28, color: colors.onPrimary },
   barActions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   // Overlays the compact buttons on the left edge, so the faded pill takes no layout width.
   joinSlot: { position: 'absolute', end: 0, top: 0, bottom: 0, justifyContent: 'center' },

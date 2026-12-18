@@ -166,6 +166,12 @@ export default function RootLayout() {
         { path: Heebo_900Black, weight: 900, display: FontDisplay.SWAP },
       ],
     },
+    {
+      fontFamily: 'Rowdies',
+      fontDefinitions: [
+        { path: require('@/assets/fonts/Rowdies-Regular.ttf'), weight: 400, display: FontDisplay.SWAP },
+      ],
+    },
   ]);
   return (
     <WebChunkRecovery>
