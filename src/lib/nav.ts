@@ -65,6 +65,12 @@ export function navItems({ signedIn, role, roleLoading, isAdmin }: Viewer): NavE
   return admin;
 }
 
+// Where back goes from a screen in the profile menu opened with no history:
+// a pro returns to the profile tab; null keeps the default back to search.
+export function menuBackFallback(role: Role | null): '/profile' | null {
+  return role === 'tutor' ? '/profile' : null;
+}
+
 // The `/login?next=` target: only paths inside the app, never another origin.
 // A repeated query param arrives as an array; its first value is used.
 const CONTROL_CHARS = /[\u0000-\u001F\u007F\u2028\u2029]/;

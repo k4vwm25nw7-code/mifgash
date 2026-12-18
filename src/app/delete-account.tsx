@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { ContactLine } from '@/components/LegalPage';
-import { ScreenShell } from '@/components/ScreenShell';
+import { menuBack, ScreenShell } from '@/components/ScreenShell';
 import { Banner, Section } from '@/components/Section';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { LoadingState } from '@/components/States';
@@ -131,7 +131,7 @@ export default function DeleteAccountScreen() {
 
   if (loading || roleLoading || (session && family.loading)) {
     return (
-      <ScreenShell title="מחיקת חשבון" subtitle="לא ניתן לשחזר">
+      <ScreenShell title="מחיקת חשבון" subtitle="לא ניתן לשחזר" back={menuBack(role)}>
         <LoadingState label="טוענים" sections={2} />
       </ScreenShell>
     );
@@ -139,7 +139,7 @@ export default function DeleteAccountScreen() {
 
   if (!session) {
     return (
-      <ScreenShell title="מחיקת חשבון" subtitle="לא ניתן לשחזר">
+      <ScreenShell title="מחיקת חשבון" subtitle="לא ניתן לשחזר" back={menuBack(role)}>
         <SignInPrompt message="כדי למחוק חשבון יש להתחבר תחילה." next="/delete-account" />
         <Section title="איך מוחקים חשבון">
           <BulletList items={SIGNED_OUT.steps} />
@@ -177,7 +177,7 @@ export default function DeleteAccountScreen() {
   }
 
   return (
-    <ScreenShell title="מחיקת חשבון" subtitle="לא ניתן לשחזר">
+    <ScreenShell title="מחיקת חשבון" subtitle="לא ניתן לשחזר" back={menuBack(role)}>
       <Section title="מה יימחק">
         <BulletList items={copy.deleted} />
       </Section>
