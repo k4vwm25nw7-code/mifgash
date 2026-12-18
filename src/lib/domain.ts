@@ -2845,29 +2845,21 @@ export type Occurrence = {
 export const STUDENT_NAME_MAX = 60;
 export const LESSON_NOTE_MAX = 500;
 
-export type TutorStudentInput = { name: string; phone: string; parent_name: string; parent_phone: string };
-export type TutorStudentFields = Pick<TutorStudent, 'name' | 'phone' | 'parent_name' | 'parent_phone'>;
+export type TutorStudentInput = { name: string; phone: string };
+export type TutorStudentFields = Pick<TutorStudent, 'name' | 'phone'>;
 
-// Validates and normalizes the student form; phones are optional Israeli mobiles.
+// Validates and normalizes the student form; the phone is an optional Israeli mobile.
 export function tutorStudentError(
   input: TutorStudentInput,
 ): { fields: TutorStudentFields } | { error: string; field: keyof TutorStudentInput } {
   const name = input.name.trim();
   if (!name) return { error: 'יש להזין שם', field: 'name' };
   if (name.length > STUDENT_NAME_MAX) return { error: `השם ארוך מדי (עד ${STUDENT_NAME_MAX} תווים)`, field: 'name' };
-  const parentName = input.parent_name.trim();
-  if (parentName.length > STUDENT_NAME_MAX) {
-    return { error: `השם ארוך מדי (עד ${STUDENT_NAME_MAX} תווים)`, field: 'parent_name' };
-  }
-  const phones: { phone: string | null; parent_phone: string | null } = { phone: null, parent_phone: null };
-  for (const field of ['phone', 'parent_phone'] as const) {
-    const raw = input[field].trim();
-    if (!raw) continue;
-    const result = normalizeIsraeliPhone(raw);
-    if ('error' in result) return { error: result.error, field };
-    phones[field] = result.phone;
-  }
-  return { fields: { name, parent_name: parentName, ...phones } };
+  const raw = input.phone.trim();
+  if (!raw) return { fields: { name, phone: null } };
+  const result = normalizeIsraeliPhone(raw);
+  if ('error' in result) return { error: result.error, field: 'phone' };
+  return { fields: { name, phone: result.phone } };
 }
 
 function occurrenceAt(s: LessonSeries, day: string, start: Date, entry: LessonEntry | undefined): Occurrence {

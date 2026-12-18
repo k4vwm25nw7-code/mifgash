@@ -17,16 +17,11 @@ export type WhatsAppDraftInput = {
 
 const STORED_PHONE = /^\+9725\d{8}$/;
 
-// The number the draft opens. A parent number wins when both are saved:
-// the text is the note to the household. An empty or invalid value is no phone.
-export function contactPhone(
-  contact: { phone?: string | null; parent_phone?: string | null } | null | undefined,
-): string | null {
-  const parent = contact?.parent_phone?.trim() ?? '';
+// The number the draft opens: the student's own phone. An empty or invalid
+// value is no phone.
+export function contactPhone(contact: { phone?: string | null } | null | undefined): string | null {
   const own = contact?.phone?.trim() ?? '';
-  if (STORED_PHONE.test(parent)) return parent;
-  if (STORED_PHONE.test(own)) return own;
-  return null;
+  return STORED_PHONE.test(own) ? own : null;
 }
 
 function nameInMessage(name: string): string {

@@ -335,8 +335,6 @@ function StudentCard({ tutorId, id }: { tutorId: string; id: string }) {
 
       <Section title="פרטי קשר">
         <Detail label="טלפון" value={student.phone ? formatIsraeliPhone(student.phone) : null} />
-        <Detail label="הורה" value={student.parent_name || null} />
-        <Detail label="טלפון של ההורה" value={student.parent_phone ? formatIsraeliPhone(student.parent_phone) : null} />
         <View style={ui.row}>
           <Button title="עריכת פרטים" variant="secondary" onPress={() => setEditing(mount(null))} disabled={busy} />
           <Button title="שליחת קישור" variant="secondary" onPress={() => void sendLink()} disabled={!shareUrl} />

@@ -101,10 +101,11 @@ describe('whatsAppDraftMessage', () => {
 });
 
 describe('contact phone and link', () => {
-  it('prefers the parent number, then the student number, and rejects anything else', () => {
-    assert.equal(contactPhone({ phone: '+972501234567', parent_phone: '+972521234567' }), '+972521234567');
-    assert.equal(contactPhone({ phone: '+972501234567', parent_phone: null }), '+972501234567');
-    assert.equal(contactPhone({ phone: '0501234567', parent_phone: '' }), null);
+  it('uses the student number only, and rejects anything else', () => {
+    assert.equal(contactPhone({ phone: '+972501234567', parent_phone: '+972521234567' } as never), '+972501234567');
+    assert.equal(contactPhone({ phone: null, parent_phone: '+972521234567' } as never), null);
+    assert.equal(contactPhone({ phone: '+972501234567' }), '+972501234567');
+    assert.equal(contactPhone({ phone: '0501234567' }), null);
     assert.equal(contactPhone(null), null);
   });
 
