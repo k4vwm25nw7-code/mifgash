@@ -13,3 +13,26 @@ TASK: UI request from Gilad on the profile tab (src/app/(tabs)/profile.tsx). The
 5. Do not add an explanation under the row title.
 
 Finish with a PR, merge if pr-checks pass, and confirm the Cloudflare Pages deploy.
+
+
+---
+## Result (2026-12-18 17:51, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 21, cost: $0.30177459999999995, 7 min
+
+The add-email row on the profile tab is now collapsed until pressed. I merged PR #282 and the Cloudflare Pages deploy succeeded.
+
+- **Collapsed row:** when the account has no email, you see one row labeled "הוספת מייל" with a chevron, and nothing under it. The explanation, the email field and "שליחת קוד" stay hidden until you press it.
+- **Open and close:** pressing the row opens the existing form in place, and pressing it again closes it. Once a code is sent, the code step stays visible and doesn't collapse by itself.
+- **Phone section:** "הוספת מספר טלפון" is unchanged.
+- **Where:** the change is in `src/app/(tabs)/profile.tsx`. I also updated the add-email test in `tests/e2e/whatsapp-login.spec.mjs` for the new closed-then-open flow.
+- **Row styling:** it uses the same card look as "מלמדים או מאמנים?", but I wrote it inline rather than reusing an existing component.
+
+**Tests:**
+- Unit tests: 741 pass, 0 fail.
+- Typecheck and lint pass.
+- `pr-checks` passed on the branch after the rebase onto main.
+- I did not run the Playwright specs, including the updated add-email test, so the new row behavior is untested end to end.
+
+I made no migration, so nothing was applied to the database. I didn't run the live check of the 13 demo tutors plus the real profile, or `npm run cleanup:test-users`.
+
+Brief: 940-collapse-add-email
