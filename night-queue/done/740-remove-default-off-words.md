@@ -8,3 +8,18 @@ TASK: On the profile tab ("פרופיל"), in the "עדכונים" section, remo
 Keep the rest of the hint exactly: "אחרי אישור, עדכונים נשלחים בווטסאפ כשיש מספר מאומת. בלי אישור הם נשארים באפליקציה, או נשלחים למייל אם הוספתם מייל."
 If lane 720 already removed or shortened this hint, remove "ברירת המחדל כבויה" if it is still there, and do not restore text that 720 removed. Do not change anything else.
 Update tests that assert the old string. Pass tsc, lint, unit tests, relevant e2e specs, and pr-checks.yml, squash-merge to main, and confirm the Cloudflare Pages deploy succeeds.
+
+
+---
+## Result (2026-12-18 12:32, lane, claude, attempt 1)
+Status: success, engine: claude, turns: 7, cost: $0.1387971, 4 min
+
+I removed "ברירת המחדל כבויה." from the "עדכונים" hint on the profile tab. The rest of the hint is unchanged. The only edit is one line in `src/app/(tabs)/profile.tsx`.
+
+- **PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/262, squash-merged to main. No other file contained the old string, so no tests needed updating.
+- **Migration:** none, so nothing was applied to live.
+- **Tests:** `tsc` and lint passed. Unit tests passed (747 pass, 0 fail). `pr-checks.yml` passed on the branch, and the branch was already up to date with main.
+- **Not run:** I skipped the Playwright e2e specs. The change is copy only, and no test referenced the string.
+- **Deploy:** I triggered `deploy.yml` on main and it finished successfully.
+- **Cleanup:** `npm run cleanup:test-users` deleted 0 users.
+- **Not checked:** I didn't check the live public search for the 13 demo tutors plus the real approved profile.
