@@ -13,11 +13,12 @@ import { LegalLinks } from '@/components/LegalPage';
 import { LoginForm } from '@/components/LoginForm';
 import { ScreenShell } from '@/components/ScreenShell';
 import { InAppNotices } from '@/components/InAppNotices';
+import { FilterSheet, type BrowseQuery } from '@/components/FilterSheet';
 import { Section } from '@/components/Section';
 import { Skeleton, useShimmer } from '@/components/Skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { colors, fonts, radius, space, type, ui } from '@/components/theme';
-import { deleteTutorAlert, disconnectGoogleCalendar, fetchLocalities, getCalendar, getGoogleCalendarStatus, getTutor, getWeeklyDigestOptIn, getWhatsappOptIn, googleCalendarConnectForm, listBlockedUsers, listTutorAlerts, removeBlock, setWeeklyDigestOptIn, setWhatsappOptIn, subscribeWhatsappConsent, type TutorAlert, type UserBlock } from '@/lib/api';
+import { createTutorAlert, deleteTutorAlert, disconnectGoogleCalendar, fetchLocalities, getCalendar, getGoogleCalendarStatus, getTutor, getWeeklyDigestOptIn, getWhatsappOptIn, googleCalendarConnectForm, listBlockedUsers, listTutorAlerts, removeBlock, setWeeklyDigestOptIn, setWhatsappOptIn, subscribeWhatsappConsent, type TutorAlert, type UserBlock } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { isEmail, isSixDigitCode, otpErrorMessage, RESEND_SECONDS } from '@/lib/authFlow';
 import { accountDisplayName, accountLabel, formatIsraeliPhone, hiddenFromSearch, normalizeIsraeliPhone, shareMessage, shareProfileLinkHint, shortTutorUrl, tutorDomains, type Locality, type Tutor } from '@/lib/domain';
@@ -25,7 +26,8 @@ import { useAccount } from '@/lib/account';
 import { addContact, verifyAddContact, type Channel } from '@/lib/otp';
 import { navItems, type NavLink } from '@/lib/nav';
 import { GCAL_COPY, gcalBannerText, gcalCardState, gcalQueryFeedback, type CalendarAudience, type GcalBanner } from '@/lib/googleCalendar';
-import { alertSummary } from '@/lib/tutorAlerts';
+import { alertSummary, browseQueryToAlertPayload } from '@/lib/tutorAlerts';
+import { useToday } from '@/lib/useToday';
 import { formatDate } from '@/lib/format';
 import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
 
@@ -244,12 +246,17 @@ function Row({ label, onPress, danger }: { label: string; onPress: () => void; d
 
 // The profile tab: the sign-in form, or the account with the menu's rows and sign-out.
 function TutorAlertsSection() {
+  const today = useToday();
   const [alerts, setAlerts] = useState<TutorAlert[] | null>(null);
   const [localities, setLocalities] = useState<Locality[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [query, setQuery] = useState<BrowseQuery>({});
+  const [alertBusy, setAlertBusy] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const byId = useCallback(
     (id: number | null) => (id != null ? localities?.find((l) => l.id === id)?.name_he : undefined),
     [localities],
@@ -291,8 +298,34 @@ function TutorAlertsSection() {
     }
   };
 
+  const saveAlert = async () => {
+    setAlertBusy(true);
+    setCreateError(null);
+    try {
+      await createTutorAlert(browseQueryToAlertPayload(query));
+      setSheetOpen(false);
+      setQuery({});
+      setAttempt((n) => n + 1);
+    } catch {
+      setCreateError('לא ניתן ליצור את ההתראה. נסו שוב.');
+    } finally {
+      setAlertBusy(false);
+    }
+  };
+
   return (
-    <Section title="ההתראות שלי">
+    <Section
+      title="ההתראות שלי"
+      action={
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="צור התראה"
+          onPress={() => setSheetOpen(true)}
+          hitSlop={8}
+          style={({ pressed }) => [styles.createAlert, pressed && styles.rowPressed]}>
+          <Text style={styles.createAlertLabel}>צור</Text>
+        </Pressable>
+      }>
       {loadFailed ? (
         <ErrorState message="לא ניתן לטעון את ההתראות." onRetry={retry} />
       ) : alerts === null ? (
@@ -300,7 +333,7 @@ function TutorAlertsSection() {
           <SkeletonRows count={2} />
         </LoadingState>
       ) : alerts.length === 0 ? (
-        <EmptyState title="אין התראות שמורות." hint='התראות על בעלי מקצוע חדשים נוצרות מתוך חיפוש בעלי מקצוע, בלחיצה על "יצירת התראה".' />
+        <EmptyState title="אין התראות שמורות." hint='אפשר ליצור התראה כאן בלחיצה על "צור", או מתוך חיפוש בעלי מקצוע.' />
       ) : (
         <View style={styles.list}>
           {alerts.map((a) => (
@@ -324,6 +357,26 @@ function TutorAlertsSection() {
           ) : null}
         </View>
       )}
+      {createError ? (
+        <Text role="alert" style={[styles.danger, styles.alertError]}>
+          {createError}
+        </Text>
+      ) : null}
+      <FilterSheet
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        query={query}
+        onChange={setQuery}
+        today={today}
+        count={null}
+        failed={false}
+        locality={query.locality !== undefined ? (localities?.find((l) => l.id === query.locality) ?? null) : null}
+        onPickLocality={(locality) => setQuery((prev) => ({ ...prev, locality: locality.id }))}
+        onClearLocality={() => setQuery((prev) => ({ ...prev, locality: undefined }))}
+        onClearAll={() => setQuery({})}
+        onSaveAlert={() => void saveAlert()}
+        alertBusy={alertBusy}
+      />
     </Section>
   );
 }
@@ -382,7 +435,7 @@ function WhatsappNoticesSection({ userId, embedded }: { userId: string; embedded
           aria-checked={value}
           disabled={busy}
           onPress={() => void toggle()}
-          style={({ pressed }) => [styles.alertRow, styles.flush, pressed && styles.rowPressed]}>
+          style={({ pressed }) => [styles.alertRow, styles.flush, styles.noticeRow, pressed && styles.rowPressed]}>
           <Text style={styles.label}>קבלת עדכונים בווטסאפ</Text>
           <Text style={[styles.pill, value ? styles.pillOn : styles.pillOff]}>{value ? 'פעיל' : 'כבוי'}</Text>
         </Pressable>
@@ -749,7 +802,6 @@ export default function Profile() {
           </View>
           <View style={styles.accountText}>
             {displayName ? <Text style={styles.accountName}>{displayName}</Text> : null}
-            <Text style={ui.muted}>התחברת עם</Text>
             <Text style={[styles.email, styles.emailBreak]}>{accountLabel(session.user)}</Text>
           </View>
         </View>
@@ -821,6 +873,18 @@ const styles = StyleSheet.create({
   },
   // A lone setting row lines up with its section title.
   flush: { paddingHorizontal: 0 },
+  // Extra room under the WhatsApp status pill, away from the email row below.
+  noticeRow: { paddingBottom: space.md, paddingTop: space.xs },
+  createAlert: {
+    minHeight: 32,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  createAlertLabel: { ...type.small, fontWeight: fonts.bold, color: colors.primary },
   alertDelete: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space.sm },
   alertError: { ...type.small, paddingHorizontal: space.md, paddingBottom: space.sm },
   row: {
