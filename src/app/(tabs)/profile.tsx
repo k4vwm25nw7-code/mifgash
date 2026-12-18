@@ -46,6 +46,7 @@ function AddContactSection({ channel }: { channel: Channel }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
   const [wait, startWait] = useCountdown();
   const title = isPhone ? 'הוספת מספר טלפון' : 'הוספת מייל';
 
@@ -126,9 +127,9 @@ function AddContactSection({ channel }: { channel: Channel }) {
     );
   }
 
-  return (
+  const form = (
     <Section
-      title={title}
+      title={isPhone ? title : undefined}
       hint={
         isPhone
           ? 'לחשבון הזה אין עדיין טלפון. מוסיפים מספר, ומכאן ההתחברות היא בקוד ב-SMS. מספר ששייך לחשבון אחר לא ימוזג.'
@@ -148,6 +149,23 @@ function AddContactSection({ channel }: { channel: Channel }) {
       />
       <Button title="שליחת קוד" onPress={() => void requestCode()} busy={busy} block />
     </Section>
+  );
+  if (isPhone) return form;
+
+  return (
+    <View style={styles.collapsed}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        aria-expanded={open}
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((v) => !v)}
+        style={({ pressed }) => [styles.toggleRow, pressed && styles.rowPressed]}>
+        <Text style={styles.label}>{title}</Text>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
+      </Pressable>
+      {open ? form : null}
+    </View>
   );
 }
 
@@ -741,6 +759,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   rowPressed: { backgroundColor: colors.surface },
+  collapsed: { gap: space.md },
+  toggleRow: {
+    ...ui.card,
+    minHeight: 52,
+    paddingHorizontal: space.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   label: { ...type.body, fontWeight: fonts.medium, color: colors.text },
   pill: {
     ...type.body,
