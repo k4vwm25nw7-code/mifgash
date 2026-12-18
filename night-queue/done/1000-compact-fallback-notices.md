@@ -21,3 +21,16 @@ Make each notice a compact row:
 Add a unit test for turning a stored email-style body into the short line.
 
 Finish with a PR, merge if pr-checks pass, and confirm the Cloudflare Pages deploy.
+
+
+---
+## Result (2026-12-18 19:30, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 15 min
+
+I'll start by reading the proposal and the current in-app notice UI so the compact rows match the existing fallback behavior.The notices are full email cards on the profile. I'll turn each stored message into one short line and keep dismiss on that same row.Unread fallback notices on the profile are now one compact row each. The row shows the point of the notice plus the lesson name, day, and time when those are in the stored text. "הבנתי" sits on that same row and still marks the notice read. Several unread notices stack with a small gap. WhatsApp and email content are unchanged.
+
+PR: https://github.com/k4vwm25nw7-code/mifgash/pull/304  
+Merged: yes (squash). No migration.  
+Tests: unit 763 passed, 0 failed. Playwright `in-app-notices` 2 passed. `pr-checks` on the branch passed.  
+Deploy: "Deploy to Cloudflare Pages" on main succeeded (run 50349652119).  
+Public search: 13 demo tutors plus "בדיקה בדיקה" (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`). `cleanup:test-users` deleted 0 users. Nothing open.
