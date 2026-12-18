@@ -316,6 +316,7 @@ async function growToContent(cdp, viewport) {
 }
 
 // before: optional async step after waitFor (tap, scroll), then waitAfter.
+// absent: texts the shot must not show.
 // fullHeight: capture the whole page instead of one phone screen.
 // Scrolls the leaf element whose text is exactly text to the top of the viewport.
 async function scrollToText(cdp, text) {
@@ -338,6 +339,7 @@ async function shoot(
     waitFor,
     before,
     waitAfter = [],
+    absent = [],
     fullHeight = false,
     images = true,
     viewport = VIEWPORT,
@@ -346,7 +348,7 @@ async function shoot(
 ) {
   await cdp.send('Emulation.setDeviceMetricsOverride', viewport);
   await navigate(cdp, '');
-  await waitForText(cdp, ['Comen']);
+  await waitForText(cdp, ['COMEN']);
   // The origin check runs in the same evaluation as the write, so a redirect
   // after load cannot receive the session.
   const injected = await cdp.eval(`(() => {
@@ -363,6 +365,8 @@ async function shoot(
     await before();
     await waitForText(cdp, waitAfter);
   }
+  const shown = await cdp.eval(`(${JSON.stringify(absent)}).filter((t) => document.body.innerText.includes(t))`);
+  if (shown.length) throw new Error(`${name} shows text it must not: ${shown.join(', ')}`);
   if (fullHeight) await growToContent(cdp, viewport);
   if (images) await waitForImages(cdp);
   await sleep(500, undefined, { signal });
@@ -374,7 +378,8 @@ async function shoot(
 
 // The dashboard and admin show examples, never real booking notes.
 const PENDING_NAME = 'אורי גולן';
-const FIXTURE_TUTOR_NAME = 'מורה לצילום מסך';
+// Store listings show a plain name instead of the screenshot label.
+const FIXTURE_TUTOR_NAME = args.store ? 'מיכל שגיא' : 'מורה לצילום מסך';
 const FIXTURE_NOTE = 'היי, אשמח לשיעור הכנה לבגרות 5 יחידות במתמטיקה.';
 const FIXTURE_CONTACT = { phone: '+972500000000', email: 'screenshot-tutor@example.com', whatsapp: '+972500000000' };
 const TUTOR_FIELDS = {
@@ -497,7 +502,8 @@ function buildFixtures(demos, demoCalendar, { tutor, student: studentUser }, lea
       id: fixtureId(300 + i),
       student_profile_id: fixtureId(400 + (i % 3)),
       student_name: students[i % 3],
-      booked_by_name: i % 3 === 1 ? FAMILY_PARENT_NAME : '',
+      // Store shots skip the family-era "booked by a parent" line.
+      booked_by_name: i % 3 === 1 && !args.store ? FAMILY_PARENT_NAME : '',
       tutor_id: tutor.id,
       lesson_type_id: lt.id,
       starts_at: start.toISOString(),
@@ -775,6 +781,10 @@ async function serveFixtures(cdp, demos, fx, users) {
           rows = list.slice(offset, offset + limit);
         }
       }
+      // The fixture pro keeps no private student list, weekly series or lesson marks.
+      if (['tutor_students', 'tutor_lesson_series', 'tutor_lesson_entries', 'booking_lesson_marks'].includes(table)) {
+        rows = [];
+      }
       if (['lesson_types', 'availability_rules', 'time_off'].includes(table)) {
         if (tutorFilter) rows = fx.calendars[tutorFilter]?.[table] ?? [];
         else if (table === 'lesson_types' && id?.startsWith('eq.')) {
@@ -784,6 +794,12 @@ async function serveFixtures(cdp, demos, fx, users) {
       // getMyRole asks for a single object, not an array.
       if (table === 'profiles' && roles.has(id) && params.get('select') === 'role,is_admin') {
         rows = { role: roles.get(id), is_admin: false };
+      }
+      if (table === 'profiles' && roles.has(id) && params.get('select') === 'whatsapp_opt_in') rows = { whatsapp_opt_in: false };
+      if (table === 'in_app_notices') rows = [];
+      // Already asked about WhatsApp notices, so the one-time prompt stays closed.
+      if (table === 'profiles' && roles.has(id) && params.get('select') === 'whatsapp_opt_in,whatsapp_prompted_at') {
+        rows = { whatsapp_opt_in: false, whatsapp_prompted_at: new Date().toISOString() };
       }
       // Single tutor (eq.) or the confirmed tutors of a student (in.(...)).
       if (table === 'tutor_private' && tutorFilter) {
@@ -837,6 +853,12 @@ async function serveFixtures(cdp, demos, fx, users) {
       if (pathname === '/rest/v1/rpc/tutors_available_on') rows = fx.availableOnSearchDay;
       if (pathname === '/rest/v1/rpc/tutors_available_week') rows = fx.availableThisWeek;
       if (pathname === '/rest/v1/rpc/my_reviewed_tutors') rows = [];
+      // Fixture users block nobody and hide no reviews.
+      if (pathname === '/rest/v1/rpc/block_relation') rows = 'none';
+      if (['my_google_calendar_status', 'my_student_google_calendar_status'].some((fn) => pathname === `/rest/v1/rpc/${fn}`)) {
+        rows = [{ connected: false, google_email: null, connected_at: null }];
+      }
+      if (['my_blocks', 'users_who_blocked_me', 'hidden_review_ids'].some((fn) => pathname === `/rest/v1/rpc/${fn}`)) rows = [];
       if (pathname === '/rest/v1/rpc/my_reviews') rows = fx.myReviews;
       if (pathname === '/rest/v1/rpc/tutor_stats') rows = fx.tutorStats.slice(offset, offset + Number(params.get('limit') ?? 1000));
       // peekInvite asks for a single object.
@@ -894,7 +916,7 @@ process.once('exit', () => chrome?.kill('SIGKILL'));
 try {
   mkdirSync(args.out, { recursive: true });
   const anon = anonClient();
-  const { data: demos, error: demoError } = await anon
+  const { data: demoRows, error: demoError } = await anon
     .from('tutors')
     .select(
       'id, display_name, photo_url, bio, subjects, levels, bagrut_units, regions, online, in_person, price_ils, status, is_demo, ' +
@@ -906,6 +928,9 @@ try {
     .order('created_at', { ascending: false })
     .order('id', { ascending: false });
   if (demoError) throw new Error('Could not load real demo tutors');
+  // Store shots show the booking flow, which demo tutors do not offer, so the
+  // (local) fixtures serve them as regular pros there.
+  const demos = args.store ? demoRows.map((row) => ({ ...row, is_demo: false })) : demoRows;
   if (demos.length !== 13) throw new Error(`Expected 13 approved demo tutors, got ${demos.length}`);
   const [demo] = demos;
   if (!demo.photo_url || !demo.whatsapp) throw new Error('The first demo tutor has no photo or WhatsApp; run npm run seed');
@@ -931,6 +956,8 @@ try {
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
   await cdp.send('Emulation.setDeviceMetricsOverride', VIEWPORT);
+  // Reduced motion skips the opening handshake intro, which covers the app.
+  await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
 
   const families = familyFixtures(users);
   const fx = {
@@ -954,46 +981,84 @@ try {
   const academicDemo = demos.find((row) => !musicDemos.includes(row));
   if (musicDemos.length === 0 || !academicDemo) throw new Error('Expected academic and music demo tutors; run npm run seed');
 
+  // Google Play / App Store phone shots, in listing order.
   const storeShots = () => [
     {
-      file: '01-browse',
+      file: '01-home',
       opts: {
         path: '',
-        waitFor: [`נמצאו ${demos.length} בעלי מקצוע`, 'כל המקצועות', 'מתי שנוח', demos[0].display_name],
+        session: student.session,
+        waitFor: ['COMEN', `נמצאו ${demos.length} בעלי מקצוע`, 'כל המקצועות', 'חיפוש', 'השיעורים שלי', demos[0].display_name],
       },
     },
     {
-      file: '02-tutor-profile',
+      file: '02-search',
       opts: {
-        path: `tutor?id=${demo.id}`,
-        waitFor: [demo.display_name, '₪', 'ביקורות', 'יצירת קשר'],
+        path: '',
+        session: student.session,
+        waitFor: [`נמצאו ${demos.length} בעלי מקצוע`, 'כל המקצועות'],
+        images: false,
+        before: async () => {
+          await tap(cdp, 'כל המקצועות');
+          await sleep(800, undefined, { signal });
+          await waitForText(cdp, ['מוזיקה', 'לימודים', 'אופן הלימוד']);
+        },
+        waitAfter: ['מחיר לשיעור'],
       },
     },
     {
-      file: '03-slots-booking',
+      file: '03-pro-profile',
       opts: {
         path: `tutor?id=${demo.id}`,
+        session: student.session,
+        waitFor: [demo.display_name, '₪', 'יצירת קשר', 'הזמנת שיעור'],
+      },
+    },
+    {
+      file: '04-booking',
+      opts: {
+        path: `tutor?id=${demo.id}`,
+        session: student.session,
         waitFor: [demo.display_name, 'הזמנת שיעור'],
         before: () => tap(cdp, 'הזמנת שיעור'),
         waitAfter: ['בחירת מועד', 'שעון ישראל'],
       },
     },
     {
-      file: '04-my-lessons',
+      file: '05-my-lessons',
       opts: {
         path: 'my-bookings',
         session: learner.session,
         waitFor: ['השיעורים שלי', 'השיעור הבא', FIXTURE_TUTOR_NAME],
         before: () => tap(cdp, 'מאושר'),
-        waitAfter: ['לקישור התשלום של המורה', 'ביטול השיעור'],
+        waitAfter: ['שינוי מועד', 'לקישור התשלום של בעל המקצוע'],
+        absent: ['הוספה ליומן'],
       },
     },
     {
-      file: '05-tutor-availability',
+      file: '06-pro-dashboard',
       opts: {
-        path: 'availability?section=hours,types',
+        path: 'dashboard',
         session: tutor.session,
-        waitFor: ['שעות פעילות שבועיות', '16:00–19:00', 'שיעור כפול', 'כללי הזמנה'],
+        waitFor: ['לוח ניהול', 'ממתינות לאישור'],
+      },
+    },
+    {
+      file: '07-profile-alerts',
+      opts: {
+        path: 'profile',
+        session: student.session,
+        waitFor: ['ההתראות שלי', 'צור', 'מתמטיקה'],
+        before: async () => {
+          const found = await cdp.eval(`(() => {
+            const button = document.querySelector('[aria-label="צור התראה"]');
+            if (!button) return false;
+            button.scrollIntoView({ block: 'center' });
+            return true;
+          })()`);
+          if (!found) throw new Error('Profile shows no create-alert button');
+          await sleep(400, undefined, { signal });
+        },
       },
     },
   ];
