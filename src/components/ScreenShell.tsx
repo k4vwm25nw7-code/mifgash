@@ -9,7 +9,6 @@ import { menuBackFallback } from '@/lib/nav';
 import { useKeyboardInset } from '@/lib/useKeyboardInset';
 
 import { Glass } from './Glass';
-import { InAppNotices } from './InAppNotices';
 import { WhatsappConsentPrompt } from './WhatsappConsentPrompt';
 import { BackChevron } from './Icon';
 import { PageTitle } from './PageTitle';
@@ -123,7 +122,6 @@ export function ScreenShell({ title, subtitle, summary, back = backToBrowse, foo
             </View>
           </View>
           <View style={styles.body}>
-            <InAppNotices />
             {children}
             <WhatsappConsentPrompt />
           </View>
