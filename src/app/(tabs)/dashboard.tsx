@@ -192,7 +192,7 @@ export default function Dashboard() {
   if (!session) {
     return (
       <Shell>
-        <SignInPrompt message="כדי לראות את לוח הניהול יש להתחבר." />
+        <SignInPrompt message="כדי לראות את לוח הניהול יש להתחבר." next="/dashboard" />
       </Shell>
     );
   }

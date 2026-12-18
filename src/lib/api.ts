@@ -593,30 +593,40 @@ export async function getBusy(tutorId: string, from: Date, to: Date): Promise<Bu
 }
 
 // Without studentProfileId the server picks the caller's only profile.
+// 23P01 is the exclusion constraint. Keep its name in the message so the UI
+// can tell a taken hour from any other failure. The constraint text usually
+// already includes it; a gateway that only sends the code still maps.
+function bookingCallError(error: { message: string; code?: string }): Error {
+  if (error.code === '23P01' && !/bookings_no_overlap/.test(error.message)) {
+    return new Error(`bookings_no_overlap: ${error.message}`);
+  }
+  return new Error(error.message);
+}
+
 export async function bookSlot(
   lessonTypeId: string,
   startsAt: string,
   note: string,
   studentProfileId?: string,
 ): Promise<BookingResult> {
-  return check(
-    await getSupabase()
-      .rpc('book_slot', {
-        p_lesson_type: lessonTypeId,
-        p_starts_at: startsAt,
-        p_note: note.trim(),
-        p_student: studentProfileId ?? null,
-      })
-      .single<BookingResult>(),
-  );
+  const { data, error } = await getSupabase()
+    .rpc('book_slot', {
+      p_lesson_type: lessonTypeId,
+      p_starts_at: startsAt,
+      p_note: note.trim(),
+      p_student: studentProfileId ?? null,
+    })
+    .single<BookingResult>();
+  if (error) throw bookingCallError(error);
+  return data as BookingResult;
 }
 
 export async function rescheduleBooking(bookingId: string, startsAt: string): Promise<BookingResult> {
-  const result = check(
-    await getSupabase()
-      .rpc('reschedule_booking', { p_booking: bookingId, p_starts_at: startsAt })
-      .single<BookingResult>(),
-  );
+  const { data, error } = await getSupabase()
+    .rpc('reschedule_booking', { p_booking: bookingId, p_starts_at: startsAt })
+    .single<BookingResult>();
+  if (error) throw bookingCallError(error);
+  const result = data as BookingResult;
   // The old row is cancelled and a new one takes its place. Delete first, then
   // create, and never block the move on the calendar.
   void (async () => {

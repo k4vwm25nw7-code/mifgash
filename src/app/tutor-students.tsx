@@ -56,7 +56,7 @@ export default function TutorStudentsScreen() {
   if (!session) {
     return (
       <Shell>
-        <SignInPrompt message="כדי לראות את רשימת הקבועים יש להתחבר." />
+        <SignInPrompt message="כדי לראות את רשימת הקבועים יש להתחבר." next="/tutor-students" />
       </Shell>
     );
   }

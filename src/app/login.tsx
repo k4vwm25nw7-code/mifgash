@@ -26,12 +26,13 @@ export default function Login() {
 
   const target = internalPath(next);
   const nameHold = useSignupNameHold(session?.user.id ?? null);
+  // null: storage not read yet. true: the name gate is still in front.
+  const redirecting = !!session && !!target && nameHold !== true;
   useEffect(() => {
-    // null: storage not read yet. true: the name gate is still in front.
     if (session && target && nameHold === false) router.replace(target);
   }, [session, target, nameHold]);
 
-  if (loading) {
+  if (loading || redirecting) {
     return (
       <ScreenShell title="התחברות" subtitle={subtitle}>
         <LoadingState label="טוענים" sections={1} />

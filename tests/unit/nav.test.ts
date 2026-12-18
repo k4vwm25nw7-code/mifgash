@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { hasAdminAccess, internalPath, navItems, tabItems, type NavEntry, type TabEntry } from '../../src/lib/nav.ts';
+import {
+  bookLoginNext,
+  browseLoginNext,
+  hasAdminAccess,
+  internalPath,
+  navItems,
+  tabItems,
+  type NavEntry,
+  type TabEntry,
+} from '../../src/lib/nav.ts';
 
 const labels = (items: (NavEntry | TabEntry)[]) => items.map((i) => ('label' in i ? i.label : 'skeleton'));
 
@@ -96,6 +105,12 @@ describe('internalPath', () => {
   it('accepts paths inside the app', () => {
     assert.equal(internalPath('/family'), '/family');
     assert.equal(internalPath('/tutor?id=1'), '/tutor?id=1');
+    assert.equal(internalPath('/weekly-summary'), '/weekly-summary');
+    assert.equal(internalPath('  /my-bookings  '), '/my-bookings');
+    assert.equal(
+      internalPath('/book?type=abc&start=2026-06-15T10%3A00%3A00.000Z'),
+      '/book?type=abc&start=2026-06-15T10%3A00%3A00.000Z',
+    );
   });
 
   it('refuses other origins and missing values', () => {
@@ -104,6 +119,22 @@ describe('internalPath', () => {
     assert.equal(internalPath('https://evil.example'), null);
     assert.equal(internalPath('//evil.example'), null);
     assert.equal(internalPath('/\\evil.example'), null);
+    assert.equal(internalPath('/%2f%2fevil.example'), null);
+    assert.equal(internalPath('/%5Cevil.example'), null);
+    assert.equal(internalPath('/foo\n/evil.example'), null);
+    assert.equal(internalPath('/\uFF0Fevil.example'), null);
+    assert.equal(internalPath('javascript:alert(1)'), null);
+  });
+
+  it('keeps the booking slot and the search link for the return trip', () => {
+    assert.equal(bookLoginNext(undefined, undefined), '/book');
+    assert.equal(
+      bookLoginNext('type-1', '2026-06-15T10:00:00.000Z'),
+      '/book?type=type-1&start=2026-06-15T10%3A00%3A00.000Z',
+    );
+    assert.equal(browseLoginNext('music', 'online,at_home'), '/?c=music&mode=online%2Cat_home');
+    assert.equal(browseLoginNext('https://evil.example', undefined), '/');
+    assert.equal(browseLoginNext(undefined, undefined), '/');
   });
 
   it('uses the first value of a repeated param', () => {

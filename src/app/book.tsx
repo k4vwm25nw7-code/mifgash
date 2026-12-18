@@ -39,7 +39,15 @@ import {
   type Tutor,
 } from '@/lib/domain';
 import { formatDate, formatTimeRange } from '@/lib/format';
-import { blockedBookingMessage, CONTACT_FORBIDDEN_MESSAGE, forbidsContact, type BlockRelation } from '@/lib/moderation';
+import { bookLoginNext } from '@/lib/nav';
+import {
+  blockedBookingMessage,
+  BLOCK_CHECK_FAILED_MESSAGE,
+  CONTACT_FORBIDDEN_MESSAGE,
+  forbidsContact,
+  settleBlockCheck,
+  type BlockCheck,
+} from '@/lib/moderation';
 
 // Same footprint as the summary card.
 function SummarySkeleton() {
@@ -87,7 +95,7 @@ export default function BookScreen() {
   if (!session) {
     return (
       <Shell>
-        <SignInPrompt message="כדי להזמין שיעור יש להתחבר." />
+        <SignInPrompt message="כדי להזמין שיעור יש להתחבר." next={bookLoginNext(type, start)} />
       </Shell>
     );
   }
@@ -122,11 +130,12 @@ export default function BookScreen() {
   );
 }
 
-type Loaded = { lessonType: LessonType; tutor: Tutor; relation: BlockRelation };
+type Loaded = { lessonType: LessonType; tutor: Tutor; relation: BlockCheck };
 
 function Book({ typeId, start }: { typeId: string; start: string }) {
   const [data, setData] = useState<Loaded | null | undefined>(undefined);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -139,16 +148,20 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
       const lessonType = await getLessonType(typeId);
       const tutor = lessonType ? await getTutor(lessonType.tutor_id) : null;
       if (!lessonType || !tutor) return null;
-      const relation = await blockRelation(tutor.id).catch(() => 'blocked_by' as const);
+      const relation = await settleBlockCheck(blockRelation(tutor.id));
       return { lessonType, tutor, relation };
     })().then(
-      (loaded) => active && setData(loaded),
+      (loaded) => {
+        if (!active) return;
+        setLoadFailed(false);
+        setData(loaded);
+      },
       () => active && setLoadFailed(true),
     );
     return () => {
       active = false;
     };
-  }, [typeId]);
+  }, [typeId, attempt]);
 
   if (result) {
     const confirmed = result.booking_status === 'confirmed';
@@ -180,11 +193,15 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
     );
   }
 
+  const retryLoad = () => {
+    setLoadFailed(false);
+    setData(undefined);
+    setAttempt((n) => n + 1);
+  };
   if (loadFailed) {
     return (
       <Shell>
-        <ErrorState message="לא הצלחנו לטעון את פרטי השיעור. נסו שוב מאוחר יותר." />
-        <FindProButton />
+        <ErrorState message="לא הצלחנו לטעון את פרטי השיעור" onRetry={retryLoad} />
       </Shell>
     );
   }
@@ -203,6 +220,13 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
     );
   }
   const { lessonType, tutor } = data;
+  if (data.relation === 'unknown') {
+    return (
+      <Shell>
+        <ErrorState message={BLOCK_CHECK_FAILED_MESSAGE} onRetry={retryLoad} />
+      </Shell>
+    );
+  }
   if (tutor.status !== 'approved') {
     return (
       <Shell>
@@ -232,7 +256,7 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
     if (invalid) return;
     setBusy(true);
     try {
-      let relation: BlockRelation;
+      let relation: BlockCheck;
       try {
         relation = await blockRelation(tutor.id);
       } catch {

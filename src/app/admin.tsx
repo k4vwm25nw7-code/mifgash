@@ -79,7 +79,7 @@ export default function Admin() {
   if (!session) {
     return (
       <ScreenShell title="ניהול" subtitle={SUBTITLE}>
-        <SignInPrompt message="עמוד הניהול דורש התחברות." />
+        <SignInPrompt message="עמוד הניהול דורש התחברות." next="/admin" />
       </ScreenShell>
     );
   }
