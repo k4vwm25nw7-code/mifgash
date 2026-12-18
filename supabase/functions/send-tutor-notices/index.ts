@@ -811,7 +811,7 @@ Deno.serve(async (req) => {
     const { data: booking, error: bookingError } = await db
       .from('bookings')
       .select(
-        'id, status, cancel_reason, starts_at, ends_at, rescheduled_to, student_profile_id, student_name, tutors(display_name), lesson_types(name)',
+        'id, status, cancel_reason, decline_reason, starts_at, ends_at, rescheduled_to, student_profile_id, student_name, tutors(display_name), lesson_types(name)',
       )
       .eq('id', row.booking_id)
       .maybeSingle();
@@ -914,6 +914,7 @@ Deno.serve(async (req) => {
       lessonName: (booking.lesson_types as any)?.name ?? '',
       studentName: booking.student_name ?? '',
       myLessonsUrl,
+      declineReason: booking.decline_reason ?? null,
     });
 
     const recipients: NoticeRecipient[] = [];

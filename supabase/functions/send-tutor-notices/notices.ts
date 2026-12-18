@@ -381,6 +381,7 @@ export function buildFamilyBookingEmail({
   lessonName,
   studentName,
   myLessonsUrl,
+  declineReason,
 }: {
   kind: FamilyBookingKind;
   tutorName: string;
@@ -391,6 +392,8 @@ export function buildFamilyBookingEmail({
   lessonName: string;
   studentName: string;
   myLessonsUrl: string;
+  /** The tutor's note on a declined request (migration 0084). */
+  declineReason?: string | null;
 }): { subject: string; text: string; html: string } {
   const tutor = tutorName.trim();
   const student = studentName.trim();
@@ -412,6 +415,11 @@ export function buildFamilyBookingEmail({
   } else if (kind === 'declined') {
     summary = `הבקשה לשיעור${tutorPart}${forStudent} לא אושרה.`;
     summaryHtml = `הבקשה לשיעור${tutorPartHtml}${forStudentHtml} לא אושרה.`;
+    const reason = declineReason?.trim();
+    if (reason) {
+      extraPlain = [`סיבת הדחייה: ${reason}`];
+      extraHtml = [pRtl(`סיבת הדחייה: ${escapeHtml(reason)}`)];
+    }
   } else if (kind === 'auto_declined') {
     summary = `${tutorLabel} לא ענה בזמן לבקשה לשיעור${forStudent}. הבקשה נסגרה אוטומטית.`;
     summaryHtml = `${tutorLabelHtml} לא ענה בזמן לבקשה לשיעור${forStudentHtml}. הבקשה נסגרה אוטומטית.`;
@@ -450,8 +458,9 @@ export function buildFamilyBookingEmail({
         ? RETRY_FIND_TUTOR
         : '';
 
-  const plainLines = ['שלום,', '', summary, ...extraPlain];
-  if (kind !== 'tutor_rescheduled') plainLines.push(when);
+  const plainLines = ['שלום,', '', summary];
+  if (kind === 'tutor_rescheduled') plainLines.push(...extraPlain);
+  else plainLines.push(when, ...extraPlain);
   if (retryLine) plainLines.push('', retryLine);
   plainLines.push('', `לצפייה בשיעורים: ${myLessonsUrl}`, '', 'Comen');
   const plain = plainLines.join('\n');
@@ -463,7 +472,7 @@ export function buildFamilyBookingEmail({
     [
       pRtl('שלום,'),
       pRtl(summaryHtml),
-      ...(kind === 'tutor_rescheduled' ? extraHtml : [pRtl(whenHtml)]),
+      ...(kind === 'tutor_rescheduled' ? extraHtml : [pRtl(whenHtml), ...extraHtml]),
       retryLine ? pRtl(retryLine) : '',
       pCenter(`<a href="${escapeHtml(myLessonsUrl)}" style="${btn}">לשיעורים שלי</a>`),
       pRtl('Comen'),

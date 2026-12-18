@@ -2808,7 +2808,7 @@ describe('families', () => {
       'merge_student_profile', 'family_members_drop_empty_family', 'handle_new_user', 'create_booking',
       'book_slot', 'set_booking_status', 'reschedule_booking', 'create_family_invite', 'peek_family_invite',
       'accept_family_invite',
-      'delete_my_account',
+      'delete_my_account', 'decline_booking',
     ];
     const fns = await managementQuery(`
       select p.proname, p.prosecdef, p.proconfig, has_function_privilege('anon', p.oid, 'execute') as anon_exec
@@ -6350,5 +6350,112 @@ describe('child rows of is_test tutors hidden (0079)', () => {
     }
     const fav = await admin.from('favorites').select('tutor_id').eq('tutor_id', tutor.id);
     assert.deepEqual(fav.data, []);
+  });
+});
+
+// Brief 900: a tutor's optional decline reason (migration 0084). Unique prefix
+// so parallel lanes' cleanup does not delete these users; the tutor is is_test
+// and never approved, so it stays out of public search.
+describe('booking decline reason', () => {
+  const made = [];
+  let tutor, student, stranger, moderator;
+
+  async function dr900User(kind) {
+    const email = `test-dr900-${randomUUID()}@example.com`;
+    const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
+    assert.ifError(error);
+    const id = data.user.id;
+    made.push(id);
+    if (kind === 'admin') {
+      assert.ifError((await admin.from('profiles').update({ role: 'admin' }).eq('id', id)).error);
+    }
+    let client;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        ({ client } = await signInAs(admin, email));
+        break;
+      } catch (error) {
+        if (error?.status !== 429 || attempt >= 8) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 30_000));
+      }
+    }
+    if (kind === 'tutor') {
+      assert.ifError((await client.from('tutors').insert({ id, ...DEFAULT_TUTOR, display_name: 'בדיקת דחייה' })).error);
+      assert.ifError((await admin.from('tutors').update({ is_test: true }).eq('id', id)).error);
+      // The login is not the shared throwaway pattern, so the insert queues a real admin mail.
+      assert.ifError(
+        (
+          await admin
+            .from('admin_tutor_notice_emails')
+            .update({ claimed_at: new Date().toISOString(), sent_at: new Date().toISOString() })
+            .eq('tutor_id', id)
+        ).error,
+      );
+    }
+    return { id, email, client };
+  }
+
+  const pending = (hour) =>
+    fixtureBooking({ tutorId: tutor.id, studentId: student.id, startsAt: at(addDays(today, 4), hour), status: 'pending' });
+  const decline = (user, id, reason) => user.client.rpc('decline_booking', { p_booking: id, p_reason: reason });
+  const readReason = async (user, id) => {
+    const { data, error } = await user.client.from('bookings').select('decline_reason').eq('id', id);
+    assert.ifError(error);
+    return data;
+  };
+
+  before(async () => {
+    [tutor, student, stranger, moderator] = await Promise.all([
+      dr900User('tutor'), dr900User('student'), dr900User('student'), dr900User('admin'),
+    ]);
+  });
+
+  after(async () => {
+    const failures = [];
+    for (const id of made) {
+      if (id === '502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa') throw new Error('refusing to delete the protected tutor');
+      const { error } = await admin.auth.admin.deleteUser(id);
+      if (error && error.status !== 404) failures.push(`${id}: ${error.message}`);
+    }
+    if (failures.length) throw new Error(failures.join('\n'));
+  });
+
+  it('declines without a reason: status declined, reason null, family notice queued', async () => {
+    const id = await pending('09:00');
+    assert.ifError((await decline(tutor, id, '   ')).error);
+    assert.equal(await bookingStatus(id), 'declined');
+    assert.deepEqual(await readReason(student, id), [{ decline_reason: null }]);
+    const { data: queued } = await admin.from('family_booking_emails').select('kind').eq('booking_id', id);
+    assert.deepEqual(queued, [{ kind: 'declined' }]);
+  });
+
+  it('stores a trimmed reason that the family, the tutor and an admin read, and a stranger does not', async () => {
+    const id = await pending('11:00');
+    assert.ifError((await decline(tutor, id, '  לא פנוי השבוע  ')).error);
+    assert.equal(await bookingStatus(id), 'declined');
+    for (const user of [student, tutor, moderator]) {
+      assert.deepEqual(await readReason(user, id), [{ decline_reason: 'לא פנוי השבוע' }]);
+    }
+    assert.deepEqual(await readReason(stranger, id), []);
+    const signedOut = await anon.from('bookings').select('decline_reason').eq('id', id);
+    assert.ok(signedOut.error || signedOut.data.length === 0);
+  });
+
+  it('only the booking\'s tutor declines with a reason, only a pending request, up to 500 characters', async () => {
+    const id = await pending('13:00');
+    for (const user of [student, stranger, moderator]) {
+      assert.equal((await decline(user, id, 'סיבה')).error?.code, 'P0002');
+    }
+    assert.equal((await decline(tutor, id, 'א'.repeat(501))).error?.code, '22023');
+    assert.equal(await bookingStatus(id), 'pending');
+
+    const direct = await tutor.client.from('bookings').update({ decline_reason: 'ישירות' }).eq('id', id).select('id');
+    assert.ok(direct.error || (direct.data ?? []).length === 0);
+    const bad = await admin.from('bookings').update({ decline_reason: 'סיבה' }).eq('id', id);
+    assert.equal(bad.error?.code, '23514', 'a reason needs a declined booking');
+
+    assert.ifError((await decline(tutor, id, 'א'.repeat(500))).error);
+    assert.equal((await decline(tutor, id, 'שוב')).error?.code, '22023', 'already declined');
+    assert.equal((await readReason(student, id))[0].decline_reason.length, 500);
   });
 });

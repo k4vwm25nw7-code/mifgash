@@ -53,7 +53,7 @@ async function rows(table, filters) {
 async function tutorBookings() {
   const { data, error } = await admin
     .from('bookings')
-    .select('id, status, cancel_reason, starts_at, rescheduled_to')
+    .select('id, status, cancel_reason, decline_reason, starts_at, rescheduled_to')
     .eq('tutor_id', tutor.id)
     .order('created_at', { ascending: true });
   if (error) throw new Error(error.message);
@@ -131,10 +131,8 @@ test.beforeAll(async ({ browser }) => {
     }),
     'tutor',
   );
-  const notice = await readAndSealOutbox(admin, 'admin_tutor_notice_emails', { tutor_id: tutor.id });
-  expect(notice).toHaveLength(1);
-  expect(notice[0].channel).toBe('email');
-  expect(notice[0].sent_at).toBeNull();
+  // Lane test logins queue no admin new-pro notice (migration 0077).
+  expect(await readAndSealOutbox(admin, 'admin_tutor_notice_emails', { tutor_id: tutor.id })).toEqual([]);
   await hideFromPublicSearch(admin, tutor.id);
 
   assertOk(await admin.from('tutor_private').insert({ tutor_id: tutor.id }), 'private');
@@ -160,6 +158,8 @@ test.beforeAll(async ({ browser }) => {
   const profile = await admin.from('student_profiles').select('id').eq('family_id', member.data.family_id).single();
   assertOk(profile, 'profile');
   profileId = profile.data.id;
+  // A named student, so the pro can approve the request (canApproveStudent).
+  assertOk(await admin.from('student_profiles').update({ name: 'יובל בדיקה' }).eq('id', profileId), 'student name');
 
   tutor.session = await sessionFor(admin, tutor.email);
   adminUser.session = await sessionFor(admin, adminUser.email);
@@ -259,7 +259,9 @@ test('the student cancel queues the pro email and no second family email', async
 
 test('declining a request queues the family declined email', async () => {
   const startsAt = (await freeSlots())[0];
-  const booking = await bookAt(startsAt, 'דחייה');
+  const booking = await bookAt(startsAt, '');
+  // An unnamed request without a note: "דחייה" is full width, the size of "חסימה".
+  assertOk(await admin.from('bookings').update({ student_name: '' }).eq('id', booking.id), 'unnamed request');
   const page = await tutorContext.newPage();
   await page.goto('dashboard');
   await expect(page.getByText('ממתינות לאישור (1)')).toBeVisible();
@@ -268,14 +270,46 @@ test('declining a request queues the family declined email', async () => {
   expect(Math.abs(declineBox.width - blockBox.width)).toBeLessThan(1);
   expect(Math.abs(declineBox.x - blockBox.x)).toBeLessThan(1);
   expect(Math.abs(declineBox.height - blockBox.height)).toBeLessThan(1);
+  // "דחייה" only opens the sheet; "ביטול" there leaves the request pending.
   await page.getByRole('button', { name: 'דחייה', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'לדחות את הבקשה?' });
+  await expect(sheet.getByLabel('סיבת הדחייה (לא חובה)')).toBeVisible();
+  await sheet.getByRole('button', { name: 'ביטול', exact: true }).click();
+  await expect(sheet).toBeHidden();
+  expect((await tutorBookings()).find((row) => row.id === booking.id)?.status).toBe('pending');
+  // Declining without a reason still declines.
+  await page.getByRole('button', { name: 'דחייה', exact: true }).click();
+  await sheet.getByRole('button', { name: 'דחייה', exact: true }).click();
   await expect.poll(async () => (await tutorBookings()).find((row) => row.id === booking.id)?.status).toBe('declined');
+  expect((await tutorBookings()).find((row) => row.id === booking.id)?.decline_reason).toBeNull();
   await page.close();
   const family = await readAndSealOutbox(admin, 'family_booking_emails', { booking_id: booking.id });
   expect(family.map((row) => row.kind)).toEqual(['declined']);
   expect(family[0].sent_at).toBeNull();
   expect(await rows('tutor_cancel_emails', { booking_id: booking.id })).toEqual([]);
   await readAndSealOutbox(admin, 'tutor_booking_emails', { booking_id: booking.id });
+});
+
+test('a decline reason is stored and shown to the student on the declined lesson', async () => {
+  const startsAt = (await freeSlots())[0];
+  const booking = await bookAt(startsAt, 'דחייה עם סיבה');
+  const page = await tutorContext.newPage();
+  await page.goto('dashboard');
+  await page.getByRole('button', { name: 'דחייה', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'לדחות את הבקשה?' });
+  await sheet.getByLabel('סיבת הדחייה (לא חובה)').fill('  אני לא פנוי בשבוע הזה  ');
+  await sheet.getByRole('button', { name: 'דחייה', exact: true }).click();
+  await expect.poll(async () => (await tutorBookings()).find((row) => row.id === booking.id)?.status).toBe('declined');
+  expect((await tutorBookings()).find((row) => row.id === booking.id)?.decline_reason).toBe('אני לא פנוי בשבוע הזה');
+  await page.close();
+  await readAndSealOutbox(admin, 'family_booking_emails', { booking_id: booking.id });
+  await readAndSealOutbox(admin, 'tutor_booking_emails', { booking_id: booking.id });
+
+  const studentPage = await studentContext.newPage();
+  await studentPage.goto('my-bookings');
+  await studentPage.getByRole('radio', { name: /^עברו/ }).click();
+  await expect(studentPage.getByText('סיבת הדחייה: אני לא פנוי בשבוע הזה')).toBeVisible();
+  await studentPage.close();
 });
 
 test('the pro cancel queues the family email and not a mail back to the pro', async () => {
@@ -372,9 +406,8 @@ test('rejecting a pro queues the rejection email', async () => {
     }),
     'rejected tutor',
   );
-  const notice = await readAndSealOutbox(admin, 'admin_tutor_notice_emails', { tutor_id: rejected.id });
-  expect(notice).toHaveLength(1);
-  expect(notice[0].sent_at).toBeNull();
+  // Lane test logins queue no admin new-pro notice (migration 0077).
+  expect(await readAndSealOutbox(admin, 'admin_tutor_notice_emails', { tutor_id: rejected.id })).toEqual([]);
   await hideFromPublicSearch(admin, rejected.id);
 
   const page = await adminContext.newPage();
@@ -426,7 +459,7 @@ test('deleting the student account queues the pro cancel email', async () => {
   try {
     const page = await context.newPage();
     await page.goto('delete-account');
-    await page.getByLabel('אישור').fill('מחק');
+    await page.getByLabel('אישור', { exact: true }).fill('מחק');
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'מחיקת החשבון לצמיתות' }).click();
     await expect(page.getByText('החשבון נמחק')).toBeVisible();
@@ -456,7 +489,7 @@ test('deleting the pro account queues the family email', async () => {
   await tutorPage.goto('profile');
   await tutorPage.getByRole('button', { name: 'מחיקת חשבון' }).click();
   await expect(tutorPage.getByRole('heading', { name: 'מחיקת חשבון' })).toBeVisible();
-  await tutorPage.getByLabel('אישור').fill('מחק');
+  await tutorPage.getByLabel('אישור', { exact: true }).fill('מחק');
   tutorPage.once('dialog', (dialog) => dialog.accept());
   await tutorPage.getByRole('button', { name: 'מחיקת החשבון לצמיתות' }).click();
   await expect(tutorPage.getByText('החשבון נמחק')).toBeVisible();
