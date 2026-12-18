@@ -8,3 +8,26 @@ TASK: Run an end-to-end reliability & edge-case audit and fix real gaps across t
 2. Deep-link & post-login return flow: verify that opening a pro share link (/t?id=...), a booking/alert flow, or a weekly summary link while signed out preserves the intended destination across OTP sign-in and lands the user right back on the target screen instead of dropping them on the home tab. Fix any broken return-to redirects and validate return paths so open redirects are impossible (relative internal paths only).
 3. Network error, offline, and empty/loading states: check Browse, Tutor profile, Booking flow, My Bookings, and Pro Dashboard for unhandled rejections, stuck spinners, or raw English errors; ensure clean Hebrew retry states where missing.
 4. Write focused unit and Playwright e2e tests covering every fix (overlap rejection, deep-link login return, error/retry state). Pass tsc, lint, unit tests, relevant e2e specs, and pr-checks.yml, squash-merge to main (applying purely additive migrations only), and confirm Cloudflare Pages deploy succeeds.
+
+
+---
+## Result (2026-12-18 02:51, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 21 min
+
+I'll audit double-booking, post-login return paths, and error states, then fix only real gaps. First I'll read the phase 2 notes and the booking, login, and empty-state code.Double-booking is already rejected in the database. The real gaps are the overlap message, sign-in links that drop the destination, and booking screens that treat a network failure as a block or offer no retry. I'll fix those.Overlapping bookings were already blocked in the database (`bookings_no_overlap` plus the tutor-row lock in `create_booking`). This change makes that failure readable, and it stops sign-in from dropping people on the home tab.
+
+**What changed**
+- A taken hour now shows **השעה הזו כבר נתפסה, בחרו שעה אחרת**, including exclusion code `23P01`.
+- Signed-out booking, lessons, dashboard, favorites, availability, admin, weekly summary, and pro-student links keep an internal `/login?next=` path. OTP returns there. Scheme, `//`, and encoded-slash targets are rejected.
+- A failed booking load or block check offers a Hebrew retry instead of looking like a block. The availability calendar’s first load can be retried too.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/260  
+**Merged:** yes (squash). No migration, so nothing was applied to the database.  
+**Tests:** `tsc` pass, lint pass, unit tests 747 pass / 0 fail, Playwright `reliability.spec.mjs` 3 pass, `pr-checks.yml` pass.  
+**Deploy:** “Deploy to Cloudflare Pages” on main succeeded (run 50195847382).  
+**Live search:** 13 demo tutors plus **בדיקה בדיקה** (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`) and nothing else. `cleanup:test-users` deleted 0 users.  
+**Open:** nothing.The reliability pass is merged and live.
+
+Pull request [#260](https://github.com/k4vwm25nw7-code/mifgash/pull/260) was squash-merged. Sign-in now returns to the screen that was opened, a taken hour shows **השעה הזו כבר נתפסה, בחרו שעה אחרת**, and a failed booking load can be retried. Overlapping bookings were already blocked in the database, so no migration was added.
+
+The first Playwright run failed on a timing check; the rerun passed 3/3. `pr-checks` passed, and the Cloudflare Pages deploy on main succeeded. Public search shows the 13 demo tutors plus **בדיקה בדיקה** and nothing else.
