@@ -6431,7 +6431,7 @@ describe('booking decline reason', () => {
 
   it('stores a trimmed reason that the family, the tutor and an admin read, and a stranger does not', async () => {
     const id = await pending('11:00');
-    assert.ifError((await decline(tutor, id, '  לא פנוי השבוע  ')).error);
+    assert.ifError((await decline(tutor, id, ' \n\t לא פנוי השבוע \r\n ')).error);
     assert.equal(await bookingStatus(id), 'declined');
     for (const user of [student, tutor, moderator]) {
       assert.deepEqual(await readReason(user, id), [{ decline_reason: 'לא פנוי השבוע' }]);
