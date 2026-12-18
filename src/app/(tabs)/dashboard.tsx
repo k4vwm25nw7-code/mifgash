@@ -627,7 +627,7 @@ function TutorDashboard({ userId }: { userId: string }) {
           {canTransition(b.status, 'confirmed') && canApproveStudent(b.student_name) ? (
             <Button title="אישור" onPress={() => respond(b.id, 'confirmed')} busy={busyId === b.id} />
           ) : null}
-          {canTransition(b.status, 'declined') ? (
+          {canTransition(b.status, 'declined') && full ? (
             <Button
               title="דחייה"
               variant="secondary"
@@ -643,6 +643,9 @@ function TutorDashboard({ userId }: { userId: string }) {
             />
           ) : null}
         </View>
+        {canTransition(b.status, 'declined') && !full ? (
+          <Button title="דחייה" variant="secondary" onPress={() => respond(b.id, 'declined')} disabled={busyId === b.id} block />
+        ) : null}
         <ContentActions
           report={b.note.trim() ? { targetType: 'booking', targetId: b.id } : null}
           block={{ kind: 'booking', bookingId: b.id }}

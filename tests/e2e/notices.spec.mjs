@@ -263,6 +263,11 @@ test('declining a request queues the family declined email', async () => {
   const page = await tutorContext.newPage();
   await page.goto('dashboard');
   await expect(page.getByText('ממתינות לאישור (1)')).toBeVisible();
+  const declineBox = await page.getByRole('button', { name: 'דחייה', exact: true }).boundingBox();
+  const blockBox = await page.getByRole('button', { name: 'חסימה', exact: true }).boundingBox();
+  expect(Math.abs(declineBox.width - blockBox.width)).toBeLessThan(1);
+  expect(Math.abs(declineBox.x - blockBox.x)).toBeLessThan(1);
+  expect(Math.abs(declineBox.height - blockBox.height)).toBeLessThan(1);
   await page.getByRole('button', { name: 'דחייה', exact: true }).click();
   await expect.poll(async () => (await tutorBookings()).find((row) => row.id === booking.id)?.status).toBe('declined');
   await page.close();

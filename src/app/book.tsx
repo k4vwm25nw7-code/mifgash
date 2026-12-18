@@ -173,6 +173,7 @@ function Book({ typeId, start }: { typeId: string; start: string }) {
           <LessonReminderOffer moment="booking" />
           {data ? (
             <AddToCalendar
+              block
               viewer="student"
               booking={{
                 id: result.booking_id,
