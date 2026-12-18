@@ -19,8 +19,8 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
-          supabase functions deploy contact --no-verify-jwt --project-ref splafkvueovbfavyllfd
-          supabase functions deploy google-calendar-auth --no-verify-jwt --project-ref splafkvueovbfavyllfd
-          supabase functions deploy google-calendar-sync --project-ref splafkvueovbfavyllfd
-          supabase functions deploy unsubscribe-tutor-alert --no-verify-jwt --project-ref splafkvueovbfavyllfd
-          supabase functions deploy send-tutor-notices --no-verify-jwt --project-ref splafkvueovbfavyllfd
+          supabase functions deploy --yes contact --no-verify-jwt --project-ref splafkvueovbfavyllfd
+          supabase functions deploy --yes google-calendar-auth --no-verify-jwt --project-ref splafkvueovbfavyllfd
+          supabase functions deploy --yes google-calendar-sync --project-ref splafkvueovbfavyllfd
+          supabase functions deploy --yes unsubscribe-tutor-alert --no-verify-jwt --project-ref splafkvueovbfavyllfd
+          supabase functions deploy --yes send-tutor-notices --no-verify-jwt --project-ref splafkvueovbfavyllfd
