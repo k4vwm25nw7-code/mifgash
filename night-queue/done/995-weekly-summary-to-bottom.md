@@ -20,3 +20,20 @@ Order:
 Do not change what the weekly summary card opens or what the monthly panel shows.
 
 Finish with a PR, merge if pr-checks pass, and confirm the Cloudflare Pages deploy.
+
+
+---
+## Result (2026-12-18 19:06, lane, cursor, attempt 1)
+Status: success, engine: cursor, turns: n/a, cost: n/a, 12 min
+
+I'll start from the tutor dashboard and the phase 2 notes, then move the weekly summary card below the calendar without changing what it opens or what the monthly panel shows.The dashboard already puts the month panel above the calendar. I'll rebase onto latest main, then move the weekly summary card to the bottom.The weekly summary card now sits at the bottom of the tutor dashboard, under the calendar. The month panel is the first block after status banners, pending requests, and the availability setup card. It still opens `/weekly-summary`, and the month panel is unchanged.
+
+**PR:** https://github.com/k4vwm25nw7-code/mifgash/pull/299  
+**Merged:** yes (squash). No migration, and nothing touches existing RLS, auth, or permissions.  
+**Migration applied:** no.  
+**Tests:** `tsc` and `expo lint` passed. Unit tests: 755 passed, 0 failed. Playwright (Chrome, `--workers=1`, `E2E_PORT=8081`): 3 passed, 0 failed (month-panel order, weekly summary still opens, dashboard retry still shows the card). `pr-checks` on the branch passed.  
+**Deploy:** "Deploy to Cloudflare Pages" on main succeeded (run 50345233638).  
+**Live search:** 13 demo tutors plus "בדיקה בדיקה" (`502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa`) and nothing else. `cleanup:test-users` deleted 0 users.  
+**Open:** nothing.The weekly summary card is at the bottom of the tutor dashboard, under the calendar, and the month panel stays above it.
+
+https://github.com/k4vwm25nw7-code/mifgash/pull/299 is squash-merged. The Cloudflare Pages deploy on main succeeded. Live search still shows the 13 demo tutors plus "בדיקה בדיקה" and nothing else.
