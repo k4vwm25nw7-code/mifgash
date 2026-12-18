@@ -26,7 +26,7 @@ set search_path = ''
 as $$
 declare
   v_uid uuid := (select auth.uid());
-  v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
+  v_reason text := nullif(btrim(coalesce(p_reason, ''), E' \t\n\r'), '');
   v_tutor uuid;
 begin
   if v_reason is not null and char_length(v_reason) > 500 then

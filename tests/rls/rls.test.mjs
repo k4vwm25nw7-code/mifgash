@@ -6382,6 +6382,15 @@ describe('booking decline reason', () => {
     if (kind === 'tutor') {
       assert.ifError((await client.from('tutors').insert({ id, ...DEFAULT_TUTOR, display_name: 'בדיקת דחייה' })).error);
       assert.ifError((await admin.from('tutors').update({ is_test: true }).eq('id', id)).error);
+      // The login is not the shared throwaway pattern, so the insert queues a real admin mail.
+      assert.ifError(
+        (
+          await admin
+            .from('admin_tutor_notice_emails')
+            .update({ claimed_at: new Date().toISOString(), sent_at: new Date().toISOString() })
+            .eq('tutor_id', id)
+        ).error,
+      );
     }
     return { id, email, client };
   }
@@ -6404,6 +6413,7 @@ describe('booking decline reason', () => {
   after(async () => {
     const failures = [];
     for (const id of made) {
+      if (id === '502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa') throw new Error('refusing to delete the protected tutor');
       const { error } = await admin.auth.admin.deleteUser(id);
       if (error && error.status !== 404) failures.push(`${id}: ${error.message}`);
     }
