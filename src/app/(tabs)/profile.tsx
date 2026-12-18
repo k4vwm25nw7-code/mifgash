@@ -333,7 +333,7 @@ function TutorAlertsSection() {
           <SkeletonRows count={2} />
         </LoadingState>
       ) : alerts.length === 0 ? (
-        <EmptyState title="אין התראות שמורות." hint='התראות על בעלי מקצוע חדשים נוצרות מתוך חיפוש בעלי מקצוע, בלחיצה על "יצירת התראה".' />
+        <EmptyState title="אין התראות שמורות." hint='אפשר ליצור התראה כאן בלחיצה על "צור", או מתוך חיפוש בעלי מקצוע.' />
       ) : (
         <View style={styles.list}>
           {alerts.map((a) => (
