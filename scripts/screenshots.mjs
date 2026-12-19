@@ -317,6 +317,7 @@ async function growToContent(cdp, viewport) {
 
 // before: optional async step after waitFor (tap, scroll), then waitAfter.
 // absent: texts the shot must not show.
+// untruncated: texts that, where shown, must fit their box (no ellipsis).
 // fullHeight: capture the whole page instead of one phone screen.
 // Scrolls the leaf element whose text is exactly text to the top of the viewport.
 async function scrollToText(cdp, text) {
@@ -340,6 +341,7 @@ async function shoot(
     before,
     waitAfter = [],
     absent = [],
+    untruncated = [],
     fullHeight = false,
     images = true,
     viewport = VIEWPORT,
@@ -367,6 +369,14 @@ async function shoot(
   }
   const shown = await cdp.eval(`(${JSON.stringify(absent)}).filter((t) => document.body.innerText.includes(t))`);
   if (shown.length) throw new Error(`${name} shows text it must not: ${shown.join(', ')}`);
+  const cut = await cdp.eval(`(() => {
+    const texts = new Set(${JSON.stringify(untruncated)});
+    return [...document.querySelectorAll('div')]
+      .filter((e) => e.children.length === 0 && texts.has(e.textContent.trim()) && e.getClientRects().length > 0)
+      .filter((e) => e.scrollWidth > e.clientWidth + 1)
+      .map((e) => e.textContent.trim());
+  })()`);
+  if (cut.length) throw new Error(`${name} truncates: ${cut.join(', ')}`);
   if (fullHeight) await growToContent(cdp, viewport);
   if (images) await waitForImages(cdp);
   await sleep(500, undefined, { signal });
@@ -374,6 +384,24 @@ async function shoot(
   if (fullHeight) await cdp.send('Emulation.setDeviceMetricsOverride', viewport);
   writeFileSync(outPath, Buffer.from(data, 'base64'));
   console.log(`wrote ${outPath}`);
+}
+
+// A demo row as a regular pro for the store shots: the seed's " (דמו)" name
+// suffix and "פרופיל הדגמה." bio prefix are dropped, and names too wide for a
+// home card at the Android store width get a shorter surname.
+const STORE_SHORT_NAMES = new Map([
+  ['מאיה אברהם', 'מאיה רון'],
+  ['איתי מזרחי', 'איתי כץ'],
+  ['דניאל שפירא', 'דניאל בר'],
+]);
+function storePro(row) {
+  const name = row.display_name.replace(/\s*\(דמו\)\s*$/, '');
+  return {
+    ...row,
+    is_demo: false,
+    display_name: STORE_SHORT_NAMES.get(name) ?? name,
+    bio: (row.bio ?? '').replace(/^\s*פרופיל הדגמה\.\s*/, ''),
+  };
 }
 
 // The dashboard and admin show examples, never real booking notes.
@@ -929,8 +957,14 @@ try {
     .order('id', { ascending: false });
   if (demoError) throw new Error('Could not load real demo tutors');
   // Store shots show the booking flow, which demo tutors do not offer, so the
-  // (local) fixtures serve them as regular pros there.
-  const demos = args.store ? demoRows.map((row) => ({ ...row, is_demo: false })) : demoRows;
+  // (local) fixtures serve them as regular pros there, with plain names and
+  // bios (no demo label, which also keeps the home cards from truncating).
+  const demos = args.store ? demoRows.map(storePro) : demoRows;
+  if (args.store) {
+    for (const row of demos) {
+      if (/דמו|הדגמה/.test(row.display_name + row.bio)) throw new Error(`Store fixture still shows a demo label: ${row.display_name}`);
+    }
+  }
   if (demos.length !== 13) throw new Error(`Expected 13 approved demo tutors, got ${demos.length}`);
   const [demo] = demos;
   if (!demo.photo_url || !demo.whatsapp) throw new Error('The first demo tutor has no photo or WhatsApp; run npm run seed');
@@ -989,6 +1023,7 @@ try {
         path: '',
         session: student.session,
         waitFor: ['COMEN', `נמצאו ${demos.length} בעלי מקצוע`, 'כל המקצועות', 'חיפוש', 'השיעורים שלי', demos[0].display_name],
+        untruncated: demos.map((row) => row.display_name),
       },
     },
     {
@@ -1032,7 +1067,6 @@ try {
         waitFor: ['השיעורים שלי', 'השיעור הבא', FIXTURE_TUTOR_NAME],
         before: () => tap(cdp, 'מאושר'),
         waitAfter: ['שינוי מועד', 'לקישור התשלום של בעל המקצוע'],
-        absent: ['הוספה ליומן'],
       },
     },
     {
@@ -1064,6 +1098,8 @@ try {
   ];
 
   if (args.store) {
+    // No demo labels, manual calendar button or family switcher in a listing.
+    const STORE_ABSENT = ['(דמו)', 'פרופיל הדגמה', 'מורה לדוגמה', 'הוספה ליומן', 'החלפת פרופיל', 'משפחה'];
     for (const { subdir, viewport } of [
       { subdir: 'ios-6.7', viewport: STORE_IOS_VIEWPORT },
       { subdir: 'android-phone', viewport: STORE_ANDROID_VIEWPORT },
@@ -1073,6 +1109,7 @@ try {
       for (const { file, opts } of storeShots()) {
         await shoot(cdp, file, {
           ...opts,
+          absent: [...(opts.absent ?? []), ...STORE_ABSENT],
           viewport,
           outPath: join(dir, `${file}.png`),
         });
