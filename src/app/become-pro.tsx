@@ -533,13 +533,6 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
                   )}
                 </View>
               ))}
-              {draft.levels.includes('בגרויות') ? (
-                <BagrutUnitsPicker
-                  subjects={draft.subjects}
-                  value={draft.bagrut_units}
-                  onChange={(bagrut_units) => patch({ bagrut_units })}
-                />
-              ) : null}
               {domains.map((domain) => (
                 <View key={`levels-${domain}`} style={styles.group}>
                   <GroupLabel>{domain === 'fitness' ? 'למי' : domain === 'music' ? 'רמות' : 'שלבים'}</GroupLabel>
@@ -556,6 +549,13 @@ function Wizard({ userId, accountPhone }: { userId: string; accountPhone: string
                       />
                     ))}
                   </View>
+                  {domain === 'academic' && draft.levels.includes('בגרויות') ? (
+                    <BagrutUnitsPicker
+                      subjects={draft.subjects}
+                      value={draft.bagrut_units}
+                      onChange={(bagrut_units) => patch({ bagrut_units })}
+                    />
+                  ) : null}
                 </View>
               ))}
             </>
