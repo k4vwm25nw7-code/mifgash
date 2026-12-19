@@ -14,7 +14,7 @@ export const introMotion = {
   // Sparks start at this share of their size.
   sparkFrom: 0.6,
   exitAtMs: 1770,
-  exitMs: 300,
+  exitMs: 200,
   skipMs: 140,
 } as const;
 
