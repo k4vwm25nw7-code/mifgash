@@ -20,6 +20,7 @@ import {
   type Tutor,
   type TutorContact,
   type TutorFilters,
+  type TutorGender,
   type TutorSettings,
   type TutorStudent,
   type TutorStudentFields,
@@ -833,11 +834,14 @@ export type TutorAlert = {
   mode: TeachingMode | null;
   modes: TeachingMode[] | null;
   max_price: number | null;
+  gender: TutorGender | null;
+  bagrut_units: string[] | null;
   active: boolean;
   created_at: string;
 };
 
-const TUTOR_ALERT_COLUMNS = 'id, domain, subjects, levels, locality, mode, modes, max_price, active, created_at';
+const TUTOR_ALERT_COLUMNS =
+  'id, domain, subjects, levels, locality, mode, modes, max_price, gender, bagrut_units, active, created_at';
 
 export type TutorAlertInsert = {
   domain?: TutorFilters['domain'];
@@ -847,6 +851,8 @@ export type TutorAlertInsert = {
   mode?: TeachingMode;
   modes?: TeachingMode[];
   max_price?: number;
+  gender?: TutorGender;
+  bagrut_units?: string[];
 };
 
 export async function listTutorAlerts(): Promise<TutorAlert[]> {
