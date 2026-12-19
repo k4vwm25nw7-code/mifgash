@@ -11,9 +11,11 @@ const layout = LinearTransition.duration(LIST_REFLOW_MS).reduceMotion(ReduceMoti
 // Wraps one row of a list that can lose an item (a cancelled lesson, an
 // unsaved favorite, a tutor leaving the pending queue). The exiting fade
 // plays as the row unmounts; layout slides the rows under it into the gap.
-export function ListItem({ children }: { children: ReactNode }) {
+// `reflow={false}` leaves out the layout transition, for lists that are hidden
+// and shown again (a revealed row would otherwise slide in from its old spot).
+export function ListItem({ children, reflow = true }: { children: ReactNode; reflow?: boolean }) {
   return (
-    <Animated.View collapsable={false} exiting={exiting} layout={layout}>
+    <Animated.View collapsable={false} exiting={exiting} layout={reflow ? layout : undefined}>
       {children}
     </Animated.View>
   );

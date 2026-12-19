@@ -48,6 +48,32 @@ describe('browseQueryToAlertPayload', () => {
   });
 });
 
+describe('browseQueryToAlertPayload: gender and bagrut units', () => {
+  it('keeps the gender where the category has the filter, never the week chip', () => {
+    assert.deepEqual(browseQueryToAlertPayload({ domain: 'fitness', gender: 'women', week: true }), {
+      domain: 'fitness',
+      gender: 'women',
+    });
+    assert.deepEqual(browseQueryToAlertPayload({ domain: 'academic', gender: 'men' }), { domain: 'academic' });
+    assert.deepEqual(browseQueryToAlertPayload({ gender: 'men' }), {});
+  });
+
+  it('keeps bagrut units only with בגרויות and their subject', () => {
+    assert.deepEqual(
+      browseQueryToAlertPayload({
+        subjects: ['מתמטיקה'],
+        levels: ['בגרויות'],
+        units: ['מתמטיקה:5', 'אנגלית:4'],
+      }),
+      { subjects: ['מתמטיקה'], levels: ['בגרויות'], bagrut_units: ['מתמטיקה:5'] },
+    );
+    assert.deepEqual(browseQueryToAlertPayload({ subjects: ['מתמטיקה'], levels: ['יסודי'], units: ['מתמטיקה:5'] }), {
+      subjects: ['מתמטיקה'],
+      levels: ['יסודי'],
+    });
+  });
+});
+
 describe('newTutorAlertCopy', () => {
   it('says when the matches are only examples', () => {
     assert.equal(
@@ -114,6 +140,14 @@ describe('alertSummary', () => {
       alertSummary({ id: 'a', mode: 'in_person', modes: ['online', 'at_home'] }),
       'אונליין, אצל בעל המקצוע',
     );
+  });
+
+  it('shows bagrut units under the levels, then the gender', () => {
+    assert.equal(
+      alertSummary({ id: 'a', subjects: ['מתמטיקה'], levels: ['בגרויות'], bagrut_units: ['מתמטיקה:4', 'מתמטיקה:5'] }),
+      'מתמטיקה · בגרויות · מתמטיקה 4 יח׳ \u2066+1\u2069',
+    );
+    assert.equal(alertSummary({ id: 'a', domain: 'fitness', gender: 'women' }), 'ספורט · מגדר: אישה');
   });
 
   it('priceSummary formats a cap', () => {

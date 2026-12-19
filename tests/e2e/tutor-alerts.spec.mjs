@@ -161,3 +161,69 @@ test('profile lists the alert, delete shows empty state', async ({ browser }) =>
     await context.close();
   }
 });
+test('alerts keep the gender and bagrut units, never the week chip', async ({ browser }) => {
+  const context = await signedInContext(browser, student.session);
+  const saved = async () => {
+    const { data, error } = await admin
+      .from('tutor_alerts')
+      .select('id, domain, subjects, levels, gender, bagrut_units')
+      .eq('user_id', student.id)
+      .order('created_at', { ascending: false });
+    expect(error).toBeNull();
+    return data;
+  };
+  try {
+    const page = await context.newPage();
+    const loaded = roleLoaded(page);
+    await page.goto('?c=fitness');
+    await loaded;
+    const filters = page.getByRole('dialog', { name: 'סינון' });
+    await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
+    await expect(filters).toBeVisible();
+    await filters.getByRole('button', { name: /^מגדר בעל המקצוע: / }).click();
+    await filters.getByRole('radio', { name: 'אישה', exact: true }).click();
+    await filters.getByRole('button', { name: /^מתי: / }).click();
+    await filters.getByRole('radio', { name: 'פנוי השבוע', exact: true }).click();
+    await filters.getByRole('button', { name: /^(הצגת |אין מורים|אין )/ }).first().click();
+    await expect(filters).toBeHidden();
+    await page.getByRole('button', { name: /^התראה על .+ חדשים$/ }).click();
+    await expect(page.getByText(ALERT_SAVED_MESSAGE)).toBeVisible();
+    const [fitness] = await saved();
+    expect(fitness).toMatchObject({ domain: 'fitness', gender: 'women', bagrut_units: null });
+
+    await page.goto('?c=academic');
+    await page.getByRole('button', { name: /^חיפוש בעלי מקצוע:/ }).click();
+    await expect(filters).toBeVisible();
+    // A section may already be open (the subject step opens with the category).
+    const pickIn = async (section, chip) => {
+      const box = filters.getByRole('checkbox', { name: chip, exact: true });
+      if (!(await box.isVisible())) await filters.getByRole('button', { name: section }).click();
+      await box.click();
+      await expect(box).toBeChecked();
+    };
+    await pickIn(/^מקצוע: /, 'מתמטיקה');
+    await pickIn(/^שלב: /, 'בגרויות');
+    // The units come right under the levels.
+    await expect(filters.getByText('יחידות לימוד', { exact: true })).toBeVisible();
+    await filters.getByRole('checkbox', { name: '5', exact: true }).click();
+    await filters.getByRole('button', { name: /^(הצגת |אין מורים|אין )/ }).first().click();
+    await expect(filters).toBeHidden();
+    await page.getByRole('button', { name: /^התראה על .+ חדשים$/ }).click();
+    await expect(page.getByText(ALERT_SAVED_MESSAGE)).toBeVisible();
+    const [academic] = await saved();
+    expect(academic).toMatchObject({
+      domain: 'academic',
+      subjects: ['מתמטיקה'],
+      levels: ['בגרויות'],
+      gender: null,
+      bagrut_units: ['מתמטיקה:5'],
+    });
+
+    await page.goto('profile');
+    await expect(page.getByText('ספורט · מגדר: אישה', { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/מתמטיקה · בגרויות · מתמטיקה 5 יח׳/)).toBeVisible();
+  } finally {
+    await admin.from('tutor_alerts').delete().eq('user_id', student.id);
+    await context.close();
+  }
+});

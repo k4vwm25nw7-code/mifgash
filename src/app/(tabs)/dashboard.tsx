@@ -26,7 +26,7 @@ import { WhatsAppDraftButton, WhatsAppDraftRow } from '@/components/WhatsAppDraf
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { WeekCalendar } from '@/components/WeekCalendar';
 import { colors, radius, space, type, ui } from '@/components/theme';
-import { AddToCalendar, LessonReminder, MonthStats, PaymentToggle } from '@/components/LessonExtras';
+import { LessonReminder, MonthStats, PaymentToggle } from '@/components/LessonExtras';
 import {
   getCalendar,
   getTutor,
@@ -579,15 +579,12 @@ function TutorDashboard({ userId }: { userId: string }) {
     if (b.status !== 'confirmed') return null;
     const upcoming = Date.parse(b.ends_at) > now;
     return (
-      <>
-        <PaymentToggle
-          value={shownLessonMark(b.paid_via, bookingMarks.get(b.id) ?? null)}
-          ended={!upcoming}
-          onChange={(v) => setPaid(b.id, v)}
-          busy={busyId === b.id}
-        />
-        {upcoming ? <AddToCalendar booking={b} viewer="tutor" /> : null}
-      </>
+      <PaymentToggle
+        value={shownLessonMark(b.paid_via, bookingMarks.get(b.id) ?? null)}
+        ended={!upcoming}
+        onChange={(v) => setPaid(b.id, v)}
+        busy={busyId === b.id}
+      />
     );
   }
 

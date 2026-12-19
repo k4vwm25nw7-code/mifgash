@@ -4950,6 +4950,51 @@ describe('alert modes (0063)', () => {
   });
 });
 
+describe('alert gender and bagrut units (0088)', () => {
+  it('saves both, matches like browse, and keeps the grants narrow', async () => {
+    const S = await makeUser('student');
+    const Other = await makeUser('student');
+    const five = await makeUser('tutor', { subjects: ['מתמטיקה'], levels: ['בגרויות'] });
+    const three = await makeUser('tutor', { subjects: ['מתמטיקה'], levels: ['בגרויות'] });
+    const unstated = await makeUser('tutor', { subjects: ['מתמטיקה'], levels: ['בגרויות'] });
+    assert.ifError((await admin.from('tutors').update({ bagrut_units: ['מתמטיקה:5'], gender: 'women' }).eq('id', five.id)).error);
+    assert.ifError((await admin.from('tutors').update({ bagrut_units: ['מתמטיקה:3'], gender: 'men' }).eq('id', three.id)).error);
+    const insert = (row) => S.client.from('tutor_alerts').insert(row).select('id, gender, bagrut_units').single();
+    const units = await insert({ subjects: ['מתמטיקה'], levels: ['בגרויות'], bagrut_units: ['מתמטיקה:5'] });
+    assert.ifError(units.error);
+    assert.deepEqual(units.data.bagrut_units, ['מתמטיקה:5']);
+    const women = await insert({ subjects: ['מתמטיקה'], gender: 'women' });
+    assert.ifError(women.error);
+    assert.equal(women.data.gender, 'women');
+    for (const bad of [{ gender: 'other', subjects: ['מתמטיקה'] }, { bagrut_units: [], subjects: ['מתמטיקה'] }, { bagrut_units: ['מתמטיקה'], subjects: ['מתמטיקה'] }]) {
+      const { error } = await insert(bad);
+      assert.equal(error?.code, '23514', JSON.stringify(bad));
+    }
+    const matches = async (alertId, tutorId) => {
+      const [{ m }] = await managementQuery(
+        `select public.tutor_alert_matches('${alertId}'::uuid, '${tutorId}'::uuid) as m`,
+      );
+      return m;
+    };
+    assert.equal(await matches(units.data.id, five.id), true, 'offers the picked units');
+    assert.equal(await matches(units.data.id, three.id), false, 'states other units only');
+    assert.equal(await matches(units.data.id, unstated.id), true, 'states no units for the subject');
+    assert.equal(await matches(women.data.id, five.id), true);
+    assert.equal(await matches(women.data.id, three.id), false);
+    assert.equal(await matches(women.data.id, unstated.id), false, 'no stated gender never matches');
+
+    assertHidden(await Other.client.from('tutor_alerts').select('id, gender, bagrut_units'));
+    const [grants] = await managementQuery(`
+      select has_column_privilege('authenticated', 'public.tutor_alerts', 'gender', 'SELECT') as sel_g,
+             has_column_privilege('authenticated', 'public.tutor_alerts', 'bagrut_units', 'INSERT') as ins_u,
+             has_column_privilege('authenticated', 'public.tutor_alerts', 'gender', 'UPDATE') as upd_g,
+             has_column_privilege('authenticated', 'public.tutor_alerts', 'bagrut_units', 'UPDATE') as upd_u,
+             has_column_privilege('anon', 'public.tutor_alerts', 'bagrut_units', 'SELECT') as anon_sel,
+             has_function_privilege('authenticated', 'public.tutor_alert_matches(uuid, uuid)', 'execute') as authed_fn`);
+    assert.deepEqual(grants, { sel_g: true, ins_u: true, upd_g: false, upd_u: false, anon_sel: false, authed_fn: false });
+  });
+});
+
 describe('student punch card (0062)', () => {
   const past = addDays(today, -14);
   let tutor, other, demoted, outsider, studentId;

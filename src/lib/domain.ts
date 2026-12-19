@@ -2091,14 +2091,17 @@ export function reviewTargets(
   return out;
 }
 
-const DEFAULT_REVIEWER = 'ללא שם';
+// Shown for a review whose author has no name (the database stores 'תלמיד/ה').
+export const ANONYMOUS_REVIEWER = 'אנונימי';
 
-// The reviewer as shown: the first word of the name snapshot, else the stored
-// anonymous placeholder (the server stores the same, see review_first_name).
+// The reviewer as shown: the first word of the name snapshot, else 'אנונימי'
+// for an empty or stored anonymous placeholder (see review_first_name).
 export function reviewerName(name: string | null | undefined): string {
   const first = name?.trim().split(/\s+/)[0];
   const full = name?.trim();
-  if (!first || full === ANONYMOUS_STUDENT_NAME || full === DEFAULT_REVIEWER) return DEFAULT_REVIEWER;
+  if (!first || full === ANONYMOUS_STUDENT_NAME || full === ANONYMOUS_STUDENT_LABEL || full === ANONYMOUS_REVIEWER) {
+    return ANONYMOUS_REVIEWER;
+  }
   return first;
 }
 

@@ -1,7 +1,5 @@
-// Lesson extras: reminders, payment status, add-to-calendar, tutor share/stats,
+// Lesson extras: reminders, payment status, tutor share/stats,
 // history and the short profile link. Uses its own throwaway tutor and student.
-
-import { readFile } from 'node:fs/promises';
 
 import { expect, test } from '@playwright/test';
 
@@ -239,6 +237,18 @@ test('book again opens next week at the same hour when it is free', async () => 
   const page = await studentContext.newPage();
   await page.goto('my-bookings');
   await page.getByRole('radio', { name: /עברו/ }).click();
+  // The past cards are in place at once: no fade, rise or slide on the switch.
+  const still = await page.getByRole('button', { name: /בוטל/ }).evaluate((el) => {
+    for (let n = el; n; n = n.parentElement) {
+      const style = getComputedStyle(n);
+      if (style.opacity !== '1' || (style.transform !== 'none' && style.transform !== 'matrix(1, 0, 0, 1, 0, 0)')) {
+        return false;
+      }
+      if (n.getAnimations().some((a) => a.playState === 'running')) return false;
+    }
+    return true;
+  });
+  expect(still).toBe(true);
   await page.getByRole('button', { name: /בוטל/ }).click();
   await page.getByRole('button', { name: 'לקבוע שוב' }).click();
   await expect(page.getByRole('heading', { name: lessons.tutorName })).toBeVisible({ timeout: 20_000 });
@@ -259,7 +269,7 @@ test('hiding a weekly hour can be undone', async () => {
   await expect(remove).toHaveCount(before);
 });
 
-test('tutor reaches add-to-calendar from the week view', async () => {
+test('tutor opens a lesson from the week view, with no add-to-calendar button', async () => {
   const page = await tutorContext.newPage();
   await page.goto('dashboard');
   const lessonDay = jerusalemDay(new Date(lessons.startsAt));
@@ -275,18 +285,10 @@ test('tutor reaches add-to-calendar from the week view', async () => {
   }).format(new Date(lessons.startsAt));
   await page.getByRole('button', { name: `${time} שיעור בדיקת שיעורים` }).click();
 
-  // The week grid has no calendar button: seeing it means the day view opened.
-  const button = page.getByRole('button', { name: 'הוספה ליומן' }).first();
-  await expect(button).toBeVisible();
-
-  const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
-  const details = await readFile(await download.path(), 'utf8');
-  expect(details).toContain('שיעור בדיקת שיעורים');
-  expect(details).not.toContain('ללא שם');
-  // The tutor cannot read the student's profile: no student contact in the event.
-  expect(details).not.toContain(lessons.student.email);
-  expect(details).not.toContain(lessons.student.id);
-  expect(details).not.toMatch(/טלפון|מייל|וואטסאפ|mailto:/);
+  // The week grid has no payment toggle: seeing it means the day view opened.
+  await expect(page.getByRole('radiogroup', { name: 'סטטוס תשלום' }).first()).toBeVisible();
+  // The dashboard no longer offers an .ics download.
+  await expect(page.getByRole('button', { name: 'הוספה ליומן' })).toHaveCount(0);
 });
 
 test('tutor marks a finished lesson and the student does not see the mark', async () => {

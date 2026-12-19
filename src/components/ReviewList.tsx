@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { Review } from '@/lib/api';
 import { finalConfirm } from '@/lib/confirm';
-import { ANONYMOUS_STUDENT_LABEL, averageRating, countLabel, reviewerName, TIME_ZONE } from '@/lib/domain';
+import { ANONYMOUS_REVIEWER, averageRating, countLabel, reviewerName, TIME_ZONE } from '@/lib/domain';
 
 import { Button } from './Button';
 import { ContentActions } from './ContentActions';
@@ -64,7 +64,7 @@ export function ReviewList({
               <Button
                 title="מחיקה"
                 accessibilityLabel={
-                  reviewerName(r.student_first_name) === ANONYMOUS_STUDENT_LABEL
+                  reviewerName(r.student_first_name) === ANONYMOUS_REVIEWER
                     ? `מחיקת הביקורת מ־${dateOf(r.created_at)}`
                     : `מחיקת הביקורת של ${reviewerName(r.student_first_name)}`
                 }

@@ -685,16 +685,17 @@ function StudentBookings() {
       ) : null}
       {/* Both lists stay mounted. Switching tabs hides one instead of
           unmounting it, so the exit animation runs only when a lesson leaves
-          (a cancel), not when the segment changes. */}
+          (a cancel), not when the segment changes. Rows have no entrance or
+          layout animation, so the switch is immediate. */}
       <View
         style={[styles.list, tab !== 'upcoming' && styles.hiddenList]}
         aria-hidden={tab !== 'upcoming'}
         accessibilityElementsHidden={tab !== 'upcoming'}
         importantForAccessibility={tab === 'upcoming' ? 'auto' : 'no-hide-descendants'}
         pointerEvents={tab === 'upcoming' ? 'auto' : 'none'}>
-        {upcoming.map((b, i) => (
-          <ListItem key={b.id}>
-            <Enter index={i}>{renderUpcoming(b)}</Enter>
+        {upcoming.map((b) => (
+          <ListItem key={b.id} reflow={false}>
+            {renderUpcoming(b)}
           </ListItem>
         ))}
       </View>
@@ -705,9 +706,9 @@ function StudentBookings() {
           accessibilityElementsHidden={tab !== 'past'}
           importantForAccessibility={tab === 'past' ? 'auto' : 'no-hide-descendants'}
           pointerEvents={tab === 'past' ? 'auto' : 'none'}>
-          {past.map((b, i) => (
-            <ListItem key={b.id}>
-              <Enter index={i}>{renderPast(b)}</Enter>
+          {past.map((b) => (
+            <ListItem key={b.id} reflow={false}>
+              {renderPast(b)}
             </ListItem>
           ))}
         </View>
