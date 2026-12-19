@@ -120,10 +120,14 @@ describe('whatsapp channel', () => {
       const text = readFileSync(new URL(file, dir), 'utf8');
       for (const match of text.matchAll(/\('([a-z0-9_]+)', \$wa\$(.*?)\$wa\$\)/g)) bodies.set(match[1], match[2]);
     }
+    // A template in Meta review keeps the database on the approved body it replaces.
     assert.deepEqual(
       Object.fromEntries(bodies),
-      Object.fromEntries(catalog.templates.map((template) => [template.key, template.body])),
+      Object.fromEntries(catalog.templates.map((template) => [template.key, template.live?.body ?? template.body])),
     );
+    for (const template of catalog.templates) {
+      if (template.live) assert.equal(template.live.body.replaceAll('Leenk', 'Comen'), template.body, template.key);
+    }
     const sqlFrom = files
       .slice(files.indexOf(migration))
       .map((name) => readFileSync(new URL(name, dir), 'utf8'))
@@ -139,9 +143,15 @@ describe('whatsapp channel', () => {
     assert.equal(withBody('נקבע שיעור {{1}} בתאריך {{2}} בשעה {{3}}.'), 'tutor_booking_confirmed edge variable');
     assert.equal(withBody('{{1}} נקבע שיעור בתאריך {{2}} בשעה {{3}} ביומן שלך.'), 'tutor_booking_confirmed edge variable');
     assert.equal(withBody('נקבע שיעור {{1}} בתאריך {{2}} בשעה {{3}} ביומן.'), 'tutor_booking_confirmed too many variables');
+    const withLive = (live: WhatsAppTemplateDef['live']) =>
+      validateTemplateCatalog(catalog.templates.map((t) => (t === base ? { ...t, live } : t)));
+    const live = { name: 'leenk_old', body: base.body, content_sid: `HX${'a'.repeat(32)}` };
+    assert.equal(withLive(live), null);
+    assert.equal(withLive({ ...live, body: base.body.replace('{{3}}', 'שלוש') }), 'tutor_booking_confirmed live placeholders');
+    assert.equal(withLive({ ...live, content_sid: 'pending' }), 'tutor_booking_confirmed live sid');
   });
 
-  it('names the product Leenk in the nine branded templates', () => {
+  it('names the product Comen in the fourteen branded templates', () => {
     const branded = [
       'tutor_cancel_admin',
       'tutor_approved',
@@ -152,19 +162,26 @@ describe('whatsapp channel', () => {
       'tutor_weekly_digest',
       'admin_new_tutor',
       'admin_content_report',
+      'tutor_booking_confirmed',
+      'family_confirmed',
+      'family_auto_declined',
+      'family_tutor_rescheduled',
+      'tutor_weekly_digest_v2',
     ];
     for (const template of catalog.templates) {
       assert.equal(template.body.includes('מפגש'), false, template.key);
+      assert.doesNotMatch(template.body, /Leenk|Mifgash/i, template.key);
+      assert.doesNotMatch(template.name, /^leenk_/, template.key);
     }
     for (const key of branded) {
       const template = catalog.templates.find((item) => item.key === key);
       assert.ok(template);
-      assert.match(template.body, /Leenk/);
-      assert.match(template.name, /^leenk_/);
+      assert.match(template.body, /Comen/);
+      assert.equal(template.name, `comen_${key}`);
       assert.match(template.content_sid ?? '', /^HX[0-9a-f]{32}$/);
     }
     const reminder = catalog.templates.find((item) => item.key === 'lesson_reminder');
-    assert.equal(reminder?.name, 'leenk_lesson_reminder_v2');
+    assert.equal(reminder?.name, 'comen_lesson_reminder');
     assert.equal(reminder?.body.match(/\{\{\d+\}\}/g)?.length, 5);
   });
 

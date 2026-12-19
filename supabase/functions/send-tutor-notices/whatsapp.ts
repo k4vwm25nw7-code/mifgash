@@ -53,6 +53,10 @@ export type WhatsAppTemplateDef = {
   body: string;
   samples: Record<string, string>;
   content_sid?: string | null;
+  // The approved template that public.whatsapp_templates still sends while Meta
+  // reviews this one. A migration moves the row to `content_sid` once Meta
+  // approves it, and the entry is then dropped.
+  live?: { name: string; body: string; content_sid: string } | null;
 };
 
 const ANONYMOUS = new Set(['', 'תלמיד/ה', 'ללא שם']);
@@ -326,6 +330,11 @@ export function validateTemplateCatalog(templates: WhatsAppTemplateDef[]): strin
     const expected = indexes.map((_, i) => String(i + 1));
     if (indexes.join() !== expected.join()) return `${template.key} placeholders`;
     if (Object.keys(template.samples).sort().join() !== expected.join()) return `${template.key} samples`;
+    if (template.live) {
+      if (template.live.name === template.name) return `${template.key} live name`;
+      if (!/^HX[0-9a-f]{32}$/.test(template.live.content_sid)) return `${template.key} live sid`;
+      if (placeholderIndexes(template.live.body).join() !== indexes.join()) return `${template.key} live placeholders`;
+    }
     for (const sample of Object.values(template.samples)) {
       if (!sample.trim() || /[\r\n]/.test(sample)) return `${template.key} sample`;
     }
