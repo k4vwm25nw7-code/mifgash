@@ -1,4 +1,5 @@
-// The block button on a lesson undoes that block when pressed again.
+// Students cannot block from their lesson cards; the tutor's block button on a
+// lesson undoes that block when pressed again.
 // Users are test-e2e910- so a parallel lane's cleanup does not delete them.
 import { expect, test } from '@playwright/test';
 
@@ -87,6 +88,7 @@ test.beforeAll(async () => {
   assertOk(booked, 'book_slot');
   await readAndSealOutbox(admin, 'tutor_booking_emails', { booking_id: booked.data.booking_id });
   student.session = (await signInAsWithBackoff(admin, student.email)).session;
+  tutor.session = (await signInAsWithBackoff(admin, tutor.email)).session;
 });
 
 test.afterAll(async () => {
@@ -94,24 +96,37 @@ test.afterAll(async () => {
   await admin.from('tutors').update({ is_test: true }).eq('id', tutor.id);
 });
 
-test('pressing the blocked button on a lesson removes the block', async ({ browser }) => {
+test('a student lesson card has no block button', async ({ browser }) => {
   const context = await signedInContext(browser, student.session);
   try {
     const page = await context.newPage();
     await page.goto('my-bookings');
     await page.getByRole('button', { name: /בדיקת ביטול/ }).click();
+    await expect(page.getByRole('button', { name: 'ביטול השיעור' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'חסימה', exact: true })).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test('pressing the blocked button on a lesson removes the block', async ({ browser }) => {
+  const context = await signedInContext(browser, tutor.session);
+  try {
+    const page = await context.newPage();
+    await page.goto('dashboard');
+    await expect(page.getByText('ממתינות לאישור (1)')).toBeVisible();
     await page.getByRole('button', { name: 'חסימה', exact: true }).click();
     const unblock = page.getByRole('button', { name: 'ביטול חסימה' });
     await expect(unblock).toBeEnabled();
     await expect(page.getByText(HINT)).toBeVisible();
-    const blocked = await admin.from('user_blocks').select('blocked_id').eq('blocker_id', student.id);
+    const blocked = await admin.from('user_blocks').select('blocked_id').eq('blocker_id', tutor.id);
     assertOk(blocked, 'block row');
-    expect(blocked.data).toEqual([{ blocked_id: tutor.id }]);
+    expect(blocked.data).toEqual([{ blocked_id: student.id }]);
 
     await unblock.click();
     await expect(page.getByRole('button', { name: 'חסימה', exact: true })).toBeEnabled();
     await expect(page.getByText(HINT)).toHaveCount(0);
-    const left = await admin.from('user_blocks').select('blocked_id').eq('blocker_id', student.id);
+    const left = await admin.from('user_blocks').select('blocked_id').eq('blocker_id', tutor.id);
     assertOk(left, 'blocks after undo');
     expect(left.data).toEqual([]);
   } finally {
