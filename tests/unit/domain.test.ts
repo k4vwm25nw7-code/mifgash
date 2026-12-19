@@ -1457,10 +1457,12 @@ describe('sortTutors', () => {
 });
 
 describe('reviewerName', () => {
-  it('uses the first word or the default', () => {
+  it('uses the first word, else אנונימי', () => {
     assert.equal(reviewerName('נועה כהן'), 'נועה');
-    assert.equal(reviewerName('  '), 'ללא שם');
-    assert.equal(reviewerName(null), 'ללא שם');
+    assert.equal(reviewerName('  '), 'אנונימי');
+    assert.equal(reviewerName(null), 'אנונימי');
+    assert.equal(reviewerName('תלמיד/ה'), 'אנונימי');
+    assert.equal(reviewerName(' ללא שם '), 'אנונימי');
   });
 });
 
