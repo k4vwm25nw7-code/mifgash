@@ -227,7 +227,7 @@ describe('weekly digest delivery', () => {
     assert.match(v2?.content_sid ?? '', /^HX[0-9a-f]{32}$/);
     assert.match(v2?.body ?? '', /שבוע שעבר/);
     assert.match(v2?.body ?? '', /שבוע הקרוב/);
-    assert.match(v2?.body ?? '', /Leenk/);
+    assert.match(v2?.body ?? '', /Comen/);
     assert.equal(digestWhatsAppKey(false), 'tutor_weekly_digest');
     assert.equal(digestWhatsAppKey(true), 'tutor_weekly_digest_v2');
     const variables = whatsappVariables('tutor_weekly_digest_v2', {

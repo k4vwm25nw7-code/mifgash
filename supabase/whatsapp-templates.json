@@ -16,16 +16,21 @@
     },
     {
       "key": "tutor_booking_confirmed",
-      "name": "leenk_tutor_booking_confirmed_v2",
+      "name": "comen_tutor_booking_confirmed",
       "language": "he",
       "category": "UTILITY",
-      "body": "נקבע ביומן שלך ב־Leenk שיעור {{1}} בתאריך {{2}} בשעה {{3}}. את פרטי השיעור אפשר לראות בלוח הניהול.",
+      "body": "נקבע ביומן שלך ב־Comen שיעור {{1}} בתאריך {{2}} בשעה {{3}}. את פרטי השיעור אפשר לראות בלוח הניהול.",
       "samples": {
         "1": "עם נועה",
         "2": "יום חמישי 15 בינואר",
         "3": "16:00"
       },
-      "content_sid": "HX03394e9a1280e8e4325f92c5767ab0f6"
+      "content_sid": "HX536be285b872e312650ce2bec1063b02",
+      "live": {
+        "name": "leenk_tutor_booking_confirmed_v2",
+        "body": "נקבע ביומן שלך ב־Leenk שיעור {{1}} בתאריך {{2}} בשעה {{3}}. את פרטי השיעור אפשר לראות בלוח הניהול.",
+        "content_sid": "HX03394e9a1280e8e4325f92c5767ab0f6"
+      }
     },
     {
       "key": "tutor_cancel_student",
@@ -54,51 +59,71 @@
     },
     {
       "key": "tutor_cancel_admin",
-      "name": "leenk_tutor_cancel_admin",
+      "name": "comen_tutor_cancel_admin",
       "language": "he",
       "category": "UTILITY",
-      "body": "השיעור בתאריך {{1}} בשעה {{2}} בוטל על ידי הנהלת Leenk. השעה פנויה שוב ביומן.",
+      "body": "השיעור בתאריך {{1}} בשעה {{2}} בוטל על ידי הנהלת Comen. השעה פנויה שוב ביומן.",
       "samples": {
         "1": "יום חמישי 15 בינואר",
         "2": "16:00"
       },
-      "content_sid": "HX56692a82fb0243dae9939baf87df9966"
+      "content_sid": "HX460eaa3ef597bf821e9a42c124e90de1",
+      "live": {
+        "name": "leenk_tutor_cancel_admin",
+        "body": "השיעור בתאריך {{1}} בשעה {{2}} בוטל על ידי הנהלת Leenk. השעה פנויה שוב ביומן.",
+        "content_sid": "HX56692a82fb0243dae9939baf87df9966"
+      }
     },
     {
       "key": "tutor_approved",
-      "name": "leenk_tutor_approved",
+      "name": "comen_tutor_approved",
       "language": "he",
       "category": "UTILITY",
-      "body": "הפרופיל שלך ב־Leenk אושר. {{1}} הפרטים זמינים באפליקציה.",
+      "body": "הפרופיל שלך ב־Comen אושר. {{1}} הפרטים זמינים באפליקציה.",
       "samples": {
         "1": "הוא מופיע בחיפוש."
       },
-      "content_sid": "HXc52dfdd4d97d31ae3c2ec55c9751c058"
+      "content_sid": "HX52b7a95e8311f3aa56cdc0be7333c572",
+      "live": {
+        "name": "leenk_tutor_approved",
+        "body": "הפרופיל שלך ב־Leenk אושר. {{1}} הפרטים זמינים באפליקציה.",
+        "content_sid": "HXc52dfdd4d97d31ae3c2ec55c9751c058"
+      }
     },
     {
       "key": "tutor_rejected",
-      "name": "leenk_tutor_rejected",
+      "name": "comen_tutor_rejected",
       "language": "he",
       "category": "UTILITY",
-      "body": "הפרופיל שלך ב־Leenk לא אושר כרגע. {{1}} אפשר לערוך את הפרופיל ולשלוח אותו שוב לבדיקה.",
+      "body": "הפרופיל שלך ב־Comen לא אושר כרגע. {{1}} אפשר לערוך את הפרופיל ולשלוח אותו שוב לבדיקה.",
       "samples": {
         "1": "לא צוינה סיבה."
       },
-      "content_sid": "HX5d3b2366f16b38fc902437e8e834d458"
+      "content_sid": "HXde775584041d0444a6022aa9585b1292",
+      "live": {
+        "name": "leenk_tutor_rejected",
+        "body": "הפרופיל שלך ב־Leenk לא אושר כרגע. {{1}} אפשר לערוך את הפרופיל ולשלוח אותו שוב לבדיקה.",
+        "content_sid": "HX5d3b2366f16b38fc902437e8e834d458"
+      }
     },
     {
       "key": "family_confirmed",
-      "name": "leenk_family_confirmed_v2",
+      "name": "comen_family_confirmed",
       "language": "he",
       "category": "UTILITY",
-      "body": "השיעור עם {{1}} שנקבע {{2}} אושר. המועד הוא {{3}} בשעה {{4}}. את כל פרטי השיעור אפשר לראות בעמוד השיעורים שלי ב־Leenk.",
+      "body": "השיעור עם {{1}} שנקבע {{2}} אושר. המועד הוא {{3}} בשעה {{4}}. את כל פרטי השיעור אפשר לראות בעמוד השיעורים שלי ב־Comen.",
       "samples": {
         "1": "דנה",
         "2": "עבור נועה",
         "3": "יום חמישי 15 בינואר",
         "4": "16:00"
       },
-      "content_sid": "HXeffb8b2146d154ede29eeb039ab8b272"
+      "content_sid": "HX7e34e0ec7d3ccef7d780a738708126e9",
+      "live": {
+        "name": "leenk_family_confirmed_v2",
+        "body": "השיעור עם {{1}} שנקבע {{2}} אושר. המועד הוא {{3}} בשעה {{4}}. את כל פרטי השיעור אפשר לראות בעמוד השיעורים שלי ב־Leenk.",
+        "content_sid": "HXeffb8b2146d154ede29eeb039ab8b272"
+      }
     },
     {
       "key": "family_declined",
@@ -116,17 +141,22 @@
     },
     {
       "key": "family_auto_declined",
-      "name": "leenk_family_auto_declined_v2",
+      "name": "comen_family_auto_declined",
       "language": "he",
       "category": "UTILITY",
-      "body": "הבקשה לשיעור {{1}} עם {{2}} נסגרה כי לא התקבלה תשובה בזמן. המועד היה {{3}} בשעה {{4}}. אפשר לבחור מועד אחר ב־Leenk.",
+      "body": "הבקשה לשיעור {{1}} עם {{2}} נסגרה כי לא התקבלה תשובה בזמן. המועד היה {{3}} בשעה {{4}}. אפשר לבחור מועד אחר ב־Comen.",
       "samples": {
         "1": "עבור נועה",
         "2": "דנה",
         "3": "יום חמישי 15 בינואר",
         "4": "16:00"
       },
-      "content_sid": "HXcd1e5fe2a1fe35f7dc5a231ce57fc3f1"
+      "content_sid": "HXf3fb8025d28d4fe52406a7985dd11c96",
+      "live": {
+        "name": "leenk_family_auto_declined_v2",
+        "body": "הבקשה לשיעור {{1}} עם {{2}} נסגרה כי לא התקבלה תשובה בזמן. המועד היה {{3}} בשעה {{4}}. אפשר לבחור מועד אחר ב־Leenk.",
+        "content_sid": "HXcd1e5fe2a1fe35f7dc5a231ce57fc3f1"
+      }
     },
     {
       "key": "family_tutor_cancelled",
@@ -144,38 +174,48 @@
     },
     {
       "key": "family_tutor_rescheduled",
-      "name": "leenk_family_tutor_rescheduled_v2",
+      "name": "comen_family_tutor_rescheduled",
       "language": "he",
       "category": "UTILITY",
-      "body": "השיעור עם {{1}} שנקבע {{2}} הועבר למועד חדש: {{3}} בשעה {{4}}. את כל פרטי השיעור אפשר לראות בעמוד השיעורים שלי ב־Leenk.",
+      "body": "השיעור עם {{1}} שנקבע {{2}} הועבר למועד חדש: {{3}} בשעה {{4}}. את כל פרטי השיעור אפשר לראות בעמוד השיעורים שלי ב־Comen.",
       "samples": {
         "1": "דנה",
         "2": "עבור נועה",
         "3": "יום שישי 16 בינואר",
         "4": "16:00"
       },
-      "content_sid": "HX2666573a9d8baa7614e97151667190fb"
+      "content_sid": "HX73b5663e48842cf3c68b817a45daa230",
+      "live": {
+        "name": "leenk_family_tutor_rescheduled_v2",
+        "body": "השיעור עם {{1}} שנקבע {{2}} הועבר למועד חדש: {{3}} בשעה {{4}}. את כל פרטי השיעור אפשר לראות בעמוד השיעורים שלי ב־Leenk.",
+        "content_sid": "HX2666573a9d8baa7614e97151667190fb"
+      }
     },
     {
       "key": "family_tutor_account_deleted",
-      "name": "leenk_family_tutor_account_deleted",
+      "name": "comen_family_tutor_account_deleted",
       "language": "he",
       "category": "UTILITY",
-      "body": "השיעור עם {{1}} {{2}} בוטל כי החשבון של בעל המקצוע נמחק. המועד היה {{3}} בשעה {{4}}. אפשר לחפש בעל מקצוע אחר ב־Leenk.",
+      "body": "השיעור עם {{1}} {{2}} בוטל כי החשבון של בעל המקצוע נמחק. המועד היה {{3}} בשעה {{4}}. אפשר לחפש בעל מקצוע אחר ב־Comen.",
       "samples": {
         "1": "דנה",
         "2": "עבור נועה",
         "3": "יום חמישי 15 בינואר",
         "4": "16:00"
       },
-      "content_sid": "HX9efb25f3d259696afe2dc2f04b414011"
+      "content_sid": "HX693e47afa2541bc5e86f14e42bea8726",
+      "live": {
+        "name": "leenk_family_tutor_account_deleted",
+        "body": "השיעור עם {{1}} {{2}} בוטל כי החשבון של בעל המקצוע נמחק. המועד היה {{3}} בשעה {{4}}. אפשר לחפש בעל מקצוע אחר ב־Leenk.",
+        "content_sid": "HX9efb25f3d259696afe2dc2f04b414011"
+      }
     },
     {
       "key": "lesson_reminder",
-      "name": "leenk_lesson_reminder_v2",
+      "name": "comen_lesson_reminder",
       "language": "he",
       "category": "UTILITY",
-      "body": "תזכורת מ־Leenk לשיעור הקרוב: {{1}} יש שיעור עם {{2}} {{3}} בתאריך {{4}} בשעות {{5}}. את הפרטים המלאים של השיעור אפשר לראות באפליקציה, ושם אפשר גם לעדכן את המועד.",
+      "body": "תזכורת מ־Comen לשיעור הקרוב: {{1}} יש שיעור עם {{2}} {{3}} בתאריך {{4}} בשעות {{5}}. את הפרטים המלאים של השיעור אפשר לראות באפליקציה, ושם אפשר גם לעדכן את המועד.",
       "samples": {
         "1": "מחר",
         "2": "דנה",
@@ -183,19 +223,29 @@
         "4": "יום חמישי 15 בינואר",
         "5": "16:00–17:00"
       },
-      "content_sid": "HX95e856a920d120601d118f6258f38ae9"
+      "content_sid": "HX04ebdbf141899d7d4ca5e3f1b1efa7b6",
+      "live": {
+        "name": "leenk_lesson_reminder_v2",
+        "body": "תזכורת מ־Leenk לשיעור הקרוב: {{1}} יש שיעור עם {{2}} {{3}} בתאריך {{4}} בשעות {{5}}. את הפרטים המלאים של השיעור אפשר לראות באפליקציה, ושם אפשר גם לעדכן את המועד.",
+        "content_sid": "HX95e856a920d120601d118f6258f38ae9"
+      }
     },
     {
       "key": "new_tutor_alert",
-      "name": "leenk_new_tutor_alert",
+      "name": "comen_new_tutor_alert",
       "language": "he",
       "category": "UTILITY",
-      "body": "פרופיל חדש שמתאים לסינון ששמרת: {{1}}. {{2}} אפשר לבטל את ההתראה ב־Leenk.",
+      "body": "פרופיל חדש שמתאים לסינון ששמרת: {{1}}. {{2}} אפשר לבטל את ההתראה ב־Comen.",
       "samples": {
         "1": "דנה, מתמטיקה",
         "2": "החל מ-120 שקלים לשיעור."
       },
-      "content_sid": "HX5c7da30effa46fe3a65e2a0981064c68"
+      "content_sid": "HX0476c51d1743e333e271329b41798122",
+      "live": {
+        "name": "leenk_new_tutor_alert",
+        "body": "פרופיל חדש שמתאים לסינון ששמרת: {{1}}. {{2}} אפשר לבטל את ההתראה ב־Leenk.",
+        "content_sid": "HX5c7da30effa46fe3a65e2a0981064c68"
+      }
     },
     {
       "key": "tutor_pending_nudge",
@@ -212,23 +262,28 @@
     },
     {
       "key": "tutor_weekly_digest",
-      "name": "leenk_tutor_weekly_digest",
+      "name": "comen_tutor_weekly_digest",
       "language": "he",
       "category": "UTILITY",
-      "body": "שלום {{1}}, הסיכום השבועי שלך ב־Leenk מוכן. מספר השיעורים בשבוע הקרוב: {{2}}. את השיעורים והשעות הפנויות אפשר לראות כאן: {{3}} אפשר לכבות את הסיכום השבועי בפרופיל.",
+      "body": "שלום {{1}}, הסיכום השבועי שלך ב־Comen מוכן. מספר השיעורים בשבוע הקרוב: {{2}}. את השיעורים והשעות הפנויות אפשר לראות כאן: {{3}} אפשר לכבות את הסיכום השבועי בפרופיל.",
       "samples": {
         "1": "דנה",
         "2": "3",
         "3": "https://comen-il.pages.dev/weekly-summary"
       },
-      "content_sid": "HX599da19484cf65e3e00eed1c109debda"
+      "content_sid": "HX43a136b00cefe117748f770595fb8221",
+      "live": {
+        "name": "leenk_tutor_weekly_digest",
+        "body": "שלום {{1}}, הסיכום השבועי שלך ב־Leenk מוכן. מספר השיעורים בשבוע הקרוב: {{2}}. את השיעורים והשעות הפנויות אפשר לראות כאן: {{3}} אפשר לכבות את הסיכום השבועי בפרופיל.",
+        "content_sid": "HX599da19484cf65e3e00eed1c109debda"
+      }
     },
     {
       "key": "tutor_weekly_digest_v2",
-      "name": "leenk_tutor_weekly_digest_v3",
+      "name": "comen_tutor_weekly_digest_v2",
       "language": "he",
       "category": "UTILITY",
-      "body": "שלום {{1}}, הסיכום השבועי שלך ב־Leenk מוכן. בשבוע שעבר: {{2}}, עם הכנסה של {{3}} שקלים. בשבוע הקרוב: {{4}}, עם צפי הכנסה של {{5}} שקלים. {{6}} את הסיכום המלא, עם השיעורים והשעות הפנויות, אפשר לראות כאן: {{7}} אפשר לכבות את הסיכום השבועי בפרופיל.",
+      "body": "שלום {{1}}, הסיכום השבועי שלך ב־Comen מוכן. בשבוע שעבר: {{2}}, עם הכנסה של {{3}} שקלים. בשבוע הקרוב: {{4}}, עם צפי הכנסה של {{5}} שקלים. {{6}} את הסיכום המלא, עם השיעורים והשעות הפנויות, אפשר לראות כאן: {{7}} אפשר לכבות את הסיכום השבועי בפרופיל.",
       "samples": {
         "1": "דנה",
         "2": "4 שיעורים שהתקיימו",
@@ -238,30 +293,45 @@
         "6": "בהצלחה.",
         "7": "https://comen-il.pages.dev/weekly-summary"
       },
-      "content_sid": "HX03b09e000f03176fce65794365791158"
+      "content_sid": "HXa7e603dfb5383f47bcb795746b7d9d0d",
+      "live": {
+        "name": "leenk_tutor_weekly_digest_v3",
+        "body": "שלום {{1}}, הסיכום השבועי שלך ב־Leenk מוכן. בשבוע שעבר: {{2}}, עם הכנסה של {{3}} שקלים. בשבוע הקרוב: {{4}}, עם צפי הכנסה של {{5}} שקלים. {{6}} את הסיכום המלא, עם השיעורים והשעות הפנויות, אפשר לראות כאן: {{7}} אפשר לכבות את הסיכום השבועי בפרופיל.",
+        "content_sid": "HX03b09e000f03176fce65794365791158"
+      }
     },
     {
       "key": "admin_new_tutor",
-      "name": "leenk_admin_new_tutor",
+      "name": "comen_admin_new_tutor",
       "language": "he",
       "category": "UTILITY",
-      "body": "פרופיל בעל מקצוע חדש ממתין לאישור: {{1}}. אפשר לאשר בעמוד הניהול ב־Leenk.",
+      "body": "פרופיל בעל מקצוע חדש ממתין לאישור: {{1}}. אפשר לאשר בעמוד הניהול ב־Comen.",
       "samples": {
         "1": "דנה כהן, מתמטיקה"
       },
-      "content_sid": "HXec393e2684dbb499c75829af60430180"
+      "content_sid": "HX94d1bbf6c9b4bcccbe9c91bac6629b8b",
+      "live": {
+        "name": "leenk_admin_new_tutor",
+        "body": "פרופיל בעל מקצוע חדש ממתין לאישור: {{1}}. אפשר לאשר בעמוד הניהול ב־Leenk.",
+        "content_sid": "HXec393e2684dbb499c75829af60430180"
+      }
     },
     {
       "key": "admin_content_report",
-      "name": "leenk_admin_content_report",
+      "name": "comen_admin_content_report",
       "language": "he",
       "category": "UTILITY",
-      "body": "התקבל דיווח חדש על {{1}}, סיבה: {{2}}. הטיפול בעמוד הניהול ב־Leenk.",
+      "body": "התקבל דיווח חדש על {{1}}, סיבה: {{2}}. הטיפול בעמוד הניהול ב־Comen.",
       "samples": {
         "1": "פרופיל",
         "2": "ספאם"
       },
-      "content_sid": "HX2a6c7a873c3cac1cad3e6dd7f321ba9c"
+      "content_sid": "HX1d681e98b2d8cd572430ab516fbb4a17",
+      "live": {
+        "name": "leenk_admin_content_report",
+        "body": "התקבל דיווח חדש על {{1}}, סיבה: {{2}}. הטיפול בעמוד הניהול ב־Leenk.",
+        "content_sid": "HX2a6c7a873c3cac1cad3e6dd7f321ba9c"
+      }
     }
   ]
 }

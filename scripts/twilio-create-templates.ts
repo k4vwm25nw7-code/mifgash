@@ -2,8 +2,11 @@
 // Reads TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and
 // TWILIO_MESSAGING_SERVICE_SID from the environment. Does not send messages.
 // Missing credentials exit 0 without calling Twilio. Content SIDs are written
-// back into supabase/whatsapp-templates.json and, when the service-role key
-// file is available, into public.whatsapp_templates.
+// back into supabase/whatsapp-templates.json and each template's Meta approval
+// status is printed. The database is never written here: a row in
+// public.whatsapp_templates moves to a new SID only through a migration, and
+// only once Meta has approved that SID, so live sends keep a working template.
+// `--status` only prints the statuses of the catalog SIDs.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -66,6 +69,15 @@ async function createContent(auth: string, template: WhatsAppTemplateDef): Promi
   return json.sid;
 }
 
+async function approvalStatus(auth: string, sid: string): Promise<string> {
+  const res = await fetch(`https://content.twilio.com/v1/Content/${encodeURIComponent(sid)}/ApprovalRequests`, {
+    headers: { Authorization: auth },
+  });
+  if (!res.ok) throw new Error(`approval status ${sid} HTTP ${res.status}`);
+  const json = (await res.json()) as { whatsapp?: { status?: string | null } | null };
+  return json.whatsapp?.status || 'unsubmitted';
+}
+
 async function submitApproval(auth: string, template: WhatsAppTemplateDef, sid: string): Promise<void> {
   const res = await fetch(`https://content.twilio.com/v1/Content/${encodeURIComponent(sid)}/ApprovalRequests/whatsapp`, {
     method: 'POST',
@@ -76,28 +88,6 @@ async function submitApproval(auth: string, template: WhatsAppTemplateDef, sid: 
   const text = await res.text();
   if (/already|submitted|approved/i.test(text)) return;
   throw new Error(`approval ${template.name} HTTP ${res.status}`);
-}
-
-async function storeSids(templates: WhatsAppTemplateDef[]): Promise<void> {
-  const { adminClient } = await import('./lib/supabase-admin.mjs');
-  let admin;
-  try {
-    admin = adminClient();
-  } catch {
-    console.log('twilio-create-templates: service role key unavailable; database not updated');
-    return;
-  }
-  for (const template of templates) {
-    if (!template.content_sid) continue;
-    const { error } = await admin.from('whatsapp_templates').upsert(
-      { key: template.key, body: template.body, content_sid: template.content_sid, updated_at: new Date().toISOString() },
-      { onConflict: 'key' },
-    );
-    if (error) {
-      console.log(`twilio-create-templates: database not updated (${error.code ?? 'error'})`);
-      return;
-    }
-  }
 }
 
 async function main(): Promise<void> {
@@ -118,16 +108,27 @@ for (const template of catalog.templates) {
   const found = existing.get(template.name);
   if (found && found.body !== template.body) throw new Error(`${template.name} exists with another body; use a new name`);
 }
+if (process.argv.includes('--status')) {
+  for (const template of catalog.templates) {
+    const sid = template.content_sid ?? existing.get(template.name)?.sid;
+    const status = sid ? await approvalStatus(auth, sid) : 'not created';
+    console.log(`twilio-create-templates: ${template.key} ${template.name} ${sid ?? '-'} ${status}`);
+  }
+  return;
+}
 for (const template of catalog.templates) {
   const sid = existing.get(template.name)?.sid ?? (await createContent(auth, template));
   template.content_sid = sid;
-  await submitApproval(auth, template, sid);
-  console.log(`twilio-create-templates: ${template.name} ready`);
+  let status = await approvalStatus(auth, sid);
+  if (status === 'unsubmitted') {
+    await submitApproval(auth, template, sid);
+    status = await approvalStatus(auth, sid);
+  }
+  console.log(`twilio-create-templates: ${template.key} ${template.name} ${sid} ${status}`);
 }
 
 writeFileSync(catalogPath, `${JSON.stringify(catalog, null, 2)}\n`);
-await storeSids(catalog.templates);
-console.log('twilio-create-templates: done');
+console.log('twilio-create-templates: done (database not written)');
 }
 
 main().catch((error: unknown) => {

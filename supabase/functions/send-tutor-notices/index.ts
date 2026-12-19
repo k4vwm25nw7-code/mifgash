@@ -156,7 +156,9 @@ Deno.serve(async (req) => {
   }
   if (waFlag) {
     for (const template of catalog.templates) {
-      if (template.content_sid && !templateSids.has(template.key)) templateSids.set(template.key, template.content_sid);
+      // A template still in Meta review falls back to the approved one it replaces.
+      const sid = template.live?.content_sid ?? template.content_sid;
+      if (sid && !templateSids.has(template.key)) templateSids.set(template.key, sid);
     }
   }
   const optInCache = new Map<string, boolean>();
