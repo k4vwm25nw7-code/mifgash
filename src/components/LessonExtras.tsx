@@ -1,9 +1,6 @@
-import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { Booking } from '@/lib/api';
-import { CALENDAR_FILENAME, calendarIcs, lessonEvent, type LessonEventInput } from '@/lib/calendar';
-import { saveCalendarFile } from '@/lib/calendarFile';
 import {
   addDays,
   formatIls,
@@ -14,7 +11,6 @@ import {
   paidLabel,
   punchHint,
   punchLine,
-  tutorShareUrl,
   type BookingStatus,
   type LessonMark,
   type LowPunch,
@@ -23,8 +19,6 @@ import {
   type UnmarkedMonthLesson,
 } from '@/lib/domain';
 import { formatDayLabel, formatTimeRange } from '@/lib/format';
-import { publicBase, usePublicOrigin } from '@/lib/publicUrl';
-import { Button } from './Button';
 import { Chip, ChoiceRow } from './Chip';
 import { PressableScale } from './PressableScale';
 import { colors, fonts, radius, space, type, ui } from './theme';
@@ -120,58 +114,6 @@ export function PaymentToggle({
           ))}
         </ChoiceRow>
       </View>
-    </View>
-  );
-}
-
-type CalendarBooking = Pick<Booking, 'id' | 'starts_at' | 'ends_at' | 'note' | 'lesson_types' | 'tutor_id'> & {
-  tutors: LessonEventInput['tutor'];
-};
-
-// An .ics file for a lesson: a download on the web, the share sheet on native.
-// Rendered only after the client has loaded, so the public origin is known.
-// `grow` renders the same button as its row siblings and shares the row equally.
-export function AddToCalendar({ booking, viewer, block, grow }: { booking: CalendarBooking; viewer: Viewer; block?: boolean; grow?: boolean }) {
-  const origin = usePublicOrigin();
-  const [failed, setFailed] = useState(false);
-  if (!origin) return null;
-  const event = lessonEvent({
-    starts_at: booking.starts_at,
-    ends_at: booking.ends_at,
-    note: booking.note,
-    lessonType: booking.lesson_types?.name ?? null,
-    viewer,
-    tutor: booking.tutors,
-    link:
-      viewer === 'student' && booking.tutor_id
-        ? tutorShareUrl(origin, publicBase(), booking.tutor_id)
-        : `${origin}${publicBase()}/dashboard`,
-  });
-
-  async function save() {
-    const body = calendarIcs(event, { uid: booking.id, stamp: new Date() });
-    const result = await saveCalendarFile(CALENDAR_FILENAME, body);
-    setFailed(result === 'failed');
-  }
-
-  return (
-    <View style={[styles.calendar, block && styles.calendarBlock, grow && styles.calendarGrow]}>
-      {grow ? (
-        <Button title="הוספה ליומן" variant="secondary" block onPress={() => void save()} />
-      ) : (
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel="הוספה ליומן"
-        onPress={() => void save()}
-        style={[styles.calendarLink, block && styles.calendarLinkBlock]}>
-        <Text style={styles.calendarLinkText}>הוספה ליומן</Text>
-      </PressableScale>
-      )}
-      {failed ? (
-        <Text role="alert" accessibilityLiveRegion="polite" style={ui.error}>
-          לא הצלחנו להוסיף ליומן. נסו שוב.
-        </Text>
-      ) : null}
     </View>
   );
 }
@@ -313,17 +255,6 @@ const styles = StyleSheet.create({
   paid: { ...type.caption, fontSize: 13, lineHeight: 18, fontWeight: fonts.medium, color: colors.success },
   payment: { gap: space.xs, alignItems: 'flex-start' },
   busy: { opacity: 0.6 },
-  calendar: { gap: space.xs, alignItems: 'flex-start' },
-  calendarLink: {
-    backgroundColor: colors.primaryTint,
-    borderRadius: radius.md,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-  },
-  calendarGrow: { flex: 1, minWidth: 0, alignItems: 'stretch' },
-  calendarBlock: { alignItems: 'stretch' },
-  calendarLinkBlock: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  calendarLinkText: { ...type.label, fontWeight: fonts.bold, color: colors.primary },
   month: { gap: space.md },
   monthTitle: { ...type.heading, color: colors.text, textAlign: 'center' },
   monthNav: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm },
