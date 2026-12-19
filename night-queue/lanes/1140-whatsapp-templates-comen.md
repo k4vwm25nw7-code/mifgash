@@ -1,4 +1,5 @@
 # Resubmit 14 WhatsApp templates with Comen branding
+PARALLEL LANE NOTE: This brief runs in parallel with other lanes. Before merging: rebase on latest origin/main; renumber any new migration to the next free number in supabase/migrations on latest main; pr-checks.yml must pass on the branch after the rebase. Tests clean up their own test users (use a unique email prefix for this brief); never touch tutor profile 502eec57-5d2c-4b5b-a2a2-c7bb6ad911aa. Merge only if green and migrations are purely additive; changes to existing RLS/auth/permissions stay open PRs.
 
 Based on `night-queue/reports/whatsapp-templates-brand.md`, update and resubmit the 14 WhatsApp templates whose body currently contains `Leenk`, replacing `Leenk` with `Comen` while keeping all placeholders (`{{1}}`, etc.) and order identical. Leave the 6 `mifgash_*` templates whose bodies contain no brand word untouched.
 
