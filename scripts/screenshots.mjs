@@ -403,6 +403,37 @@ function storePro(row) {
     bio: (row.bio ?? '').replace(/^\s*פרופיל הדגמה\.\s*/, ''),
   };
 }
+// Listing copy for two store pros: הדר אלון teaches yoga on the home list, and
+// נועה כהן, a math teacher, is the profile and booking shown (first in the list,
+// with הדר's photo and a WhatsApp number; הדר shows her initials instead).
+const STORE_PROFILE_NAME = 'נועה כהן';
+const STORE_YOGA_NAME = 'הדר אלון';
+function storeListing(rows) {
+  const pros = rows.map(storePro);
+  const math = pros.find((row) => row.display_name === STORE_PROFILE_NAME);
+  const yoga = pros.find((row) => row.display_name === STORE_YOGA_NAME);
+  if (!math || !yoga?.photo_url) throw new Error(`Expected demo tutors ${STORE_PROFILE_NAME} and ${STORE_YOGA_NAME} with a photo; run npm run seed`);
+  const profile = {
+    ...math,
+    photo_url: yoga.photo_url,
+    whatsapp: math.phone,
+    subjects: ['מתמטיקה'],
+    levels: ['חטיבת ביניים', 'בגרויות'],
+    bagrut_units: [],
+    bio: 'מורה למתמטיקה עם 8 שנות ניסיון בהכנה לבגרות ובחטיבת הביניים. שיעורים פרטיים ברורים ומסודרים, עם תרגול לפי הקצב של כל תלמיד.',
+  };
+  const yogaPro = {
+    ...yoga,
+    photo_url: null,
+    subjects: ['יוגה'],
+    levels: ['מתחילים', 'מתקדמים'],
+    bagrut_units: [],
+    bio: 'מדריכת יוגה מוסמכת. שיעורים אישיים לחיזוק, גמישות ונשימה, בסטודיו או אצלך בבית.',
+  };
+  // Fixture stats give the last row the most lessons, so under "מומלצים" הדר is
+  // the second home card, right after נועה.
+  return [profile, ...pros.filter((row) => row !== math && row !== yoga), yogaPro];
+}
 
 // The dashboard and admin show examples, never real booking notes.
 const PENDING_NAME = 'אורי גולן';
@@ -959,7 +990,7 @@ try {
   // Store shots show the booking flow, which demo tutors do not offer, so the
   // (local) fixtures serve them as regular pros there, with plain names and
   // bios (no demo label, which also keeps the home cards from truncating).
-  const demos = args.store ? demoRows.map(storePro) : demoRows;
+  const demos = args.store ? storeListing(demoRows) : demoRows;
   if (args.store) {
     for (const row of demos) {
       if (/דמו|הדגמה/.test(row.display_name + row.bio)) throw new Error(`Store fixture still shows a demo label: ${row.display_name}`);
@@ -1022,7 +1053,7 @@ try {
       opts: {
         path: '',
         session: student.session,
-        waitFor: ['COMEN', `נמצאו ${demos.length} בעלי מקצוע`, 'כל המקצועות', 'חיפוש', 'השיעורים שלי', demos[0].display_name],
+        waitFor: ['COMEN', `נמצאו ${demos.length} בעלי מקצוע`, 'כל המקצועות', 'חיפוש', 'השיעורים שלי', demos[0].display_name, STORE_YOGA_NAME, 'יוגה'],
         untruncated: demos.map((row) => row.display_name),
       },
     },
@@ -1046,7 +1077,7 @@ try {
       opts: {
         path: `tutor?id=${demo.id}`,
         session: student.session,
-        waitFor: [demo.display_name, '₪', 'יצירת קשר', 'הזמנת שיעור'],
+        waitFor: [demo.display_name, 'מתמטיקה', '₪', 'יצירת קשר', 'וואטסאפ', 'הזמנת שיעור'],
       },
     },
     {
