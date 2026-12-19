@@ -65,15 +65,17 @@
 node scripts/screenshots.mjs --url http://localhost:3000/ --store [--out DIR]
 ```
 
-הסקריפט כותב `ios-6.7/` (1290×2796) ו-`android-phone/` (1080×1920), חמישה קבצים בכל אחת, מנתוני דמו בלבד:
+הסקריפט כותב `ios-6.7/` (1290×2796) ו-`android-phone/` (1080×1920), שבעה קבצים בכל אחת, מנתונים מקומיים בלבד (בעלי המקצוע מוצגים בשמות רגילים, בלי סימון דמו). סט האנדרואיד שמור ב-`store/screenshots/android/`:
 
-1. `01-browse.png` — חיפוש
-2. `02-tutor-profile.png` — פרופיל בעל מקצוע
-3. `03-slots-booking.png` — בחירת שעה פנויה
-4. `04-my-lessons.png` — השיעורים שלי
-5. `05-tutor-availability.png` — יומן שבועי לבעלי מקצוע
+1. `01-home.png` — מסך הבית
+2. `02-search.png` — סינון החיפוש
+3. `03-pro-profile.png` — פרופיל בעל מקצוע
+4. `04-booking.png` — בחירת שעה פנויה
+5. `05-my-lessons.png` — השיעורים שלי
+6. `06-pro-dashboard.png` — לוח ניהול לבעלי מקצוע
+7. `07-profile-alerts.png` — התראות על בעלי מקצוע חדשים
 
-אין צילום של החלפת פרופיל או של משפחה. Feature graphic ל-Play (1024×500) מכינים מחומרי המותג.
+אין צילום של בורר פרופילים, של כפתור יומן ידני או של סימון דמו. Feature graphic ל-Play (1024×500): `node scripts/make-feature-graphic.mjs`.
 
 ## הערות לביקורת
 

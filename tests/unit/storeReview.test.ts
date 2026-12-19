@@ -203,10 +203,11 @@ describe('sms_test_otp merge', () => {
 });
 
 describe('store review doc', () => {
-  it('names the phones and does not contain an OTP pair', () => {
+  it('points to the private repo and names no phone or OTP pair', () => {
     const doc = readFileSync(new URL('../../STORE.md', import.meta.url), 'utf8');
-    assert.match(doc, /050-9990040/);
-    assert.match(doc, /050-9990041/);
+    assert.match(doc, /k4vwm25nw7-code\/mifgash-private/);
+    assert.match(doc, /docs\/store-review-login\.md/);
+    assert.equal(/999004[01]/.test(doc), false);
     assert.equal(/=\d{4,}/.test(doc), false);
     assert.equal(/\b\d{6}\b/.test(doc), false);
   });
